@@ -4,14 +4,13 @@ import app.morphe.patcher.patch.InstallerType
 import app.morphe.patcher.patch.PatchAvailability
 import app.morphe.patcher.patch.PatchBuilder
 
-/**
- * Mounts retain the stock manifest registrations. Settings, downloader components and package
- * changes therefore require a standard install. Apply this to selectable patches: availability
- * is selection metadata and is not inherited from their dependencies.
- *
- * [default] must match the patch declaration so non-mount selection keeps its existing behavior.
- */
 internal fun PatchBuilder<*>.unsupportedOnMount(default: Boolean = true) {
+    availability { _, _ ->
+        if (default) PatchAvailability.ENABLED else PatchAvailability.DISABLED
+    }
+}
+
+internal fun PatchBuilder<*>.requiresPackageChange(default: Boolean = false) {
     availability { installer, _ ->
         when {
             installer == InstallerType.MOUNT -> PatchAvailability.UNAVAILABLE
