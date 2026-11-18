@@ -28,3 +28,15 @@ Licensed under the Apache License, Version 2.0. The full license text is in
 extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE.
 The patch bundle includes it at licenses/material-color-utilities/LICENSE.
 These files are not covered by the GPLv3 terms of the rest of this project.
+
+
+Hushfeed NOTICE
+
+https://github.com/SysAdminDoc/hushfeed
+
+=============
+
+Copyright 2026 Hushfeed contributors
+
+The NewX "App lock" patch is derived from Hushfeed, licensed under the GNU
+General Public License v3.0, and was modified for Piko in November 2026.
