@@ -1094,7 +1094,22 @@ class NewXResolverLinterTest {
         }
     }
 
-    private fun drawerItemOwner(clobberTitleAfterMapper: Boolean): ImmutableClassDef {
+    @Test
+    fun `drawer item model fails closed when an icon-mapper list loses its anchor proof`() {
+        val error =
+            assertFailsWith<PatchException> {
+                resolveDrawerItemModel(
+                    listOf(drawerItemOwner(clobberTitleAfterMapper = false, includeUnanchoredFooter = true)),
+                    DRAWER_PROFILE_ID,
+                )
+            }
+        assertTrue(error.message.orEmpty().contains("without a proven anchor row"))
+    }
+
+    private fun drawerItemOwner(
+        clobberTitleAfterMapper: Boolean,
+        includeUnanchoredFooter: Boolean = false,
+    ): ImmutableClassDef {
         val clobber = if (clobberTitleAfterMapper) "const/4 v1, 0x0" else "nop"
         val methods = listOf(
             drawerItemMethod("title", listOf(DRAWER_ITEM, "Z", DRAWER_COMPOSER), "Ljava/lang/String;", 6) {
@@ -1169,9 +1184,28 @@ class NewXResolverLinterTest {
                 drawerSmali("return-void")
             },
         )
+        val allMethods =
+            if (!includeUnanchoredFooter) {
+                methods
+            } else {
+                methods +
+                    drawerItemMethod("footer", listOf(DRAWER_ITEM, FUNCTION0_FIXTURE, DRAWER_COMPOSER), "V", 8) {
+                        drawerSmali("invoke-static {v5}, $DRAWER_OWNER->icon($DRAWER_ITEM)$DRAWER_ICONS")
+                        drawerSmali("move-result-object v2")
+                        drawerSmali("const/4 v1, 0x0")
+                        drawerSmali("const/4 v2, 0x0")
+                        drawerSmali("move-object v3, v6")
+                        drawerSmali("move-object v4, v7")
+                        drawerSmali(
+                            "invoke-static/range {v1 .. v4}, $DRAWER_OWNER->row(Ljava/lang/String;$DRAWER_ICONS" +
+                                "$FUNCTION0_FIXTURE$DRAWER_COMPOSER)V",
+                        )
+                        drawerSmali("return-void")
+                    }
+            }
         return ImmutableClassDef(
             DRAWER_OWNER, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", emptyList(), null, emptySet(),
-            emptyList(), methods,
+            emptyList(), allMethods,
         )
     }
 

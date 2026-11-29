@@ -447,14 +447,16 @@ internal fun Method.provesValueFromInstructions(
     sourceRegister: Int,
     targetIndex: Int,
     targetRegister: Int,
-): Boolean = sourceIndices.isNotEmpty() &&
-    valueProvenanceAt(
+): Boolean {
+    val canonicalOrigin = sourceIndices.minOrNull() ?: return false
+    return valueProvenanceAt(
         targetIndex,
         targetRegister,
         sourceRegister,
-        sourceIndices.first(),
-        aliasInstructions = sourceIndices.drop(1).toSet(),
+        canonicalOrigin,
+        aliasInstructions = sourceIndices.filterTo(mutableSetOf()) { it != canonicalOrigin },
     )
+}
 
 private fun Method.valueProvenanceAt(
     targetIndex: Int,

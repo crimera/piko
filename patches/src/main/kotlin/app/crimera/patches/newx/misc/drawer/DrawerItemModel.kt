@@ -330,31 +330,50 @@ internal fun resolveDrawerItemModel(
             .distinctBy { it.toSmaliDescriptor() }
 
     // ANCHOR ROWS: title/icon/click renderer calls whose icon is the icon mapper's result.
+    val iconMapperDescriptor = iconMapperRef.toSmaliDescriptor()
+    val unanchoredIconMapperMethods = mutableListOf<String>()
     val anchorRowCalls =
         drawerMethods.flatMap { (_, method) ->
             val layout = CodeLayout(method.code())
             val code = layout.instructions
             val ordinals = mutableMapOf<String, Int>()
-            code.indices.mapNotNull { index ->
-                val instruction = code[index]
-                if (!instruction.isStaticInvoke()) return@mapNotNull null
-                val renderer = instruction.getReference<MethodReference>() ?: return@mapNotNull null
-                val ordinal = ordinals.getOrDefault(renderer.toSmaliDescriptor(), 0)
-                ordinals[renderer.toSmaliDescriptor()] = ordinal + 1
-                if (!renderer.isSnapshotRowRenderer()) return@mapNotNull null
-                if (instruction !is Instruction3rc || instruction.registerCount != renderer.parameterTypes.size) {
-                    return@mapNotNull null
+            var callsIconMapper = false
+            var hasSnapshotRowRangeCall = false
+            val methodAnchors =
+                code.indices.mapNotNull { index ->
+                    val instruction = code[index]
+                    if (!instruction.isStaticInvoke()) return@mapNotNull null
+                    val renderer = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+                    if (renderer.toSmaliDescriptor() == iconMapperDescriptor) {
+                        callsIconMapper = true
+                    }
+                    val ordinal = ordinals.getOrDefault(renderer.toSmaliDescriptor(), 0)
+                    ordinals[renderer.toSmaliDescriptor()] = ordinal + 1
+                    if (!renderer.isSnapshotRowRenderer()) return@mapNotNull null
+                    if (instruction !is Instruction3rc || instruction.registerCount != renderer.parameterTypes.size) {
+                        return@mapNotNull null
+                    }
+                    hasSnapshotRowRangeCall = true
+                    val iconSlot = renderer.parameterTypes.indexOfFirst { it.startsWith(ICONS_DESCRIPTOR_PREFIX) }
+                    val source = layout.traceObjectSource(index, instruction.startRegister + iconSlot, method)
+                    val sourceCall = (source as? ObjectSource.Result)?.let { code[it.invokeIndex] }
+                        ?: return@mapNotNull null
+                    if (sourceCall.getReference<MethodReference>()?.toSmaliDescriptor() != iconMapperDescriptor) {
+                        return@mapNotNull null
+                    }
+                    DrawerItemRowCall(method.reference(), ordinal, renderer.toImmutableReference())
                 }
-                val iconSlot = renderer.parameterTypes.indexOfFirst { it.startsWith(ICONS_DESCRIPTOR_PREFIX) }
-                val source = layout.traceObjectSource(index, instruction.startRegister + iconSlot, method)
-                val sourceCall = (source as? ObjectSource.Result)?.let { code[it.invokeIndex] }
-                    ?: return@mapNotNull null
-                if (sourceCall.getReference<MethodReference>()?.toSmaliDescriptor() != iconMapperRef.toSmaliDescriptor()) {
-                    return@mapNotNull null
-                }
-                DrawerItemRowCall(method.reference(), ordinal, renderer.toImmutableReference())
+            if (callsIconMapper && hasSnapshotRowRangeCall && methodAnchors.isEmpty()) {
+                unanchoredIconMapperMethods += method.toSmaliDescriptor()
             }
+            methodAnchors
         }
+    if (unanchoredIconMapperMethods.isNotEmpty()) {
+        throw PatchException(
+            "NewX drawer method(s) call item icon mapper $iconMapperDescriptor and a snapshot row renderer " +
+                "without a proven anchor row: ${unanchoredIconMapperMethods.joinToString()}",
+        )
+    }
     if (anchorRowCalls.isEmpty()) {
         throw PatchException("NewX drawer has no title/icon/click row fed by the item icon mapper")
     }
