@@ -142,6 +142,10 @@ public class ListItem extends LinearLayout {
         addView(trailingContainer);
     }
 
+    public View getLeadingView() {
+        return leadingContainer;
+    }
+
     public void setTitle(CharSequence title) {
         titleView.setText(title);
     }

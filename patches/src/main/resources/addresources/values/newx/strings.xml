@@ -525,6 +525,8 @@
     <string name="piko_newx_bookmark_folders_summary">Long-press the bookmark icon on any post to organize it into local folders.</string>
     <string name="piko_newx_bookmark_folders_auto_bookmark_title">Auto-bookmark posts on X</string>
     <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Also bookmarks the post on X when you add it to a local folder.</string>
+    <string name="piko_newx_bookmark_folders_show_in_drawer_title">Show in navigation drawer</string>
+    <string name="piko_newx_bookmark_folders_show_in_drawer_summary">Adds a Bookmark folders shortcut below Bookmarks in the navigation drawer.</string>
     <string name="piko_newx_open_bookmark_folders_title">Open bookmark folders</string>
     <string name="piko_newx_open_bookmark_folders_summary">Browse, search and back up your local bookmark folders.</string>
     <string name="piko_newx_bookmark_folders_open_all">Browse</string>
@@ -574,4 +576,15 @@
     <string name="piko_newx_bookmark_folders_removed_from">Removed from %1$s</string>
     <string name="piko_newx_bookmark_folders_post_count_one">%1$d post</string>
     <string name="piko_newx_bookmark_folders_post_count_other">%1$d posts</string>
+    <string name="piko_newx_bookmark_folders_sort_reorder">Sort and reorder</string>
+    <string name="piko_newx_bookmark_folders_reorder">Reorder folders</string>
+    <string name="piko_newx_bookmark_folders_reorder_summary">Drag handles or use arrows to arrange your folders.</string>
+    <string name="piko_newx_bookmark_folders_reorder_hint">Drag handles or tap arrows to rearrange</string>
+    <string name="piko_newx_bookmark_folders_sort_name_asc">Name (A–Z)</string>
+    <string name="piko_newx_bookmark_folders_sort_name_desc">Name (Z–A)</string>
+    <string name="piko_newx_bookmark_folders_sort_most_posts">Most posts</string>
+    <string name="piko_newx_bookmark_folders_sort_newest">Newest first</string>
+    <string name="piko_newx_bookmark_folders_sort_oldest">Oldest first</string>
+    <string name="piko_newx_bookmark_folders_move_up">Move up</string>
+    <string name="piko_newx_bookmark_folders_move_down">Move down</string>
 </resources>

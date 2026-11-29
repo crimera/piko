@@ -37,8 +37,13 @@ public class IconView extends View {
         EXTERNAL_LINK,
         UPLOAD,
         CHEVRON_RIGHT,
+        CHEVRON_UP,
+        CHEVRON_DOWN,
         ARROW_BACK,
-        SEARCH
+        SEARCH,
+        SORT,
+        DRAG_HANDLE,
+        CHECK
     }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -155,11 +160,26 @@ public class IconView extends View {
             case CHEVRON_RIGHT:
                 drawChevronRightIcon(canvas, cx, cy, size, strokeWidth);
                 break;
+            case CHEVRON_UP:
+                drawChevronVerticalIcon(canvas, cx, cy, size, strokeWidth, true);
+                break;
+            case CHEVRON_DOWN:
+                drawChevronVerticalIcon(canvas, cx, cy, size, strokeWidth, false);
+                break;
             case ARROW_BACK:
                 drawArrowBackIcon(canvas, cx, cy, size, strokeWidth);
                 break;
             case SEARCH:
                 drawSearchIcon(canvas, cx, cy, size, strokeWidth);
+                break;
+            case SORT:
+                drawSortIcon(canvas, cx, cy, size, strokeWidth);
+                break;
+            case DRAG_HANDLE:
+                drawDragHandleIcon(canvas, cx, cy, size);
+                break;
+            case CHECK:
+                drawCheckIcon(canvas, cx, cy, size, strokeWidth);
                 break;
         }
     }
@@ -616,6 +636,26 @@ public class IconView extends View {
         canvas.drawPath(path, paint);
     }
 
+    private void drawChevronVerticalIcon(
+            Canvas canvas,
+            float cx,
+            float cy,
+            float size,
+            float strokeWidth,
+            boolean up
+    ) {
+        configureStroke(strokeWidth);
+        float halfW = size * 0.24f;
+        float halfH = size * 0.13f;
+        float tipY = up ? cy - halfH : cy + halfH;
+        float baseY = up ? cy + halfH : cy - halfH;
+        path.reset();
+        path.moveTo(cx - halfW, baseY);
+        path.lineTo(cx, tipY);
+        path.lineTo(cx + halfW, baseY);
+        canvas.drawPath(path, paint);
+    }
+
     private void drawArrowBackIcon(Canvas canvas, float cx, float cy, float size, float strokeWidth) {
         configureStroke(strokeWidth);
         float arm = size * 0.28f;
@@ -634,6 +674,54 @@ public class IconView extends View {
         float oy = cy - 12f * scale;
         canvas.drawCircle(ox + 11f * scale, oy + 11f * scale, 7f * scale, paint);
         canvas.drawLine(ox + 16.2f * scale, oy + 16.2f * scale, ox + 21f * scale, oy + 21f * scale, paint);
+    }
+
+    private void drawSortIcon(Canvas canvas, float cx, float cy, float size, float strokeWidth) {
+        configureStroke(strokeWidth);
+        float scale = size / 24f;
+        float ox = cx - 12f * scale;
+        float oy = cy - 12f * scale;
+
+        // Left up-arrow
+        canvas.drawLine(ox + 7f * scale, oy + 4f * scale, ox + 7f * scale, oy + 20f * scale, paint);
+        path.reset();
+        path.moveTo(ox + 3.5f * scale, oy + 7.5f * scale);
+        path.lineTo(ox + 7f * scale, oy + 4f * scale);
+        path.lineTo(ox + 10.5f * scale, oy + 7.5f * scale);
+        canvas.drawPath(path, paint);
+
+        // Right down-arrow
+        canvas.drawLine(ox + 17f * scale, oy + 4f * scale, ox + 17f * scale, oy + 20f * scale, paint);
+        path.reset();
+        path.moveTo(ox + 13.5f * scale, oy + 16.5f * scale);
+        path.lineTo(ox + 17f * scale, oy + 20f * scale);
+        path.lineTo(ox + 20.5f * scale, oy + 16.5f * scale);
+        canvas.drawPath(path, paint);
+    }
+
+    private void drawDragHandleIcon(Canvas canvas, float cx, float cy, float size) {
+        paint.setStyle(Paint.Style.FILL);
+        float scale = size / 24f;
+        float r = 1.6f * scale;
+        float dx = 3.2f * scale;
+        float dy = 5.5f * scale;
+        for (int row = -1; row <= 1; row++) {
+            float y = cy + row * dy;
+            canvas.drawCircle(cx - dx, y, r, paint);
+            canvas.drawCircle(cx + dx, y, r, paint);
+        }
+    }
+
+    private void drawCheckIcon(Canvas canvas, float cx, float cy, float size, float strokeWidth) {
+        configureStroke(strokeWidth);
+        float scale = size / 24f;
+        float ox = cx - 12f * scale;
+        float oy = cy - 12f * scale;
+        path.reset();
+        path.moveTo(ox + 4.5f * scale, oy + 12.5f * scale);
+        path.lineTo(ox + 9.5f * scale, oy + 17.5f * scale);
+        path.lineTo(ox + 19.5f * scale, oy + 7f * scale);
+        canvas.drawPath(path, paint);
     }
 
     private void configureStroke(float strokeWidth) {

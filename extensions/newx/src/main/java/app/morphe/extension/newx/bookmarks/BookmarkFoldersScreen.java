@@ -18,7 +18,9 @@ import android.text.TextWatcher;
 import android.text.format.DateUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -48,6 +50,7 @@ import app.morphe.extension.crimera.ui.DialogView;
 import app.morphe.extension.newx.misc.UpdateFont;
 import app.morphe.extension.newx.ui.IconView;
 import app.morphe.extension.newx.ui.ListItem;
+import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.Theme;
 import app.morphe.extension.shared.Utils;
 
@@ -67,11 +70,15 @@ final class BookmarkFoldersScreen {
     private final Dialog dialog;
     private final LinearLayout toolbarSlot;
     private final LinearLayout searchSlot;
+    private final ScrollView scrollView;
     private final LinearLayout bodyContainer;
 
     private int routeKind = ROUTE_FOLDERS;
     @Nullable private String activeFolderId;
     private String query = "";
+    private boolean reorderMode = false;
+    @Nullable private ReorderListContainer activeReorderContainer;
+    @Nullable private PopupMenuView activePopupMenu;
     @Nullable private Object api33BackCallback;
 
     private BookmarkFoldersScreen(Activity activity) {
@@ -85,6 +92,8 @@ final class BookmarkFoldersScreen {
 
             @Override
             public void dismiss() {
+                dismissActivePopup();
+                stopActiveDrag();
                 unregisterApi33BackCallback();
                 super.dismiss();
             }
@@ -118,7 +127,7 @@ final class BookmarkFoldersScreen {
         bodyContainer.setOrientation(LinearLayout.VERTICAL);
         bodyContainer.setPadding(0, dp(4f), 0, dp(32f));
 
-        ScrollView scrollView = new ScrollView(activity);
+        scrollView = new ScrollView(activity);
         scrollView.setVerticalScrollBarEnabled(false);
         scrollView.addView(bodyContainer, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -154,6 +163,11 @@ final class BookmarkFoldersScreen {
     }
 
     private void handleBack() {
+        if (reorderMode) {
+            reorderMode = false;
+            render();
+            return;
+        }
         if (routeKind == ROUTE_FOLDERS) {
             dialog.dismiss();
         } else {
@@ -164,6 +178,26 @@ final class BookmarkFoldersScreen {
         }
     }
 
+    private void stopActiveDrag() {
+        if (activeReorderContainer != null) {
+            activeReorderContainer.cancelDrag();
+            activeReorderContainer = null;
+        }
+    }
+
+    private void dismissActivePopup() {
+        if (activePopupMenu != null) {
+            activePopupMenu.dismiss();
+            activePopupMenu = null;
+        }
+    }
+
+    private void showPopup(PopupMenuView popup, View anchor) {
+        dismissActivePopup();
+        activePopupMenu = popup;
+        popup.show(anchor);
+    }
+
     private void unregisterApi33BackCallback() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && api33BackCallback != null) {
             Api33BackHelper.unregister(dialog, api33BackCallback);
@@ -172,30 +206,62 @@ final class BookmarkFoldersScreen {
     }
 
     private void render() {
+        dismissActivePopup();
+        stopActiveDrag();
         toolbarSlot.removeAllViews();
         searchSlot.removeAllViews();
 
         if (routeKind == ROUTE_FOLDERS) {
-            LinearLayout bar = buildToolbar(BookmarkFolderSheet.str("piko_newx_bookmark_folders_title"));
-            bar.addView(buildToolbarIconButton(
-                    IconView.IconType.FOLDER_PLUS,
-                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_new_folder"),
-                    ignored -> BookmarkFolderSheet.showCreateFolderDialog(activity, folder -> render())
-            ));
-            bar.addView(buildToolbarIconButton(
-                    IconView.IconType.UPLOAD,
-                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_backup"),
-                    ignored -> showBackupDialog()
-            ));
-            toolbarSlot.addView(bar);
-            toolbarSlot.addView(SettingsUi.divider(activity));
-            searchSlot.addView(buildSearchField(BookmarkFolderSheet.str("piko_newx_bookmark_folders_search_hint")));
+            List<BookmarkFolderStore.BookmarkFolder> allFolders = BookmarkFolderStore.shared().folders(activity);
+            if (reorderMode && allFolders.size() < 2) {
+                reorderMode = false;
+            }
+            if (reorderMode) {
+                LinearLayout bar = buildToolbar(BookmarkFolderSheet.str("piko_newx_bookmark_folders_reorder"));
+                bar.addView(buildToolbarIconButton(
+                        IconView.IconType.CHECK,
+                        BookmarkFolderSheet.str("piko_newx_bookmark_folders_done"),
+                        ignored -> {
+                            reorderMode = false;
+                            render();
+                        }
+                ));
+                toolbarSlot.addView(bar);
+                toolbarSlot.addView(SettingsUi.divider(activity));
+                searchSlot.setVisibility(View.GONE);
+            } else {
+                LinearLayout bar = buildToolbar(BookmarkFolderSheet.str("piko_newx_bookmark_folders_title"));
+                if (allFolders.size() >= 2) {
+                    bar.addView(buildToolbarIconButton(
+                            IconView.IconType.SORT,
+                            BookmarkFolderSheet.str("piko_newx_bookmark_folders_sort_reorder"),
+                            this::showSortAndReorderPopup
+                    ));
+                }
+                bar.addView(buildToolbarIconButton(
+                        IconView.IconType.FOLDER_PLUS,
+                        BookmarkFolderSheet.str("piko_newx_bookmark_folders_new_folder"),
+                        ignored -> BookmarkFolderSheet.showCreateFolderDialog(activity, folder -> render())
+                ));
+                bar.addView(buildToolbarIconButton(
+                        IconView.IconType.UPLOAD,
+                        BookmarkFolderSheet.str("piko_newx_bookmark_folders_backup"),
+                        this::showBackupPopup
+                ));
+                toolbarSlot.addView(bar);
+                toolbarSlot.addView(SettingsUi.divider(activity));
+                searchSlot.setVisibility(View.VISIBLE);
+                searchSlot.addView(buildSearchField(BookmarkFolderSheet.str("piko_newx_bookmark_folders_search_hint")));
+            }
         } else if (routeKind == ROUTE_ALL_SAVED) {
+            reorderMode = false;
             LinearLayout bar = buildToolbar(BookmarkFolderSheet.str("piko_newx_bookmark_folders_all_saved"));
             toolbarSlot.addView(bar);
             toolbarSlot.addView(SettingsUi.divider(activity));
+            searchSlot.setVisibility(View.VISIBLE);
             searchSlot.addView(buildSearchField(BookmarkFolderSheet.str("piko_newx_bookmark_folders_search_posts_hint")));
         } else {
+            reorderMode = false;
             BookmarkFolderStore.BookmarkFolder folder = activeFolderId == null
                     ? null
                     : BookmarkFolderStore.shared().folder(activity, activeFolderId);
@@ -218,6 +284,7 @@ final class BookmarkFoldersScreen {
             ));
             toolbarSlot.addView(bar);
             toolbarSlot.addView(SettingsUi.divider(activity));
+            searchSlot.setVisibility(View.VISIBLE);
             searchSlot.addView(buildSearchField(BookmarkFolderSheet.str("piko_newx_bookmark_folders_search_posts_hint")));
         }
 
@@ -225,11 +292,16 @@ final class BookmarkFoldersScreen {
     }
 
     private void renderBody() {
+        stopActiveDrag();
         bodyContainer.removeAllViews();
         String filter = query.trim().toLowerCase(Locale.ROOT);
 
         if (routeKind == ROUTE_FOLDERS) {
-            renderFoldersHome(filter);
+            if (reorderMode) {
+                renderReorderFolders();
+            } else {
+                renderFoldersHome(filter);
+            }
         } else if (routeKind == ROUTE_ALL_SAVED) {
             renderAllSaved(filter);
         } else {
@@ -296,10 +368,10 @@ final class BookmarkFoldersScreen {
                         themeSettings.primaryAccent(activity),
                         themeSettings.surfaceVariant(activity)
                 );
-                row.createTrailingIconButton(
+                View moreButton = row.createTrailingIconButton(
                         IconView.IconType.MORE,
                         themeSettings.secondaryText(activity),
-                        ignored -> showFolderMenuDialog(folder)
+                        anchor -> showFolderMenuPopup(anchor, folder)
                 );
                 row.setOnClickListener(ignored -> {
                     routeKind = ROUTE_FOLDER;
@@ -308,7 +380,7 @@ final class BookmarkFoldersScreen {
                     render();
                 });
                 row.setOnLongClickListener(ignored -> {
-                    showFolderMenuDialog(folder);
+                    showFolderMenuPopup(moreButton, folder);
                     return true;
                 });
                 bodyContainer.addView(row, new LinearLayout.LayoutParams(
@@ -339,6 +411,79 @@ final class BookmarkFoldersScreen {
                 );
             }
         }
+    }
+
+    private void renderReorderFolders() {
+        List<BookmarkFolderStore.BookmarkFolder> folders = BookmarkFolderStore.shared().folders(activity);
+        if (folders.size() < 2) {
+            reorderMode = false;
+            render();
+            return;
+        }
+
+        bodyContainer.addView(buildSectionHeader(BookmarkFolderSheet.str("piko_newx_bookmark_folders_reorder_hint")));
+
+        List<String> orderedIds = new ArrayList<>(folders.size());
+        for (BookmarkFolderStore.BookmarkFolder folder : folders) {
+            orderedIds.add(folder.getId());
+        }
+
+        ReorderListContainer listContainer = new ReorderListContainer(
+                activity,
+                orderedIds,
+                () -> BookmarkFolderStore.shared().reorderFolders(activity, orderedIds)
+        );
+        activeReorderContainer = listContainer;
+        bodyContainer.addView(listContainer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        for (int i = 0; i < folders.size(); i++) {
+            BookmarkFolderStore.BookmarkFolder folder = folders.get(i);
+            LinearLayout itemWrapper = new LinearLayout(activity);
+            itemWrapper.setOrientation(LinearLayout.VERTICAL);
+
+            ListItem row = new ListItem(activity, themeSettings);
+            row.setTitle(folder.getName());
+            row.setSubtitle(BookmarkFolderSheet.postCountLabel(folder.getPostIds().size()));
+            row.setBareLeadingIcon(IconView.IconType.DRAG_HANDLE, themeSettings.secondaryText(activity));
+            row.setClickable(false);
+            row.setFocusable(false);
+
+            LinearLayout controls = new LinearLayout(activity);
+            controls.setOrientation(LinearLayout.HORIZONTAL);
+            controls.setGravity(Gravity.CENTER_VERTICAL);
+
+            View upButton = buildSmallIconButton(
+                    IconView.IconType.CHEVRON_UP,
+                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_move_up"),
+                    ignored -> listContainer.moveItemBy(itemWrapper, -1)
+            );
+            View downButton = buildSmallIconButton(
+                    IconView.IconType.CHEVRON_DOWN,
+                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_move_down"),
+                    ignored -> listContainer.moveItemBy(itemWrapper, 1)
+            );
+            controls.addView(upButton);
+            controls.addView(downButton);
+            row.setTrailingView(controls);
+
+            View divider = SettingsUi.divider(activity);
+            itemWrapper.addView(row, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+            itemWrapper.addView(divider);
+            itemWrapper.setTag(new ReorderRowViews(row.getLeadingView(), upButton, downButton, divider));
+
+            listContainer.addView(itemWrapper, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            ));
+        }
+
+        listContainer.refreshRowControls();
     }
 
     private void renderAllSaved(String filter) {
@@ -431,10 +576,6 @@ final class BookmarkFoldersScreen {
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(ignored -> openPostInX(post));
-        card.setOnLongClickListener(ignored -> {
-            showPostActionsDialog(post, folderId);
-            return true;
-        });
 
         // Header row: author + more button
         LinearLayout topRow = new LinearLayout(activity);
@@ -454,11 +595,16 @@ final class BookmarkFoldersScreen {
                 1f
         ));
 
-        topRow.addView(buildSmallIconButton(
+        View moreButton = buildSmallIconButton(
                 IconView.IconType.MORE,
                 BookmarkFolderSheet.str("piko_newx_bookmark_folders_post_actions"),
-                ignored -> showPostActionsDialog(post, folderId)
-        ));
+                anchor -> showPostActionsPopup(anchor, post, folderId)
+        );
+        topRow.addView(moreButton);
+        card.setOnLongClickListener(ignored -> {
+            showPostActionsPopup(moreButton, post, folderId);
+            return true;
+        });
         card.addView(topRow, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -841,77 +987,128 @@ final class BookmarkFoldersScreen {
         d.addButton(cancel).addButton(delete).show();
     }
 
-    private void showFolderMenuDialog(BookmarkFolderStore.BookmarkFolder folder) {
-        LinearLayout actions = new LinearLayout(activity);
-        actions.setOrientation(LinearLayout.VERTICAL);
-
-        DialogView menu = new DialogView(activity)
-                .setTitle(folder.getName())
-                .setBodyView(actions);
-        menu.getDialog().setCanceledOnTouchOutside(true);
-
-        ListItem renameRow = new ListItem(activity, themeSettings);
-        renameRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_rename_folder"));
-        renameRow.setBareLeadingIcon(IconView.IconType.PENCIL, themeSettings.primaryText(activity));
-        renameRow.setOnClickListener(ignored -> {
-            menu.dismiss();
-            showRenameFolderDialog(folder);
-        });
-        actions.addView(renameRow);
-        actions.addView(SettingsUi.divider(activity));
-
-        ListItem deleteRow = new ListItem(activity, themeSettings);
-        deleteRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_delete"));
-        deleteRow.setBareLeadingIcon(IconView.IconType.TRASH, Color.rgb(244, 33, 46));
-        deleteRow.setOnClickListener(ignored -> {
-            menu.dismiss();
-            showDeleteFolderDialog(folder);
-        });
-        actions.addView(deleteRow);
-
-        ButtonView cancel = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> menu.dismiss());
-        menu.addButton(cancel).show();
+    private void showSortAndReorderPopup(View anchor) {
+        PopupMenuView popup = new PopupMenuView(activity, themeSettings);
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_reorder"),
+                null,
+                IconView.IconType.DRAG_HANDLE,
+                themeSettings.primaryAccent(activity),
+                () -> {
+                    query = "";
+                    reorderMode = true;
+                    render();
+                }
+        );
+        popup.addDivider();
+        addSortOption(popup, "piko_newx_bookmark_folders_sort_name_asc",
+                BookmarkFolderStore.FolderSortOrder.NAME_ASC);
+        addSortOption(popup, "piko_newx_bookmark_folders_sort_name_desc",
+                BookmarkFolderStore.FolderSortOrder.NAME_DESC);
+        addSortOption(popup, "piko_newx_bookmark_folders_sort_most_posts",
+                BookmarkFolderStore.FolderSortOrder.MOST_POSTS);
+        addSortOption(popup, "piko_newx_bookmark_folders_sort_newest",
+                BookmarkFolderStore.FolderSortOrder.NEWEST_FIRST);
+        addSortOption(popup, "piko_newx_bookmark_folders_sort_oldest",
+                BookmarkFolderStore.FolderSortOrder.OLDEST_FIRST);
+        showPopup(popup, anchor);
     }
 
-    private void showBackupDialog() {
-        LinearLayout actions = new LinearLayout(activity);
-        actions.setOrientation(LinearLayout.VERTICAL);
+    private void addSortOption(
+            PopupMenuView popup,
+            String labelKey,
+            BookmarkFolderStore.FolderSortOrder order
+    ) {
+        popup.addItem(
+                BookmarkFolderSheet.str(labelKey),
+                IconView.IconType.SORT,
+                () -> {
+                    BookmarkFolderStore.shared().sortFolders(activity, order);
+                    renderBody();
+                }
+        );
+    }
 
-        DialogView backupDialog = new DialogView(activity)
-                .setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_backup"))
-                .setBodyView(actions);
-        backupDialog.getDialog().setCanceledOnTouchOutside(true);
+    private void showFolderMenuPopup(View anchor, BookmarkFolderStore.BookmarkFolder folder) {
+        PopupMenuView popup = new PopupMenuView(activity, themeSettings);
 
-        ListItem exportRow = new ListItem(activity, themeSettings);
-        exportRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_export"));
-        exportRow.setSubtitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_summary"));
-        exportRow.setBareLeadingIcon(IconView.IconType.UPLOAD, themeSettings.primaryAccent(activity));
-        exportRow.setOnClickListener(ignored -> {
-            backupDialog.dismiss();
-            String json = BookmarkFolderStore.shared().exportJson(activity);
-            ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
+        List<BookmarkFolderStore.BookmarkFolder> allFolders = BookmarkFolderStore.shared().folders(activity);
+        int folderIndex = -1;
+        for (int i = 0; i < allFolders.size(); i++) {
+            if (allFolders.get(i).getId().equals(folder.getId())) {
+                folderIndex = i;
+                break;
             }
-            Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_exported"));
-        });
-        actions.addView(exportRow);
-        actions.addView(SettingsUi.divider(activity));
+        }
+        if (allFolders.size() >= 2 && query.trim().isEmpty() && folderIndex >= 0) {
+            if (folderIndex > 0) {
+                popup.addItem(
+                        BookmarkFolderSheet.str("piko_newx_bookmark_folders_move_up"),
+                        IconView.IconType.CHEVRON_UP,
+                        () -> {
+                            BookmarkFolderStore.shared().moveFolderBy(activity, folder.getId(), -1);
+                            renderBody();
+                        }
+                );
+            }
+            if (folderIndex < allFolders.size() - 1) {
+                popup.addItem(
+                        BookmarkFolderSheet.str("piko_newx_bookmark_folders_move_down"),
+                        IconView.IconType.CHEVRON_DOWN,
+                        () -> {
+                            BookmarkFolderStore.shared().moveFolderBy(activity, folder.getId(), 1);
+                            renderBody();
+                        }
+                );
+            }
+            popup.addItem(
+                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_reorder"),
+                    IconView.IconType.DRAG_HANDLE,
+                    () -> {
+                        reorderMode = true;
+                        render();
+                    }
+            );
+            popup.addDivider();
+        }
 
-        ListItem importRow = new ListItem(activity, themeSettings);
-        importRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"));
-        importRow.setSubtitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_summary"));
-        importRow.setBareLeadingIcon(IconView.IconType.DOWNLOAD, themeSettings.primaryAccent(activity));
-        importRow.setOnClickListener(ignored -> {
-            backupDialog.dismiss();
-            showImportDialog();
-        });
-        actions.addView(importRow);
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_rename_folder"),
+                IconView.IconType.PENCIL,
+                () -> showRenameFolderDialog(folder)
+        );
+        popup.addDestructiveItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_delete"),
+                IconView.IconType.TRASH,
+                () -> showDeleteFolderDialog(folder)
+        );
+        showPopup(popup, anchor);
+    }
 
-        ButtonView cancel = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> backupDialog.dismiss());
-        backupDialog.addButton(cancel).show();
+    private void showBackupPopup(View anchor) {
+        PopupMenuView popup = new PopupMenuView(activity, themeSettings);
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_summary"),
+                IconView.IconType.UPLOAD,
+                null,
+                () -> {
+                    String json = BookmarkFolderStore.shared().exportJson(activity);
+                    ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
+                    }
+                    Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_exported"));
+                }
+        );
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_summary"),
+                IconView.IconType.DOWNLOAD,
+                null,
+                this::showImportDialog
+        );
+        showPopup(popup, anchor);
     }
 
     private void showImportDialog() {
@@ -962,77 +1159,51 @@ final class BookmarkFoldersScreen {
         BookmarkFolders.openPostNatively(activity, post.getId());
     }
 
-    private void showPostActionsDialog(BookmarkFolderStore.SavedPost post, @Nullable String folderId) {
-        LinearLayout actions = new LinearLayout(activity);
-        actions.setOrientation(LinearLayout.VERTICAL);
-
-        String title;
-        if (post.getAuthorUsername() != null && !post.getAuthorUsername().trim().isEmpty()) {
-            title = "@" + post.getAuthorUsername();
-        } else if (post.getAuthorName() != null && !post.getAuthorName().trim().isEmpty()) {
-            title = post.getAuthorName();
-        } else {
-            title = BookmarkFolderSheet.format("piko_newx_bookmark_folders_post_fallback", post.getId());
-        }
-
-        DialogView menu = new DialogView(activity)
-                .setTitle(title)
-                .setBodyView(actions);
-        menu.getDialog().setCanceledOnTouchOutside(true);
-
-        ListItem openRow = new ListItem(activity, themeSettings);
-        openRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_open_post"));
-        openRow.setBareLeadingIcon(IconView.IconType.EXTERNAL_LINK, themeSettings.primaryText(activity));
-        openRow.setOnClickListener(ignored -> {
-            menu.dismiss();
-            openPostInX(post);
-        });
-        actions.addView(openRow);
-        actions.addView(SettingsUi.divider(activity));
-
-        ListItem manageRow = new ListItem(activity, themeSettings);
-        manageRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_manage_folders"));
-        manageRow.setBareLeadingIcon(IconView.IconType.FOLDER, themeSettings.primaryText(activity));
-        manageRow.setOnClickListener(ignored -> {
-            menu.dismiss();
-            Window targetWindow = dialog.getWindow() != null ? dialog.getWindow() : activity.getWindow();
-            BookmarkFolderSheet.show(activity, post, targetWindow, false, null, this::render);
-        });
-        actions.addView(manageRow);
-        actions.addView(SettingsUi.divider(activity));
-
-        ListItem copyRow = new ListItem(activity, themeSettings);
-        copyRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_copy_link"));
-        copyRow.setBareLeadingIcon(IconView.IconType.COPY_LINK, themeSettings.primaryText(activity));
-        copyRow.setOnClickListener(ignored -> {
-            menu.dismiss();
-            ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (clipboard != null) {
-                clipboard.setPrimaryClip(ClipData.newPlainText(
-                        "Post link",
-                        "https://x.com/i/status/" + post.getId()
-                ));
-            }
-            Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_link_copied"));
-        });
-        actions.addView(copyRow);
-
+    private void showPostActionsPopup(
+            View anchor,
+            BookmarkFolderStore.SavedPost post,
+            @Nullable String folderId
+    ) {
+        PopupMenuView popup = new PopupMenuView(activity, themeSettings);
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_open_post"),
+                IconView.IconType.EXTERNAL_LINK,
+                () -> openPostInX(post)
+        );
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_manage_folders"),
+                IconView.IconType.FOLDER,
+                () -> {
+                    Window targetWindow = dialog.getWindow() != null ? dialog.getWindow() : activity.getWindow();
+                    BookmarkFolderSheet.show(activity, post, targetWindow, false, null, this::render);
+                }
+        );
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_copy_link"),
+                IconView.IconType.COPY_LINK,
+                () -> {
+                    ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(ClipData.newPlainText(
+                                "Post link",
+                                "https://x.com/i/status/" + post.getId()
+                        ));
+                    }
+                    Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_link_copied"));
+                }
+        );
         if (folderId != null) {
-            actions.addView(SettingsUi.divider(activity));
-            ListItem removeRow = new ListItem(activity, themeSettings);
-            removeRow.setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_remove_from_folder"));
-            removeRow.setBareLeadingIcon(IconView.IconType.TRASH, Color.rgb(244, 33, 46));
-            removeRow.setOnClickListener(ignored -> {
-                menu.dismiss();
-                BookmarkFolderStore.shared().removePostFromFolder(activity, folderId, post.getId());
-                render();
-            });
-            actions.addView(removeRow);
+            popup.addDivider();
+            popup.addDestructiveItem(
+                    BookmarkFolderSheet.str("piko_newx_bookmark_folders_remove_from_folder"),
+                    IconView.IconType.TRASH,
+                    () -> {
+                        BookmarkFolderStore.shared().removePostFromFolder(activity, folderId, post.getId());
+                        render();
+                    }
+            );
         }
-
-        ButtonView cancel = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> menu.dismiss());
-        menu.addButton(cancel).show();
+        showPopup(popup, anchor);
     }
 
     private LinearLayout dialogForm() {
@@ -1097,6 +1268,264 @@ final class BookmarkFoldersScreen {
 
     private int dp(float value) {
         return Theme.dpToPx(activity, value);
+    }
+
+    private static final class ReorderRowViews {
+        final View dragHandle;
+        final View upButton;
+        final View downButton;
+        final View divider;
+
+        ReorderRowViews(View dragHandle, View upButton, View downButton, View divider) {
+            this.dragHandle = dragHandle;
+            this.upButton = upButton;
+            this.downButton = downButton;
+            this.divider = divider;
+        }
+    }
+
+    private final class ReorderListContainer extends LinearLayout {
+        private final List<String> folderIds;
+        private final Runnable onOrderChanged;
+        private final int[] tempLocation = new int[2];
+        private final int handleHitSlop;
+        private final int edgeScrollZone;
+        private final int maxEdgeScrollStep;
+
+        @Nullable private View dragItem;
+        private int dragIndex = -1;
+        private float dragAnchorRawY;
+        private int dragScrollOriginY;
+        private float lastRawY;
+        private boolean autoScrollScheduled = false;
+
+        private final Runnable autoScrollRunnable = new Runnable() {
+            @Override
+            public void run() {
+                autoScrollScheduled = false;
+                if (dragItem == null) return;
+                scrollView.getLocationOnScreen(tempLocation);
+                int topEdge = tempLocation[1];
+                int bottomEdge = topEdge + scrollView.getHeight();
+                int scrollDelta = 0;
+                if (lastRawY < topEdge + edgeScrollZone) {
+                    float factor = Math.min(1f, (topEdge + edgeScrollZone - lastRawY) / Math.max(1f, edgeScrollZone));
+                    scrollDelta = -Math.max(1, Math.round(maxEdgeScrollStep * factor));
+                } else if (lastRawY > bottomEdge - edgeScrollZone) {
+                    float factor = Math.min(1f, (lastRawY - (bottomEdge - edgeScrollZone)) / Math.max(1f, edgeScrollZone));
+                    scrollDelta = Math.max(1, Math.round(maxEdgeScrollStep * factor));
+                }
+                if (scrollDelta != 0) {
+                    int before = scrollView.getScrollY();
+                    scrollView.scrollBy(0, scrollDelta);
+                    if (scrollView.getScrollY() != before) {
+                        updateDrag(lastRawY);
+                    }
+                }
+                if (dragItem != null) {
+                    autoScrollScheduled = true;
+                    postOnAnimation(this);
+                }
+            }
+        };
+
+        ReorderListContainer(Context context, List<String> folderIds, Runnable onOrderChanged) {
+            super(context);
+            this.folderIds = folderIds;
+            this.onOrderChanged = onOrderChanged;
+            this.handleHitSlop = dp(10f);
+            this.edgeScrollZone = dp(56f);
+            this.maxEdgeScrollStep = dp(12f);
+            setOrientation(LinearLayout.VERTICAL);
+            setClipChildren(false);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && dragItem == null) {
+                int hitIndex = findHandleHitIndex(ev.getRawX(), ev.getRawY());
+                if (hitIndex >= 0) {
+                    startDrag(hitIndex, ev.getRawY());
+                    return true;
+                }
+            }
+            return super.onInterceptTouchEvent(ev);
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (dragItem == null) return super.onTouchEvent(ev);
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    updateDrag(ev.getRawY());
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    finishDrag(true);
+                    return true;
+                default:
+                    return true;
+            }
+        }
+
+        void moveItemBy(View itemWrapper, int delta) {
+            if (dragItem != null || delta == 0) return;
+            int from = indexOfChild(itemWrapper);
+            int to = from + delta;
+            if (from < 0 || to < 0 || to >= getChildCount()) return;
+            String movedId = folderIds.remove(from);
+            folderIds.add(to, movedId);
+            removeViewAt(from);
+            addView(itemWrapper, to);
+            itemWrapper.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            refreshRowControls();
+            onOrderChanged.run();
+        }
+
+        void cancelDrag() {
+            finishDrag(false);
+        }
+
+        void refreshRowControls() {
+            int count = getChildCount();
+            for (int i = 0; i < count; i++) {
+                Object tag = getChildAt(i).getTag();
+                if (!(tag instanceof ReorderRowViews views)) continue;
+                boolean canMoveUp = i > 0;
+                boolean canMoveDown = i < count - 1;
+                views.upButton.setEnabled(canMoveUp);
+                views.upButton.setAlpha(canMoveUp ? 1f : 0.28f);
+                views.downButton.setEnabled(canMoveDown);
+                views.downButton.setAlpha(canMoveDown ? 1f : 0.28f);
+                views.divider.setVisibility(i < count - 1 ? View.VISIBLE : View.INVISIBLE);
+            }
+        }
+
+        private int findHandleHitIndex(float rawX, float rawY) {
+            int count = getChildCount();
+            for (int i = 0; i < count; i++) {
+                Object tag = getChildAt(i).getTag();
+                if (!(tag instanceof ReorderRowViews views)) continue;
+                View handle = views.dragHandle;
+                handle.getLocationOnScreen(tempLocation);
+                int left = tempLocation[0] - handleHitSlop;
+                int top = tempLocation[1] - handleHitSlop;
+                int right = tempLocation[0] + handle.getWidth() + handleHitSlop;
+                int bottom = tempLocation[1] + handle.getHeight() + handleHitSlop;
+                if (rawX >= left && rawX <= right && rawY >= top && rawY <= bottom) {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        private void startDrag(int index, float rawY) {
+            scrollView.requestDisallowInterceptTouchEvent(true);
+            dragIndex = index;
+            dragItem = getChildAt(index);
+            dragAnchorRawY = rawY;
+            dragScrollOriginY = scrollView.getScrollY();
+            lastRawY = rawY;
+            dragItem.setElevation(dp(6f));
+            dragItem.setBackgroundColor(themeSettings.surfaceContainerHigh(activity));
+            dragItem.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            if (!autoScrollScheduled) {
+                autoScrollScheduled = true;
+                postOnAnimation(autoScrollRunnable);
+            }
+        }
+
+        private void updateDrag(float rawY) {
+            if (dragItem == null || dragIndex < 0) return;
+            lastRawY = rawY;
+            float dy = computeClampedDy();
+            dragItem.setTranslationY(dy);
+
+            while (dragItem != null) {
+                float visualCenter = childTopAt(dragIndex) + dragItem.getHeight() / 2f + dy;
+                if (dragIndex > 0) {
+                    View prev = getChildAt(dragIndex - 1);
+                    float prevMid = childTopAt(dragIndex - 1) + prev.getHeight() / 2f;
+                    if (visualCenter < prevMid) {
+                        int shift = prev.getHeight();
+                        String movedId = folderIds.remove(dragIndex);
+                        folderIds.add(dragIndex - 1, movedId);
+                        removeViewAt(dragIndex);
+                        addView(dragItem, dragIndex - 1);
+                        dragIndex--;
+                        dragAnchorRawY -= shift;
+                        dy = computeClampedDy();
+                        dragItem.setTranslationY(dy);
+                        dragItem.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        refreshRowControls();
+                        continue;
+                    }
+                }
+                if (dragIndex < getChildCount() - 1) {
+                    View next = getChildAt(dragIndex + 1);
+                    float nextMid = childTopAt(dragIndex + 1) + next.getHeight() / 2f;
+                    if (visualCenter > nextMid) {
+                        int shift = next.getHeight();
+                        String movedId = folderIds.remove(dragIndex);
+                        folderIds.add(dragIndex + 1, movedId);
+                        removeViewAt(dragIndex);
+                        addView(dragItem, dragIndex + 1);
+                        dragIndex++;
+                        dragAnchorRawY += shift;
+                        dy = computeClampedDy();
+                        dragItem.setTranslationY(dy);
+                        dragItem.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                        refreshRowControls();
+                        continue;
+                    }
+                }
+                break;
+            }
+        }
+
+        private float computeClampedDy() {
+            if (dragItem == null || dragIndex < 0) return 0f;
+            float rawDy = (lastRawY - dragAnchorRawY) + (scrollView.getScrollY() - dragScrollOriginY);
+            int top = childTopAt(dragIndex);
+            int totalH = totalChildrenHeight();
+            float minDy = -top;
+            float maxDy = Math.max(0, totalH - top - dragItem.getHeight());
+            return Math.max(minDy, Math.min(rawDy, maxDy));
+        }
+
+        private int childTopAt(int index) {
+            int top = 0;
+            for (int i = 0; i < index; i++) {
+                top += getChildAt(i).getHeight();
+            }
+            return top;
+        }
+
+        private int totalChildrenHeight() {
+            int total = 0;
+            int count = getChildCount();
+            for (int i = 0; i < count; i++) {
+                total += getChildAt(i).getHeight();
+            }
+            return total;
+        }
+
+        private void finishDrag(boolean persist) {
+            removeCallbacks(autoScrollRunnable);
+            autoScrollScheduled = false;
+            scrollView.requestDisallowInterceptTouchEvent(false);
+            if (dragItem != null) {
+                dragItem.setTranslationY(0f);
+                dragItem.setElevation(0f);
+                dragItem.setBackgroundColor(Color.TRANSPARENT);
+                dragItem = null;
+                dragIndex = -1;
+            }
+            refreshRowControls();
+            if (persist) {
+                onOrderChanged.run();
+            }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.R)

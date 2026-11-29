@@ -5,8 +5,10 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -87,5 +89,65 @@ public class BookmarkFolderStoreTest {
         assertTrue(target.deleteFolder(null, reading.getId()));
         assertEquals(0, target.totalUniquePosts(null));
         assertTrue(target.allSavedPosts(null).isEmpty());
+    }
+
+    @Test
+    public void folderReorderAndSortPersistAcrossReload() throws Exception {
+        File storeFile = new File(temp.getRoot(), "order.json");
+        BookmarkFolderStore store = new BookmarkFolderStore(storeFile);
+
+        BookmarkFolderStore.BookmarkFolder zeta = store.createFolder(null, "Zeta");
+        Thread.sleep(5);
+        BookmarkFolderStore.BookmarkFolder alpha = store.createFolder(null, "alpha");
+        Thread.sleep(5);
+        BookmarkFolderStore.BookmarkFolder mid = store.createFolder(null, "Mid");
+        assertNotNull(zeta);
+        assertNotNull(alpha);
+        assertNotNull(mid);
+
+        // Give Mid 2 posts, Zeta 1 post, alpha 0 posts.
+        store.addPostToFolder(null, mid.getId(),
+                new BookmarkFolderStore.SavedPost("1", "a", null, null, null, 1L, null));
+        store.addPostToFolder(null, mid.getId(),
+                new BookmarkFolderStore.SavedPost("2", "b", null, null, null, 2L, null));
+        store.addPostToFolder(null, zeta.getId(),
+                new BookmarkFolderStore.SavedPost("3", "c", null, null, null, 3L, null));
+
+        // Sort A-Z (case-insensitive)
+        assertTrue(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.NAME_ASC));
+        assertEquals(List.of("alpha", "Mid", "Zeta"), folderNames(store));
+        assertFalse(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.NAME_ASC));
+
+        // Sort Z-A
+        assertTrue(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.NAME_DESC));
+        assertEquals(List.of("Zeta", "Mid", "alpha"), folderNames(store));
+
+        // Sort by most posts
+        assertTrue(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.MOST_POSTS));
+        assertEquals(List.of("Mid", "Zeta", "alpha"), folderNames(store));
+
+        // Sort oldest first / newest first
+        assertTrue(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.OLDEST_FIRST));
+        assertEquals(List.of("Zeta", "alpha", "Mid"), folderNames(store));
+        assertTrue(store.sortFolders(null, BookmarkFolderStore.FolderSortOrder.NEWEST_FIRST));
+        assertEquals(List.of("Mid", "alpha", "Zeta"), folderNames(store));
+
+        // Move and explicit reorder (with unknown & duplicate IDs ignored, unlisted preserved)
+        assertTrue(store.moveFolderBy(null, zeta.getId(), -2));
+        assertEquals(List.of("Zeta", "Mid", "alpha"), folderNames(store));
+        assertFalse(store.moveFolder(null, zeta.getId(), 0));
+
+        assertTrue(store.reorderFolders(null, Arrays.asList(alpha.getId(), "unknown", alpha.getId())));
+        assertEquals(List.of("alpha", "Zeta", "Mid"), folderNames(store));
+
+        // Verify persisted order survives disk reload.
+        BookmarkFolderStore reloaded = new BookmarkFolderStore(storeFile);
+        assertEquals(List.of("alpha", "Zeta", "Mid"), folderNames(reloaded));
+    }
+
+    private static List<String> folderNames(BookmarkFolderStore store) {
+        return store.folders(null).stream()
+                .map(BookmarkFolderStore.BookmarkFolder::getName)
+                .collect(Collectors.toList());
     }
 }

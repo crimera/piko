@@ -36,8 +36,10 @@ import app.crimera.patches.newx.settings.newXSettings
 import app.crimera.patches.newx.settings.resolveNewXIconField
 import app.crimera.patches.newx.utils.Constants.BOOKMARK_FOLDERS_DESCRIPTOR
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
+import app.crimera.patches.newx.utils.Constants.DRAWER_CATALOG_DESCRIPTOR
 import app.crimera.patches.newx.utils.Constants.OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR
 import app.crimera.patches.newx.utils.unsupportedOnMount
+import app.crimera.patches.settings.SettingsRegistrationState
 import app.crimera.patches.settings.action
 import app.crimera.patches.settings.group
 import app.crimera.patches.settings.settingStrings
@@ -77,6 +79,10 @@ private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val CONTEXT_DESCRIPTOR = "Landroid/content/Context;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
+private const val NAV_BAR_CATALOG_DESCRIPTOR = "Lapp/morphe/extension/newx/misc/NavBarCatalog;"
+private const val NAV_BAR_REPLACEMENT_DESCRIPTOR = "Lapp/morphe/extension/newx/misc/NavBarReplacement;"
+private const val DRAWER_SHORTCUT_BOOKMARK_FOLDERS = "DRAWER_SHORTCUT_BOOKMARK_FOLDERS"
+private const val NAV_BAR_DESTINATION_BOOKMARK_FOLDERS = "BOOKMARK_FOLDERS"
 
 private val STATIC_INVOKES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
 private val DIRECT_INVOKES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
@@ -153,6 +159,12 @@ val newXBookmarkFoldersPatch =
                         id = "newx.bookmarks.auto_bookmark",
                         strings = settingStrings("piko_newx_bookmark_folders_auto_bookmark"),
                         order = 200,
+                        defaultValue = true,
+                    )
+                    toggle(
+                        id = "newx.bookmarks.show_in_drawer",
+                        strings = settingStrings("piko_newx_bookmark_folders_show_in_drawer"),
+                        order = 250,
                         defaultValue = true,
                     )
                     action(
@@ -925,6 +937,7 @@ private fun registerBookmarkFoldersDrawerRow() {
             "ic_vector_bookmark_stroke"
         }
     val rowIconField = resolveNewXIconField(iconType, rowIconName, "bookmark folders")
+    val rowIconDrawable = resourceId(ResourceType.DRAWABLE, rowIconName).toInt()
 
     registerDrawerRowBlock(
         IconGatedRowBlock(
@@ -939,6 +952,45 @@ private fun registerBookmarkFoldersDrawerRow() {
             labelPrefix = "piko_drawer_bookmark_folders",
         ),
     )
+
+    SettingsRegistrationState.inject {
+        constString(0, DRAWER_SHORTCUT_BOOKMARK_FOLDERS)
+        constInt(1, rowIconDrawable)
+        invokeStatic(
+            methodReference("$DRAWER_CATALOG_DESCRIPTOR->registerItem($STRING_DESCRIPTOR" + "I)V"),
+            0,
+            1,
+        )
+
+        constString(0, NAV_BAR_DESTINATION_BOOKMARK_FOLDERS)
+        constString(1, "piko_newx_bookmark_folders_title")
+        sget(2, rowIconField)
+        constInt(3, rowIconDrawable)
+        invokeStatic(
+            methodReference(
+                "$NAV_BAR_CATALOG_DESCRIPTOR->registerDestination(" +
+                    "$STRING_DESCRIPTOR$STRING_DESCRIPTOR$OBJECT_DESCRIPTOR" + "I)V",
+            ),
+            0,
+            1,
+            2,
+            3,
+        )
+
+        constString(0, NAV_BAR_DESTINATION_BOOKMARK_FOLDERS)
+        invokeStatic(
+            methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->getDrawerClickHandler()$FUNCTION0_DESCRIPTOR"),
+        )
+        moveResult(1, FUNCTION0_DESCRIPTOR)
+        invokeStatic(
+            methodReference(
+                "$NAV_BAR_REPLACEMENT_DESCRIPTOR->setDestinationClick(" +
+                    "$STRING_DESCRIPTOR$FUNCTION0_DESCRIPTOR)V",
+            ),
+            0,
+            1,
+        )
+    }
 }
 
 private fun replaceBridgeMethod(

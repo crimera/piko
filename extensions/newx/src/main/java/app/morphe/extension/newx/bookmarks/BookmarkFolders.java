@@ -26,6 +26,7 @@ import app.morphe.extension.shared.Utils;
 public final class BookmarkFolders {
     static final String SETTING_ENABLED = "newx.bookmarks.enabled";
     static final String SETTING_AUTO_BOOKMARK = "newx.bookmarks.auto_bookmark";
+    static final String SETTING_SHOW_IN_DRAWER = "newx.bookmarks.show_in_drawer";
 
     private static volatile WeakReference<Object> activeNavigator = new WeakReference<>(null);
 
@@ -58,7 +59,7 @@ public final class BookmarkFolders {
      */
     @Nullable
     public static String getDrawerTitle() {
-        if (!isEnabled()) return null;
+        if (!isEnabled() || !isShowInDrawerEnabled()) return null;
         return ResourceUtils.getStringOrThrow("piko_newx_bookmark_folders_title");
     }
 
@@ -226,6 +227,10 @@ public final class BookmarkFolders {
 
     private static boolean isAutoBookmarkEnabled() {
         return isToggleEnabled(SETTING_AUTO_BOOKMARK, true);
+    }
+
+    private static boolean isShowInDrawerEnabled() {
+        return isToggleEnabled(SETTING_SHOW_IN_DRAWER, true);
     }
 
     private static boolean isToggleEnabled(String key, boolean defaultValue) {

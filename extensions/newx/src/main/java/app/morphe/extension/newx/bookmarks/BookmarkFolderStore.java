@@ -147,6 +147,14 @@ public final class BookmarkFolderStore {
         }
     }
 
+    public enum FolderSortOrder {
+        NAME_ASC,
+        NAME_DESC,
+        MOST_POSTS,
+        NEWEST_FIRST,
+        OLDEST_FIRST
+    }
+
     public static final class ImportSummary {
         private final int foldersAdded;
         private final int postsAdded;
@@ -262,6 +270,110 @@ public final class BookmarkFolderStore {
             if (index < 0) return false;
             folders.remove(index);
             pruneOrphanedPosts();
+            persist(context);
+            return true;
+        }
+    }
+
+    public boolean moveFolder(@Nullable Context context, String folderId, int toIndex) {
+        synchronized (lock) {
+            ensureLoaded(context);
+            int fromIndex = indexOfFolder(folderId);
+            if (fromIndex < 0 || folders.size() < 2) return false;
+            int target = Math.max(0, Math.min(toIndex, folders.size() - 1));
+            if (fromIndex == target) return false;
+            BookmarkFolder folder = folders.remove(fromIndex);
+            folders.add(target, folder);
+            persist(context);
+            return true;
+        }
+    }
+
+    public boolean moveFolderBy(@Nullable Context context, String folderId, int delta) {
+        if (delta == 0) return false;
+        synchronized (lock) {
+            ensureLoaded(context);
+            int fromIndex = indexOfFolder(folderId);
+            if (fromIndex < 0 || folders.size() < 2) return false;
+            int target = Math.max(0, Math.min(fromIndex + delta, folders.size() - 1));
+            if (fromIndex == target) return false;
+            BookmarkFolder folder = folders.remove(fromIndex);
+            folders.add(target, folder);
+            persist(context);
+            return true;
+        }
+    }
+
+    public boolean reorderFolders(@Nullable Context context, @Nullable List<String> orderedIds) {
+        if (orderedIds == null || orderedIds.isEmpty()) return false;
+        synchronized (lock) {
+            ensureLoaded(context);
+            if (folders.size() < 2) return false;
+            LinkedHashMap<String, BookmarkFolder> remaining = new LinkedHashMap<>(folders.size());
+            for (BookmarkFolder folder : folders) {
+                remaining.put(folder.id, folder);
+            }
+            List<BookmarkFolder> reordered = new ArrayList<>(folders.size());
+            for (String id : orderedIds) {
+                if (id == null) continue;
+                BookmarkFolder match = remaining.remove(id);
+                if (match != null) {
+                    reordered.add(match);
+                }
+            }
+            reordered.addAll(remaining.values());
+            if (sameFolderOrder(folders, reordered)) return false;
+            folders.clear();
+            folders.addAll(reordered);
+            persist(context);
+            return true;
+        }
+    }
+
+    public boolean sortFolders(@Nullable Context context, FolderSortOrder order) {
+        if (order == null) return false;
+        synchronized (lock) {
+            ensureLoaded(context);
+            if (folders.size() < 2) return false;
+            List<BookmarkFolder> sorted = new ArrayList<>(folders);
+            Comparator<BookmarkFolder> byNameAsc = (a, b) -> {
+                int cmp = a.name.toLowerCase(Locale.ROOT).compareTo(b.name.toLowerCase(Locale.ROOT));
+                if (cmp != 0) return cmp;
+                return a.name.compareTo(b.name);
+            };
+            Comparator<BookmarkFolder> comparator;
+            switch (order) {
+                case NAME_ASC:
+                    comparator = byNameAsc;
+                    break;
+                case NAME_DESC:
+                    comparator = byNameAsc.reversed();
+                    break;
+                case MOST_POSTS:
+                    comparator = (a, b) -> {
+                        int cmp = Integer.compare(b.postIds.size(), a.postIds.size());
+                        return cmp != 0 ? cmp : byNameAsc.compare(a, b);
+                    };
+                    break;
+                case NEWEST_FIRST:
+                    comparator = (a, b) -> {
+                        int cmp = Long.compare(b.createdAtMillis, a.createdAtMillis);
+                        return cmp != 0 ? cmp : byNameAsc.compare(a, b);
+                    };
+                    break;
+                case OLDEST_FIRST:
+                    comparator = (a, b) -> {
+                        int cmp = Long.compare(a.createdAtMillis, b.createdAtMillis);
+                        return cmp != 0 ? cmp : byNameAsc.compare(a, b);
+                    };
+                    break;
+                default:
+                    return false;
+            }
+            sorted.sort(comparator);
+            if (sameFolderOrder(folders, sorted)) return false;
+            folders.clear();
+            folders.addAll(sorted);
             persist(context);
             return true;
         }
@@ -433,6 +545,14 @@ public final class BookmarkFolderStore {
             if (folders.get(i).id.equals(folderId)) return i;
         }
         return -1;
+    }
+
+    private static boolean sameFolderOrder(List<BookmarkFolder> a, List<BookmarkFolder> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (!a.get(i).id.equals(b.get(i).id)) return false;
+        }
+        return true;
     }
 
     private static SavedPost mergeSnapshot(@Nullable SavedPost existing, SavedPost incoming) {
