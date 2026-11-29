@@ -23,10 +23,13 @@ import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
 import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
+import app.crimera.patches.newx.settings.resolveNavigateToIntentConstructor
 import app.crimera.patches.newx.settings.resolveResultClickedItemField
+import app.crimera.patches.newx.settings.resolveRowModelFullConstructor
 import app.crimera.patches.newx.settings.resolveSearchableSettingsItem
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
 import app.crimera.patches.newx.settings.resolveSettingsSearchClickTargetInMethods
+import app.crimera.patches.newx.settings.resolveSettingsSectionListHookSite
 import app.crimera.patches.newx.timeline.resolveInlineResumePositionFactory
 import app.crimera.patches.newx.timeline.postfilter.fieldForToStringLabelThroughAppendHelper
 import app.crimera.patches.newx.timeline.resumeFactoryInputs
@@ -3530,6 +3533,156 @@ class NewXResolverLinterTest {
                 resultClickedItemField = resolvedEventField,
                 searchableItemTitleField = resolvedItem.titleField,
             )
+        }
+    }
+
+    @Test
+    fun `settings row append resolvers select full constructor NavigateToIntent and section list hook site`() {
+        val titleBase = "Lcom/x/models/TitleBase;"
+        val navTargetInterface = "Lcom/x/settings/common/NavTarget;"
+        val legacyTargetInterface = "Lcom/x/settings/legacy/common/NavTarget;"
+        val rowType = "Lcom/x/settings/common/RowModel;"
+
+        val fullParams =
+            listOf(
+                titleBase,
+                titleBase,
+                "Lcom/x/icons/Icon;",
+                titleBase,
+                "Z",
+                FUNCTION0_FIXTURE,
+                navTargetInterface,
+                "Lcom/x/settings/common/Dialog;",
+            ).map { ImmutableMethodParameter(it, emptySet(), null) }
+        val maskParams =
+            fullParams + ImmutableMethodParameter("I", emptySet(), null)
+
+        val rowClass =
+            ImmutableClassDef(
+                rowType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                emptyList(),
+                listOf(
+                    ImmutableMethod(
+                        rowType,
+                        "<init>",
+                        fullParams,
+                        "V",
+                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                        emptySet(),
+                        emptySet(),
+                        MethodImplementationBuilder(10).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
+                    ),
+                    ImmutableMethod(
+                        rowType,
+                        "<init>",
+                        maskParams,
+                        "V",
+                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                        emptySet(),
+                        emptySet(),
+                        MethodImplementationBuilder(12).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
+                    ),
+                ),
+            )
+        val fullCtor = resolveRowModelFullConstructor(rowClass, titleBase, navTargetInterface)
+        assertEquals(2, fullCtor.iconParameterIndex)
+        assertEquals(5, fullCtor.clickParameterIndex)
+        assertEquals(6, fullCtor.targetParameterIndex)
+        assertEquals(8, fullCtor.constructor.parameterTypes.size)
+        assertFailsWith<PatchException> {
+            resolveRowModelFullConstructor(rowClass, titleBase, legacyTargetInterface)
+        }
+
+        val redesignedIntentType = "Lcom/x/settings/common/NavigateToIntent;"
+        val legacyIntentType = "Lcom/x/settings/legacy/common/NavigateToIntent;"
+        val intentClasses =
+            mapOf(
+                redesignedIntentType to
+                    ImmutableClassDef(
+                        redesignedIntentType,
+                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                        "Ljava/lang/Object;",
+                        listOf(navTargetInterface),
+                        null,
+                        emptySet(),
+                        emptyList(),
+                        listOf(
+                            ImmutableMethod(
+                                redesignedIntentType,
+                                "<init>",
+                                listOf(ImmutableMethodParameter("Landroid/content/Intent;", emptySet(), null)),
+                                "V",
+                                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                                emptySet(),
+                                emptySet(),
+                                MethodImplementationBuilder(2).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
+                            ),
+                        ),
+                    ),
+                legacyIntentType to
+                    ImmutableClassDef(
+                        legacyIntentType,
+                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                        "Ljava/lang/Object;",
+                        listOf(legacyTargetInterface),
+                        null,
+                        emptySet(),
+                        emptyList(),
+                        emptyList(),
+                    ),
+            )
+        fun navToString(owner: String): Method =
+            ImmutableMethod(
+                owner,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("const-string v0, \"NavigateToIntent(intent=\"" .toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val resolvedIntentCtor =
+            resolveNavigateToIntentConstructor(
+                toStringMethods = listOf(navToString(legacyIntentType), navToString(redesignedIntentType)),
+                targetInterfaceType = navTargetInterface,
+                classDefinition = intentClasses::get,
+            )
+        assertEquals(redesignedIntentType, resolvedIntentCtor.definingClass)
+        assertEquals(listOf("Landroid/content/Intent;"), resolvedIntentCtor.parameterTypes.map(CharSequence::toString))
+
+        val sectionType = "Lcom/x/settings/common/SettingsListSection;"
+        val builderMethod =
+            ImmutableMethod(
+                "Lcom/x/settings/RootBuilder;",
+                "build",
+                emptyList(),
+                "Ljava/util/List;",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(8).apply {
+                    addInstruction("invoke-direct {v1}, Ljava/lang/Object;-><init>()V".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v0, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    addInstruction("return-object v1".toInstruction())
+                }.methodImplementation,
+            )
+        val hookSite = resolveSettingsSectionListHookSite(builderMethod, setOf(sectionType))
+        assertEquals(1, hookSite.sectionInitIndex)
+        assertEquals(0, hookSite.listRegister)
+        assertFailsWith<PatchException> {
+            resolveSettingsSectionListHookSite(builderMethod, emptySet())
         }
     }
 

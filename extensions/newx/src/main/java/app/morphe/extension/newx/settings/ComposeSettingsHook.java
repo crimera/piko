@@ -40,12 +40,20 @@ public final class ComposeSettingsHook {
         return SETTINGS_CLICK_HANDLER;
     }
 
+    /** Injection point: intent launching NewX settings for navigation-target rows. */
+    public static Intent getSettingsIntent() {
+        Context context = Utils.getContext();
+        if (context == null) throw new IllegalStateException("Shared context is not initialized");
+        Intent intent = new Intent(context, NewXSettingsActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
+    }
+
     private static void openSettings() {
         try {
+            Intent intent = getSettingsIntent();
             Context context = Utils.getContext();
             if (context == null) throw new IllegalStateException("Shared context is not initialized");
-            Intent intent = new Intent(context, NewXSettingsActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Exception exception) {
             NewXLogger.printException(() -> "Failed to open NewX settings", exception);
