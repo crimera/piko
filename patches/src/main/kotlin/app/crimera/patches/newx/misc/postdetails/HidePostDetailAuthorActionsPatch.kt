@@ -208,18 +208,50 @@ internal fun MethodReference.isFollowActionComposable(): Boolean {
         parameters.any { it == FUNCTION_ZERO_DESCRIPTOR }
 }
 
-private fun MethodReference.rendersFollowResource(resourceId: Int): Boolean {
-    val renderer = methodByOrNull(this) ?: return false
-    if (renderer.containsResourceLiteral(resourceId)) return true
+private val FRAMEWORK_CLASS_PREFIXES = listOf(
+    "Landroid/",
+    "Landroidx/",
+    "Ljava/",
+    "Ljavax/",
+    "Lkotlin/",
+    "Lkotlinx/",
+)
 
-    val labelHelpers = buildList {
-        for (callee in renderer.outgoingMethodReferences()) {
-            val helper = methodByOrNull(callee) ?: continue
-            if (helper.containsResourceLiteral(resourceId)) add(helper)
+private fun MethodReference.signatureKey(): String =
+    "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+
+internal fun rendersFollowResource(
+    root: MethodReference,
+    resourceId: Int,
+    maxDepth: Int = 3,
+    resolveMethod: (MethodReference) -> Method? = ::methodByOrNull,
+): Boolean {
+    val visited = HashSet<String>()
+    val queue = ArrayDeque<Pair<MethodReference, Int>>()
+    val matchingMethods = mutableListOf<Method>()
+    visited.add(root.signatureKey())
+    queue.add(root to 0)
+
+    while (queue.isNotEmpty()) {
+        val (reference, depth) = queue.removeFirst()
+        val method = resolveMethod(reference) ?: continue
+        if (method.containsResourceLiteral(resourceId)) {
+            matchingMethods.add(method)
+            continue
+        }
+        if (depth >= maxDepth) continue
+        for (callee in method.outgoingMethodReferences()) {
+            if (FRAMEWORK_CLASS_PREFIXES.any { callee.definingClass.startsWith(it) }) continue
+            if (visited.add(callee.signatureKey())) {
+                queue.add(callee to depth + 1)
+            }
         }
     }
-    return requireAtMostOne("NewX Follow label helper for $this", labelHelpers) != null
+    return requireAtMostOne("NewX Follow label helper for $root", matchingMethods) != null
 }
+
+private fun MethodReference.rendersFollowResource(resourceId: Int): Boolean =
+    rendersFollowResource(root = this, resourceId = resourceId)
 
 private fun methodByOrNull(reference: MethodReference): Method? {
     val owner = classDefByOrNull(reference.definingClass) ?: return null

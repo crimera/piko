@@ -337,7 +337,7 @@ internal fun postOptionsFeedbackLookups(
     feedbackField: FieldReference,
     isMap: (String) -> Boolean,
 ): List<PostOptionsFeedbackLookup> {
-    val code = method.instructions.toList()
+    val code = method.implementation?.instructions?.toList() ?: return emptyList()
     return code.indices.mapNotNull { fieldIndex ->
         val read = code[fieldIndex] as? TwoRegisterInstruction ?: return@mapNotNull null
         if (read.opcode != Opcode.IGET_OBJECT ||

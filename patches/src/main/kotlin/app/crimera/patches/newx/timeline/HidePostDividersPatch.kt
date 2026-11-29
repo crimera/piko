@@ -13,6 +13,7 @@ import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.patches.common.destinationRegisterOrNull
+import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.resolveConstantOnCurrentPath
 import app.crimera.patches.common.resolveIntegerLiteralOnCurrentPath
@@ -25,6 +26,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
@@ -527,15 +529,61 @@ private fun patchReplyFacepileDivider(
     }
 }
 
-private fun resolveTimelineModuleDividerCallIndex(method: Method): Int {
-    val instructions = method.instructions.toList()
-    val dividers =
-        instructions.timelineModuleDividerItemIndices { adapterType, discriminator ->
-            dividerLambdaCaseBlock(adapterType, discriminator)
+private data class TimelineModuleDividerTarget(
+    val method: Method,
+    val callIndex: Int,
+)
+
+private fun Method.matchesMethodReference(reference: MethodReference): Boolean =
+    definingClass == reference.definingClass &&
+        name == reference.name &&
+        returnType == reference.returnType &&
+        parameterTypes.map(CharSequence::toString) ==
+        reference.parameterTypes.map(CharSequence::toString)
+
+private fun Method.timelineModuleLazyHelpers(): List<Method> {
+    val instructions = implementation?.instructions ?: return emptyList()
+    val seen = HashSet<String>()
+    return buildList {
+        for (instruction in instructions) {
+            if (instruction.opcode != Opcode.INVOKE_STATIC &&
+                instruction.opcode != Opcode.INVOKE_STATIC_RANGE
+            ) {
+                continue
+            }
+            val reference = instruction.getReference<MethodReference>() ?: continue
+            val firstParameter = reference.parameterTypes.firstOrNull()?.toString() ?: continue
+            if (!firstParameter.startsWith(LAZY_PACKAGE)) continue
+            val signature =
+                "${reference.definingClass}->${reference.name}" +
+                    "(${reference.parameterTypes.joinToString("")})${reference.returnType}"
+            if (!seen.add(signature)) continue
+            val owner = classDefByOrNull(reference.definingClass) ?: continue
+            val helper =
+                requireAtMostOne(
+                    label = "NewX timeline module helper $reference",
+                    candidates = owner.methods.filter { it.matchesMethodReference(reference) },
+                ) ?: continue
+            add(helper)
+        }
+    }
+}
+
+private fun resolveTimelineModuleDividerTarget(builderMethod: Method): TimelineModuleDividerTarget {
+    val candidateMethods = listOf(builderMethod) + builderMethod.timelineModuleLazyHelpers()
+    val targets =
+        candidateMethods.flatMap { candidate ->
+            val instructions = candidate.implementation?.instructions?.toList() ?: return@flatMap emptyList()
+            instructions.timelineModuleDividerItemIndices { adapterType, discriminator ->
+                dividerLambdaCaseBlock(adapterType, discriminator)
+            }.map { callIndex ->
+                TimelineModuleDividerTarget(method = candidate, callIndex = callIndex)
+            }
         }
     return requireExactlyOne(
         label = "NewX timeline module divider item",
-        candidates = dividers,
+        candidates = targets,
+        describe = { target -> "${target.method}@${target.callIndex}" },
     )
 }
 
@@ -547,19 +595,38 @@ private fun patchTimelineModuleDividers(
             label = "NewX timeline module builder",
             candidates = NewXTimelineModuleBuilderFingerprint.scopedMatchAllOrNull().orEmpty(),
         )
-    val originalMethod = builder.method
+    val target = resolveTimelineModuleDividerTarget(builder.originalMethod)
+    val originalMethod = target.method
     val originalRegisterCount =
         originalMethod.implementation?.registerCount
-            ?: throw PatchException("NewX timeline module builder has no implementation")
-    val owner = mutableClassDefBy(builder.originalClassDef.type)
-    val method =
-        originalMethod.cloneMutable(
-            additionalRegisters = originalMethod.numberOfParameterRegisters + 2,
+            ?: throw PatchException("NewX timeline module divider owner has no implementation")
+    val owner = mutableClassDefBy(originalMethod.definingClass)
+    val mutableOriginal =
+        requireExactlyOne(
+            label = "NewX mutable timeline module divider owner",
+            candidates = owner.methods.filter { method ->
+                method.name == originalMethod.name &&
+                    method.returnType == originalMethod.returnType &&
+                    method.parameterTypes.map(CharSequence::toString) ==
+                    originalMethod.parameterTypes.map(CharSequence::toString)
+            },
         )
-    owner.methods.remove(originalMethod)
+    val method =
+        mutableOriginal.cloneMutable(
+            additionalRegisters = mutableOriginal.numberOfParameterRegisters + 2,
+        )
+    owner.methods.remove(mutableOriginal)
     owner.methods.add(method)
 
-    val callIndex = resolveTimelineModuleDividerCallIndex(method)
+    // cloneMutable prepends parameter-preserving moves, shifting instruction indices.
+    val callIndex =
+        requireExactlyOne(
+            label = "NewX timeline module divider item after clone",
+            candidates =
+                method.instructions.toList().timelineModuleDividerItemIndices { adapterType, discriminator ->
+                    dividerLambdaCaseBlock(adapterType, discriminator)
+                },
+        )
     val settingRegister = originalRegisterCount
     val read =
         setting.injectReadWithDefault(

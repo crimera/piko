@@ -26,27 +26,28 @@ import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.common.resolveIntegerLiteralOnCurrentPath
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.fieldAccess
-import app.morphe.patcher.methodCall
-import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -54,37 +55,8 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private fun isRelevanceSget(instruction: Instruction): Boolean {
     if (instruction.opcode != Opcode.SGET_OBJECT) return false
-    val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference ?: return false
+    val field = instruction.getReference<FieldReference>() ?: return false
     return field.name == "Relevance" && field.type == field.definingClass
-}
-
-private fun isComposeStateCall(instruction: Instruction, inputRegister: Int): Boolean {
-    if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
-        return false
-    }
-    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
-    return reference.definingClass.startsWith("Landroidx/compose/runtime/") &&
-        reference.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") &&
-        reference.returnType.startsWith("Landroidx/compose/runtime/") &&
-        instruction.registersUsed == listOf(inputRegister)
-}
-
-private fun isComposeStateInitializer(instructions: List<Instruction>, sgetIndex: Int): Boolean {
-    if (sgetIndex < 0 || sgetIndex + 3 >= instructions.size) return false
-    val sget = instructions[sgetIndex] as? OneRegisterInstruction ?: return false
-    if (!isRelevanceSget(sget)) return false
-
-    val inputRegister = sget.registerA
-    if (!isComposeStateCall(instructions[sgetIndex + 1], inputRegister)) return false
-
-    val moveResult = instructions[sgetIndex + 2] as? OneRegisterInstruction ?: return false
-    if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT || moveResult.registerA != inputRegister) {
-        return false
-    }
-
-    val returnInstruction = instructions[sgetIndex + 3] as? OneRegisterInstruction ?: return false
-    return returnInstruction.opcode == Opcode.RETURN_OBJECT &&
-        returnInstruction.registerA == inputRegister
 }
 
 private const val ENUM_DESCRIPTOR = "Ljava/lang/Enum;"
@@ -140,8 +112,7 @@ private fun Method.seedFlowsIntoInvoke(
 ): Boolean {
     val code = implementation?.instructions?.toList() ?: return false
     return code.withIndex().any { (index, instruction) ->
-        val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-            ?: return@any false
+        val reference = instruction.getReference<MethodReference>() ?: return@any false
         reference.parameterTypes.indices.any { parameterIndex ->
             if (!accepts(reference, parameterIndex)) return@any false
             val register = instruction.argumentRegister(reference, parameterIndex) ?: return@any false
@@ -175,11 +146,12 @@ private fun Method.signatureKey(): String =
     "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
 
 /**
- * Targets the NewX Compose post-detail timeline repository initialization that seeds
- * TimelineRankingMode.Relevance before the repository factory call.
+ * Targets the NewX post-detail timeline repository initialization in `invokeSuspend`.
+ * 12.45.1 seeds `TimelineRankingMode.Relevance` directly before creating the repository;
+ * 12.46.1 delegates the default seed to a Kotlin `$default` factory bridge.
  */
 private object NewXComposeReplySortingFingerprint : Fingerprint(
-    // The repository lookup can precede or follow the Relevance seed after R8 scheduling.
+    definingClass = "Lcom/x/postdetail/",
     strings = listOf("timelineRepository"),
     name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",
@@ -187,14 +159,131 @@ private object NewXComposeReplySortingFingerprint : Fingerprint(
     isStatic = false,
     superclass = "Lkotlin/coroutines/jvm/internal/SuspendLambda;",
     interfaces = listOf("Lkotlin/jvm/functions/Function2;"),
-    filters =
-        listOf(
-            fieldAccess(
-                opcode = Opcode.SGET_OBJECT,
-                name = "Relevance",
-            ),
-        ),
 )
+
+private data class DefaultRepositorySeedCall(
+    val callIndex: Int,
+    val enumClass: String,
+    val enumArgRegister: Int,
+    val maskArgRegister: Int,
+    val maskValue: Int,
+    val defaultBit: Int,
+)
+
+private fun Method.matchesMethodReference(reference: MethodReference): Boolean =
+    definingClass == reference.definingClass &&
+        name == reference.name &&
+        returnType == reference.returnType &&
+        parameterTypes.map(CharSequence::toString) ==
+        reference.parameterTypes.map(CharSequence::toString)
+
+private fun resolveDefaultRepositorySeedCall(repositoryMethod: Method): DefaultRepositorySeedCall {
+    val instructions = repositoryMethod.implementation?.instructions?.toList()
+        ?: throw PatchException("NewX reply sorting repository initializer has no body: $repositoryMethod")
+    val candidates = buildList {
+        for ((callIndex, instruction) in instructions.withIndex()) {
+            if (instruction.opcode != Opcode.INVOKE_STATIC &&
+                instruction.opcode != Opcode.INVOKE_STATIC_RANGE
+            ) {
+                continue
+            }
+            val reference = instruction.getReference<MethodReference>() ?: continue
+            val parameters = reference.parameterTypes.map(CharSequence::toString)
+            if (parameters.size < 2 || parameters.last() != "I") continue
+
+            val owner = classDefByOrNull(reference.definingClass) ?: continue
+            val callee =
+                requireAtMostOne(
+                    label = "NewX reply sorting \$default helper $reference",
+                    candidates = owner.methods.filter { it.matchesMethodReference(reference) },
+                ) ?: continue
+            val calleeCode = callee.implementation?.instructions?.toList() ?: continue
+            val calleeOffsets = calleeCode.runningFold(0) { offset, insn -> offset + insn.codeUnits }
+
+            val maskParamIndex = parameters.lastIndex
+            val maskParamSlot =
+                parameters.take(maskParamIndex).sumOf { type ->
+                    if (type == "J" || type == "D") 2 else 1
+                }
+            val maskCalleeRegister = callee.p0Register + maskParamSlot
+
+            val sgetMatches =
+                calleeCode.withIndex().filter { (_, insn) ->
+                    if (!isRelevanceSget(insn)) return@filter false
+                    val enumType = insn.getReference<FieldReference>()?.definingClass ?: return@filter false
+                    enumType in parameters
+                }
+            val sgetMatch =
+                requireAtMostOne(
+                    label = "NewX reply sorting \$default Relevance seed in $reference",
+                    candidates = sgetMatches,
+                ) ?: continue
+            val enumClass = sgetMatch.value.getReference<FieldReference>()!!.definingClass
+            val enumParamIndex =
+                requireAtMostOne(
+                    label = "NewX reply sorting enum parameter in $reference",
+                    candidates = parameters.indices.filter { parameters[it] == enumClass },
+                ) ?: continue
+
+            val defaultBits =
+                (0 until sgetMatch.index).mapNotNull { andIndex ->
+                    val andInsn = calleeCode[andIndex]
+                    if (andInsn.opcode != Opcode.AND_INT_LIT8 &&
+                        andInsn.opcode != Opcode.AND_INT_LIT16
+                    ) {
+                        return@mapNotNull null
+                    }
+                    val twoReg = andInsn as? TwoRegisterInstruction ?: return@mapNotNull null
+                    if (twoReg.registerB != maskCalleeRegister) return@mapNotNull null
+                    val bit = (andInsn as? NarrowLiteralInstruction)?.narrowLiteral ?: return@mapNotNull null
+                    if (bit <= 0 || (bit and (bit - 1)) != 0) return@mapNotNull null
+                    val branchIndex = andIndex + 1
+                    val branchInsn = calleeCode.getOrNull(branchIndex) ?: return@mapNotNull null
+                    if (branchInsn.opcode != Opcode.IF_EQZ) return@mapNotNull null
+                    if ((branchInsn as? OneRegisterInstruction)?.registerA != twoReg.registerA) {
+                        return@mapNotNull null
+                    }
+                    val branchOffset = (branchInsn as? OffsetInstruction)?.codeOffset ?: return@mapNotNull null
+                    val targetOffset = calleeOffsets[branchIndex] + branchOffset
+                    bit.takeIf { targetOffset > calleeOffsets[sgetMatch.index] }
+                }
+            val defaultBit =
+                requireAtMostOne(
+                    label = "NewX reply sorting \$default mask bit in $reference",
+                    candidates = defaultBits.distinct(),
+                ) ?: continue
+
+            val enumArgRegister = instruction.argumentRegister(reference, enumParamIndex) ?: continue
+            val maskArgRegister = instruction.argumentRegister(reference, maskParamIndex) ?: continue
+            if (enumArgRegister == maskArgRegister ||
+                enumArgRegister !in 0..255 ||
+                maskArgRegister !in 0..255 ||
+                instruction.registersUsed.count { it == enumArgRegister } != 1 ||
+                instruction.registersUsed.count { it == maskArgRegister } != 1
+            ) {
+                continue
+            }
+            val maskValue = instructions.resolveIntegerLiteralOnCurrentPath(callIndex, maskArgRegister)
+                ?: continue
+            if ((maskValue and defaultBit) == 0) continue
+
+            add(
+                DefaultRepositorySeedCall(
+                    callIndex = callIndex,
+                    enumClass = enumClass,
+                    enumArgRegister = enumArgRegister,
+                    maskArgRegister = maskArgRegister,
+                    maskValue = maskValue,
+                    defaultBit = defaultBit,
+                ),
+            )
+        }
+    }
+    return requireExactlyOne(
+        label = "NewX reply sorting \$default repository seed call in $repositoryMethod",
+        candidates = candidates,
+    )
+}
 
 /**
  * Targets the synthetic FunctionReference that handles a reply-sorting choice from the sheet.
@@ -228,8 +317,7 @@ private fun replySortingSelectionMethodFingerprint(enumClass: String) = Fingerpr
 /**
  * Targets the PostDetail constructor that owns the reply-sorting UI state on 12.45.1+. The state is
  * an InstanceKeeper entry keyed by `post_detail_reply_ranking_mode` and holds a StateFlow seeded
- * from `TimelineRankingMode.Relevance`. Absent on 12.41 and 12.43, where the Compose state path
- * below is used instead.
+ * from `TimelineRankingMode.Relevance`.
  */
 private object NewXPostDetailReplyRankingModeFingerprint : Fingerprint(
     definingClass = "Lcom/x/postdetail/",
@@ -242,50 +330,8 @@ private object NewXPostDetailReplyRankingModeFingerprint : Fingerprint(
 )
 
 /**
- * Targets the Compose state initializer that seeds the reply-sorting sheet with
- * `mutableStateOf(TimelineRankingMode.Relevance)`. Used only when the InstanceKeeper-backed
- * PostDetail state is absent, since the Compose toast/sheet shape also matches unrelated initializers.
- */
-private object NewXComposeReplySortingUiStateFingerprint : Fingerprint(
-    name = "invoke",
-    returnType = "Ljava/lang/Object;",
-    parameters = emptyList(),
-    interfaces = listOf("Lkotlin/jvm/functions/Function0;"),
-    filters =
-        listOf(
-            fieldAccess(
-                opcode = Opcode.SGET_OBJECT,
-                name = "Relevance",
-            ),
-            // mutableStateOf(Relevance)
-            methodCall(
-                definingClass = "Landroidx/compose/runtime/",
-                parameters = listOf("Ljava/lang/Object;"),
-                returnType = "Landroidx/compose/runtime/",
-                location = MatchAfterImmediately(),
-            ),
-            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-            opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
-        ),
-)
-
-/**
- * Targets the legacy post-detail conversation prefetch seed added in 12.29 and gated by a rollout
- * flag. The flag was retired in 12.41, so this only matches older releases.
- */
-private object NewXComposeReplySortingLegacyPrefetchFingerprint : Fingerprint(
-    name = "<init>",
-    returnType = "V",
-    filters =
-        listOf(
-            string("x_android_conversation_prefetch_enabled"),
-        ),
-)
-
-/**
- * Targets the unconditional PostDetail constructor prefetch that replaced the flagged path. Its
- * request is built from the `TimelineRankingMode.Relevance` seed and logged with these two strings,
- * so they identify the inlined capability without relying on a rollout flag or an obfuscated owner.
+ * Targets the unconditional PostDetail constructor prefetch. Its request is built from the
+ * `TimelineRankingMode.Relevance` seed and logged with these two strings.
  */
 private object NewXComposeReplySortingPrefetchFingerprint : Fingerprint(
     definingClass = "Lcom/x/postdetail/",
@@ -461,27 +507,58 @@ val newXDefaultReplySortingPatch =
             // hook is planned against the untouched instruction indices and applied last.
             val hooks = mutableListOf<PlannedReplySortingHook>()
 
-            // Repository seed: the timeline repository initialization in invokeSuspend.
+            // Repository seed: either direct Relevance sget (12.45.1) or Kotlin $default call (12.46.1).
             val match =
                 requireExactlyOne(
                     label = "NewX Compose reply sorting initializer",
-                    candidates = NewXComposeReplySortingFingerprint.matchAllOrNull().orEmpty(),
+                    candidates = NewXComposeReplySortingFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
             val repositoryMethod = match.method
-            val targetSget =
-                requireExactlyOne(
-                    label = "reply sorting initializer Relevance sget-object",
-                    candidates = match.instructionMatches.filter { matchedInstruction ->
-                        isRelevanceSget(matchedInstruction.instruction)
-                    },
-                )
-            val targetSgetIndex = targetSget.index
-            val sgetInstruction = targetSget.instruction as? OneRegisterInstruction
-                ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
-            val sortRegister = sgetInstruction.registerA
-            val fieldRef = sgetInstruction.getReference<FieldReference>()
-                ?: throw PatchException("Missing field reference in reply sorting sget-object")
-            val enumClass = fieldRef.definingClass
+            val directSeeds =
+                repositoryMethod.instructions.withIndex().filter { (_, instruction) ->
+                    isRelevanceSget(instruction)
+                }
+            val enumClass: String
+            if (directSeeds.isNotEmpty()) {
+                val targetSget =
+                    requireExactlyOne(
+                        label = "reply sorting initializer Relevance sget-object",
+                        candidates = directSeeds,
+                    )
+                val targetSgetIndex = targetSget.index
+                val sgetInstruction = targetSget.value as? OneRegisterInstruction
+                    ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
+                val sortRegister = sgetInstruction.registerA
+                val fieldRef = targetSget.value.getReference<FieldReference>()
+                    ?: throw PatchException("Missing field reference in reply sorting sget-object")
+                enumClass = fieldRef.definingClass
+                hooks += PlannedReplySortingHook(targetSgetIndex) {
+                    repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
+                }
+            } else {
+                val defaultCall = resolveDefaultRepositorySeedCall(repositoryMethod)
+                enumClass = defaultCall.enumClass
+                hooks += PlannedReplySortingHook(defaultCall.callIndex) {
+                    repositoryMethod.insertHook(
+                        index = defaultCall.callIndex,
+                        relocateBranchTargets = true,
+                    ) {
+                        constClass(defaultCall.enumArgRegister, enumClass)
+                        invokeStatic(
+                            methodReference(
+                                "$REPLY_SORTING_RESOLVER_DESCRIPTOR->getEnumDefault(Ljava/lang/Class;)Ljava/lang/Object;",
+                            ),
+                            defaultCall.enumArgRegister,
+                        )
+                        moveResult(defaultCall.enumArgRegister, OBJECT_DESCRIPTOR)
+                        checkCast(defaultCall.enumArgRegister, enumClass)
+                        constInt(
+                            defaultCall.maskArgRegister,
+                            defaultCall.maskValue and defaultCall.defaultBit.inv(),
+                        )
+                    }
+                }
+            }
             val enumDefinition =
                 runCatching { mutableClassDefBy(enumClass) }.getOrNull()
                     ?: throw PatchException("Resolved reply sorting enum is missing: $enumClass")
@@ -491,82 +568,32 @@ val newXDefaultReplySortingPatch =
                         "superclass=${enumDefinition.superclass}",
                 )
             }
-            hooks += PlannedReplySortingHook(targetSgetIndex) {
-                repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
-            }
 
-            // UI state. 12.45.1+ keeps the sheet state in a PostDetail InstanceKeeper StateFlow; the
-            // Compose mutableStateOf initializer is the 12.41/12.43 shape and is never used when the
-            // InstanceKeeper state exists (its Compose match then lands on unrelated code).
+            // UI state: InstanceKeeper StateFlow in PostDetail constructor.
             val instanceKeeperMatch =
-                requireAtMostOne(
+                requireExactlyOne(
                     label = "NewX PostDetail reply ranking mode InstanceKeeper constructor",
                     candidates = NewXPostDetailReplyRankingModeFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            if (instanceKeeperMatch != null) {
-                val instanceKeeperMethod = instanceKeeperMatch.method
-                val instanceKeeperSeed =
-                    requireExactlyOne(
-                        label = "NewX PostDetail reply ranking mode StateFlow seed for $enumClass",
-                        candidates = instanceKeeperMethod.enumSeeds(enumClass, ::isStateFlowFactoryArgument),
-                    )
-                hooks += PlannedReplySortingHook(instanceKeeperSeed.index) {
-                    instanceKeeperMethod.insertReplySortingDefault(
-                        instanceKeeperSeed.index,
-                        instanceKeeperSeed.register,
-                        enumClass,
-                    )
-                }
-            } else {
-                val uiStateMatches = NewXComposeReplySortingUiStateFingerprint
-                    .matchAllOrNull()
-                    .orEmpty()
-                val uiStateCandidates =
-                    uiStateMatches.flatMap { candidate ->
-                        candidate.instructionMatches
-                            .filter { matchedInstruction ->
-                                val field = matchedInstruction.instruction.getReference<FieldReference>()
-                                field?.definingClass == enumClass &&
-                                    isComposeStateInitializer(
-                                        candidate.method.instructions,
-                                        matchedInstruction.index,
-                                    )
-                            }
-                            .map { matchedInstruction -> candidate to matchedInstruction }
-                    }
-                val uiStateCandidate =
-                    requireExactlyOne(
-                        label = "NewX Compose reply sorting UI state Relevance initializer for $enumClass",
-                        candidates = uiStateCandidates,
-                    )
-                val uiStateMethod = uiStateCandidate.first.method
-                val uiStateIndex = uiStateCandidate.second.index
-                val uiStateInstruction = uiStateCandidate.second.instruction as? OneRegisterInstruction
-                    ?: throw PatchException("Reply sorting UI state Relevance sget-object has no register")
-                val uiStateRegister = uiStateInstruction.registerA
-                val uiStateField = uiStateInstruction.getReference<FieldReference>()
-                    ?: throw PatchException("Missing field reference in reply sorting UI state sget-object")
-                if (uiStateField.definingClass != enumClass || !isRelevanceSget(uiStateInstruction)) {
-                    throw PatchException(
-                        "Reply sorting UI state field $uiStateField does not match resolved " +
-                            "reply ranking enum $enumClass",
-                    )
-                }
-                hooks += PlannedReplySortingHook(uiStateIndex) {
-                    uiStateMethod.insertReplySortingDefault(uiStateIndex, uiStateRegister, enumClass)
-                }
+            val instanceKeeperMethod = instanceKeeperMatch.method
+            val instanceKeeperSeed =
+                requireExactlyOne(
+                    label = "NewX PostDetail reply ranking mode StateFlow seed for $enumClass",
+                    candidates = instanceKeeperMethod.enumSeeds(enumClass, ::isStateFlowFactoryArgument),
+                )
+            hooks += PlannedReplySortingHook(instanceKeeperSeed.index) {
+                instanceKeeperMethod.insertReplySortingDefault(
+                    instanceKeeperSeed.index,
+                    instanceKeeperSeed.register,
+                    enumClass,
+                )
             }
 
-            // Conversation prefetch. The legacy flag path (12.29–12.40) and the unconditional
-            // constructor path (12.41+) are both accepted; whichever is present must resolve to one
-            // method. The seed must reach an enum-typed request argument.
+            // Conversation prefetch in PostDetail constructor.
             val prefetchMatch =
                 requireAtMostOne(
                     label = "NewX Compose reply sorting conversation prefetch method",
-                    candidates = (
-                        NewXComposeReplySortingLegacyPrefetchFingerprint.scopedMatchAllOrNull().orEmpty() +
-                            NewXComposeReplySortingPrefetchFingerprint.scopedMatchAllOrNull().orEmpty()
-                        ).distinctBy { it.method.signatureKey() },
+                    candidates = NewXComposeReplySortingPrefetchFingerprint.scopedMatchAllOrNull().orEmpty(),
                     describe = { it.method.signatureKey() },
                 )
             if (prefetchMatch != null) {
