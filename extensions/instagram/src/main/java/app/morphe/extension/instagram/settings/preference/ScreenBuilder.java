@@ -349,10 +349,10 @@ public class ScreenBuilder {
             );
             addPreference(
                     helper.availableWhen(
-                            helper.listPreference(
-                                    str("piko_hidden_chats_taps"),
-                                    str("piko_hidden_chats_taps_desc"),
-                                    Settings.HIDDEN_CHATS_TAPS
+                            helper.buttonPreference(
+                                    str("piko_view_hidden_chats"),
+                                    "",
+                                    "view_hidden_chats"
                             ),
                             () -> SharedPref.getBooleanPref(Settings.HIDDEN_CHATS)
                     )

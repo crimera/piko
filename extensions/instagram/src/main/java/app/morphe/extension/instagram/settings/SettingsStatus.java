@@ -6,6 +6,7 @@
 
 package app.morphe.extension.instagram.settings;
 
+import app.morphe.extension.instagram.patches.dm.HiddenChats;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 import static app.morphe.extension.instagram.utils.IgStr.str;
@@ -84,7 +85,10 @@ public class SettingsStatus {
     public static boolean inboxLock = false;
     public static void inboxLock() { inboxLock = true; }
     public static boolean hiddenChats = false;
-    public static void hiddenChats() { hiddenChats = true; }
+    public static void hiddenChats() {
+        hiddenChats = true;
+        HiddenChats.init();
+    }
     public static boolean sendKeyboardGifs = false;
     public static void sendKeyboardGifs() { sendKeyboardGifs = true; }
     public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || inboxLock || hiddenChats || disableDisappearingMessagesGesture || sendKeyboardGifs ;}

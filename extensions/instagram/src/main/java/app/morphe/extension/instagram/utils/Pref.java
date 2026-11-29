@@ -636,11 +636,4 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDDEN_CHATS_MUTE);
     }
 
-    public static int hiddenChatsTaps() {
-        try {
-            return Integer.parseInt(SharedPref.getStringPref(Settings.HIDDEN_CHATS_TAPS));
-        } catch (NumberFormatException e) {
-            return 3;
-        }
-    }
 }
