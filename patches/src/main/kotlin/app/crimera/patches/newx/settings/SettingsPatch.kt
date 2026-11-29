@@ -150,6 +150,7 @@ internal val newXSettingsPatch =
             // Releases without that builder keep the renderer hook alone.
             resolveSettingsRowModelTarget()?.let { target ->
                 patchSettingsRowModel(target) { iconType -> pikoSettingsIconGetter(iconType) }
+                patchSettingsSearchClick(target, resolveSettingsSearchClickTarget(target))
             }
 
             // sharedExtensionPatch finalizes after this patch and inserts Utils.setContext at

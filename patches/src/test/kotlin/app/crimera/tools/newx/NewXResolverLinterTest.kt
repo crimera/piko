@@ -23,7 +23,10 @@ import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
 import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
+import app.crimera.patches.newx.settings.resolveResultClickedItemField
+import app.crimera.patches.newx.settings.resolveSearchableSettingsItem
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
+import app.crimera.patches.newx.settings.resolveSettingsSearchClickTargetInMethods
 import app.crimera.patches.newx.timeline.resolveInlineResumePositionFactory
 import app.crimera.patches.newx.timeline.postfilter.fieldForToStringLabelThroughAppendHelper
 import app.crimera.patches.newx.timeline.resumeFactoryInputs
@@ -3376,6 +3379,158 @@ class NewXResolverLinterTest {
         val fieldLoad = wide("iget-wide v4, v0, Lfixture/WideHolder;->value:J", "return-wide v4")
         assertTrue(fieldLoad.provesValueFromInstruction(0, 4, 1, 4))
         assertTrue(fieldLoad.provesValueFromInstruction(0, 5, 1, 5))
+    }
+
+    @Test
+    fun `settings search resolver selects redesigned SearchableSettingsItem ResultClicked handler and fails closed`() {
+        val titleBase = "Lcom/x/models/TitleBase;"
+        val rowTarget = "Lcom/x/settings/common/Target;"
+        val legacyTarget = "Lcom/x/settings/legacy/common/Target;"
+        val redesignedItem = "Lcom/x/settings/common/SearchItem;"
+        val legacyItem = "Lcom/x/settings/legacy/common/SearchItem;"
+        val redesignedEvent = "Lcom/x/settings/search/ResultClicked;"
+        val legacyEvent = "Lcom/x/settings/legacy/search/ResultClicked;"
+
+        fun toStringWithLabels(
+            definingClass: String,
+            entries: List<Pair<String, FieldReference>>,
+        ): Method =
+            ImmutableMethod(
+                definingClass,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("new-instance v0, Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V".toInstruction())
+                    entries.forEach { (label, field) ->
+                        addInstruction("const-string v1, \"$label\"".toInstruction())
+                        addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                        addInstruction("iget-object v1, v3, ${field.definingClass}->${field.name}:${field.type}".toInstruction())
+                        addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;".toInstruction())
+                    }
+                    addInstruction("invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+
+        val redesignedItemToString =
+            toStringWithLabels(
+                redesignedItem,
+                listOf(
+                    "SearchableSettingsItem(title=" to ImmutableFieldReference(redesignedItem, "a", titleBase),
+                    ", target=" to ImmutableFieldReference(redesignedItem, "b", rowTarget),
+                ),
+            )
+        val legacyItemToString =
+            toStringWithLabels(
+                legacyItem,
+                listOf(
+                    "SearchableSettingsItem(title=" to ImmutableFieldReference(legacyItem, "a", titleBase),
+                    ", target=" to ImmutableFieldReference(legacyItem, "b", legacyTarget),
+                ),
+            )
+
+        val resolvedItem =
+            resolveSearchableSettingsItem(
+                toStringMethods = listOf(legacyItemToString, redesignedItemToString),
+                titleBaseType = titleBase,
+                rowModelParameterTypes = setOf(titleBase, rowTarget),
+            )
+        assertEquals(redesignedItem, resolvedItem.itemType)
+        assertEquals("a", resolvedItem.titleField.name)
+        assertEquals("b", resolvedItem.targetField.name)
+
+        assertFailsWith<PatchException> {
+            resolveSearchableSettingsItem(
+                toStringMethods = listOf(legacyItemToString),
+                titleBaseType = titleBase,
+                rowModelParameterTypes = setOf(titleBase, rowTarget),
+            )
+        }
+
+        val redesignedEventField = ImmutableFieldReference(redesignedEvent, "a", redesignedItem)
+        val legacyEventField = ImmutableFieldReference(legacyEvent, "a", legacyItem)
+        val redesignedEventToString =
+            toStringWithLabels(redesignedEvent, listOf("ResultClicked(item=" to redesignedEventField))
+        val legacyEventToString =
+            toStringWithLabels(legacyEvent, listOf("ResultClicked(item=" to legacyEventField))
+
+        val resolvedEventField =
+            resolveResultClickedItemField(
+                toStringMethods = listOf(legacyEventToString, redesignedEventToString),
+                searchableItemType = resolvedItem.itemType,
+            )
+        assertEquals(redesignedEvent, resolvedEventField.definingClass)
+        assertEquals("a", resolvedEventField.name)
+        assertEquals(redesignedItem, resolvedEventField.type)
+
+        val eventEquals =
+            ImmutableMethod(
+                redesignedEvent,
+                "equals",
+                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                "Z",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("iget-object v0, v1, $redesignedEvent->a:$redesignedItem".toInstruction())
+                    addInstruction("const/4 v0, 0x1".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        val nonVoidReader =
+            ImmutableMethod(
+                "Lcom/x/settings/search/Other;",
+                "peek",
+                emptyList(),
+                redesignedItem,
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("iget-object v0, v1, $redesignedEvent->a:$redesignedItem".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val clickHandler =
+            ImmutableMethod(
+                "Lcom/x/settings/search/Component;",
+                "onEvent",
+                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("check-cast v3, $redesignedEvent".toInstruction())
+                    addInstruction("iget-object v3, v3, $redesignedEvent->a:$redesignedItem".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+
+        val clickTarget =
+            resolveSettingsSearchClickTargetInMethods(
+                methods = listOf(redesignedEventToString, eventEquals, nonVoidReader, clickHandler),
+                resultClickedItemField = resolvedEventField,
+                searchableItemTitleField = resolvedItem.titleField,
+            )
+        assertEquals("Lcom/x/settings/search/Component;", clickTarget.method.definingClass)
+        assertEquals(1, clickTarget.itemReadIndex)
+        assertEquals(3, clickTarget.itemRegister)
+
+        assertFailsWith<PatchException> {
+            resolveSettingsSearchClickTargetInMethods(
+                methods = listOf(clickHandler, clickHandler),
+                resultClickedItemField = resolvedEventField,
+                searchableItemTitleField = resolvedItem.titleField,
+            )
+        }
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =

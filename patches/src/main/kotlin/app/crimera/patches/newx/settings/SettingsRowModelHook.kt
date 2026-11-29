@@ -6,17 +6,20 @@ import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.utils.Constants.COMPOSE_SETTINGS_HOOK_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.resourceId
+import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
@@ -25,6 +28,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22b
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
@@ -32,8 +36,12 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
 
 private const val STRING_RESOURCE_NAME = "settings_additional_resources_item_title"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
+private const val FUNCTION0_INVOKE_DESCRIPTOR = "$FUNCTION0_DESCRIPTOR->invoke()Ljava/lang/Object;"
 private const val ICONS_SCOPE = "Lcom/x/icons/"
 private const val ORIGINAL_LABEL = "piko_newx_settings_row_model_original"
+private const val SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL = "SearchableSettingsItem(title="
+private const val SEARCHABLE_SETTINGS_ITEM_TARGET_LABEL = ", target="
+private const val RESULT_CLICKED_ITEM_LABEL = "ResultClicked(item="
 
 private val GET_SETTINGS_TITLE_RES_ID_DESCRIPTOR =
     "$COMPOSE_SETTINGS_HOOK_DESCRIPTOR->getSettingsTitleResId()I"
@@ -52,6 +60,7 @@ private val GET_SETTINGS_CLICK_HANDLER_DESCRIPTOR =
  */
 internal class SettingsRowModelTarget(
     val method: MethodReference,
+    val titleBaseType: String,
     val titleType: String,
     val titleResourceField: FieldReference,
     val titleConstructor: MethodReference,
@@ -59,6 +68,19 @@ internal class SettingsRowModelTarget(
     val clickParameterIndex: Int,
     /** Kotlin default-argument mask parameter, or -1 when the constructor has none. */
     val maskParameterIndex: Int,
+)
+
+internal data class SearchableSettingsItemFields(
+    val itemType: String,
+    val titleField: FieldReference,
+    val targetField: FieldReference,
+)
+
+internal data class SettingsSearchClickTarget(
+    val method: MethodReference,
+    val itemReadIndex: Int,
+    val itemRegister: Int,
+    val itemTitleField: FieldReference,
 )
 
 internal fun resolveSettingsRowModelTarget(): SettingsRowModelTarget? {
@@ -151,6 +173,7 @@ internal fun resolveSettingsRowModelTargetInMethod(
             )
         return SettingsRowModelTarget(
             method = constructor,
+            titleBaseType = titleBaseType,
             titleType = titleClass.type,
             titleResourceField =
                 ImmutableFieldReference(titleClass.type, titleResourceField.name, "I"),
@@ -256,5 +279,206 @@ internal fun patchSettingsRowModel(
         }
         label(ORIGINAL_LABEL)
         nop()
+    }
+}
+
+/**
+ * Selects the redesigned `SearchableSettingsItem` model whose `title` and `target` field types
+ * match the row model contract, excluding the legacy settings search item model.
+ */
+internal fun resolveSearchableSettingsItem(
+    toStringMethods: Collection<Method>,
+    titleBaseType: String,
+    rowModelParameterTypes: Set<String>,
+): SearchableSettingsItemFields {
+    val candidates =
+        toStringMethods.mapNotNull { method ->
+            val titleField = method.fieldForToStringLabel(SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL)
+            val targetField = method.fieldForToStringLabel(SEARCHABLE_SETTINGS_ITEM_TARGET_LABEL)
+            if (titleField.type != titleBaseType || targetField.type !in rowModelParameterTypes) {
+                return@mapNotNull null
+            }
+            SearchableSettingsItemFields(
+                itemType = method.definingClass,
+                titleField =
+                    ImmutableFieldReference(
+                        titleField.definingClass,
+                        titleField.name,
+                        titleField.type,
+                    ),
+                targetField =
+                    ImmutableFieldReference(
+                        targetField.definingClass,
+                        targetField.name,
+                        targetField.type,
+                    ),
+            )
+        }
+    return requireExactlyOne(
+        label = "NewX searchable settings item model",
+        candidates = candidates,
+    )
+}
+
+/**
+ * Selects the redesigned search `ResultClicked(item=...)` event field carrying the resolved
+ * `SearchableSettingsItem`, excluding legacy search events.
+ */
+internal fun resolveResultClickedItemField(
+    toStringMethods: Collection<Method>,
+    searchableItemType: String,
+): FieldReference {
+    val candidates =
+        toStringMethods.mapNotNull { method ->
+            val itemField = method.fieldForToStringLabel(RESULT_CLICKED_ITEM_LABEL)
+            if (itemField.type != searchableItemType) return@mapNotNull null
+            ImmutableFieldReference(itemField.definingClass, itemField.name, itemField.type)
+        }
+    return requireExactlyOne(
+        label = "NewX settings search ResultClicked item field",
+        candidates = candidates,
+    )
+}
+
+/**
+ * Locates the unique external `V`-returning click handler read of `ResultClicked.item` so search
+ * result taps can be intercepted before navigating to the fallback destination.
+ */
+internal fun resolveSettingsSearchClickTargetInMethods(
+    methods: Collection<Method>,
+    resultClickedItemField: FieldReference,
+    searchableItemTitleField: FieldReference,
+): SettingsSearchClickTarget {
+    val immutableTitleField =
+        ImmutableFieldReference(
+            searchableItemTitleField.definingClass,
+            searchableItemTitleField.name,
+            searchableItemTitleField.type,
+        )
+    val candidates =
+        methods.flatMap { method ->
+            if (method.definingClass == resultClickedItemField.definingClass || method.returnType != "V") {
+                return@flatMap emptyList()
+            }
+            val instructions = method.instructions.toList()
+            instructions.mapIndexedNotNull { index, instruction ->
+                if (instruction.opcode != Opcode.IGET_OBJECT || index + 1 >= instructions.size) {
+                    return@mapIndexedNotNull null
+                }
+                val reference = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
+                if (reference.definingClass != resultClickedItemField.definingClass ||
+                    reference.name != resultClickedItemField.name ||
+                    reference.type != resultClickedItemField.type
+                ) {
+                    return@mapIndexedNotNull null
+                }
+                SettingsSearchClickTarget(
+                    method =
+                        ImmutableMethodReference(
+                            method.definingClass,
+                            method.name,
+                            method.parameterTypes.map(CharSequence::toString),
+                            method.returnType,
+                        ),
+                    itemReadIndex = index,
+                    itemRegister = (instruction as OneRegisterInstruction).registerA,
+                    itemTitleField = immutableTitleField,
+                )
+            }
+        }
+    return requireExactlyOne(
+        label = "NewX settings search result click handler",
+        candidates = candidates,
+    )
+}
+
+internal fun resolveSettingsSearchClickTarget(rowTarget: SettingsRowModelTarget): SettingsSearchClickTarget {
+    val searchableMethods =
+        Fingerprint(
+            name = "toString",
+            returnType = "Ljava/lang/String;",
+            parameters = emptyList(),
+            filters = listOf(string(SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL)),
+        ).matchAllOrNull().orEmpty().map { it.method }
+    val searchableItem =
+        resolveSearchableSettingsItem(
+            toStringMethods = searchableMethods,
+            titleBaseType = rowTarget.titleBaseType,
+            rowModelParameterTypes = rowTarget.method.parameterTypes.mapTo(mutableSetOf()) { it.toString() },
+        )
+
+    val resultClickedMethods =
+        Fingerprint(
+            name = "toString",
+            returnType = "Ljava/lang/String;",
+            parameters = emptyList(),
+            filters = listOf(string(RESULT_CLICKED_ITEM_LABEL)),
+        ).matchAllOrNull().orEmpty().map { it.method }
+    val resultClickedItemField =
+        resolveResultClickedItemField(
+            toStringMethods = resultClickedMethods,
+            searchableItemType = searchableItem.itemType,
+        )
+
+    val handlerMethods =
+        Fingerprint(
+            returnType = "V",
+            filters =
+                listOf(
+                    fieldAccess(
+                        opcode = Opcode.IGET_OBJECT,
+                        definingClass = resultClickedItemField.definingClass,
+                        name = resultClickedItemField.name,
+                        type = resultClickedItemField.type,
+                    ),
+                ),
+        ).matchAllOrNull().orEmpty().map { it.method }
+    return resolveSettingsSearchClickTargetInMethods(
+        methods = handlerMethods,
+        resultClickedItemField = resultClickedItemField,
+        searchableItemTitleField = searchableItem.titleField,
+    )
+}
+
+/**
+ * Intercepts taps on Piko Settings inside the redesigned Settings Search handler before it
+ * navigates to `SearchableSettingsItem.target` ("Additional resources").
+ */
+internal fun patchSettingsSearchClick(
+    rowTarget: SettingsRowModelTarget,
+    searchTarget: SettingsSearchClickTarget,
+) {
+    val mutable =
+        requireExactlyOne(
+            label = "NewX settings search click handler ${searchTarget.method}",
+            candidates =
+                mutableClassDefBy(searchTarget.method.definingClass).methods.filter { method ->
+                    method.name == searchTarget.method.name &&
+                        method.parameterTypes == searchTarget.method.parameterTypes &&
+                        method.returnType == searchTarget.method.returnType
+                },
+        )
+    mutable.insertHook(index = searchTarget.itemReadIndex + 1, relocateBranchTargets = false) {
+        val scratch = scratchRegister(RegisterLimit.FOUR_BIT)
+        val expected = scratchRegister(RegisterLimit.FOUR_BIT)
+        val itemReg =
+            if (searchTarget.itemRegister <= 15) {
+                searchTarget.itemRegister
+            } else {
+                move(scratch, searchTarget.itemRegister, searchTarget.itemTitleField.definingClass)
+                scratch
+            }
+        iget(scratch, itemReg, searchTarget.itemTitleField)
+        instanceOf(expected, scratch, rowTarget.titleType)
+        ifEqz(expected, Target.Original)
+        checkCast(scratch, rowTarget.titleType)
+        iget(scratch, scratch, rowTarget.titleResourceField)
+        invokeStatic(methodReference(GET_SETTINGS_TITLE_RES_ID_DESCRIPTOR))
+        moveResult(expected, "I")
+        ifNe(scratch, expected, Target.Original)
+        invokeStatic(methodReference(GET_SETTINGS_CLICK_HANDLER_DESCRIPTOR))
+        moveResult(scratch, FUNCTION0_DESCRIPTOR)
+        invokeInterface(methodReference(FUNCTION0_INVOKE_DESCRIPTOR), scratch)
+        returnVoid()
     }
 }
