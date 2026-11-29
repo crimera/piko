@@ -526,7 +526,7 @@
     <string name="piko_newx_bookmark_folders_auto_bookmark_title">Auto-bookmark posts on X</string>
     <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Also bookmarks the post on X when you add it to a local folder.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Show in navigation drawer</string>
-    <string name="piko_newx_bookmark_folders_show_in_drawer_summary">Adds a Bookmark folders shortcut below Bookmarks in the navigation drawer.</string>
+    <string name="piko_newx_bookmark_folders_show_in_drawer_summary">Adds a Bookmark folders shortcut to the navigation drawer.</string>
     <string name="piko_newx_open_bookmark_folders_title">Open bookmark folders</string>
     <string name="piko_newx_open_bookmark_folders_summary">Browse, search and back up your local bookmark folders.</string>
     <string name="piko_newx_bookmark_folders_open_all">Browse</string>

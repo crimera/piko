@@ -928,8 +928,10 @@ private fun Block.emitEffectiveCanonicalPost(
 private fun registerBookmarkFoldersDrawerRow() {
     val model = resolvedDrawerItemModel()
     val iconType = resolveDrawerAnchorIconType(model)
-    val bookmarksTitleId = resourceId(ResourceType.STRING, "bookmarks_title").toInt()
-    val bookmarksGateIcon = model.uniqueIconFieldForTitle(bookmarksTitleId, "bookmarks_title")
+    // Gate on Profile rather than Bookmarks: X routes Bookmarks/History through a separate
+    // tooltip wrapper composable that bypasses the shared anchor row call in the drawer.
+    val profileTitleId = resourceId(ResourceType.STRING, "drawer_profile_title").toInt()
+    val profileGateIcon = model.uniqueIconFieldForTitle(profileTitleId, "drawer_profile_title")
     val rowIconName =
         if (hasResourceId(ResourceType.DRAWABLE, "ic_vector_bookmark_collections_stroke")) {
             "ic_vector_bookmark_collections_stroke"
@@ -941,7 +943,7 @@ private fun registerBookmarkFoldersDrawerRow() {
 
     registerDrawerRowBlock(
         IconGatedRowBlock(
-            gateIcon = bookmarksGateIcon,
+            gateIcon = profileGateIcon,
             rows = listOf(
                 DrawerRowContent(
                     icon = DrawerRowIcon.Field(rowIconField),
