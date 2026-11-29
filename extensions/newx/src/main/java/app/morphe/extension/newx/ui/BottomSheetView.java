@@ -2,6 +2,7 @@ package app.morphe.extension.newx.ui;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
@@ -10,9 +11,13 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.TypedValue;
+import android.view.ActionMode;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
+import android.view.SearchEvent;
 import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -20,6 +25,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
 import android.view.animation.AccelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
@@ -29,10 +35,13 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.DoNotInline;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 
 import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.newx.misc.UpdateFont;
+import app.morphe.extension.newx.utils.NewXUtils;
 
 /**
  * Reusable Bottom Sheet / Tray builder and view container for NewX UI.
@@ -61,6 +70,15 @@ public class BottomSheetView {
                     ? new PathInterpolator(0.3f, 0.0f, 0.8f, 0.15f)
                     : new AccelerateInterpolator();
 
+    /**
+     * Optional interceptor for touch events dispatched to a host {@link Window} while this sheet
+     * is presented via {@link #showInWindow(Window, OverlayTouchInterceptor)}. Used to keep an
+     * active long-press finger stream alive for hold-and-slide selection.
+     */
+    public interface OverlayTouchInterceptor {
+        boolean onDispatchTouchEvent(MotionEvent event, Window.Callback delegate);
+    }
+
     private final Context context;
     private final BottomSheetDialog dialog;
     private final FrameLayout rootLayout;
@@ -76,8 +94,25 @@ public class BottomSheetView {
     private final View bottomDivider;
     @Nullable
     private MaxHeightScrollView scrollableBody;
+    private boolean dialogContentAttached = false;
     private boolean isDismissing = false;
     private boolean canceledOnTouchOutside = true;
+    private boolean overlayMode = false;
+    private boolean overlayDetached = false;
+    @Nullable
+    private View overlayScrim;
+    @Nullable
+    private Window overlayHostWindow;
+    @Nullable
+    private Window.Callback overlayOriginalCallback;
+    @Nullable
+    private Window.Callback overlayCallbackInterceptor;
+    @Nullable
+    private Object overlayBackCallback;
+    @Nullable
+    private Activity overlayBackActivity;
+    @Nullable
+    private Runnable onOverlayCleanup;
 
     public BottomSheetView(Context context) {
         this.context = context;
@@ -106,8 +141,16 @@ public class BottomSheetView {
             }
         }
 
-        // Root backdrop container (fills entire dialog window to capture touch outside)
-        rootLayout = new FrameLayout(context);
+        // Root backdrop container (fills entire dialog window or host decorView to capture touch outside)
+        rootLayout = new FrameLayout(context) {
+            @Override
+            protected void onDetachedFromWindow() {
+                super.onDetachedFromWindow();
+                if (overlayMode) {
+                    cleanupOverlay();
+                }
+            }
+        };
         rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -271,7 +314,6 @@ public class BottomSheetView {
         mainContainer.addView(actionContainer);
 
         rootLayout.addView(mainContainer);
-        dialog.setContentView(rootLayout);
         dialog.setCanceledOnTouchOutside(false);
     }
 
@@ -352,12 +394,27 @@ public class BottomSheetView {
         return this;
     }
 
+    @Nullable
+    public ScrollView getScrollableBody() {
+        return scrollableBody;
+    }
+
+    public BottomSheetView setOnOverlayCleanup(@Nullable Runnable listener) {
+        this.onOverlayCleanup = listener;
+        return this;
+    }
+
     public Dialog getDialog() {
         return dialog;
     }
 
     public void show() {
+        if (overlayMode) return;
         if (!dialog.isShowing()) {
+            if (!dialogContentAttached) {
+                dialog.setContentView(rootLayout);
+                dialogContentAttached = true;
+            }
             isDismissing = false;
             dialog.show();
             Window window = dialog.getWindow();
@@ -376,23 +433,147 @@ public class BottomSheetView {
             }
 
             // Compose Material 3 pure slide-up entrance animation (no alpha fade)
-            mainContainer.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    mainContainer.getViewTreeObserver().removeOnPreDrawListener(this);
-                    int height = mainContainer.getHeight();
-                    float startY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
-                    mainContainer.setTranslationY(startY);
-                    mainContainer.animate()
-                            .translationY(0f)
-                            .setDuration(220)
-                            .setInterpolator(COMPOSE_SETTLE_INTERPOLATOR)
-                            .start();
-                    return true;
-                }
-            });
-
+            animateEntrance();
             mainContainer.post(this::updateScrollableDividers);
+        }
+    }
+
+    /**
+     * Mounts this sheet directly into {@code hostWindow}'s decorView instead of creating a new
+     * Dialog window. Preserves an active long-press finger stream so hold-and-slide gestures
+     * continue uninterrupted into the sheet.
+     */
+    public void showInWindow(
+            Window hostWindow,
+            @Nullable OverlayTouchInterceptor touchInterceptor
+    ) {
+        if (overlayMode || dialog.isShowing() || hostWindow == null) return;
+        View decorRaw = hostWindow.getDecorView();
+        if (!(decorRaw instanceof ViewGroup decor)) return;
+
+        overlayMode = true;
+        overlayDetached = false;
+        isDismissing = false;
+        overlayHostWindow = hostWindow;
+
+        View scrim = new View(context);
+        scrim.setBackgroundColor(Color.argb(140, 0, 0, 0));
+        scrim.setAlpha(0f);
+        overlayScrim = scrim;
+        rootLayout.addView(scrim, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        rootLayout.setClickable(true);
+        rootLayout.setFocusable(true);
+        rootLayout.setElevation(Theme.dpToPx(context, 32f));
+
+        Window.Callback originalCallback = hostWindow.getCallback();
+        if (originalCallback != null) {
+            overlayOriginalCallback = originalCallback;
+            OverlayWindowCallback interceptor = new OverlayWindowCallback(
+                    originalCallback,
+                    touchInterceptor,
+                    event -> {
+                        if (overlayDetached || isDismissing) return false;
+                        int keyCode = event.getKeyCode();
+                        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                                dismiss();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }
+            );
+            overlayCallbackInterceptor = interceptor;
+            hostWindow.setCallback(interceptor);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Activity activity = NewXUtils.findActivity(context);
+            if (activity != null) {
+                overlayBackActivity = activity;
+                overlayBackCallback = Api33BackHelper.register(activity, this::dismiss);
+            }
+        }
+
+        applyDynamicNavbarPadding(rootLayout);
+        if (decor.getRootWindowInsets() != null) {
+            int bottomInset = extractBottomInset(decor.getRootWindowInsets());
+            if (bottomInset > 0) {
+                setActionBottomPadding(bottomInset);
+            }
+        }
+
+        decor.addView(rootLayout, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        animateEntrance();
+        mainContainer.post(this::updateScrollableDividers);
+    }
+
+    private void animateEntrance() {
+        mainContainer.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                mainContainer.getViewTreeObserver().removeOnPreDrawListener(this);
+                int height = mainContainer.getHeight();
+                float startY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
+                mainContainer.setTranslationY(startY);
+                if (overlayScrim != null) {
+                    overlayScrim.animate()
+                            .alpha(1f)
+                            .setDuration(220)
+                            .start();
+                }
+                mainContainer.animate()
+                        .translationY(0f)
+                        .setDuration(220)
+                        .setInterpolator(COMPOSE_SETTLE_INTERPOLATOR)
+                        .setListener(null)
+                        .start();
+                return true;
+            }
+        });
+    }
+
+    private static int extractBottomInset(android.view.WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        }
+        return insets.getSystemWindowInsetBottom();
+    }
+
+    private void cleanupOverlay() {
+        if (overlayDetached) return;
+        overlayDetached = true;
+        if (overlayHostWindow != null
+                && overlayCallbackInterceptor != null
+                && overlayHostWindow.getCallback() == overlayCallbackInterceptor) {
+            overlayHostWindow.setCallback(overlayOriginalCallback);
+        }
+        overlayHostWindow = null;
+        overlayOriginalCallback = null;
+        overlayCallbackInterceptor = null;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && overlayBackActivity != null
+                && overlayBackCallback != null) {
+            Api33BackHelper.unregister(overlayBackActivity, overlayBackCallback);
+        }
+        overlayBackActivity = null;
+        overlayBackCallback = null;
+
+        if (onOverlayCleanup != null) {
+            Runnable cleanup = onOverlayCleanup;
+            onOverlayCleanup = null;
+            cleanup.run();
+        }
+
+        if (rootLayout.getParent() instanceof ViewGroup parent) {
+            parent.removeView(rootLayout);
         }
     }
 
@@ -486,6 +667,36 @@ public class BottomSheetView {
     }
 
     public void dismiss() {
+        dismiss(null);
+    }
+
+    public void dismiss(@Nullable Runnable afterDismiss) {
+        if (overlayMode) {
+            if (isDismissing || overlayDetached) return;
+            isDismissing = true;
+            int height = mainContainer.getHeight();
+            float targetY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
+
+            if (overlayScrim != null) {
+                overlayScrim.animate()
+                        .alpha(0f)
+                        .setDuration(160)
+                        .start();
+            }
+            mainContainer.animate()
+                    .translationY(targetY)
+                    .setDuration(160)
+                    .setInterpolator(COMPOSE_DISMISS_INTERPOLATOR)
+                    .setListener(new AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            cleanupOverlay();
+                            if (afterDismiss != null) afterDismiss.run();
+                        }
+                    })
+                    .start();
+            return;
+        }
         if (dialog.isShowing()) {
             if (isDismissing) return;
             isDismissing = true;
@@ -500,6 +711,7 @@ public class BottomSheetView {
                         @Override
                         public void onAnimationEnd(Animator animation) {
                             dialog.superDismiss();
+                            if (afterDismiss != null) afterDismiss.run();
                         }
                     })
                     .start();
@@ -507,7 +719,7 @@ public class BottomSheetView {
     }
 
     public boolean isShowing() {
-        return dialog.isShowing();
+        return overlayMode ? !overlayDetached : dialog.isShowing();
     }
 
     private static boolean isTouchInsideView(View view, int rawX, int rawY) {
@@ -695,20 +907,7 @@ public class BottomSheetView {
         }
 
         private void animateDismiss(int height) {
-            isDismissing = true;
-            float targetY = height + Theme.dpToPx(context, 100f);
-
-            animate()
-                    .translationY(targetY)
-                    .setDuration(160)
-                    .setInterpolator(COMPOSE_DISMISS_INTERPOLATOR)
-                    .setListener(new AnimatorListenerAdapter() {
-                        @Override
-                        public void onAnimationEnd(Animator animation) {
-                            dialog.superDismiss();
-                        }
-                    })
-                    .start();
+            BottomSheetView.this.dismiss();
         }
 
         private void animateCancel() {
@@ -754,6 +953,190 @@ public class BottomSheetView {
                 heightSpec = MeasureSpec.makeMeasureSpec(heightSize, MeasureSpec.AT_MOST);
             }
             super.onMeasure(widthMeasureSpec, heightSpec);
+        }
+    }
+
+    private interface KeyInterceptor {
+        boolean onDispatchKeyEvent(KeyEvent event);
+    }
+
+    private static final class OverlayWindowCallback implements Window.Callback {
+        private final Window.Callback delegate;
+        @Nullable
+        private final OverlayTouchInterceptor touchInterceptor;
+        private final KeyInterceptor keyInterceptor;
+
+        OverlayWindowCallback(
+                Window.Callback delegate,
+                @Nullable OverlayTouchInterceptor touchInterceptor,
+                KeyInterceptor keyInterceptor
+        ) {
+            this.delegate = delegate;
+            this.touchInterceptor = touchInterceptor;
+            this.keyInterceptor = keyInterceptor;
+        }
+
+        @Override
+        public boolean dispatchKeyEvent(KeyEvent event) {
+            if (keyInterceptor.onDispatchKeyEvent(event)) return true;
+            return delegate.dispatchKeyEvent(event);
+        }
+
+        @Override
+        public boolean dispatchKeyShortcutEvent(KeyEvent event) {
+            return delegate.dispatchKeyShortcutEvent(event);
+        }
+
+        @Override
+        public boolean dispatchTouchEvent(MotionEvent event) {
+            if (touchInterceptor != null && touchInterceptor.onDispatchTouchEvent(event, delegate)) {
+                return true;
+            }
+            return delegate.dispatchTouchEvent(event);
+        }
+
+        @Override
+        public boolean dispatchTrackballEvent(MotionEvent event) {
+            return delegate.dispatchTrackballEvent(event);
+        }
+
+        @Override
+        public boolean dispatchGenericMotionEvent(MotionEvent event) {
+            return delegate.dispatchGenericMotionEvent(event);
+        }
+
+        @Override
+        public boolean dispatchPopulateAccessibilityEvent(AccessibilityEvent event) {
+            return delegate.dispatchPopulateAccessibilityEvent(event);
+        }
+
+        @Nullable
+        @Override
+        public View onCreatePanelView(int featureId) {
+            return delegate.onCreatePanelView(featureId);
+        }
+
+        @Override
+        public boolean onCreatePanelMenu(int featureId, Menu menu) {
+            return delegate.onCreatePanelMenu(featureId, menu);
+        }
+
+        @Override
+        public boolean onPreparePanel(int featureId, @Nullable View view, Menu menu) {
+            return delegate.onPreparePanel(featureId, view, menu);
+        }
+
+        @Override
+        public boolean onMenuOpened(int featureId, Menu menu) {
+            return delegate.onMenuOpened(featureId, menu);
+        }
+
+        @Override
+        public boolean onMenuItemSelected(int featureId, MenuItem item) {
+            return delegate.onMenuItemSelected(featureId, item);
+        }
+
+        @Override
+        public void onWindowAttributesChanged(WindowManager.LayoutParams attrs) {
+            delegate.onWindowAttributesChanged(attrs);
+        }
+
+        @Override
+        public void onContentChanged() {
+            delegate.onContentChanged();
+        }
+
+        @Override
+        public void onWindowFocusChanged(boolean hasFocus) {
+            delegate.onWindowFocusChanged(hasFocus);
+        }
+
+        @Override
+        public void onAttachedToWindow() {
+            delegate.onAttachedToWindow();
+        }
+
+        @Override
+        public void onDetachedFromWindow() {
+            delegate.onDetachedFromWindow();
+        }
+
+        @Override
+        public void onPanelClosed(int featureId, Menu menu) {
+            delegate.onPanelClosed(featureId, menu);
+        }
+
+        @Override
+        public boolean onSearchRequested() {
+            return delegate.onSearchRequested();
+        }
+
+        @Override
+        public boolean onSearchRequested(SearchEvent searchEvent) {
+            return delegate.onSearchRequested(searchEvent);
+        }
+
+        @Nullable
+        @Override
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback) {
+            return delegate.onWindowStartingActionMode(callback);
+        }
+
+        @Nullable
+        @Override
+        public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) {
+            return delegate.onWindowStartingActionMode(callback, type);
+        }
+
+        @Override
+        public void onActionModeStarted(ActionMode mode) {
+            delegate.onActionModeStarted(mode);
+        }
+
+        @Override
+        public void onActionModeFinished(ActionMode mode) {
+            delegate.onActionModeFinished(mode);
+        }
+
+        @Override
+        public void onProvideKeyboardShortcuts(
+                java.util.List<android.view.KeyboardShortcutGroup> data,
+                @Nullable Menu menu,
+                int deviceId
+        ) {
+            delegate.onProvideKeyboardShortcuts(data, menu, deviceId);
+        }
+
+        @Override
+        public void onPointerCaptureChanged(boolean hasCapture) {
+            delegate.onPointerCaptureChanged(hasCapture);
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static final class Api33BackHelper {
+        @DoNotInline
+        static Object register(Activity activity, Runnable onBack) {
+            android.window.OnBackInvokedCallback callback = onBack::run;
+            try {
+                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                        callback
+                );
+            } catch (Throwable ignored) {
+                return null;
+            }
+            return callback;
+        }
+
+        @DoNotInline
+        static void unregister(Activity activity, Object callback) {
+            if (callback instanceof android.window.OnBackInvokedCallback backCallback) {
+                try {
+                    activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(backCallback);
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 }

@@ -162,8 +162,15 @@ internal val newXSettingsPatch =
         }
     }
 
-internal fun resolveSettingsIconField(iconType: String): FieldReference {
-    val drawableId = resourceId(ResourceType.DRAWABLE, "ic_vector_settings_stroke")
+internal fun resolveSettingsIconField(iconType: String): FieldReference =
+    resolveNewXIconField(iconType, "ic_vector_settings_stroke", "settings")
+
+internal fun resolveNewXIconField(
+    iconType: String,
+    drawableName: String,
+    label: String,
+): FieldReference {
+    val drawableId = resourceId(ResourceType.DRAWABLE, drawableName)
     val fingerprint =
         Fingerprint(
             definingClass = "Lcom/x/icons/",
@@ -184,13 +191,7 @@ internal fun resolveSettingsIconField(iconType: String): FieldReference {
                 }?.getReference<FieldReference>()
         }.distinctBy(FieldReference::toString)
 
-    if (fields.size != 1) {
-        throw PatchException(
-            "Expected one NewX settings icon field, found ${fields.size}: " +
-                fields.joinToString(),
-        )
-    }
-    return fields.single()
+    return requireExactlyOne("NewX $label icon field ($drawableName)", fields)
 }
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"

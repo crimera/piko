@@ -123,6 +123,15 @@ internal object Groups {
             order = 250,
         )
 
+    val BOOKMARK_FOLDERS =
+        SettingsGroupMetadata(
+            id = "newx.post_actions_media.bookmark_folders",
+            titleResourceName = "piko_newx_group_bookmark_folders_title",
+            summaryResourceName = "piko_newx_group_bookmark_folders_summary",
+            iconResourceName = "ic_vector_bookmark_collections_stroke",
+            order = 275,
+        )
+
     val REPLY_SORTING =
         SettingsGroupMetadata(
             id = "newx.post_actions_media.reply_sorting",
