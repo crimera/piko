@@ -409,6 +409,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.pauseReelsWatchHistory) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_pause_reels_watch_history"),
+                            "",
+                            Settings.PAUSE_REELS_WATCH_HISTORY
+                    )
+            );
+        }
         if (SettingsStatus.viewLiveAnonymously) {
             addPreference(
                     helper.switchPreference(

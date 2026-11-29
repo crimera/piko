@@ -30,6 +30,7 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Ghost</string>
     <string name="piko_view_stories_anonymously">View stories anonymously</string>
+    <string name="piko_pause_reels_watch_history">Pause Reels watch history</string>
     <string name="piko_view_live_anonymously">View live anonymously</string>
     <string name="piko_disable_typing_status">Disable typing status</string>
     <string name="piko_disable_screenshot_detection">Disable screenshot detection</string>
