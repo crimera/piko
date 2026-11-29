@@ -1,3 +1,41 @@
+## [3.12.0-dev.7](https://github.com/crimera/piko/compare/v3.12.0-dev.6...v3.12.0-dev.7) (2026-11-29)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Pair custom font allocations with their constructors ([4773967](https://github.com/crimera/piko/commit/4773967d8bc05b5b5a0251657e8e3914f4f45ef7))
+* **Instagram:** Preserve emoji widths with custom fonts ([a937ff7](https://github.com/crimera/piko/commit/a937ff7a04fd574d6608e0e2fd26dc3555702b07))
+* **Instagram:** Restore previews in the download selection sheet ([4365fd6](https://github.com/crimera/piko/commit/4365fd6cf48a7edc830ea4cbaf2a3c86c78ca322))
+* **Twitter:** Append Piko Settings row instead of replacing Additional resources in NewX ([72c6555](https://github.com/crimera/piko/commit/72c6555db7d37ff786248dac357669683f717d65))
+* **Twitter:** Distinguish the inline download layout from shared event emitters ([7cf6b31](https://github.com/crimera/piko/commit/7cf6b31abf9721cff78f84b5c1270a58eb57119c))
+* **Twitter:** Fail closed when a NewX drawer icon-mapper list lacks a proven anchor row ([178a5f6](https://github.com/crimera/piko/commit/178a5f6f215560503ecef9d301153287f66c82f1))
+* **Twitter:** Follow delegated NewX post menu icon and click rendering ([96dc8f4](https://github.com/crimera/piko/commit/96dc8f400b1eba469150e2057f4ef35fdda9ac2a))
+* **Twitter:** Follow the native Photos gallery navigation call ([0497a70](https://github.com/crimera/piko/commit/0497a705fcb4753405edcd0ad6c11e0e8916a07c))
+* **Twitter:** Keep timeline refresh guards after removal of the home Back handler ([2ea758b](https://github.com/crimera/piko/commit/2ea758ba5f76b6d48a5fd0f168e855b3b62a6451))
+* **Twitter:** Open Piko Settings when tapped from NewX Settings Search ([5d4f053](https://github.com/crimera/piko/commit/5d4f053ed6a811abad84ce97c81388fb076b6434))
+* **Twitter:** Patch PostDetail reply sorting seeds and harden 12.45.1 resolvers ([3964f71](https://github.com/crimera/piko/commit/3964f71a93c6116fcb44765cd8115f3f30fedf4c))
+* **Twitter:** Remember reply sorting from the typed selection handler ([f372070](https://github.com/crimera/piko/commit/f372070c0309b1c1ef79f8d1399b4da4aa49b592))
+* **Twitter:** Resolve direct NewX navigation bar content ([ba95273](https://github.com/crimera/piko/commit/ba952735e04590324b8126fd92e23e7cf1a84757))
+* **Twitter:** Resolve NewX media menu titles and list types ([65619b8](https://github.com/crimera/piko/commit/65619b8537e15c69d4daedb0846b51fc8f98a6f8))
+* **Twitter:** Resolve NewX palette, like and tab tint changes ([7b21a09](https://github.com/crimera/piko/commit/7b21a09bd337f1605988ce1536d51d97e3185fcc))
+* **Twitter:** Resolve offline downloads after the rollout switch was removed ([1a277e6](https://github.com/crimera/piko/commit/1a277e683e4fbcb631bf29b403ad5d486a89e477))
+* **Twitter:** Resolve Spaces bar with multiple action callbacks ([a407a76](https://github.com/crimera/piko/commit/a407a762c128fd1e931d17b530e36e903bb2d072))
+* **Twitter:** Resolve the For You refresh controller from live page state ([2238670](https://github.com/crimera/piko/commit/22386702ce2d2c10b5318fe5d5868147ee4784dc))
+* **Twitter:** Restore Piko settings after the drawer Settings row on 12.45.1 ([9ee46c6](https://github.com/crimera/piko/commit/9ee46c651918f6f7dbd10963886c7558d4bc4444))
+* **Twitter:** Support item-based NewX drawer navigation ([562f272](https://github.com/crimera/piko/commit/562f2722e81e5d02a258ae38386d97d9c8f16c07))
+* **Twitter:** Unwrap timeline modules and use own media list in NewX profile photos gallery ([11e2eb8](https://github.com/crimera/piko/commit/11e2eb80f82a73e72ca29a2dc6eb06d4a92ab189))
+
+### ✨ New Features
+
+* **Instagram:** Add Pause Reels watch history patch ([1f86a86](https://github.com/crimera/piko/commit/1f86a86714deb32a472ae3f0e52340decc2924eb))
+* **Twitter:** Add support for X 12.44.0 and 12.45.1 ([7ca4eb5](https://github.com/crimera/piko/commit/7ca4eb5907036acf3e2a7dc722f1143daba4b3f8))
+* **Twitter:** Add support for X 12.46.1 and migrate NewX UI patches to string-anchored gates ([95445e6](https://github.com/crimera/piko/commit/95445e6ba8a86852617f2fb64c62370dbf441323))
+
+### 🔧 Improvements
+
+* **Instagram:** Clarify the Reels playback position setting ([7266e0e](https://github.com/crimera/piko/commit/7266e0e3595e789c71b880865720ff8d22b037ee))
+* **Instagram:** Organize settings categories and update their icons ([88dfba2](https://github.com/crimera/piko/commit/88dfba281e76ad33b6c2b3050f6bd96a4397b9d7))
+* **Instagram:** Replace the Distraction free category icon ([235df43](https://github.com/crimera/piko/commit/235df435236560dc10d774a12ad5705454ae782a))
+
 ## [3.12.0-dev.6](https://github.com/crimera/piko/compare/v3.12.0-dev.5...v3.12.0-dev.6) (2026-11-23)
 
 ### 🐛 Bug Fixes
