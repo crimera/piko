@@ -21,7 +21,7 @@ import app.crimera.patches.newx.timeline.resolveSpacesBarItemsStateFlowUpdate
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineActionKindRenderCall
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
-import app.crimera.patches.newx.misc.postdetails.rendersFollowResource
+import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
 import app.crimera.patches.newx.timeline.resolveInlineResumePositionFactory
@@ -2421,55 +2421,75 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `follow button resource search resolves multi-hop callees and stops on cycles`() {
-        val followId = 0x7f1309eb
-        fun stubMethod(descriptor: String, insns: List<String>): Method {
-            val builder = MethodImplementationBuilder(2)
-            insns.forEach { builder.addInstruction(it.toInstruction()) }
-            val owner = descriptor.substringBefore("->")
-            val name = descriptor.substringAfter("->").substringBefore("(")
-            return ImmutableMethod(
-                owner,
-                name,
-                emptyList(),
+    fun `toString field resolver handles direct appends and R8-outlined StringBuilder helpers`() {
+        val stateType = "Lcom/x/urt/items/post/FocalPostState;"
+        val helperOwner = "Lads_mobile_sdk/d4;"
+        val helperMethod =
+            ImmutableMethod(
+                helperOwner,
+                "z",
+                listOf("Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/StringBuilder;", "Z", "Z").map {
+                    ImmutableMethodParameter(it, emptySet(), null)
+                },
                 "V",
                 AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
-                emptySet<ImmutableAnnotation>(),
-                emptySet<HiddenApiRestriction>(),
-                builder.methodImplementation,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
             )
+
+        val toStringMethod =
+            ImmutableMethod(
+                stateType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(6).apply {
+                    addInstruction("new-instance v0, Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("const-string v1, \"FocalPostState(timelinePostState=\"".toInstruction())
+                    addInstruction("invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V".toInstruction())
+                    addInstruction("const-string v1, \", followButtonState=\"".toInstruction())
+                    addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("iget-object v1, v5, $stateType->g:Lcom/x/models/FollowState;".toInstruction())
+                    addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("const-string v1, \", showMessageButton=\"".toInstruction())
+                    addInstruction("const-string v2, \")\"".toInstruction())
+                    addInstruction("iget-boolean v3, v5, $stateType->o:Z".toInstruction())
+                    addInstruction("iget-boolean v4, v5, $stateType->p:Z".toInstruction())
+                    addInstruction(
+                        ("invoke-static {v1, v2, v0, v3, v4}, $helperOwner->z(" +
+                            "Ljava/lang/String;Ljava/lang/String;Ljava/lang/StringBuilder;ZZ)V").toInstruction(),
+                    )
+                    addInstruction("invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+
+        val resolve: (MethodReference) -> Method? = { ref ->
+            if (ref.definingClass == helperOwner && ref.name == "z") helperMethod else null
         }
 
-        val rootRef = ImmutableMethodReference("Lfixture/Root;", "a", emptyList(), "V")
-        val methods = mapOf(
-            "Lfixture/Root;->a()V" to stubMethod(
-                "Lfixture/Root;->a()V",
-                listOf(
-                    "invoke-static {}, Lfixture/Hop1;->b()V",
-                    "return-void",
-                ),
-            ),
-            "Lfixture/Hop1;->b()V" to stubMethod(
-                "Lfixture/Hop1;->b()V",
-                listOf(
-                    "invoke-static {}, Lfixture/Root;->a()V",
-                    "invoke-static {}, Lfixture/Hop2;->c()V",
-                    "return-void",
-                ),
-            ),
-            "Lfixture/Hop2;->c()V" to stubMethod(
-                "Lfixture/Hop2;->c()V",
-                listOf(
-                    "const v0, 0x7f1309eb",
-                    "return-void",
-                ),
-            ),
-        )
-        val resolve: (MethodReference) -> Method? = { ref ->
-            methods["${ref.definingClass}->${ref.name}()${ref.returnType}"]
+        val followField = resolveToStringFieldFollowingLabel(toStringMethod, ", followButtonState=", resolve)
+        assertEquals("g", followField.name)
+        assertEquals("Lcom/x/models/FollowState;", followField.type)
+
+        val messageField = resolveToStringFieldFollowingLabel(toStringMethod, ", showMessageButton=", resolve)
+        assertEquals("p", messageField.name)
+        assertEquals("Z", messageField.type)
+
+        assertFailsWith<PatchException> {
+            resolveToStringFieldFollowingLabel(toStringMethod, ", missingField=", resolve)
         }
-        assertTrue(rendersFollowResource(rootRef, followId, maxDepth = 3, resolveMethod = resolve))
-        assertFalse(rendersFollowResource(rootRef, followId, maxDepth = 1, resolveMethod = resolve))
     }
 
     @Test

@@ -2,11 +2,9 @@ package app.crimera.patches.newx.misc.navbar
 
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.drawer.DrawerItemModel
-import app.crimera.patches.newx.misc.drawer.isDrawerRowRenderer
 import app.crimera.patches.newx.misc.drawer.mutableMethod
-import app.crimera.patches.newx.misc.drawer.resolveDrawerItemModelOrNull
+import app.crimera.patches.newx.misc.drawer.requireDrawerItemModel
 import app.crimera.patches.newx.misc.drawer.toJavaClassName
-import app.crimera.patches.newx.misc.drawer.isStringResourceLookup
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.SettingsRegistrationState
@@ -16,45 +14,29 @@ import app.crimera.patches.newx.settings.newXMultiChoice
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.Constants.NAV_BAR_FILTER_DESCRIPTOR
-import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
-import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.resolveIntegerLiteralOnCurrentPath
-import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.common.scopedMatchAll
-import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.Match
-import app.morphe.patcher.literal
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.resource.hasResourceId
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
-import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
-import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val NAV_BAR_REPLACEMENT_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/NavBarReplacement;"
@@ -78,8 +60,6 @@ private const val REGISTER_DESTINATION_DESCRIPTOR =
     "$NAV_BAR_CATALOG_DESCRIPTOR->registerDestination($STRING_DESCRIPTOR$INT_DESCRIPTOR$OBJECT_DESCRIPTOR$INT_DESCRIPTOR)V"
 private const val REGISTER_TAB_DESCRIPTOR =
     "$NAV_BAR_CATALOG_DESCRIPTOR->registerTab($STRING_DESCRIPTOR$INT_DESCRIPTOR$STRING_DESCRIPTOR)V"
-private const val SET_DESTINATION_CLICK_DESCRIPTOR =
-    "$NAV_BAR_REPLACEMENT_DESCRIPTOR->setDestinationClick($STRING_DESCRIPTOR$FUNCTION0_DESCRIPTOR)V"
 private const val REGISTER_DESTINATION_ITEM_DESCRIPTOR =
     "$NAV_BAR_CATALOG_DESCRIPTOR->registerDestinationItem($STRING_DESCRIPTOR$STRING_DESCRIPTOR)V"
 private const val CAPTURE_ITEM_CLICK_DESCRIPTOR =
@@ -121,18 +101,8 @@ private data class ResolvedNavBarDestination(
     val spec: NavBarDestinationSpec,
     val titleResourceId: Long,
     val iconField: FieldReference,
-    val capture: DestinationClickCapture,
+    val itemType: String,
 )
-
-/** Where the destination's native drawer click is captured. */
-private sealed interface DestinationClickCapture {
-    /** Title-row releases: the destination owns one row call with its click in [clickRegister]. */
-    data class RowCall(val method: MutableMethod, val callIndex: Int, val clickRegister: Int) :
-        DestinationClickCapture
-
-    /** Item-model releases: the shared item renderer receives this item class and its click. */
-    data class Item(val itemType: String) : DestinationClickCapture
-}
 
 @Suppress("unused")
 val customizeNewXNavBarPatch =
@@ -171,8 +141,8 @@ val customizeNewXNavBarPatch =
 
             injectNavBarFilter(resolveNewXNavBarFilterTarget(tabDataMatch))
 
-            // ITEM-MODEL RELEASES: destinations are drawer item classes instead of title rows.
-            val itemModel = resolveDrawerItemModelOrNull()
+            // Destinations are drawer item classes mapped from DrawerItemModel.
+            val itemModel = requireDrawerItemModel()
             val destinations =
                 NAV_BAR_DESTINATIONS.mapNotNull { spec ->
                     if (!hasResourceId(ResourceType.STRING, spec.titleResourceName)) {
@@ -182,19 +152,14 @@ val customizeNewXNavBarPatch =
                                 spec.titleResourceName,
                         )
                     }
-                    if (itemModel != null) {
-                        resolveItemNavBarDestination(spec, itemModel)
-                    } else {
-                        resolveNavBarDestination(spec)
-                    }
+                    resolveItemNavBarDestination(spec, itemModel)
                 }
             val contentTarget = resolveNavBarItemContent(tabData)
             val iconFields = destinations.map { it.iconField } + contentTarget.tabIconFields.values
             val iconDrawables = resolveIconDrawables(iconFields)
 
             injectSettingsRegistrations(destinations, contentTarget.tabIconFields, iconDrawables)
-            injectDestinationClickCaptures(destinations)
-            itemModel?.let(::injectItemClickCapture)
+            injectItemClickCapture(itemModel)
 
             val tabDataConstructor = resolveTabDataValueConstructor(tabData.tabDataValueType)
 
@@ -314,86 +279,6 @@ private fun NavBarItemContentTarget.injectReplacementOverride(tabDataConstructor
     }
 }
 
-private data class DrawerRowCall(
-    val method: Method,
-    val callIndex: Int,
-    val call: Instruction3rc,
-    val titleResourceId: Int,
-    val iconField: FieldReference,
-)
-
-/**
- * Collects the title-based drawer row renderer calls of the methods that load one of the title
- * resource ids. Rows can live in a lazy row lambda outside the drawer package, so no package scope
- * is assumed.
- */
-private fun resolveDrawerRowCalls(titleResourceIds: Set<Long>): List<DrawerRowCall> {
-    return titleResourceIds.flatMap { titleResourceId ->
-        Fingerprint(filters = listOf(literal(titleResourceId))).matchAllOrNull().orEmpty()
-    }.map { it.originalMethod }.distinct().flatMap { method ->
-        if (method.implementation == null) return@flatMap emptyList()
-        val methodInstructions = method.implementation?.instructions?.toList() ?: return@flatMap emptyList()
-        methodInstructions.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.INVOKE_STATIC_RANGE) return@mapIndexedNotNull null
-            val call = instruction as? Instruction3rc ?: return@mapIndexedNotNull null
-            val renderer = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-            if (!renderer.isDrawerRowRenderer()) return@mapIndexedNotNull null
-            val titleRegister = call.startRegister
-            val titleResourceId =
-                methodInstructions.resolveTitleResourceIdAtRowCall(index, titleRegister)
-                    ?: return@mapIndexedNotNull null
-            val iconField =
-                methodInstructions.resolveIconField(index, titleRegister + 1)
-                    ?: return@mapIndexedNotNull null
-            DrawerRowCall(
-                method = method,
-                callIndex = index,
-                call = call,
-                titleResourceId = titleResourceId,
-                iconField = iconField,
-            )
-        }
-    }
-}
-
-private fun resolveNavBarDestination(
-    spec: NavBarDestinationSpec,
-): ResolvedNavBarDestination {
-    val titleResourceId = resourceId(ResourceType.STRING, spec.titleResourceName)
-    val alternateTitleResourceId =
-        spec.alternateTitleResourceName?.let { resourceId(ResourceType.STRING, it) }
-    val titleResourceIds = listOfNotNull(titleResourceId, alternateTitleResourceId).toSet()
-    val matches = resolveDrawerRowCalls(titleResourceIds).filter { it.titleResourceId.toLong() in titleResourceIds }
-    val row =
-        requireExactlyOne(
-            "NewX drawer row for ${spec.titleResourceName}",
-            matches,
-        ) { "${it.method} @ ${it.callIndex}" }
-    val mutableMethodCandidates =
-        mutableClassDefBy(row.method.definingClass).methods.filter { method ->
-            method.name == row.method.name &&
-                method.returnType == row.method.returnType &&
-                method.parameterTypes.map(CharSequence::toString) ==
-                row.method.parameterTypes.map(CharSequence::toString)
-        }
-    val mutableMethod =
-        requireExactlyOne(
-            "NewX mutable drawer row method ${row.method}",
-            mutableMethodCandidates,
-        ) { it.toString() }
-    return ResolvedNavBarDestination(
-        spec = spec,
-        titleResourceId = titleResourceId,
-        iconField = row.iconField,
-        capture =
-            DestinationClickCapture.RowCall(
-                method = mutableMethod,
-                callIndex = row.callIndex,
-                clickRegister = row.call.startRegister + 2,
-            ),
-    )
-}
-
 /**
  * Item-model destination: the single item class whose title mapper branch loads the
  * destination title (or its alternate), with that item's static icon.
@@ -425,7 +310,7 @@ private fun resolveItemNavBarDestination(
         spec = spec,
         titleResourceId = titleResourceId,
         iconField = iconField,
-        capture = DestinationClickCapture.Item(branch.itemType),
+        itemType = branch.itemType,
     )
 }
 
@@ -453,51 +338,6 @@ private fun injectItemClickCapture(model: DrawerItemModel) {
     }
 }
 
-internal fun List<Instruction>.resolveTitleResourceIdAtRowCall(
-    callIndex: Int,
-    titleRegister: Int,
-): Int? {
-    for (index in callIndex - 1 downTo 0) {
-        val instruction = this[index]
-        if (instruction.opcode != Opcode.MOVE_RESULT_OBJECT) continue
-        val resultRegister = (instruction as? OneRegisterInstruction)?.registerA ?: continue
-        if (!valueReachesRegister(index, resultRegister, callIndex, titleRegister)) continue
-        val conversionIndex = index - 1
-        val conversion = getOrNull(conversionIndex) ?: continue
-        val conversionReference = conversion.getReference<MethodReference>() ?: continue
-        if (!conversionReference.isStringResourceLookup()) continue
-        val registers = conversion.registersUsed
-        if (registers.size != 2) continue
-        return resolveIntegerLiteralOnCurrentPath(conversionIndex, registers[1])
-    }
-    return null
-}
-
-internal fun List<Instruction>.resolveIconField(
-    callIndex: Int,
-    iconRegister: Int,
-): FieldReference? {
-    var register = iconRegister
-    for (index in callIndex - 1 downTo 0) {
-        val instruction = this[index]
-        if (instruction.opcode in OBJECT_MOVE_OPCODES) {
-            val move = instruction as? TwoRegisterInstruction ?: return null
-            if (move.registerA == register) {
-                register = move.registerB
-            }
-            continue
-        }
-        if (instruction.opcode == Opcode.SGET_OBJECT) {
-            if ((instruction as? OneRegisterInstruction)?.registerA == register) {
-                return instruction.getReference<FieldReference>()
-            }
-            continue
-        }
-        if (instruction.destinationRegisterOrNull() == register) return null
-    }
-    return null
-}
-
 private fun injectSettingsRegistrations(
     destinations: List<ResolvedNavBarDestination>,
     tabIconFields: Map<String, FieldReference>,
@@ -513,12 +353,9 @@ private fun injectSettingsRegistrations(
             sget(2, destination.iconField)
             constInt(3, iconDrawables.getValue(destination.iconField.toString()))
             invokeStatic(registerDestination, 0, 1, 2, 3)
-            val capture = destination.capture
-            if (capture is DestinationClickCapture.Item) {
-                constString(0, destination.spec.id)
-                constString(1, capture.itemType.toJavaClassName())
-                invokeStatic(registerDestinationItem, 0, 1)
-            }
+            constString(0, destination.spec.id)
+            constString(1, destination.itemType.toJavaClassName())
+            invokeStatic(registerDestinationItem, 0, 1)
         }
         NAV_BAR_NATIVE_TAB_OPTIONS.forEach { (name, labelResourceName) ->
             constString(0, name)
@@ -590,66 +427,5 @@ internal fun MutableMethod.resolveIconDrawableMap(iconType: String): Map<String,
         }
     }
     return drawables
-}
-
-private fun injectDestinationClickCaptures(destinations: List<ResolvedNavBarDestination>) {
-    val classDef = mutableClassDefBy(NAV_BAR_REPLACEMENT_DESCRIPTOR)
-    val rowCalls =
-        destinations.mapNotNull { destination ->
-            (destination.capture as? DestinationClickCapture.RowCall)?.let { destination to it }
-        }
-    rowCalls.sortedByDescending { (_, capture) -> capture.callIndex }.forEach { (destination, capture) ->
-        val destinationIndex =
-            NAV_BAR_DESTINATIONS.indexOfFirst { spec -> spec.id == destination.spec.id }
-        if (destinationIndex < 0) {
-            throw PatchException("NewX destination is not registered: ${destination.spec.id}")
-        }
-        val bridgeName = "captureDestinationClick$destinationIndex"
-        if (classDef.methods.any { method -> method.name == bridgeName }) {
-            throw PatchException("NewX destination click bridge already exists: $bridgeName")
-        }
-
-        // The row call site has no spare low register for the destination id string, so the id is
-        // baked into a one-argument bridge method that the row can call with the click alone.
-        val implementation =
-            MethodImplementationBuilder(2).apply {
-                addInstruction("return-void".toInstruction())
-            }.methodImplementation
-        val bridgeMethod =
-            MutableMethod(
-                ImmutableMethod(
-                    classDef.type,
-                    bridgeName,
-                    listOf(ImmutableMethodParameter(FUNCTION0_DESCRIPTOR, emptySet(), null)),
-                    "V",
-                    AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
-                    emptySet(),
-                    emptySet(),
-                    implementation,
-                ),
-            )
-        classDef.methods.add(bridgeMethod)
-        val placeholderImplementation =
-            bridgeMethod.implementation
-                ?: throw PatchException("NewX destination click bridge has no implementation")
-        placeholderImplementation.removeInstruction(placeholderImplementation.instructions.lastIndex)
-        bridgeMethod.insertHook(0, relocateBranchTargets = false) {
-            constString(0, destination.spec.id)
-            invokeStatic(methodReference(SET_DESTINATION_CLICK_DESCRIPTOR), 0, bridgeMethod.p0Register)
-            returnVoid()
-        }
-
-        capture.method.insertHook(capture.callIndex, relocateBranchTargets = false) {
-            invokeStatic(
-                ImmutableMethodReference(
-                    NAV_BAR_REPLACEMENT_DESCRIPTOR,
-                    bridgeName,
-                    listOf(FUNCTION0_DESCRIPTOR),
-                    "V",
-                ),
-                capture.clickRegister,
-            )
-        }
-    }
 }
 

@@ -57,6 +57,7 @@ import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodRefere
  * The model is absent on title-row releases; callers keep the title-row path in that case.
  */
 
+internal const val DRAWER_SCOPE = "Lcom/x/main/drawer/"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
@@ -130,11 +131,12 @@ internal data class DrawerItemModel(
     }
 }
 
-/** Returns null on title-row releases, which have no item title mapper. */
-internal fun resolveDrawerItemModelOrNull(): DrawerItemModel? {
+/** Resolves the drawer item model and fails closed when no item title mapper is present. */
+internal fun requireDrawerItemModel(): DrawerItemModel {
     val profileTitleId = resourceId(ResourceType.STRING, PROFILE_TITLE_RESOURCE).toInt()
     val drawerClasses = buildList { classDefForEach { if (it.type.startsWith(DRAWER_SCOPE)) add(it) } }
     return resolveDrawerItemModel(drawerClasses, profileTitleId)
+        ?: throw PatchException("NewX drawer item title mapper was not found for $PROFILE_TITLE_RESOURCE")
 }
 
 /**
