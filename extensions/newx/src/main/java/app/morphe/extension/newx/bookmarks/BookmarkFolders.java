@@ -8,6 +8,12 @@ import android.net.Uri;
 import androidx.annotation.Nullable;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import kotlin.jvm.functions.Function0;
 
@@ -29,6 +35,15 @@ public final class BookmarkFolders {
     static final String SETTING_SHOW_IN_DRAWER = "newx.bookmarks.show_in_drawer";
 
     private static volatile WeakReference<Object> activeNavigator = new WeakReference<>(null);
+
+    private static final int MAX_LIVE_POST_CACHE = 64;
+    private static final Map<String, Object> LIVE_POST_CACHE =
+            new LinkedHashMap<String, Object>(32, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Object> eldest) {
+                    return size() > MAX_LIVE_POST_CACHE;
+                }
+            };
 
     private static final Function0<Object> DRAWER_CLICK_HANDLER = new Function0<Object>() {
         @Override
@@ -82,6 +97,7 @@ public final class BookmarkFolders {
         if (activity == null) return false;
         BookmarkFolderStore.SavedPost snapshot = snapshotOf(post);
         if (snapshot == null) return false;
+        BookmarkFolderStore.shared().refreshSnapshotIfPresent(activity, snapshot);
 
         final boolean[] bookmarkedOnX = new boolean[]{alreadyBookmarked};
         NewXUtils.runOnUiThread(() -> BookmarkFolderSheet.show(
@@ -151,6 +167,153 @@ public final class BookmarkFolders {
         }
     }
 
+    static void openMediaGalleryNatively(
+            Activity activity,
+            BookmarkFolderStore.SavedPost post,
+            int tappedMediaIndex
+    ) {
+        List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
+        if (tappedMediaIndex < 0 || tappedMediaIndex >= allMedia.size()) {
+            openPostNatively(activity, post.getId());
+            return;
+        }
+        Object navigator = activeNavigator.get();
+        if (navigator != null) {
+            Object contextualPost = resolveContextualPost(post);
+            if (contextualPost != null) {
+                List<Object> nativeMedia = collectNativeMedia(contextualPost);
+                if (!nativeMedia.isEmpty()) {
+                    int startIndex = resolveNativeMediaIndex(
+                            nativeMedia,
+                            allMedia.get(tappedMediaIndex).getUrl(),
+                            tappedMediaIndex
+                    );
+                    if (activity instanceof NewXSettingsActivity) {
+                        activity.finish();
+                    }
+                    try {
+                        navigateToFullMediaGallery(navigator, contextualPost, nativeMedia, startIndex);
+                        return;
+                    } catch (Throwable throwable) {
+                        NewXLogger.printException(
+                                () -> "Full native media gallery navigation failed for " + post.getId(),
+                                throwable
+                        );
+                    }
+                }
+            }
+        }
+
+        BookmarkFolderStore.MediaItem tapped = allMedia.get(tappedMediaIndex);
+        if (!tapped.isVideo() && !tapped.isGif() && navigator != null) {
+            if (activity instanceof NewXSettingsActivity) {
+                activity.finish();
+            }
+            List<Object> galleryItems = new ArrayList<>();
+            int startIndex = 0;
+            for (int i = 0; i < allMedia.size(); i++) {
+                BookmarkFolderStore.MediaItem item = allMedia.get(i);
+                if (item.isVideo() || item.isGif()) continue;
+                if (i == tappedMediaIndex) startIndex = galleryItems.size();
+                try {
+                    Object nativeImage = createImageMedia(post.getId() + "_" + i, item.getUrl());
+                    if (nativeImage != null) {
+                        galleryItems.add(nativeImage);
+                    }
+                } catch (Throwable throwable) {
+                    NewXLogger.printException(
+                            () -> "Failed to build MediaContentImage for " + post.getId(),
+                            throwable
+                    );
+                }
+            }
+            if (!galleryItems.isEmpty()) {
+                try {
+                    navigateToMediaGallery(
+                            navigator,
+                            galleryItems,
+                            Math.min(startIndex, galleryItems.size() - 1)
+                    );
+                    return;
+                } catch (Throwable throwable) {
+                    NewXLogger.printException(
+                            () -> "Native media gallery navigation failed for " + post.getId(),
+                            throwable
+                    );
+                }
+            }
+        }
+        openPostNatively(activity, post.getId());
+    }
+
+    @Nullable
+    private static Object resolveContextualPost(BookmarkFolderStore.SavedPost post) {
+        Object cached = getCachedLivePost(post.getId());
+        if (cached != null) return cached;
+        String json = post.getNativePostJson();
+        if (json == null || json.trim().isEmpty()) return null;
+        try {
+            Object decoded = deserializePost(json);
+            if (decoded != null) {
+                cacheLivePost(post.getId(), decoded);
+            }
+            return decoded;
+        } catch (Throwable throwable) {
+            NewXLogger.printException(
+                    () -> "Failed to deserialize ContextualPost for " + post.getId(),
+                    throwable
+            );
+            return null;
+        }
+    }
+
+    private static List<Object> collectNativeMedia(Object contextualPost) {
+        List<Object> result = new ArrayList<>();
+        try {
+            Iterable<?> media = extractPostMedia(contextualPost);
+            if (media != null) {
+                for (Object item : media) {
+                    if (item != null) result.add(item);
+                }
+            }
+        } catch (Throwable throwable) {
+            NewXLogger.printException(() -> "Failed to collect native media list", throwable);
+        }
+        return result;
+    }
+
+    private static int resolveNativeMediaIndex(
+            List<Object> nativeMedia,
+            @Nullable String tappedPreviewUrl,
+            int fallbackIndex
+    ) {
+        if (tappedPreviewUrl != null) {
+            for (int i = 0; i < nativeMedia.size(); i++) {
+                try {
+                    String previewUrl = extractMediaPreviewUrl(nativeMedia.get(i));
+                    if (previewUrl != null && tappedPreviewUrl.equals(previewUrl.trim())) {
+                        return i;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return Math.max(0, Math.min(fallbackIndex, nativeMedia.size() - 1));
+    }
+
+    private static void cacheLivePost(String postId, Object post) {
+        synchronized (LIVE_POST_CACHE) {
+            LIVE_POST_CACHE.put(postId, post);
+        }
+    }
+
+    @Nullable
+    private static Object getCachedLivePost(String postId) {
+        synchronized (LIVE_POST_CACHE) {
+            return LIVE_POST_CACHE.get(postId);
+        }
+    }
+
     /**
      * Patch-time replaced: checks whether {@code entry} is an enabled bookmark inline action,
      * extracts post and actionRepo from {@code presenter}, and delegates to {@link #onLongPress}.
@@ -165,6 +328,40 @@ public final class BookmarkFolders {
 
     /** Patch-time replaced: pushes X's native PostDetailArgs.FromId(postId) route onto {@code navigator}. */
     public static void navigateToPost(Object navigator, long postId) {
+    }
+
+    /** Patch-time replaced: serializes a ContextualPost via X's kotlinx.serialization Json.Default. */
+    @Nullable
+    public static String serializePost(Object post) {
+        return null;
+    }
+
+    /** Patch-time replaced: deserializes a ContextualPost via X's kotlinx.serialization Json.Default. */
+    @Nullable
+    public static Object deserializePost(String json) {
+        return null;
+    }
+
+    /** Patch-time replaced: constructs X's native MediaContentImage for a saved photo URL. */
+    @Nullable
+    public static Object createImageMedia(String mediaId, String imageUrl) {
+        return null;
+    }
+
+    /** Patch-time replaced: pushes X's native MediaGalleryArgs(media, startIndex) onto {@code navigator}. */
+    public static void navigateToMediaGallery(Object navigator, List<?> media, int startIndex) {
+    }
+
+    /**
+     * Patch-time replaced: pushes X's full native MediaGalleryArgs(media, startIndex, Referrer(post))
+     * onto {@code navigator} so the viewer renders post chrome and plays native videos/GIFs.
+     */
+    public static void navigateToFullMediaGallery(
+            Object navigator,
+            Object contextualPost,
+            List<?> media,
+            int startIndex
+    ) {
     }
 
     /** Patch-time replaced: reads the effective canonical post ID from a ContextualPost. */
@@ -190,6 +387,12 @@ public final class BookmarkFolders {
         return null;
     }
 
+    /** Patch-time replaced: reads author profileImageUrl from the effective canonical post. */
+    @Nullable
+    public static String extractAuthorAvatarUrl(Object post) {
+        return null;
+    }
+
     /** Patch-time replaced: reads posted-at epoch seconds from the effective canonical post. */
     public static long extractPostedAtSeconds(Object post) {
         return 0L;
@@ -201,24 +404,46 @@ public final class BookmarkFolders {
         return null;
     }
 
-    /** Patch-time replaced: reads imageUrl if {@code mediaItem} is an image media model, else null. */
+    /**
+     * Patch-time replaced: reads a preview image URL for an image, GIF, or video media model,
+     * else null.
+     */
     @Nullable
-    public static String extractMediaPhotoUrl(@Nullable Object mediaItem) {
+    public static String extractMediaPreviewUrl(@Nullable Object mediaItem) {
         return null;
     }
 
-    @Nullable
-    private static String extractFirstPhotoUrl(Object post) {
+    /**
+     * Patch-time replaced: returns 0 for image, 1 for video, 2 for GIF, or -1 otherwise.
+     */
+    public static int extractMediaKind(@Nullable Object mediaItem) {
+        return -1;
+    }
+
+    private static List<BookmarkFolderStore.MediaItem> extractMediaItems(Object post) {
         Iterable<?> media = extractPostMedia(post);
-        if (media == null) return null;
+        List<BookmarkFolderStore.MediaItem> items = new ArrayList<>();
+        if (media == null) return items;
+        Set<String> seen = new HashSet<>();
         for (Object item : media) {
             if (item == null) continue;
-            String url = extractMediaPhotoUrl(item);
-            if (url != null && !url.trim().isEmpty()) {
-                return url;
+            String url = extractMediaPreviewUrl(item);
+            if (url == null || url.trim().isEmpty()) continue;
+            String trimmed = url.trim();
+            if (!seen.add(trimmed)) continue;
+            int kindCode = extractMediaKind(item);
+            String kind;
+            if (kindCode == 1) {
+                kind = BookmarkFolderStore.MediaItem.KIND_VIDEO;
+            } else if (kindCode == 2) {
+                kind = BookmarkFolderStore.MediaItem.KIND_GIF;
+            } else {
+                kind = BookmarkFolderStore.MediaItem.KIND_PHOTO;
             }
+            items.add(new BookmarkFolderStore.MediaItem(trimmed, kind));
+            if (items.size() == 4) break;
         }
-        return null;
+        return items;
     }
 
     private static boolean isEnabled() {
@@ -252,6 +477,9 @@ public final class BookmarkFolders {
         }
         if (id == 0L) return null;
 
+        String idStr = Long.toString(id);
+        cacheLivePost(idStr, post);
+
         String text = "";
         try {
             String raw = extractPostText(post);
@@ -271,6 +499,15 @@ public final class BookmarkFolders {
         } catch (Throwable ignored) {
         }
 
+        String authorAvatarUrl = null;
+        try {
+            String rawAvatar = extractAuthorAvatarUrl(post);
+            if (rawAvatar != null && !rawAvatar.trim().isEmpty()) {
+                authorAvatarUrl = rawAvatar.trim();
+            }
+        } catch (Throwable ignored) {
+        }
+
         Long postedAtMillis = null;
         try {
             long seconds = extractPostedAtSeconds(post);
@@ -278,23 +515,37 @@ public final class BookmarkFolders {
         } catch (Throwable ignored) {
         }
 
-        String photoUrl = null;
+        List<BookmarkFolderStore.MediaItem> mediaItems = new ArrayList<>();
         try {
-            String rawPhoto = extractFirstPhotoUrl(post);
-            if (rawPhoto != null && !rawPhoto.trim().isEmpty()) {
-                photoUrl = rawPhoto;
-            }
+            mediaItems = extractMediaItems(post);
         } catch (Throwable ignored) {
+        }
+        String photoUrl = mediaItems.isEmpty() ? null : mediaItems.get(0).getUrl();
+
+        String nativePostJson = null;
+        try {
+            String rawJson = serializePost(post);
+            if (rawJson != null && !rawJson.trim().isEmpty()) {
+                nativePostJson = rawJson;
+            }
+        } catch (Throwable throwable) {
+            NewXLogger.printException(
+                    () -> "Failed to serialize ContextualPost for " + idStr,
+                    throwable
+            );
         }
 
         return new BookmarkFolderStore.SavedPost(
-                Long.toString(id),
+                idStr,
                 text,
                 authorName,
                 authorUsername,
+                authorAvatarUrl,
                 postedAtMillis,
                 System.currentTimeMillis(),
-                photoUrl
+                photoUrl,
+                mediaItems,
+                nativePostJson
         );
     }
 

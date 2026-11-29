@@ -51,6 +51,7 @@ import app.morphe.extension.newx.misc.UpdateFont;
 import app.morphe.extension.newx.ui.IconView;
 import app.morphe.extension.newx.ui.ListItem;
 import app.morphe.extension.newx.ui.PopupMenuView;
+import app.morphe.extension.newx.ui.PostPreviewCard;
 import app.morphe.extension.newx.ui.Theme;
 import app.morphe.extension.shared.Utils;
 
@@ -539,15 +540,17 @@ final class BookmarkFoldersScreen {
             @Nullable String folderId,
             boolean showFolderTags
     ) {
-        int marginH = dp(16f);
-        int marginBottom = dp(10f);
-        for (BookmarkFolderStore.SavedPost post : posts) {
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+        for (int i = 0; i < posts.size(); i++) {
+            bodyContainer.addView(
+                    buildPostCard(posts.get(i), folderId, showFolderTags),
+                    new LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
             );
-            params.setMargins(marginH, 0, marginH, marginBottom);
-            bodyContainer.addView(buildPostCard(post, folderId, showFolderTags), params);
+            if (i < posts.size() - 1) {
+                bodyContainer.addView(SettingsUi.divider(activity));
+            }
         }
     }
 
@@ -556,133 +559,73 @@ final class BookmarkFoldersScreen {
             @Nullable String folderId,
             boolean showFolderTags
     ) {
-        float radius = dp(16f);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(radius);
-        fill.setColor(themeSettings.surfaceContainerHigh(activity));
-        GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(radius);
-        mask.setColor(Color.BLACK);
-
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(themeSettings.rippleColor(activity)),
-                fill,
-                mask
-        ));
-        int pad = dp(14f);
-        card.setPadding(pad, pad, pad, pad);
-        card.setClickable(true);
-        card.setFocusable(true);
+        PostPreviewCard card = new PostPreviewCard(activity, themeSettings);
+        card.setMoreContentDescription(BookmarkFolderSheet.str("piko_newx_bookmark_folders_post_actions"));
         card.setOnClickListener(ignored -> openPostInX(post));
-
-        // Header row: author + more button
-        LinearLayout topRow = new LinearLayout(activity);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView authorView = new TextView(activity);
-        authorView.setText(buildAuthorLine(post));
-        authorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        authorView.setTypeface(UpdateFont.customTypefaceOr(Typeface.DEFAULT_BOLD));
-        authorView.setTextColor(themeSettings.primaryText(activity));
-        authorView.setSingleLine(true);
-        authorView.setEllipsize(TextUtils.TruncateAt.END);
-        topRow.addView(authorView, new LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
-        ));
-
-        View moreButton = buildSmallIconButton(
-                IconView.IconType.MORE,
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_post_actions"),
-                anchor -> showPostActionsPopup(anchor, post, folderId)
-        );
-        topRow.addView(moreButton);
+        card.setOnMediaClickListener(index -> openMediaInX(post, index));
+        card.setOnMoreClickListener(anchor -> showPostActionsPopup(anchor, post, folderId));
         card.setOnLongClickListener(ignored -> {
-            showPostActionsPopup(moreButton, post, folderId);
+            showPostActionsPopup(card.getMoreButton(), post, folderId);
             return true;
         });
-        card.addView(topRow, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
 
-        // Body snippet or fallback URL
-        String bodyText = CARD_WHITESPACE.matcher(post.getText()).replaceAll(" ").trim();
-        TextView bodyView = new TextView(activity);
-        if (!bodyText.isEmpty()) {
-            bodyView.setText(bodyText);
-            bodyView.setTextColor(themeSettings.primaryText(activity));
-            bodyView.setMaxLines(4);
-        } else {
-            bodyView.setText("https://x.com/i/status/" + post.getId());
-            bodyView.setTextColor(themeSettings.secondaryText(activity));
-            bodyView.setMaxLines(1);
-        }
-        bodyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        bodyView.setTypeface(UpdateFont.customTypefaceOr(bodyView.getTypeface()));
-        bodyView.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams bodyParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        bodyParams.topMargin = dp(4f);
-        card.addView(bodyView, bodyParams);
-
-        // Metadata line: timestamp · Media · folder names
-        List<String> metaParts = new ArrayList<>();
         Long timestamp = post.getPostedAtMillis();
         if (timestamp == null && post.getSavedAtMillis() > 0L) {
             timestamp = post.getSavedAtMillis();
         }
-        if (timestamp != null) {
-            metaParts.add(DateUtils.getRelativeTimeSpanString(
-                    timestamp,
-                    System.currentTimeMillis(),
-                    DateUtils.MINUTE_IN_MILLIS
-            ).toString());
+        String compactTime = timestamp != null ? formatCompactTime(timestamp) : null;
+
+        card.setAuthor(
+                post.getAuthorName(),
+                post.getAuthorUsername(),
+                post.getAuthorAvatarUrl(),
+                compactTime,
+                BookmarkFolderSheet.format("piko_newx_bookmark_folders_post_fallback", post.getId())
+        );
+
+        List<BookmarkFolderStore.MediaItem> storedMedia = post.getMedia();
+        boolean hasMedia = !storedMedia.isEmpty();
+        String fallbackUrl = "https://x.com/i/status/" + post.getId();
+        String bodyText = CARD_WHITESPACE.matcher(post.getText()).replaceAll(" ").trim();
+        card.setBody(bodyText, fallbackUrl, hasMedia);
+
+        if (hasMedia) {
+            List<PostPreviewCard.MediaPreview> previews = new ArrayList<>(storedMedia.size());
+            for (BookmarkFolderStore.MediaItem item : storedMedia) {
+                previews.add(new PostPreviewCard.MediaPreview(item.getUrl(), item.isVideo(), item.isGif()));
+            }
+            card.setMedia(previews);
         }
-        if (post.getPhotoUrl() != null) {
-            metaParts.add(BookmarkFolderSheet.str("piko_newx_bookmark_folders_has_media"));
-        }
+
         if (showFolderTags) {
             List<BookmarkFolderStore.BookmarkFolder> postFolders =
                     BookmarkFolderStore.shared().foldersForPost(activity, post.getId());
             if (!postFolders.isEmpty()) {
-                StringBuilder names = new StringBuilder();
-                for (int i = 0; i < postFolders.size(); i++) {
-                    if (i > 0) names.append(", ");
-                    names.append(postFolders.get(i).getName());
+                List<String> names = new ArrayList<>(postFolders.size());
+                for (BookmarkFolderStore.BookmarkFolder folder : postFolders) {
+                    names.add(folder.getName());
                 }
-                metaParts.add(names.toString());
+                card.setFolderTags(names);
             }
-        }
-
-        if (!metaParts.isEmpty()) {
-            StringBuilder metaBuilder = new StringBuilder();
-            for (int i = 0; i < metaParts.size(); i++) {
-                if (i > 0) metaBuilder.append(" · ");
-                metaBuilder.append(metaParts.get(i));
-            }
-            TextView metaView = new TextView(activity);
-            metaView.setText(metaBuilder.toString());
-            metaView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            metaView.setTypeface(UpdateFont.customTypefaceOr(metaView.getTypeface()));
-            metaView.setTextColor(themeSettings.secondaryText(activity));
-            metaView.setSingleLine(true);
-            metaView.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams metaParams = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            metaParams.topMargin = dp(8f);
-            card.addView(metaView, metaParams);
         }
 
         return card;
+    }
+
+    private String formatCompactTime(long timestampMillis) {
+        long diffSeconds = Math.max(0L, (System.currentTimeMillis() - timestampMillis) / 1000L);
+        if (diffSeconds < 60L) return Math.max(1L, diffSeconds) + "s";
+        long minutes = diffSeconds / 60L;
+        if (minutes < 60L) return minutes + "m";
+        long hours = minutes / 60L;
+        if (hours < 24L) return hours + "h";
+        long days = hours / 24L;
+        if (days < 7L) return days + "d";
+        return DateUtils.formatDateTime(
+                activity,
+                timestampMillis,
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_ABBREV_MONTH
+        );
     }
 
     private void addEmptyState(
@@ -1159,6 +1102,11 @@ final class BookmarkFoldersScreen {
         BookmarkFolders.openPostNatively(activity, post.getId());
     }
 
+    private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
+        dialog.dismiss();
+        BookmarkFolders.openMediaGalleryNatively(activity, post, index);
+    }
+
     private void showPostActionsPopup(
             View anchor,
             BookmarkFolderStore.SavedPost post,
@@ -1244,19 +1192,6 @@ final class BookmarkFoldersScreen {
             if (post.matches(filter)) result.add(post);
         }
         return result;
-    }
-
-    private static String buildAuthorLine(BookmarkFolderStore.SavedPost post) {
-        String name = post.getAuthorName() != null && !post.getAuthorName().trim().isEmpty()
-                ? post.getAuthorName().trim()
-                : null;
-        String handle = post.getAuthorUsername() != null && !post.getAuthorUsername().trim().isEmpty()
-                ? "@" + post.getAuthorUsername().trim()
-                : null;
-        if (name != null && handle != null) return name + " · " + handle;
-        if (name != null) return name;
-        if (handle != null) return handle;
-        return BookmarkFolderSheet.format("piko_newx_bookmark_folders_post_fallback", post.getId());
     }
 
     private static void hideKeyboard(View view) {

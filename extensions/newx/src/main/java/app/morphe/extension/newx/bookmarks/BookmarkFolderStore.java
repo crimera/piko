@@ -75,14 +75,53 @@ public final class BookmarkFolderStore {
         }
     }
 
+    public static final class MediaItem {
+        public static final String KIND_PHOTO = "photo";
+        public static final String KIND_VIDEO = "video";
+        public static final String KIND_GIF = "gif";
+
+        private final String url;
+        private final String kind;
+
+        public MediaItem(String url, @Nullable String kind) {
+            this.url = url;
+            this.kind = normalizeKind(kind);
+        }
+
+        public String getUrl() {
+            return url;
+        }
+
+        public String getKind() {
+            return kind;
+        }
+
+        public boolean isVideo() {
+            return KIND_VIDEO.equals(kind);
+        }
+
+        public boolean isGif() {
+            return KIND_GIF.equals(kind);
+        }
+
+        static String normalizeKind(@Nullable String raw) {
+            if (KIND_VIDEO.equalsIgnoreCase(raw)) return KIND_VIDEO;
+            if (KIND_GIF.equalsIgnoreCase(raw)) return KIND_GIF;
+            return KIND_PHOTO;
+        }
+    }
+
     public static final class SavedPost {
         private final String id;
         private final String text;
         @Nullable private final String authorName;
         @Nullable private final String authorUsername;
+        @Nullable private final String authorAvatarUrl;
         @Nullable private final Long postedAtMillis;
         private final long savedAtMillis;
         @Nullable private final String photoUrl;
+        private final List<MediaItem> media;
+        @Nullable private final String nativePostJson;
 
         public SavedPost(
                 String id,
@@ -93,13 +132,48 @@ public final class BookmarkFolderStore {
                 long savedAtMillis,
                 @Nullable String photoUrl
         ) {
+            this(id, text, authorName, authorUsername, null, postedAtMillis, savedAtMillis, photoUrl, null, null);
+        }
+
+        public SavedPost(
+                String id,
+                String text,
+                @Nullable String authorName,
+                @Nullable String authorUsername,
+                @Nullable String authorAvatarUrl,
+                @Nullable Long postedAtMillis,
+                long savedAtMillis,
+                @Nullable String photoUrl,
+                @Nullable List<MediaItem> media
+        ) {
+            this(id, text, authorName, authorUsername, authorAvatarUrl, postedAtMillis, savedAtMillis, photoUrl, media, null);
+        }
+
+        public SavedPost(
+                String id,
+                String text,
+                @Nullable String authorName,
+                @Nullable String authorUsername,
+                @Nullable String authorAvatarUrl,
+                @Nullable Long postedAtMillis,
+                long savedAtMillis,
+                @Nullable String photoUrl,
+                @Nullable List<MediaItem> media,
+                @Nullable String nativePostJson
+        ) {
             this.id = id;
             this.text = text == null ? "" : text;
             this.authorName = authorName;
             this.authorUsername = authorUsername;
+            this.authorAvatarUrl = trimToNull(authorAvatarUrl);
             this.postedAtMillis = postedAtMillis;
             this.savedAtMillis = savedAtMillis;
-            this.photoUrl = photoUrl;
+            List<MediaItem> resolvedMedia = normalizeMedia(media, photoUrl);
+            this.media = Collections.unmodifiableList(resolvedMedia);
+            this.photoUrl = !resolvedMedia.isEmpty()
+                    ? resolvedMedia.get(0).url
+                    : trimToNull(photoUrl);
+            this.nativePostJson = trimToNull(nativePostJson);
         }
 
         public String getId() {
@@ -121,6 +195,11 @@ public final class BookmarkFolderStore {
         }
 
         @Nullable
+        public String getAuthorAvatarUrl() {
+            return authorAvatarUrl;
+        }
+
+        @Nullable
         public Long getPostedAtMillis() {
             return postedAtMillis;
         }
@@ -134,6 +213,15 @@ public final class BookmarkFolderStore {
             return photoUrl;
         }
 
+        public List<MediaItem> getMedia() {
+            return media;
+        }
+
+        @Nullable
+        public String getNativePostJson() {
+            return nativePostJson;
+        }
+
         public boolean matches(String lowerQuery) {
             if (text.toLowerCase(Locale.ROOT).contains(lowerQuery)) return true;
             if (authorName != null && authorName.toLowerCase(Locale.ROOT).contains(lowerQuery)) {
@@ -144,6 +232,31 @@ public final class BookmarkFolderStore {
                 return true;
             }
             return id.contains(lowerQuery);
+        }
+
+        private static List<MediaItem> normalizeMedia(
+                @Nullable List<MediaItem> raw,
+                @Nullable String fallbackPhotoUrl
+        ) {
+            List<MediaItem> result = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            if (raw != null) {
+                for (MediaItem item : raw) {
+                    if (item == null) continue;
+                    String url = trimToNull(item.url);
+                    if (url != null && seen.add(url)) {
+                        result.add(new MediaItem(url, item.kind));
+                        if (result.size() == 4) break;
+                    }
+                }
+            }
+            if (result.isEmpty()) {
+                String fallback = trimToNull(fallbackPhotoUrl);
+                if (fallback != null) {
+                    result.add(new MediaItem(fallback, MediaItem.KIND_PHOTO));
+                }
+            }
+            return result;
         }
     }
 
@@ -403,6 +516,17 @@ public final class BookmarkFolderStore {
         }
     }
 
+    public boolean refreshSnapshotIfPresent(@Nullable Context context, SavedPost post) {
+        synchronized (lock) {
+            ensureLoaded(context);
+            SavedPost existing = posts.get(post.id);
+            if (existing == null) return false;
+            posts.put(post.id, mergeSnapshot(existing, post));
+            persist(context);
+            return true;
+        }
+    }
+
     public boolean removePostFromFolder(@Nullable Context context, String folderId, String postId) {
         synchronized (lock) {
             ensureLoaded(context);
@@ -562,10 +686,37 @@ public final class BookmarkFolderStore {
         String authorUsername = trimToNull(incoming.authorUsername) != null
                 ? incoming.authorUsername
                 : existing.authorUsername;
+        String authorAvatarUrl = trimToNull(incoming.authorAvatarUrl) != null
+                ? incoming.authorAvatarUrl
+                : existing.authorAvatarUrl;
         Long postedAt = incoming.postedAtMillis != null ? incoming.postedAtMillis : existing.postedAtMillis;
         long savedAt = Math.max(existing.savedAtMillis, incoming.savedAtMillis);
-        String photoUrl = incoming.photoUrl != null ? incoming.photoUrl : existing.photoUrl;
-        return new SavedPost(incoming.id, text, authorName, authorUsername, postedAt, savedAt, photoUrl);
+        List<MediaItem> mergedMedia;
+        if (!incoming.media.isEmpty() && incoming.media.size() >= existing.media.size()) {
+            mergedMedia = incoming.media;
+        } else if (!existing.media.isEmpty()) {
+            mergedMedia = existing.media;
+        } else {
+            mergedMedia = incoming.media;
+        }
+        String photoUrl = !mergedMedia.isEmpty()
+                ? mergedMedia.get(0).url
+                : (incoming.photoUrl != null ? incoming.photoUrl : existing.photoUrl);
+        String nativePostJson = trimToNull(incoming.nativePostJson) != null
+                ? incoming.nativePostJson
+                : existing.nativePostJson;
+        return new SavedPost(
+                incoming.id,
+                text,
+                authorName,
+                authorUsername,
+                authorAvatarUrl,
+                postedAt,
+                savedAt,
+                photoUrl,
+                mergedMedia,
+                nativePostJson
+        );
     }
 
     private static SavedPost placeholderPost(String id) {
@@ -663,8 +814,19 @@ public final class BookmarkFolderStore {
                     .put("savedAtMillis", post.savedAtMillis);
             if (post.authorName != null) obj.put("authorName", post.authorName);
             if (post.authorUsername != null) obj.put("authorUsername", post.authorUsername);
+            if (post.authorAvatarUrl != null) obj.put("authorAvatarUrl", post.authorAvatarUrl);
             if (post.postedAtMillis != null) obj.put("postedAtMillis", post.postedAtMillis);
             if (post.photoUrl != null) obj.put("photoUrl", post.photoUrl);
+            if (!post.media.isEmpty()) {
+                JSONArray mediaArray = new JSONArray();
+                for (MediaItem item : post.media) {
+                    mediaArray.put(new JSONObject()
+                            .put("url", item.url)
+                            .put("kind", item.kind));
+                }
+                obj.put("media", mediaArray);
+            }
+            if (post.nativePostJson != null) obj.put("nativePostJson", post.nativePostJson);
             postsObject.put(entry.getKey(), obj);
         }
         return new JSONObject()
@@ -679,11 +841,41 @@ public final class BookmarkFolderStore {
         String text = obj.optString("text", "");
         String authorName = trimToNull(obj.optString("authorName", ""));
         String authorUsername = trimToNull(obj.optString("authorUsername", ""));
+        String authorAvatarUrl = trimToNull(obj.optString("authorAvatarUrl", ""));
         long postedAtRaw = obj.optLong("postedAtMillis", 0L);
         Long postedAt = postedAtRaw > 0L ? postedAtRaw : null;
         long savedAt = obj.optLong("savedAtMillis", 0L);
         String photoUrl = trimToNull(obj.optString("photoUrl", ""));
-        return new SavedPost(id, text, authorName, authorUsername, postedAt, savedAt, photoUrl);
+        List<MediaItem> media = readMediaItems(obj.optJSONArray("media"));
+        String nativePostJson = trimToNull(obj.optString("nativePostJson", ""));
+        return new SavedPost(
+                id,
+                text,
+                authorName,
+                authorUsername,
+                authorAvatarUrl,
+                postedAt,
+                savedAt,
+                photoUrl,
+                media,
+                nativePostJson
+        );
+    }
+
+    private static List<MediaItem> readMediaItems(@Nullable JSONArray array) {
+        if (array == null || array.length() == 0) return Collections.emptyList();
+        List<MediaItem> result = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < array.length(); i++) {
+            JSONObject obj = array.optJSONObject(i);
+            if (obj == null) continue;
+            String url = trimToNull(obj.optString("url", ""));
+            if (url == null || !seen.add(url)) continue;
+            String kind = obj.optString("kind", MediaItem.KIND_PHOTO);
+            result.add(new MediaItem(url, kind));
+            if (result.size() == 4) break;
+        }
+        return result;
     }
 
     private static List<String> readDistinctStrings(@Nullable JSONArray array) {

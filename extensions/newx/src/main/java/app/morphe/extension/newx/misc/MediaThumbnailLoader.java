@@ -146,7 +146,21 @@ public final class MediaThumbnailLoader {
             String networkUrl,
             Callback callback
     ) {
+        load(context, cacheUrl, networkUrl, TARGET_SIZE_PX, callback);
+    }
+
+    public static void load(
+            Context context,
+            String cacheUrl,
+            String networkUrl,
+            int targetSizePx,
+            Callback callback
+    ) {
         if (callback == null) return;
+        final int resolvedTarget = Math.max(64, Math.min(targetSizePx, 1080));
+        final String memoryKey = resolvedTarget == TARGET_SIZE_PX
+                ? networkUrl
+                : networkUrl + "@" + resolvedTarget;
         boolean loggingEnabled = NewXLogger.isLoggingEnabled();
         if (!NewXUtils.isHttpUrl(networkUrl)) {
             if (loggingEnabled) {
@@ -162,11 +176,12 @@ public final class MediaThumbnailLoader {
             NewXLogger.printInfo(() -> LOG_PREFIX +
                     "request #" + requestId + " queued network=" + describeUrl(networkUrl) +
                             " cache=" + describeUrl(cacheUrl) +
+                            " target=" + resolvedTarget +
                             " context=" + (context == null ? "none" : context.getClass().getName())
             );
         }
 
-        Bitmap cached = CACHE.get(networkUrl);
+        Bitmap cached = CACHE.get(memoryKey);
         if (cached != null && !cached.isRecycled()) {
             EXTENSION_MEMORY_HITS.incrementAndGet();
             if (loggingEnabled) {
@@ -185,12 +200,12 @@ public final class MediaThumbnailLoader {
             return;
         }
         if (cached != null) {
-            CACHE.remove(networkUrl);
+            CACHE.remove(memoryKey);
         }
 
         EXECUTOR.execute(() -> {
             // 1. Try Glide/Coil memory cache with exact cacheUrl
-            Bitmap bitmap = findCachedThumbnail(context, cacheUrl, requestId);
+            Bitmap bitmap = findCachedThumbnail(context, cacheUrl, resolvedTarget, requestId);
             if (bitmap != null) IMAGE_LOADER_MEMORY_HITS.incrementAndGet();
             String source = "image-loader memory cache";
 
@@ -198,14 +213,14 @@ public final class MediaThumbnailLoader {
             if (bitmap == null) {
                 String baseKey = baseMediaKey(networkUrl);
                 if (baseKey != null && !baseKey.equals(cacheUrl)) {
-                    bitmap = findCachedThumbnail(context, baseKey, requestId);
+                    bitmap = findCachedThumbnail(context, baseKey, resolvedTarget, requestId);
                     if (bitmap != null) IMAGE_LOADER_MEMORY_HITS.incrementAndGet();
                 }
             }
 
             // 3. Try local disk cache
             if (bitmap == null) {
-                bitmap = findDiskCachedThumbnail(context, networkUrl, cacheUrl, requestId);
+                bitmap = findDiskCachedThumbnail(context, networkUrl, cacheUrl, resolvedTarget, requestId);
                 if (bitmap != null) {
                     DISK_HITS.incrementAndGet();
                     source = "disk cache";
@@ -216,7 +231,7 @@ public final class MediaThumbnailLoader {
             boolean transientFailure = false;
             if (bitmap == null) {
                 String fetchUrl = cacheUrl != null ? cacheUrl : networkUrl;
-                Fetch fetch = fetchAndCache(context, fetchUrl, networkUrl, requestId);
+                Fetch fetch = fetchAndCache(context, fetchUrl, networkUrl, resolvedTarget, requestId);
                 bitmap = fetch.bitmap;
                 transientFailure = fetch.transientError;
                 if (bitmap != null) {
@@ -233,7 +248,7 @@ public final class MediaThumbnailLoader {
                 return;
             }
 
-            CACHE.put(networkUrl, bitmap);
+            CACHE.put(memoryKey, bitmap);
             Bitmap loaded = bitmap;
             String loadedSource = source;
             NewXLogger.printInfo(() -> LOG_PREFIX +
@@ -299,6 +314,7 @@ public final class MediaThumbnailLoader {
             Context context,
             String networkUrl,
             String cacheUrl,
+            int targetSizePx,
             int requestId
     ) {
         File cacheDir = getDiskCacheDir(context);
@@ -320,7 +336,7 @@ public final class MediaThumbnailLoader {
             if (data == null) continue;
             Bitmap bitmap;
             try {
-                bitmap = decode(data);
+                bitmap = decode(data, targetSizePx);
             } catch (Throwable ignored) {
                 bitmap = null;
             }
@@ -343,6 +359,7 @@ public final class MediaThumbnailLoader {
     private static Bitmap findCachedThumbnail(
             Context context,
             String cacheUrl,
+            int targetSizePx,
             int requestId
     ) {
         if (context == null || !NewXUtils.isHttpUrl(cacheUrl)) {
@@ -360,7 +377,7 @@ public final class MediaThumbnailLoader {
                 return null;
             }
 
-            Bitmap thumbnail = fitToTarget(bitmap);
+            Bitmap thumbnail = fitToTarget(bitmap, targetSizePx);
             NewXLogger.printInfo(() -> LOG_PREFIX +
                     "request #" + requestId + " thumbnail cache lookup hit sourceSize=" + dimensions(bitmap) +
                             " pickerSize=" + dimensions(thumbnail)
@@ -506,6 +523,7 @@ public final class MediaThumbnailLoader {
             Context context,
             String downloadUrl,
             String networkUrl,
+            int targetSizePx,
             int requestId
     ) {
         HttpURLConnection connection = null;
@@ -549,7 +567,7 @@ public final class MediaThumbnailLoader {
 
                 // Persist under the canonical network key only; oversized responses are
                 // still decoded and displayed but never stored.
-                Bitmap bitmap = decode(data);
+                Bitmap bitmap = decode(data, targetSizePx);
                 if (bitmap == null) {
                     NETWORK_FAILED.incrementAndGet();
                     NewXLogger.printInfo(() -> LOG_PREFIX +
@@ -613,34 +631,34 @@ public final class MediaThumbnailLoader {
         return output.toByteArray();
     }
 
-    private static Bitmap decode(byte[] data) {
+    private static Bitmap decode(byte[] data, int targetSizePx) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
 
         BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight);
+        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, targetSizePx);
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         Bitmap bitmap = BitmapFactory.decodeByteArray(data, 0, data.length, options);
-        return bitmap == null ? null : fitToTarget(bitmap);
+        return bitmap == null ? null : fitToTarget(bitmap, targetSizePx);
     }
 
-    private static Bitmap fitToTarget(Bitmap bitmap) {
+    private static Bitmap fitToTarget(Bitmap bitmap, int targetSizePx) {
         int width = bitmap.getWidth();
         int height = bitmap.getHeight();
         int largestDimension = Math.max(width, height);
-        if (width <= 0 || height <= 0 || largestDimension <= TARGET_SIZE_PX) return bitmap;
+        if (width <= 0 || height <= 0 || largestDimension <= targetSizePx) return bitmap;
 
-        float scale = (float) TARGET_SIZE_PX / largestDimension;
+        float scale = (float) targetSizePx / largestDimension;
         int targetWidth = Math.max(1, Math.round(width * scale));
         int targetHeight = Math.max(1, Math.round(height * scale));
         return Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true);
     }
 
-    private static int sampleSize(int width, int height) {
+    private static int sampleSize(int width, int height, int targetSizePx) {
         int sample = 1;
-        while (width / sample > TARGET_SIZE_PX && height / sample > TARGET_SIZE_PX) {
+        while (width / sample > targetSizePx && height / sample > targetSizePx) {
             sample *= 2;
         }
         return sample;
