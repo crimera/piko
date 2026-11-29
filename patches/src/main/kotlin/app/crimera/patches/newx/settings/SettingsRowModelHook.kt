@@ -1,7 +1,5 @@
 package app.crimera.patches.newx.settings
 
-import app.crimera.bytecode.RegisterLimit
-import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
@@ -12,7 +10,6 @@ import app.morphe.patcher.Fingerprint
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -30,27 +27,30 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
-import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 private const val STRING_RESOURCE_NAME = "settings_additional_resources_item_title"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
-private const val FUNCTION0_INVOKE_DESCRIPTOR = "$FUNCTION0_DESCRIPTOR->invoke()Ljava/lang/Object;"
+private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
-private const val ARRAY_LIST_DESCRIPTOR = "Ljava/util/ArrayList;"
 private const val INTENT_DESCRIPTOR = "Landroid/content/Intent;"
 private const val ICONS_SCOPE = "Lcom/x/icons/"
 private const val NAVIGATE_TO_INTENT_LABEL = "NavigateToIntent(intent="
 private const val SETTINGS_LIST_SECTION_TITLE_LABEL = "SettingsListSection(title="
-private const val SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL = "SearchableSettingsItem(title="
-private const val SEARCHABLE_SETTINGS_ITEM_TARGET_LABEL = ", target="
-private const val RESULT_CLICKED_ITEM_LABEL = "ResultClicked(item="
+private const val SETTINGS_LIST_ITEM_TITLE_LABEL = "SettingsListItem(title="
+private const val SETTINGS_LIST_ITEM_ICON_LABEL = ", icon="
+private const val SETTINGS_LIST_ITEM_ON_CLICK_LABEL = ", onClick="
+private const val SETTINGS_LIST_ITEM_TARGET_LABEL = ", navigationTarget="
 private const val APPEND_PIKO_SETTINGS_ROW_NAME = "appendPikoSettingsRow"
+private const val OBJECT_GET_CLASS_DESCRIPTOR = "$OBJECT_DESCRIPTOR->getClass()Ljava/lang/Class;"
+private const val INTRINSICS_CHECK_NOT_NULL_PARAM_DESCRIPTOR =
+    "Lkotlin/jvm/internal/Intrinsics;->checkNotNullParameter(Ljava/lang/Object;Ljava/lang/String;)V"
 
 private val GET_SETTINGS_TITLE_RES_ID_DESCRIPTOR =
     "$COMPOSE_SETTINGS_HOOK_DESCRIPTOR->getSettingsTitleResId()I"
@@ -58,6 +58,8 @@ private val GET_SETTINGS_CLICK_HANDLER_DESCRIPTOR =
     "$COMPOSE_SETTINGS_HOOK_DESCRIPTOR->getSettingsClickHandler()$FUNCTION0_DESCRIPTOR"
 private val GET_SETTINGS_INTENT_DESCRIPTOR =
     "$COMPOSE_SETTINGS_HOOK_DESCRIPTOR->getSettingsIntent()$INTENT_DESCRIPTOR"
+private val APPEND_ROW_DESCRIPTOR =
+    "$COMPOSE_SETTINGS_HOOK_DESCRIPTOR->appendRow($LIST_DESCRIPTOR$OBJECT_DESCRIPTOR)$LIST_DESCRIPTOR"
 
 /**
  * Settings rows of the redesigned (12.33 alpha.02+) root screen are data models, not calls to the
@@ -69,24 +71,25 @@ private val GET_SETTINGS_INTENT_DESCRIPTOR =
  * from its parameter roles, and returns it. Returns null when the target has no such builder
  * (older releases build the root list through the legacy row model that the renderer hook covers).
  */
-internal class SettingsRowModelTarget(
+internal data class SettingsRowModelTarget(
     val builderMethod: MethodReference,
+    val rowConstructorIndex: Int,
+    val rowRegister: Int,
     val method: MethodReference,
     val titleBaseType: String,
     val titleType: String,
-    val titleResourceField: FieldReference,
     val titleConstructor: MethodReference,
-    val iconParameterIndex: Int,
-    val clickParameterIndex: Int,
-    /** Kotlin default-argument mask parameter, or -1 when the constructor has none. */
-    val maskParameterIndex: Int,
-)
+) {
+    override fun toString(): String = "$builderMethod -> $method"
+}
 
 internal data class SettingsRowModelFullConstructor(
     val constructor: MethodReference,
+    val titleParameterIndex: Int,
     val iconParameterIndex: Int,
     val clickParameterIndex: Int,
     val targetParameterIndex: Int,
+    val targetInterfaceType: String,
 )
 
 internal data class SettingsSectionListHookSite(
@@ -94,17 +97,11 @@ internal data class SettingsSectionListHookSite(
     val listRegister: Int,
 )
 
-internal data class SearchableSettingsItemFields(
-    val itemType: String,
-    val titleField: FieldReference,
-    val targetField: FieldReference,
-)
-
-internal data class SettingsSearchClickTarget(
-    val method: MethodReference,
-    val itemReadIndex: Int,
-    val itemRegister: Int,
-    val itemTitleField: FieldReference,
+private data class InvokedRowConstructor(
+    val index: Int,
+    val rowRegister: Int,
+    val reference: MethodReference,
+    val titleParameterIndex: Int,
 )
 
 internal fun resolveSettingsRowModelTarget(): SettingsRowModelTarget? {
@@ -121,9 +118,20 @@ internal fun resolveSettingsRowModelTarget(): SettingsRowModelTarget? {
                 classDefByOrNull(it)
             }
         }
+    val distinctTargets = targets.distinctBy { target -> target.method.toString() }
+    // Legacy SettingsListItem coexists without an `opensTray: Z` flag on 12.45+/12.46+ APKs and
+    // is handled separately; prefer the redesigned `Z`-backed model when both are present.
+    val resolvedTargets =
+        if (distinctTargets.size > 1) {
+            distinctTargets.filter { target ->
+                target.method.parameterTypes.any { it.toString() == "Z" }
+            }
+        } else {
+            distinctTargets
+        }
     return requireAtMostOne(
         label = "NewX settings row model target",
-        candidates = targets.distinctBy { target -> target.method.toString() },
+        candidates = resolvedTargets,
     )
 }
 
@@ -154,17 +162,38 @@ internal fun resolveSettingsRowModelTargetInMethod(
     val invokedConstructors =
         instructions
             .mapIndexedNotNull { index, instruction ->
-                instruction.getReference<MethodReference>()?.takeIf { reference ->
-                    index > titleConstructorIndex &&
-                    (instruction.opcode == Opcode.INVOKE_DIRECT ||
-                        instruction.opcode == Opcode.INVOKE_DIRECT_RANGE) &&
-                        reference.name == "<init>" &&
-                        reference.definingClass != titleConstructor.definingClass &&
-                        instruction.registersUsed.getOrNull(1)?.let { argument ->
+                if (index <= titleConstructorIndex ||
+                    (instruction.opcode != Opcode.INVOKE_DIRECT &&
+                        instruction.opcode != Opcode.INVOKE_DIRECT_RANGE)
+                ) {
+                    return@mapIndexedNotNull null
+                }
+                val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
+                if (reference.name != "<init>" ||
+                    reference.definingClass == titleConstructor.definingClass ||
+                    reference.parameterTypes.any { it.toString() == "J" || it.toString() == "D" }
+                ) {
+                    return@mapIndexedNotNull null
+                }
+                val used = instruction.registersUsed
+                val titleParamIndices =
+                    reference.parameterTypes.indices.filter { paramIndex ->
+                        used.getOrNull(1 + paramIndex)?.let { argument ->
                             instructions.valueReachesRegister(titleConstructorIndex, titleRegister, index, argument)
                         } == true
-                }
-            }.distinctBy(MethodReference::toString)
+                    }
+                val titleParamIndex =
+                    requireAtMostOne(
+                        label = "NewX settings title parameter index in $reference",
+                        candidates = titleParamIndices,
+                    ) ?: return@mapIndexedNotNull null
+                InvokedRowConstructor(
+                    index = index,
+                    rowRegister = used.first(),
+                    reference = reference,
+                    titleParameterIndex = titleParamIndex,
+                )
+            }.distinctBy { candidate -> candidate.reference.toString() }
 
     val titleClass =
         classDefinition(titleConstructor.definingClass) ?: return null
@@ -172,29 +201,20 @@ internal fun resolveSettingsRowModelTargetInMethod(
     // The builder calls the Kotlin default-argument constructor (trailing mask `I`) or the
     // full one; the layout is judged on the parameters without the mask.
     val models =
-        invokedConstructors.mapNotNull { reference ->
-            val parameters = reference.parameterTypes.map(CharSequence::toString)
-            val maskIndex = if (parameters.lastOrNull() == "I") parameters.lastIndex else -1
-            val layout =
-                rowModelLayout(
-                    if (maskIndex >= 0) parameters.dropLast(1) else parameters,
-                    titleBaseType,
-                ) ?: return@mapNotNull null
-            Triple(reference, layout, maskIndex)
+        invokedConstructors.filter { candidate ->
+            val parameters = candidate.reference.parameterTypes.map(CharSequence::toString)
+            val stripped = if (parameters.lastOrNull() == "I") parameters.dropLast(1) else parameters
+            isSettingsRowModelConstructor(
+                parameters = stripped,
+                titleBaseType = titleBaseType,
+                titleParameterIndex = candidate.titleParameterIndex,
+            )
         }
     requireAtMostOne(
         label = "NewX settings row model constructor in $method",
         candidates = models,
-        describe = { (reference, _, _) -> reference.toString() },
-    )?.let { (constructor, layout, maskIndex) ->
-        val titleResourceField =
-            requireExactlyOne(
-                label = "NewX settings text-model resource field",
-                candidates =
-                    titleClass.fields.filter { field ->
-                        field.type == "I" && !AccessFlags.STATIC.isSet(field.accessFlags)
-                    },
-            )
+        describe = { candidate -> candidate.reference.toString() },
+    )?.let { candidate ->
         return SettingsRowModelTarget(
             builderMethod =
                 ImmutableMethodReference(
@@ -203,11 +223,11 @@ internal fun resolveSettingsRowModelTargetInMethod(
                     method.parameterTypes.map(CharSequence::toString),
                     method.returnType,
                 ),
-            method = constructor,
+            rowConstructorIndex = candidate.index,
+            rowRegister = candidate.rowRegister,
+            method = candidate.reference,
             titleBaseType = titleBaseType,
             titleType = titleClass.type,
-            titleResourceField =
-                ImmutableFieldReference(titleClass.type, titleResourceField.name, "I"),
             titleConstructor =
                 ImmutableMethodReference(
                     titleConstructor.definingClass,
@@ -215,74 +235,139 @@ internal fun resolveSettingsRowModelTargetInMethod(
                     titleConstructor.parameterTypes,
                     titleConstructor.returnType,
                 ),
-            iconParameterIndex = layout.iconIndex,
-            clickParameterIndex = layout.clickIndex,
-            maskParameterIndex = maskIndex,
         )
     }
     return null
 }
 
-private data class RowModelLayout(
-    val iconIndex: Int,
-    val clickIndex: Int,
-)
-
 /**
- * Semantic roles of the row model constructor: a title and a subtitle of the same text-model base
- * type, the app icon type, an "is selected"-style flag and the click `Function0`. Trailing
- * destination/menu parameters and Kotlin default-mask ints are not part of the contract.
+ * Semantic presence contract of the row model constructor: a title parameter of [titleBaseType] at
+ * [titleParameterIndex], a unique app icon type, and a unique click `Function0`, with no
+ * double-word arguments or unstripped trailing default-mask `I`.
  */
-private fun rowModelLayout(
+private fun isSettingsRowModelConstructor(
     parameters: List<CharSequence>,
     titleBaseType: String,
-): RowModelLayout? {
+    titleParameterIndex: Int,
+): Boolean {
     val descriptors = parameters.map(CharSequence::toString)
-    if (descriptors.any { it == "J" || it == "D" }) return null
-    if (descriptors.size < 6 || descriptors.take(2) != listOf(titleBaseType, titleBaseType)) return null
-    if (descriptors.takeLast(1) == listOf("I")) return null
+    if (descriptors.any { it == "J" || it == "D" }) return false
+    if (descriptors.lastOrNull() == "I") return false
+    if (descriptors.getOrNull(titleParameterIndex) != titleBaseType) return false
+    if (descriptors.count { it.startsWith(ICONS_SCOPE) } != 1) return false
+    if (descriptors.count { it == FUNCTION0_DESCRIPTOR } != 1) return false
     val iconIndex = descriptors.indexOfFirst { it.startsWith(ICONS_SCOPE) }
-    if (iconIndex != 2) return null
-    val flagIndex = descriptors.indexOf("Z")
     val clickIndex = descriptors.indexOf(FUNCTION0_DESCRIPTOR)
-    if (flagIndex < 0 || clickIndex < flagIndex) return null
-    if (descriptors.count { it == FUNCTION0_DESCRIPTOR } != 1) return null
-    return RowModelLayout(iconIndex, clickIndex)
+    return titleParameterIndex != iconIndex && titleParameterIndex != clickIndex && iconIndex != clickIndex
 }
 
 /**
- * Resolves the full (non-default-mask) `SettingsListItem` constructor along with its icon, click,
- * and navigation-target parameter indices.
+ * Resolves the full (non-default-mask) `SettingsListItem` constructor and maps its semantic slots
+ * (`title`, `icon`, `onClick`, `navigationTarget`) via `toString()` field writes, failing closed if
+ * any unpopulated constructor parameter has an unconditional null check.
  */
 internal fun resolveRowModelFullConstructor(
     rowClass: ClassDef,
     titleBaseType: String,
-    targetInterfaceType: String,
 ): SettingsRowModelFullConstructor {
+    val toStringMethod =
+        requireExactlyOne(
+            label = "NewX settings row model toString method on ${rowClass.type}",
+            candidates =
+                rowClass.methods.filter { method ->
+                    method.name == "toString" &&
+                        method.parameterTypes.isEmpty() &&
+                        method.returnType == "Ljava/lang/String;"
+                },
+        )
+    val titleField = toStringMethod.fieldForToStringLabel(SETTINGS_LIST_ITEM_TITLE_LABEL)
+    if (titleField.type != titleBaseType) {
+        throw PatchException(
+            "NewX settings row model title field ${titleField.definingClass}->${titleField.name} " +
+                "has type ${titleField.type}, expected $titleBaseType",
+        )
+    }
+    val iconField = toStringMethod.fieldForToStringLabel(SETTINGS_LIST_ITEM_ICON_LABEL)
+    val clickField = toStringMethod.fieldForToStringLabel(SETTINGS_LIST_ITEM_ON_CLICK_LABEL)
+    val targetField = toStringMethod.fieldForToStringLabel(SETTINGS_LIST_ITEM_TARGET_LABEL)
+
     val fullConstructors =
         rowClass.methods.mapNotNull { method ->
             if (method.name != "<init>" || method.returnType != "V") return@mapNotNull null
             val parameters = method.parameterTypes.map(CharSequence::toString)
             if (parameters.lastOrNull() == "I") return@mapNotNull null
-            val layout = rowModelLayout(parameters, titleBaseType) ?: return@mapNotNull null
-            Triple(method, parameters, layout)
+            if (parameters.any { it == "J" || it == "D" }) return@mapNotNull null
+            method to parameters
         }
-    val (constructor, parameters, layout) =
+    val (constructor, parameters) =
         requireExactlyOne(
             label = "NewX settings row model full constructor for ${rowClass.type}",
             candidates = fullConstructors,
-            describe = { (method, _, _) -> method.toString() },
+            describe = { (method, _) -> method.toString() },
         )
-    val targetParameterIndex =
-        requireExactlyOne(
-            label = "NewX settings row model navigation target parameter",
-            candidates = parameters.indices.filter { index -> parameters[index] == targetInterfaceType },
-        )
-    if (parameters.size + 2 > 15) {
+    if (parameters.size + 4 > 255) {
         throw PatchException(
-            "NewX settings row model full constructor ${constructor} exceeds 4-bit register limit",
+            "NewX settings row model full constructor $constructor exceeds helper register limit",
         )
     }
+
+    val instructions = constructor.instructions.toList()
+    val thisRegister = constructor.p0Register
+    val paramStart = thisRegister + 1
+
+    fun resolveFieldParameterIndex(field: FieldReference, role: String): Int {
+        val writeIndex =
+            requireExactlyOne(
+                label = "NewX settings row model $role write in $constructor",
+                candidates =
+                    instructions.indices.filter { index ->
+                        val instruction = instructions[index]
+                        if (instruction.opcode != Opcode.IPUT_OBJECT) return@filter false
+                        val reference = instruction.getReference<FieldReference>() ?: return@filter false
+                        val twoReg = instruction as TwoRegisterInstruction
+                        twoReg.registerB == thisRegister &&
+                            reference.definingClass == rowClass.type &&
+                            reference.name == field.name &&
+                            reference.type == field.type
+                    },
+            )
+        val writtenRegister = (instructions[writeIndex] as TwoRegisterInstruction).registerA
+        return requireExactlyOne(
+            label = "NewX settings row model $role source parameter in $constructor",
+            candidates =
+                parameters.indices.filter { paramIndex ->
+                    instructions.valueReachesRegister(-1, paramStart + paramIndex, writeIndex, writtenRegister)
+                },
+        )
+    }
+
+    val titleParamIndex = resolveFieldParameterIndex(titleField, "title")
+    val iconParamIndex = resolveFieldParameterIndex(iconField, "icon")
+    val clickParamIndex = resolveFieldParameterIndex(clickField, "onClick")
+    val targetParamIndex = resolveFieldParameterIndex(targetField, "navigationTarget")
+    val populatedIndices = setOf(titleParamIndex, iconParamIndex, clickParamIndex, targetParamIndex)
+
+    instructions.forEachIndexed { index, instruction ->
+        val reference = instruction.getReference<MethodReference>() ?: return@forEachIndexed
+        val isNullCheck =
+            (instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
+                reference.toString() == OBJECT_GET_CLASS_DESCRIPTOR) ||
+                (instruction.opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) &&
+                    reference.toString() == INTRINSICS_CHECK_NOT_NULL_PARAM_DESCRIPTOR)
+        if (!isNullCheck) return@forEachIndexed
+        val checkedRegister = instruction.registersUsed.first()
+        parameters.indices.forEach { paramIndex ->
+            if (paramIndex !in populatedIndices &&
+                instructions.valueReachesRegister(-1, paramStart + paramIndex, index, checkedRegister)
+            ) {
+                throw PatchException(
+                    "NewX settings row model constructor $constructor requires non-null parameter " +
+                        "$paramIndex (${parameters[paramIndex]}) which appendPikoSettingsRow leaves null",
+                )
+            }
+        }
+    }
+
     return SettingsRowModelFullConstructor(
         constructor =
             ImmutableMethodReference(
@@ -291,9 +376,11 @@ internal fun resolveRowModelFullConstructor(
                 parameters,
                 constructor.returnType,
             ),
-        iconParameterIndex = layout.iconIndex,
-        clickParameterIndex = layout.clickIndex,
-        targetParameterIndex = targetParameterIndex,
+        titleParameterIndex = titleParamIndex,
+        iconParameterIndex = iconParamIndex,
+        clickParameterIndex = clickParamIndex,
+        targetParameterIndex = targetParamIndex,
+        targetInterfaceType = targetField.type,
     )
 }
 
@@ -336,17 +423,21 @@ internal fun resolveNavigateToIntentConstructor(
 }
 
 /**
- * Locates the root `SettingsListSection.<init>` call and its `List` items register inside the
- * root Settings list builder.
+ * Locates the `SettingsListSection.<init>` call and its `List` items register that receives the
+ * "Additional resources" row model inside the root Settings list builder.
  */
 internal fun resolveSettingsSectionListHookSite(
     builderMethod: Method,
     sectionTypes: Set<String>,
+    rowConstructorIndex: Int,
+    rowRegister: Int,
 ): SettingsSectionListHookSite {
     val instructions = builderMethod.instructions.toList()
     val sites =
         instructions.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)) {
+            if (index <= rowConstructorIndex ||
+                instruction.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
+            ) {
                 return@mapIndexedNotNull null
             }
             val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
@@ -366,16 +457,102 @@ internal fun resolveSettingsSectionListHookSite(
                     "NewX SettingsListSection items register v$listRegister is aliased in $reference",
                 )
             }
+            if (!rowReachesSectionList(instructions, rowConstructorIndex, rowRegister, index, listRegister)) {
+                return@mapIndexedNotNull null
+            }
             SettingsSectionListHookSite(
                 sectionInitIndex = index,
                 listRegister = listRegister,
             )
         }
     return requireExactlyOne(
-        label = "NewX root SettingsListSection constructor call in $builderMethod",
+        label = "NewX root SettingsListSection constructor call containing Additional resources in $builderMethod",
         candidates = sites,
     )
 }
+
+private fun rowReachesSectionList(
+    instructions: List<Instruction>,
+    rowConstructorIndex: Int,
+    rowRegister: Int,
+    sectionInitIndex: Int,
+    listRegister: Int,
+): Boolean {
+    fun arrayReachesSectionList(arrayOriginIndex: Int, arrayRegister: Int): Boolean =
+        (arrayOriginIndex + 1 until sectionInitIndex).any { callIndex ->
+            val call = instructions[callIndex]
+            if (call.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) return@any false
+            val ref = call.getReference<MethodReference>() ?: return@any false
+            if (ref.returnType != LIST_DESCRIPTOR) return@any false
+            val moveIndex = callIndex + 1
+            if (moveIndex >= sectionInitIndex || instructions[moveIndex].opcode != Opcode.MOVE_RESULT_OBJECT) {
+                return@any false
+            }
+            val listArgReaches =
+                call.registersUsed.any { argReg ->
+                    instructions.valueReachesRegister(arrayOriginIndex, arrayRegister, callIndex, argReg)
+                }
+            if (!listArgReaches) return@any false
+            val producedListRegister = instructions[moveIndex].registersUsed.first()
+            instructions.valueReachesRegister(moveIndex, producedListRegister, sectionInitIndex, listRegister)
+        }
+
+    for (index in rowConstructorIndex + 1 until sectionInitIndex) {
+        val instruction = instructions[index]
+        when (instruction.opcode) {
+            Opcode.FILLED_NEW_ARRAY, Opcode.FILLED_NEW_ARRAY_RANGE -> {
+                val moveIndex = index + 1
+                if (moveIndex < sectionInitIndex &&
+                    instructions[moveIndex].opcode == Opcode.MOVE_RESULT_OBJECT &&
+                    instruction.registersUsed.any { opReg ->
+                        instructions.valueReachesRegister(rowConstructorIndex, rowRegister, index, opReg)
+                    }
+                ) {
+                    val arrayRegister = instructions[moveIndex].registersUsed.first()
+                    if (arrayReachesSectionList(moveIndex, arrayRegister)) return true
+                }
+            }
+
+            Opcode.APUT_OBJECT -> {
+                val used = instruction.registersUsed
+                if (used.size >= 2 &&
+                    instructions.valueReachesRegister(rowConstructorIndex, rowRegister, index, used[0]) &&
+                    arrayReachesSectionList(index, used[1])
+                ) {
+                    return true
+                }
+            }
+
+            Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE,
+            Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE,
+            -> {
+                val reference = instruction.getReference<MethodReference>()
+                val used = instruction.registersUsed
+                if (reference != null &&
+                    reference.name == "add" &&
+                    reference.parameterTypes.map(CharSequence::toString) == listOf(OBJECT_DESCRIPTOR) &&
+                    reference.returnType == "Z" &&
+                    used.size >= 2 &&
+                    instructions.valueReachesRegister(rowConstructorIndex, rowRegister, index, used[1]) &&
+                    instructions.valueReachesRegister(index, used[0], sectionInitIndex, listRegister)
+                ) {
+                    return true
+                }
+            }
+
+            else -> Unit
+        }
+    }
+    return false
+}
+
+private fun toStringMatches(label: String): List<app.morphe.patcher.Match> =
+    Fingerprint(
+        name = "toString",
+        returnType = "Ljava/lang/String;",
+        parameters = emptyList(),
+        filters = listOf(string(label)),
+    ).matchAllOrNull().orEmpty()
 
 /**
  * Appends a separate Piko Settings row to the redesigned root Settings section list so the stock
@@ -385,37 +562,18 @@ internal fun patchSettingsRowModel(
     target: SettingsRowModelTarget,
     pikoIcon: (iconType: String) -> MethodReference,
 ) {
-    val searchableItem = resolveSearchableSettingsItemFromBytecode(target)
     val rowClass =
         classDefByOrNull(target.method.definingClass)
             ?: throw PatchException("NewX settings row model class was not found: ${target.method.definingClass}")
-    val fullCtor =
-        resolveRowModelFullConstructor(
-            rowClass = rowClass,
-            titleBaseType = target.titleBaseType,
-            targetInterfaceType = searchableItem.targetField.type,
-        )
-    val navigateToIntentMethods =
-        Fingerprint(
-            name = "toString",
-            returnType = "Ljava/lang/String;",
-            parameters = emptyList(),
-            filters = listOf(string(NAVIGATE_TO_INTENT_LABEL)),
-        ).matchAllOrNull().orEmpty().map { it.method }
+    val fullCtor = resolveRowModelFullConstructor(rowClass = rowClass, titleBaseType = target.titleBaseType)
     val navigateToIntentCtor =
         resolveNavigateToIntentConstructor(
-            toStringMethods = navigateToIntentMethods,
-            targetInterfaceType = searchableItem.targetField.type,
+            toStringMethods = toStringMatches(NAVIGATE_TO_INTENT_LABEL).map { it.method },
+            targetInterfaceType = fullCtor.targetInterfaceType,
         ) { type ->
             classDefByOrNull(type)
         }
-    val sectionTypes =
-        Fingerprint(
-            name = "toString",
-            returnType = "Ljava/lang/String;",
-            parameters = emptyList(),
-            filters = listOf(string(SETTINGS_LIST_SECTION_TITLE_LABEL)),
-        ).matchAllOrNull().orEmpty().mapTo(mutableSetOf()) { it.classDef.type }
+    val sectionTypes = toStringMatches(SETTINGS_LIST_SECTION_TITLE_LABEL).mapTo(mutableSetOf()) { it.classDef.type }
     val builderMethod =
         requireExactlyOne(
             label = "NewX root settings list builder ${target.builderMethod}",
@@ -426,7 +584,13 @@ internal fun patchSettingsRowModel(
                         method.returnType == target.builderMethod.returnType
                 },
         )
-    val hookSite = resolveSettingsSectionListHookSite(builderMethod, sectionTypes)
+    val hookSite =
+        resolveSettingsSectionListHookSite(
+            builderMethod = builderMethod,
+            sectionTypes = sectionTypes,
+            rowConstructorIndex = target.rowConstructorIndex,
+            rowRegister = target.rowRegister,
+        )
     val iconGetter = pikoIcon(fullCtor.constructor.parameterTypes[fullCtor.iconParameterIndex].toString())
     val appendHelper =
         createAppendPikoSettingsRowHelper(
@@ -460,12 +624,11 @@ private fun createAppendPikoSettingsRowHelper(
     }
 
     val paramCount = fullCtor.constructor.parameterTypes.size
-    val registerCount = paramCount + 3
-    val scratch = paramCount + 1
-    val listParamReg = paramCount + 2
-    if (scratch > 15) {
-        throw PatchException("NewX append Piko settings row helper scratch register v$scratch exceeds 4-bit limit")
-    }
+    // v0/v1 are 4-bit scratch registers, v2 is the row receiver, v3..(2 + paramCount) are ctor args.
+    val rowReceiverReg = 2
+    val firstArgReg = 3
+    val listParamReg = firstArgReg + paramCount
+    val registerCount = listParamReg + 1
 
     val placeholder =
         MethodImplementationBuilder(registerCount).apply {
@@ -490,15 +653,16 @@ private fun createAppendPikoSettingsRowHelper(
             ?: throw PatchException("NewX append Piko settings row helper has no implementation")
     implementation.removeInstruction(implementation.instructions.lastIndex)
     helper.insertHook(index = 0, relocateBranchTargets = false) {
-        newInstance(0, fullCtor.constructor.definingClass)
+        newInstance(rowReceiverReg, fullCtor.constructor.definingClass)
         for (index in 0 until paramCount) {
-            val reg = index + 1
+            val reg = firstArgReg + index
             when (index) {
-                0 -> {
-                    newInstance(reg, rowTarget.titleType)
+                fullCtor.titleParameterIndex -> {
+                    newInstance(0, rowTarget.titleType)
                     invokeStatic(methodReference(GET_SETTINGS_TITLE_RES_ID_DESCRIPTOR))
-                    moveResult(scratch, "I")
-                    invokeDirect(rowTarget.titleConstructor, reg, scratch)
+                    moveResult(1, "I")
+                    invokeDirect(rowTarget.titleConstructor, 0, 1)
+                    move(reg, 0, rowTarget.titleType)
                 }
 
                 fullCtor.iconParameterIndex -> {
@@ -513,9 +677,10 @@ private fun createAppendPikoSettingsRowHelper(
 
                 fullCtor.targetParameterIndex -> {
                     invokeStatic(methodReference(GET_SETTINGS_INTENT_DESCRIPTOR))
-                    moveResult(scratch, INTENT_DESCRIPTOR)
-                    newInstance(reg, navigateToIntentCtor.definingClass)
-                    invokeDirect(navigateToIntentCtor, reg, scratch)
+                    moveResult(1, INTENT_DESCRIPTOR)
+                    newInstance(0, navigateToIntentCtor.definingClass)
+                    invokeDirect(navigateToIntentCtor, 0, 1)
+                    move(reg, 0, navigateToIntentCtor.definingClass)
                 }
 
                 else -> {
@@ -523,217 +688,12 @@ private fun createAppendPikoSettingsRowHelper(
                 }
             }
         }
-        invokeDirect(fullCtor.constructor, *IntArray(paramCount + 1) { it })
-        // Copy incoming list to 4-bit v2 because ArrayList.<init>(Collection) is invoked non-range.
-        move(2, listParamReg, LIST_DESCRIPTOR)
-        newInstance(1, ARRAY_LIST_DESCRIPTOR)
-        invokeDirect(methodReference("$ARRAY_LIST_DESCRIPTOR-><init>(Ljava/util/Collection;)V"), 1, 2)
-        invokeVirtual(methodReference("$ARRAY_LIST_DESCRIPTOR->add(Ljava/lang/Object;)Z"), 1, 0)
-        returnObject(1)
+        invokeDirect(fullCtor.constructor, *IntArray(paramCount + 1) { rowReceiverReg + it })
+        // Copy incoming list to 4-bit v1 because invokeStatic encodes 4-bit argument registers.
+        move(1, listParamReg, LIST_DESCRIPTOR)
+        invokeStatic(methodReference(APPEND_ROW_DESCRIPTOR), 1, rowReceiverReg)
+        moveResult(0, LIST_DESCRIPTOR)
+        returnObject(0)
     }
     return helper
-}
-
-private fun resolveSearchableSettingsItemFromBytecode(rowTarget: SettingsRowModelTarget): SearchableSettingsItemFields {
-    val searchableMethods =
-        Fingerprint(
-            name = "toString",
-            returnType = "Ljava/lang/String;",
-            parameters = emptyList(),
-            filters = listOf(string(SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL)),
-        ).matchAllOrNull().orEmpty().map { it.method }
-    return resolveSearchableSettingsItem(
-        toStringMethods = searchableMethods,
-        titleBaseType = rowTarget.titleBaseType,
-        rowModelParameterTypes = rowTarget.method.parameterTypes.mapTo(mutableSetOf()) { it.toString() },
-    )
-}
-
-/**
- * Selects the redesigned `SearchableSettingsItem` model whose `title` and `target` field types
- * match the row model contract, excluding the legacy settings search item model.
- */
-internal fun resolveSearchableSettingsItem(
-    toStringMethods: Collection<Method>,
-    titleBaseType: String,
-    rowModelParameterTypes: Set<String>,
-): SearchableSettingsItemFields {
-    val candidates =
-        toStringMethods.mapNotNull { method ->
-            val titleField = method.fieldForToStringLabel(SEARCHABLE_SETTINGS_ITEM_TITLE_LABEL)
-            val targetField = method.fieldForToStringLabel(SEARCHABLE_SETTINGS_ITEM_TARGET_LABEL)
-            if (titleField.type != titleBaseType || targetField.type !in rowModelParameterTypes) {
-                return@mapNotNull null
-            }
-            SearchableSettingsItemFields(
-                itemType = method.definingClass,
-                titleField =
-                    ImmutableFieldReference(
-                        titleField.definingClass,
-                        titleField.name,
-                        titleField.type,
-                    ),
-                targetField =
-                    ImmutableFieldReference(
-                        targetField.definingClass,
-                        targetField.name,
-                        targetField.type,
-                    ),
-            )
-        }
-    return requireExactlyOne(
-        label = "NewX searchable settings item model",
-        candidates = candidates,
-    )
-}
-
-/**
- * Selects the redesigned search `ResultClicked(item=...)` event field carrying the resolved
- * `SearchableSettingsItem`, excluding legacy search events.
- */
-internal fun resolveResultClickedItemField(
-    toStringMethods: Collection<Method>,
-    searchableItemType: String,
-): FieldReference {
-    val candidates =
-        toStringMethods.mapNotNull { method ->
-            val itemField = method.fieldForToStringLabel(RESULT_CLICKED_ITEM_LABEL)
-            if (itemField.type != searchableItemType) return@mapNotNull null
-            ImmutableFieldReference(itemField.definingClass, itemField.name, itemField.type)
-        }
-    return requireExactlyOne(
-        label = "NewX settings search ResultClicked item field",
-        candidates = candidates,
-    )
-}
-
-/**
- * Locates the unique external `V`-returning click handler read of `ResultClicked.item` so search
- * result taps can be intercepted before navigating to the fallback destination.
- */
-internal fun resolveSettingsSearchClickTargetInMethods(
-    methods: Collection<Method>,
-    resultClickedItemField: FieldReference,
-    searchableItemTitleField: FieldReference,
-): SettingsSearchClickTarget {
-    val immutableTitleField =
-        ImmutableFieldReference(
-            searchableItemTitleField.definingClass,
-            searchableItemTitleField.name,
-            searchableItemTitleField.type,
-        )
-    val candidates =
-        methods.flatMap { method ->
-            if (method.definingClass == resultClickedItemField.definingClass || method.returnType != "V") {
-                return@flatMap emptyList()
-            }
-            val instructions = method.instructions.toList()
-            instructions.mapIndexedNotNull { index, instruction ->
-                if (instruction.opcode != Opcode.IGET_OBJECT || index + 1 >= instructions.size) {
-                    return@mapIndexedNotNull null
-                }
-                val reference = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
-                if (reference.definingClass != resultClickedItemField.definingClass ||
-                    reference.name != resultClickedItemField.name ||
-                    reference.type != resultClickedItemField.type
-                ) {
-                    return@mapIndexedNotNull null
-                }
-                SettingsSearchClickTarget(
-                    method =
-                        ImmutableMethodReference(
-                            method.definingClass,
-                            method.name,
-                            method.parameterTypes.map(CharSequence::toString),
-                            method.returnType,
-                        ),
-                    itemReadIndex = index,
-                    itemRegister = (instruction as OneRegisterInstruction).registerA,
-                    itemTitleField = immutableTitleField,
-                )
-            }
-        }
-    return requireExactlyOne(
-        label = "NewX settings search result click handler",
-        candidates = candidates,
-    )
-}
-
-internal fun resolveSettingsSearchClickTarget(rowTarget: SettingsRowModelTarget): SettingsSearchClickTarget {
-    val searchableItem = resolveSearchableSettingsItemFromBytecode(rowTarget)
-
-    val resultClickedMethods =
-        Fingerprint(
-            name = "toString",
-            returnType = "Ljava/lang/String;",
-            parameters = emptyList(),
-            filters = listOf(string(RESULT_CLICKED_ITEM_LABEL)),
-        ).matchAllOrNull().orEmpty().map { it.method }
-    val resultClickedItemField =
-        resolveResultClickedItemField(
-            toStringMethods = resultClickedMethods,
-            searchableItemType = searchableItem.itemType,
-        )
-
-    val handlerMethods =
-        Fingerprint(
-            returnType = "V",
-            filters =
-                listOf(
-                    fieldAccess(
-                        opcode = Opcode.IGET_OBJECT,
-                        definingClass = resultClickedItemField.definingClass,
-                        name = resultClickedItemField.name,
-                        type = resultClickedItemField.type,
-                    ),
-                ),
-        ).matchAllOrNull().orEmpty().map { it.method }
-    return resolveSettingsSearchClickTargetInMethods(
-        methods = handlerMethods,
-        resultClickedItemField = resultClickedItemField,
-        searchableItemTitleField = searchableItem.titleField,
-    )
-}
-
-/**
- * Intercepts taps on Piko Settings inside the redesigned Settings Search handler before it
- * navigates to `SearchableSettingsItem.target` ("Additional resources").
- */
-internal fun patchSettingsSearchClick(
-    rowTarget: SettingsRowModelTarget,
-    searchTarget: SettingsSearchClickTarget,
-) {
-    val mutable =
-        requireExactlyOne(
-            label = "NewX settings search click handler ${searchTarget.method}",
-            candidates =
-                mutableClassDefBy(searchTarget.method.definingClass).methods.filter { method ->
-                    method.name == searchTarget.method.name &&
-                        method.parameterTypes == searchTarget.method.parameterTypes &&
-                        method.returnType == searchTarget.method.returnType
-                },
-        )
-    mutable.insertHook(index = searchTarget.itemReadIndex + 1, relocateBranchTargets = false) {
-        val scratch = scratchRegister(RegisterLimit.FOUR_BIT)
-        val expected = scratchRegister(RegisterLimit.FOUR_BIT)
-        val itemReg =
-            if (searchTarget.itemRegister <= 15) {
-                searchTarget.itemRegister
-            } else {
-                move(scratch, searchTarget.itemRegister, searchTarget.itemTitleField.definingClass)
-                scratch
-            }
-        iget(scratch, itemReg, searchTarget.itemTitleField)
-        instanceOf(expected, scratch, rowTarget.titleType)
-        ifEqz(expected, Target.Original)
-        checkCast(scratch, rowTarget.titleType)
-        iget(scratch, scratch, rowTarget.titleResourceField)
-        invokeStatic(methodReference(GET_SETTINGS_TITLE_RES_ID_DESCRIPTOR))
-        moveResult(expected, "I")
-        ifNe(scratch, expected, Target.Original)
-        invokeStatic(methodReference(GET_SETTINGS_CLICK_HANDLER_DESCRIPTOR))
-        moveResult(scratch, FUNCTION0_DESCRIPTOR)
-        invokeInterface(methodReference(FUNCTION0_INVOKE_DESCRIPTOR), scratch)
-        returnVoid()
-    }
 }

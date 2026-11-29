@@ -24,11 +24,8 @@ import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRe
 import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
 import app.crimera.patches.newx.settings.resolveNavigateToIntentConstructor
-import app.crimera.patches.newx.settings.resolveResultClickedItemField
 import app.crimera.patches.newx.settings.resolveRowModelFullConstructor
-import app.crimera.patches.newx.settings.resolveSearchableSettingsItem
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
-import app.crimera.patches.newx.settings.resolveSettingsSearchClickTargetInMethods
 import app.crimera.patches.newx.settings.resolveSettingsSectionListHookSite
 import app.crimera.patches.newx.timeline.resolveInlineResumePositionFactory
 import app.crimera.patches.newx.timeline.postfilter.fieldForToStringLabelThroughAppendHelper
@@ -1440,8 +1437,8 @@ class NewXResolverLinterTest {
         listOf("Ljava/lang/Object;", "Ljava/util/List;").forEach { returnType ->
             val target = resolveSettingsRowModelTargetInMethod(settingsModelBuilderFixture(returnType), 1) { titleClass }
             assertEquals("Lfixture/Row;", target?.method?.definingClass)
-            assertEquals(5, target?.clickParameterIndex)
-            assertEquals(8, target?.maskParameterIndex)
+            assertEquals("Lfixture/RepackagedBuilder;", target?.builderMethod?.definingClass)
+            assertEquals(10, target?.rowRegister)
         }
         assertEquals(null, resolveSettingsRowModelTargetInMethod(settingsModelBuilderFixture("Ljava/util/List;", overwriteTitle = true), 1) { titleClass })
     }
@@ -3385,21 +3382,29 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `settings search resolver selects redesigned SearchableSettingsItem ResultClicked handler and fails closed`() {
+    fun `settings row append resolvers map reordered slots, reject required null params, and disambiguate sections`() {
         val titleBase = "Lcom/x/models/TitleBase;"
-        val rowTarget = "Lcom/x/settings/common/Target;"
-        val legacyTarget = "Lcom/x/settings/legacy/common/Target;"
-        val redesignedItem = "Lcom/x/settings/common/SearchItem;"
-        val legacyItem = "Lcom/x/settings/legacy/common/SearchItem;"
-        val redesignedEvent = "Lcom/x/settings/search/ResultClicked;"
-        val legacyEvent = "Lcom/x/settings/legacy/search/ResultClicked;"
+        val navTargetInterface = "Lcom/x/settings/common/NavTarget;"
+        val legacyTargetInterface = "Lcom/x/settings/legacy/common/NavTarget;"
+        val rowType = "Lcom/x/settings/common/RowModel;"
+        val iconType = "Lcom/x/icons/Icon;"
+        val dialogType = "Lcom/x/settings/common/Dialog;"
 
-        fun toStringWithLabels(
-            definingClass: String,
-            entries: List<Pair<String, FieldReference>>,
-        ): Method =
+        // Reordered parameters: target at 0, icon at 1, title at 2, subtitle at 3, click at 4, dialog at 5.
+        val fullParams =
+            listOf(
+                navTargetInterface,
+                iconType,
+                titleBase,
+                titleBase,
+                FUNCTION0_FIXTURE,
+                dialogType,
+            ).map { ImmutableMethodParameter(it, emptySet(), null) }
+        val maskParams = fullParams + ImmutableMethodParameter("I", emptySet(), null)
+
+        val toStringMethod =
             ImmutableMethod(
-                definingClass,
+                rowType,
                 "toString",
                 emptyList(),
                 "Ljava/lang/String;",
@@ -3409,10 +3414,15 @@ class NewXResolverLinterTest {
                 MethodImplementationBuilder(4).apply {
                     addInstruction("new-instance v0, Ljava/lang/StringBuilder;".toInstruction())
                     addInstruction("invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V".toInstruction())
-                    entries.forEach { (label, field) ->
+                    listOf(
+                        "SettingsListItem(title=" to "fTitle:$titleBase",
+                        ", icon=" to "fIcon:$iconType",
+                        ", onClick=" to "fClick:$FUNCTION0_FIXTURE",
+                        ", navigationTarget=" to "fTarget:$navTargetInterface",
+                    ).forEach { (label, fieldSpec) ->
                         addInstruction("const-string v1, \"$label\"".toInstruction())
                         addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
-                        addInstruction("iget-object v1, v3, ${field.definingClass}->${field.name}:${field.type}".toInstruction())
+                        addInstruction("iget-object v1, v3, $rowType->$fieldSpec".toInstruction())
                         addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;".toInstruction())
                     }
                     addInstruction("invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;".toInstruction())
@@ -3421,143 +3431,45 @@ class NewXResolverLinterTest {
                 }.methodImplementation,
             )
 
-        val redesignedItemToString =
-            toStringWithLabels(
-                redesignedItem,
-                listOf(
-                    "SearchableSettingsItem(title=" to ImmutableFieldReference(redesignedItem, "a", titleBase),
-                    ", target=" to ImmutableFieldReference(redesignedItem, "b", rowTarget),
-                ),
-            )
-        val legacyItemToString =
-            toStringWithLabels(
-                legacyItem,
-                listOf(
-                    "SearchableSettingsItem(title=" to ImmutableFieldReference(legacyItem, "a", titleBase),
-                    ", target=" to ImmutableFieldReference(legacyItem, "b", legacyTarget),
-                ),
-            )
-
-        val resolvedItem =
-            resolveSearchableSettingsItem(
-                toStringMethods = listOf(legacyItemToString, redesignedItemToString),
-                titleBaseType = titleBase,
-                rowModelParameterTypes = setOf(titleBase, rowTarget),
-            )
-        assertEquals(redesignedItem, resolvedItem.itemType)
-        assertEquals("a", resolvedItem.titleField.name)
-        assertEquals("b", resolvedItem.targetField.name)
-
-        assertFailsWith<PatchException> {
-            resolveSearchableSettingsItem(
-                toStringMethods = listOf(legacyItemToString),
-                titleBaseType = titleBase,
-                rowModelParameterTypes = setOf(titleBase, rowTarget),
-            )
-        }
-
-        val redesignedEventField = ImmutableFieldReference(redesignedEvent, "a", redesignedItem)
-        val legacyEventField = ImmutableFieldReference(legacyEvent, "a", legacyItem)
-        val redesignedEventToString =
-            toStringWithLabels(redesignedEvent, listOf("ResultClicked(item=" to redesignedEventField))
-        val legacyEventToString =
-            toStringWithLabels(legacyEvent, listOf("ResultClicked(item=" to legacyEventField))
-
-        val resolvedEventField =
-            resolveResultClickedItemField(
-                toStringMethods = listOf(legacyEventToString, redesignedEventToString),
-                searchableItemType = resolvedItem.itemType,
-            )
-        assertEquals(redesignedEvent, resolvedEventField.definingClass)
-        assertEquals("a", resolvedEventField.name)
-        assertEquals(redesignedItem, resolvedEventField.type)
-
-        val eventEquals =
+        fun rowInitMethod(requireDialogNonNull: Boolean): Method =
             ImmutableMethod(
-                redesignedEvent,
-                "equals",
-                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
-                "Z",
-                AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
-                MethodImplementationBuilder(2).apply {
-                    addInstruction("iget-object v0, v1, $redesignedEvent->a:$redesignedItem".toInstruction())
-                    addInstruction("const/4 v0, 0x1".toInstruction())
-                    addInstruction("return v0".toInstruction())
-                }.methodImplementation,
-            )
-        val nonVoidReader =
-            ImmutableMethod(
-                "Lcom/x/settings/search/Other;",
-                "peek",
-                emptyList(),
-                redesignedItem,
-                AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
-                MethodImplementationBuilder(2).apply {
-                    addInstruction("iget-object v0, v1, $redesignedEvent->a:$redesignedItem".toInstruction())
-                    addInstruction("return-object v0".toInstruction())
-                }.methodImplementation,
-            )
-        val clickHandler =
-            ImmutableMethod(
-                "Lcom/x/settings/search/Component;",
-                "onEvent",
-                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                rowType,
+                "<init>",
+                fullParams,
                 "V",
-                AccessFlags.PUBLIC.value,
+                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
                 emptySet(),
                 emptySet(),
-                MethodImplementationBuilder(4).apply {
-                    addInstruction("check-cast v3, $redesignedEvent".toInstruction())
-                    addInstruction("iget-object v3, v3, $redesignedEvent->a:$redesignedItem".toInstruction())
+                // registers = 8: v0 local, v1 = p0 (this), v2..v7 = params 0..5.
+                MethodImplementationBuilder(8).apply {
+                    addInstruction("invoke-virtual {v4}, Ljava/lang/Object;->getClass()Ljava/lang/Class;".toInstruction())
+                    if (requireDialogNonNull) {
+                        addInstruction("invoke-virtual {v7}, Ljava/lang/Object;->getClass()Ljava/lang/Class;".toInstruction())
+                    }
+                    addInstruction("invoke-direct {v1}, Ljava/lang/Object;-><init>()V".toInstruction())
+                    addInstruction("iput-object v2, v1, $rowType->fTarget:$navTargetInterface".toInstruction())
+                    addInstruction("iput-object v3, v1, $rowType->fIcon:$iconType".toInstruction())
+                    addInstruction("iput-object v4, v1, $rowType->fTitle:$titleBase".toInstruction())
+                    addInstruction("iput-object v5, v1, $rowType->fSubtitle:$titleBase".toInstruction())
+                    addInstruction("iput-object v6, v1, $rowType->fClick:$FUNCTION0_FIXTURE".toInstruction())
+                    addInstruction("iput-object v7, v1, $rowType->fDialog:$dialogType".toInstruction())
                     addInstruction("return-void".toInstruction())
                 }.methodImplementation,
             )
 
-        val clickTarget =
-            resolveSettingsSearchClickTargetInMethods(
-                methods = listOf(redesignedEventToString, eventEquals, nonVoidReader, clickHandler),
-                resultClickedItemField = resolvedEventField,
-                searchableItemTitleField = resolvedItem.titleField,
+        val maskInitMethod =
+            ImmutableMethod(
+                rowType,
+                "<init>",
+                maskParams,
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(10).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
             )
-        assertEquals("Lcom/x/settings/search/Component;", clickTarget.method.definingClass)
-        assertEquals(1, clickTarget.itemReadIndex)
-        assertEquals(3, clickTarget.itemRegister)
 
-        assertFailsWith<PatchException> {
-            resolveSettingsSearchClickTargetInMethods(
-                methods = listOf(clickHandler, clickHandler),
-                resultClickedItemField = resolvedEventField,
-                searchableItemTitleField = resolvedItem.titleField,
-            )
-        }
-    }
-
-    @Test
-    fun `settings row append resolvers select full constructor NavigateToIntent and section list hook site`() {
-        val titleBase = "Lcom/x/models/TitleBase;"
-        val navTargetInterface = "Lcom/x/settings/common/NavTarget;"
-        val legacyTargetInterface = "Lcom/x/settings/legacy/common/NavTarget;"
-        val rowType = "Lcom/x/settings/common/RowModel;"
-
-        val fullParams =
-            listOf(
-                titleBase,
-                titleBase,
-                "Lcom/x/icons/Icon;",
-                titleBase,
-                "Z",
-                FUNCTION0_FIXTURE,
-                navTargetInterface,
-                "Lcom/x/settings/common/Dialog;",
-            ).map { ImmutableMethodParameter(it, emptySet(), null) }
-        val maskParams =
-            fullParams + ImmutableMethodParameter("I", emptySet(), null)
-
-        val rowClass =
+        fun rowClassDef(requireDialogNonNull: Boolean) =
             ImmutableClassDef(
                 rowType,
                 AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
@@ -3566,36 +3478,18 @@ class NewXResolverLinterTest {
                 null,
                 emptySet(),
                 emptyList(),
-                listOf(
-                    ImmutableMethod(
-                        rowType,
-                        "<init>",
-                        fullParams,
-                        "V",
-                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
-                        emptySet(),
-                        emptySet(),
-                        MethodImplementationBuilder(10).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
-                    ),
-                    ImmutableMethod(
-                        rowType,
-                        "<init>",
-                        maskParams,
-                        "V",
-                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
-                        emptySet(),
-                        emptySet(),
-                        MethodImplementationBuilder(12).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
-                    ),
-                ),
+                listOf(toStringMethod, rowInitMethod(requireDialogNonNull), maskInitMethod),
             )
-        val fullCtor = resolveRowModelFullConstructor(rowClass, titleBase, navTargetInterface)
-        assertEquals(2, fullCtor.iconParameterIndex)
-        assertEquals(5, fullCtor.clickParameterIndex)
-        assertEquals(6, fullCtor.targetParameterIndex)
-        assertEquals(8, fullCtor.constructor.parameterTypes.size)
+
+        val fullCtor = resolveRowModelFullConstructor(rowClassDef(requireDialogNonNull = false), titleBase)
+        assertEquals(2, fullCtor.titleParameterIndex)
+        assertEquals(1, fullCtor.iconParameterIndex)
+        assertEquals(4, fullCtor.clickParameterIndex)
+        assertEquals(0, fullCtor.targetParameterIndex)
+        assertEquals(navTargetInterface, fullCtor.targetInterfaceType)
+
         assertFailsWith<PatchException> {
-            resolveRowModelFullConstructor(rowClass, titleBase, legacyTargetInterface)
+            resolveRowModelFullConstructor(rowClassDef(requireDialogNonNull = true), titleBase)
         }
 
         val redesignedIntentType = "Lcom/x/settings/common/NavigateToIntent;"
@@ -3657,7 +3551,6 @@ class NewXResolverLinterTest {
                 classDefinition = intentClasses::get,
             )
         assertEquals(redesignedIntentType, resolvedIntentCtor.definingClass)
-        assertEquals(listOf("Landroid/content/Intent;"), resolvedIntentCtor.parameterTypes.map(CharSequence::toString))
 
         val sectionType = "Lcom/x/settings/common/SettingsListSection;"
         val builderMethod =
@@ -3670,19 +3563,50 @@ class NewXResolverLinterTest {
                 emptySet(),
                 emptySet(),
                 MethodImplementationBuilder(8).apply {
-                    addInstruction("invoke-direct {v1}, Ljava/lang/Object;-><init>()V".toInstruction())
+                    // 0: unrelated section before row
+                    addInstruction("const/4 v3, 0x0".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v3, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    // 2: Additional resources row constructed in v4
+                    addInstruction("new-instance v4, $rowType".toInstruction())
+                    addInstruction("invoke-direct {v4}, $rowType-><init>()V".toInstruction())
+                    // 4..9: second section receives row via filled-new-array -> listOfNotNull
+                    addInstruction("move-object v0, v4".toInstruction())
+                    addInstruction("filled-new-array {v0}, [$rowType".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("invoke-static {v0}, Lkotlin/collections/CollectionsKt;->listOfNotNull([Ljava/lang/Object;)Ljava/util/List;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
                     addInstruction(
                         "invoke-direct {v1, v5, v5, v0, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    // 10..11: third unrelated section without row
+                    addInstruction("const/4 v6, 0x0".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v6, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
                             .toInstruction(),
                     )
                     addInstruction("return-object v1".toInstruction())
                 }.methodImplementation,
             )
-        val hookSite = resolveSettingsSectionListHookSite(builderMethod, setOf(sectionType))
-        assertEquals(1, hookSite.sectionInitIndex)
+        val hookSite =
+            resolveSettingsSectionListHookSite(
+                builderMethod = builderMethod,
+                sectionTypes = setOf(sectionType),
+                rowConstructorIndex = 3,
+                rowRegister = 4,
+            )
+        assertEquals(9, hookSite.sectionInitIndex)
         assertEquals(0, hookSite.listRegister)
         assertFailsWith<PatchException> {
-            resolveSettingsSectionListHookSite(builderMethod, emptySet())
+            resolveSettingsSectionListHookSite(
+                builderMethod = builderMethod,
+                sectionTypes = setOf(sectionType),
+                rowConstructorIndex = 3,
+                rowRegister = 7, // register never added to any section
+            )
         }
     }
 

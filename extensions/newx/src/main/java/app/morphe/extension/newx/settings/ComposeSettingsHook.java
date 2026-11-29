@@ -3,6 +3,9 @@ package app.morphe.extension.newx.settings;
 import android.content.Context;
 import android.content.Intent;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import kotlin.jvm.functions.Function0;
 
 import app.morphe.extension.shared.ResourceType;
@@ -47,6 +50,14 @@ public final class ComposeSettingsHook {
         Intent intent = new Intent(context, NewXSettingsActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return intent;
+    }
+
+    /** Injection point: returns a new list containing all existing rows followed by the Piko row. */
+    public static List<Object> appendRow(List<?> rows, Object row) {
+        ArrayList<Object> result = new ArrayList<>(rows.size() + 1);
+        result.addAll(rows);
+        result.add(row);
+        return result;
     }
 
     private static void openSettings() {
