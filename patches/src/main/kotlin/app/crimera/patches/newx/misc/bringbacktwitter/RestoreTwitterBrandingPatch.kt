@@ -95,10 +95,10 @@ internal fun hasObjectAndIntParameterShape(
     objectType: String? = null,
 ): Boolean {
     val descriptors = parameterTypes.map(CharSequence::toString)
-    // One Int, the callback object, and any auxiliary object parameters (12.41 appended a
-    // completion lambda); auxiliary primitives are not part of the contract.
+    // At least one Int, the callback object, and any auxiliary object parameters (12.41 appended
+    // a completion lambda; 12.48 alpha passes two style/color Ints); auxiliary types fail closed.
     return descriptors.size >= 2 &&
-        descriptors.count { it == "I" } == 1 &&
+        descriptors.count { it == "I" } >= 1 &&
         descriptors.all { it == "I" || it.startsWith("L") } &&
         if (objectType == null) {
             descriptors.any { it.startsWith("L") }
@@ -120,7 +120,6 @@ internal fun isLaunchRevealRenderer(method: Method): Boolean =
         hasObjectAndIntParameterShape(method.parameterTypes)
 
 private object TwitterLaunchRevealRendererFingerprint : Fingerprint(
-    returnType = "V",
     filters = listOf(
         methodCall(
             definingClass = SURFACE_CONTROL_BUILDER_DESCRIPTOR,
@@ -135,7 +134,6 @@ private object TwitterLaunchRevealRendererFingerprint : Fingerprint(
             returnType = "Landroid/view/SurfaceControl\$Transaction;",
         ),
     ),
-    custom = { method, _ -> isLaunchRevealRenderer(method) },
 )
 
 private object TwitterLaunchRevealMarkerFingerprint : Fingerprint(
@@ -226,11 +224,30 @@ private val restoreTwitterLaunchRevealPatch =
 
         execute {
             val markerMethods = TwitterLaunchRevealMarkerFingerprint.scopedMatchAllOrNull().orEmpty()
-            val rendererMatches = TwitterLaunchRevealRendererFingerprint.scopedMatchAllOrNull().orEmpty()
+            val surfaceMatches = TwitterLaunchRevealRendererFingerprint.scopedMatchAllOrNull().orEmpty()
+            val resolvedRendererCandidates =
+                surfaceMatches.flatMap { match ->
+                    val surfaceMethod = match.originalMethod
+                    if (surfaceMethod.returnType == "V" && isLaunchRevealRenderer(surfaceMethod)) {
+                        listOf(surfaceMethod)
+                    } else {
+                        val surfaceDescriptor = surfaceMethod.descriptor()
+                        val owner =
+                            classDefByOrNull(surfaceMethod.definingClass)
+                                ?: return@flatMap emptyList()
+                        owner.methods.filter { candidate ->
+                            candidate.returnType == "V" &&
+                                isLaunchRevealRenderer(candidate) &&
+                                candidate.staticInvokeReferences().any { (_, reference) ->
+                                    reference.descriptor() == surfaceDescriptor
+                                }
+                        }
+                    }
+                }.distinctBy { it.descriptor() }
             val renderer =
                 resolveLaunchRevealRenderer(
                     markerMethods.map { it.originalMethod },
-                    rendererMatches.map { it.originalMethod },
+                    resolvedRendererCandidates,
                 ) ?: return@execute
             val rendererDescriptor = renderer.descriptor()
 

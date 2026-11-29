@@ -1,5 +1,7 @@
 package app.crimera.tools.newx
 
+import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
+import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRenderer
@@ -96,6 +98,8 @@ import app.crimera.patches.newx.misc.postoptions.resolvePostOptionsRowIconConsum
 import app.crimera.patches.newx.timeline.resolveProvenForYouCurrentPageRefreshBridges
 import app.crimera.patches.newx.misc.drawer.resolveDrawerItemModel
 import app.crimera.patches.newx.misc.drawer.requireRegistersDeadAt
+import app.crimera.patches.newx.misc.navbar.isNavBarItemRenderer
+import app.crimera.patches.newx.misc.navbar.resolveNavBarRendererCallRegisters
 import app.crimera.patches.newx.misc.navbar.toSmaliDescriptor
 
 private const val DRAWER_OWNER = "Lcom/x/main/drawer/Owner;"
@@ -154,6 +158,12 @@ class NewXResolverLinterTest {
         assertEquals(swappedRenderer, resolveLaunchRevealRenderer(listOf(marker), listOf(swappedRenderer)))
         assertFalse(isLaunchRevealRenderer(invalidRenderer))
         assertTrue(hasObjectAndIntParameterShape(listOf("I", "Lfixture/Callback;"), "Lfixture/Callback;"))
+        assertTrue(
+            hasObjectAndIntParameterShape(
+                listOf("Landroid/window/SplashScreenView;", "I", "I", "Lkotlin/jvm/functions/Function1;"),
+                "Landroid/window/SplashScreenView;",
+            ),
+        )
         assertFalse(hasObjectAndIntParameterShape(listOf("I", "Lfixture/OtherCallback;"), "Lfixture/Callback;"))
     }
 
@@ -3608,6 +3618,131 @@ class NewXResolverLinterTest {
                 rowRegister = 7, // register never added to any section
             )
         }
+    }
+
+    @Test
+    fun `nav bar renderer matcher and register resolution handle wide Color J parameter`() {
+        val tabDataType = "Lcom/x/main/api/landing/n1;"
+        val renderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h",
+                listOf(
+                    "Lcom/x/icons/b;",
+                    "Ljava/lang/String;",
+                    tabDataType,
+                    "J",
+                    "Landroidx/compose/runtime/Composer;",
+                    "I",
+                ),
+                "V",
+            )
+        assertTrue(renderer.isNavBarItemRenderer(tabDataType))
+        assertFalse(
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "bad",
+                listOf("Lcom/x/icons/b;", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;"),
+                "V",
+            ).isNavBarItemRenderer(tabDataType),
+        )
+
+        val rangeCall =
+            "invoke-static/range {v3 .. v9}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val slots = resolveNavBarRendererCallRegisters(renderer, rangeCall, tabDataType)
+        assertEquals("Lcom/x/icons/b;", slots.iconType)
+        assertEquals(3, slots.iconRegister)
+        assertEquals(4, slots.labelRegister)
+        assertEquals(5, slots.tabDataValueRegister)
+
+        // Wide parameter before String shifts downstream register slots by 2.
+        val wideFirstRenderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h2",
+                listOf("Lcom/x/icons/b;", "J", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;", "I"),
+                "V",
+            )
+        val wideFirstCall =
+            "invoke-static/range {v2 .. v8}, Lcom/x/main/m0;->h2(Lcom/x/icons/b;JLjava/lang/String;${tabDataType}Landroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val wideFirstSlots = resolveNavBarRendererCallRegisters(wideFirstRenderer, wideFirstCall, tabDataType)
+        assertEquals(2, wideFirstSlots.iconRegister)
+        assertEquals(5, wideFirstSlots.labelRegister)
+        assertEquals(6, wideFirstSlots.tabDataValueRegister)
+
+        assertFailsWith<PatchException> {
+            resolveNavBarRendererCallRegisters(
+                renderer,
+                "invoke-static {v0, v1, v2}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                    .toInstruction(),
+                tabDataType,
+            )
+        }
+    }
+
+    @Test
+    fun `disable blur resolves outlined toString field and wide-parameter constructor slot`() {
+        val styleClassType = "Ldev/chrisbanes/haze/blur/g0;"
+        val toStringMethod =
+            ImmutableMethod(
+                styleClassType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("const-string v0, \"ResolvedHazeBlurStyle(blurEnabled=\"" .toInstruction())
+                    addInstruction("iget-boolean v1, v3, $styleClassType->a:Z".toInstruction())
+                    addInstruction(
+                        "invoke-static {v0, v1}, Lads_mobile_sdk/c9;->v(Ljava/lang/String;Z)Ljava/lang/StringBuilder;"
+                            .toInstruction(),
+                    )
+                    addInstruction("move-result-object v2".toInstruction())
+                    addInstruction("const-string v0, \", blurRadius=\"" .toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val field = resolveBlurEnabledField(toStringMethod)
+        assertEquals("$styleClassType->a:Z", field.toString())
+
+        val styleClass =
+            ImmutableClassDef(
+                styleClassType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                emptyList(),
+                listOf(
+                    ImmutableMethod(
+                        styleClassType,
+                        "<init>",
+                        listOf(
+                            ImmutableMethodParameter("J", emptySet(), null),
+                            ImmutableMethodParameter("Z", emptySet(), null),
+                            ImmutableMethodParameter("F", emptySet(), null),
+                        ),
+                        "V",
+                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                        emptySet(),
+                        emptySet(),
+                        MethodImplementationBuilder(5).apply {
+                            // p0=v0, p1..p2=v1..v2 (J), p3=v3 (Z), p4=v4 (F)
+                            addInstruction("invoke-direct {v0}, Ljava/lang/Object;-><init>()V".toInstruction())
+                            addInstruction("iput-boolean v3, v0, $styleClassType->a:Z".toInstruction())
+                            addInstruction("return-void".toInstruction())
+                        }.methodImplementation,
+                    ),
+                ),
+            )
+        val (ctor, paramIdx) = resolveHazeBlurEnabledConstructor(styleClass, field)
+        assertEquals("<init>", ctor.name)
+        assertEquals(1, paramIdx)
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =
