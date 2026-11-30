@@ -106,6 +106,10 @@ public class SettingsStatus {
     public static void disableStoryFlipping() {
         disableStoryFlipping = true;
     }
+    public static boolean disableStorySwipeUpReply = false;
+    public static void disableStorySwipeUpReply() {
+        disableStorySwipeUpReply = true;
+    }
     public static boolean loopStory = false;
     public static void loopStory() {
         loopStory = true;
@@ -117,7 +121,7 @@ public class SettingsStatus {
         hideStoryFollowButton = true;
     }
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || loopStory || customiseStoryRingSize || hideStoryFollowButton);
+        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton);
     }
 
     //Links section.
@@ -337,6 +341,7 @@ public class SettingsStatus {
 
         FLAGS.put(str("piko_customise_story_timestamp"),SettingsStatus.customiseStoryTimestamp);
         FLAGS.put(str("piko_disable_story_flipping"),SettingsStatus.disableStoryFlipping);
+        FLAGS.put(str("piko_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
         FLAGS.put(str("piko_loop_story"),SettingsStatus.loopStory);
         FLAGS.put(str("piko_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
         FLAGS.put(str("piko_view_story_mentions"),SettingsStatus.viewStoryMentions);

@@ -1210,6 +1210,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.disableStorySwipeUpReply) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_disable_story_swipe_up_reply"),
+                            "",
+                            Settings.DISABLE_STORY_SWIPE_UP_REPLY
+                    )
+            );
+        }
         if (SettingsStatus.loopStory) {
             addPreference(
                     helper.switchPreference(

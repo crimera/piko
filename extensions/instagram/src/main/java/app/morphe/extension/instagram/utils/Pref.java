@@ -373,6 +373,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.DISABLE_STORY_FLIPPING);
     }
 
+    public static boolean disableStorySwipeUpReply() {
+        return SharedPref.getBooleanPref(Settings.DISABLE_STORY_SWIPE_UP_REPLY);
+    }
+
     public static boolean loopStory() {
         return SharedPref.getBooleanPref(Settings.LOOP_STORY);
     }
