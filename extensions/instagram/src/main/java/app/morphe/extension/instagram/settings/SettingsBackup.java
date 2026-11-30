@@ -112,12 +112,22 @@ public final class SettingsBackup {
                 throw new IOException("Unexpected content after preferences");
             }
         }
-        if (names.contains(FLAG_SNAPSHOT)) {
+        commitSettings(context, editor, names.contains(FLAG_SNAPSHOT));
+    }
+
+    public static synchronized void reset(Context context) throws IOException, JSONException {
+        SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
+        commitSettings(context, settings.edit().clear().putString(FLAG_SNAPSHOT, "{}"), true);
+    }
+
+    private static void commitSettings(Context context, SharedPreferences.Editor editor, boolean hasFlagSnapshot)
+            throws IOException, JSONException {
+        if (hasFlagSnapshot) {
             editor.putString(RESTORE_ID, UUID.randomUUID().toString());
         } else {
             finishPendingFlagRestore(context);
         }
-        if (!editor.commit()) throw new IOException("Could not restore settings");
+        if (!editor.commit()) throw new IOException("Could not save settings");
         finishPendingFlagRestore(context);
     }
 

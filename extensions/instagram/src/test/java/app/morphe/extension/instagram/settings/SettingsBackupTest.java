@@ -1,5 +1,6 @@
 package app.morphe.extension.instagram.settings;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
@@ -16,6 +17,8 @@ import org.robolectric.annotation.Config;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
 
@@ -59,6 +62,25 @@ public class SettingsBackupTest {
         restoreXml("<map><string name='text'>old</string></map>");
         assertEquals(Map.of("text", "old"), settings.getAll());
         assertEquals(Map.of("1::0", "disable"), flags.getAll());
+    }
+
+    @Test
+    public void resetClearsSettingsAndFlagChoicesButKeepsTheDownloadedCatalog() throws Exception {
+        Path catalog = context.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
+        byte[] contents = "[{\"code\":\"1::0\"}]".getBytes(StandardCharsets.UTF_8);
+        Files.write(catalog, contents);
+        settings.edit().putBoolean("dark", true)
+                .putString("piko_backup_recommended_flags_v3", "{\"1::0\":\"disable\"}").commit();
+        flags.edit().putString("1::0", "enable").putString("2::0,2::1", "default")
+                .putString("3::0", "12").commit();
+
+        SettingsBackup.reset(context);
+
+        assertEquals(Map.of(), settings.getAll());
+        assertFalse(flags.contains("1::0"));
+        assertFalse(flags.contains("2::0,2::1"));
+        assertFalse(flags.contains("3::0"));
+        assertArrayEquals(contents, Files.readAllBytes(catalog));
     }
 
     @Test

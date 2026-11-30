@@ -14,10 +14,12 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.view.View;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.Logger;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.StringSetting;
 
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import static app.morphe.extension.instagram.settings.RestartPolicy.NOT_REQUIRED;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.constants.Constants;
@@ -45,7 +47,13 @@ public class Pref {
     public static boolean clearAllPreferences() {
         // Resetting settings would silently drop an active Focus Lock.
         if (FocusLock.isActive()) return false;
-        return SharedPref.clearAll();
+        try {
+            SettingsBackup.reset(Utils.getContext());
+            return true;
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not reset Piko settings", e);
+            return false;
+        }
     }
     
     public static boolean pikoDebug() {
