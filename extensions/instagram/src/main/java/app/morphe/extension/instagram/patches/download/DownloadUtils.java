@@ -267,6 +267,8 @@ public class DownloadUtils {
     }
 
     static boolean onPostDownloadLongClick(Context context, UserSession session, Object mediaObject, int position) {
+        // Consume the hold so releasing the button does not trigger a tap.
+        if (!directDownloadEnabled()) return true;
         try {
             MediaData post = new MediaData(mediaObject, session);
             downloadAllOrShowOptions(context, post, Math.max(0, position), DownloadMediaGroup.carousel(post));
@@ -313,7 +315,7 @@ public class DownloadUtils {
     }
 
     private static void downloadAllOrShowOptions(Context context, MediaData current, int position, DownloadMediaGroup group) throws Exception {
-        if (directDownloadEnabled() && group.size() > 1) {
+        if (group.size() > 1) {
             downloadAllMedia(context, group);
         } else {
             downloadDialogBox(context, current, position, group, null);
@@ -777,7 +779,7 @@ public class DownloadUtils {
             button.getDrawable().setTint(Color.WHITE);
             button.setOnClickListener(v -> downloadStory(v, userSession, media, reel, false));
             button.setOnLongClickListener(v -> {
-                downloadStory(v, userSession, media, reel, true);
+                if (directDownloadEnabled()) downloadStory(v, userSession, media, reel, true);
                 return true;
             });
         } catch (Exception e) {
