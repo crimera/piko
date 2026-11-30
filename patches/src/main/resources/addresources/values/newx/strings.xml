@@ -44,6 +44,8 @@
     <string name="piko_newx_hide_who_to_follow_summary">Removes recommended-user sections from timelines and profile pages</string>
     <string name="piko_newx_hide_discover_more_title">Hide Discover more</string>
     <string name="piko_newx_hide_discover_more_summary">Removes the Discover more section from post-detail timelines</string>
+    <string name="piko_newx_hide_videos_for_you_title">Hide Videos for you</string>
+    <string name="piko_newx_hide_videos_for_you_summary">Removes the Videos for you carousel from timelines</string>
     <string name="piko_newx_hide_post_reply_bar_title">Hide post reply bar</string>
     <string name="piko_newx_hide_post_reply_bar_summary">Hides the persistent reply bar in post details while keeping the compose button available</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">Hide post author actions</string>
