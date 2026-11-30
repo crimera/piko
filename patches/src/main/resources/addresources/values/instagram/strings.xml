@@ -559,6 +559,8 @@
     <string name="piko_rec_flag_82799_16_desc" formatted="false">"Disable and set \"Minimum Reel duration for the seekbar\" to 1 to show the seekbar on all Reels"</string>
     <string name="piko_rec_flag_82799_41_name" formatted="false">"Minimum Reel duration for the seekbar"</string>
     <string name="piko_rec_flag_82799_41_desc" formatted="false">"Set to 1 and disable \"Hide the seekbar on short Reels\" to show the seekbar on all Reels"</string>
+    <string name="piko_rec_flag_102504_0_name" formatted="false">"Hide the emoji bar in Reels comments"</string>
+    <string name="piko_rec_flag_102504_0_desc" formatted="false">"Applies when the Reel stays visible above the comments"</string>
     <string name="piko_rec_flag_98405_name" formatted="false">"Show a spoiler of the temporary photo/video in direct"</string>
     <string name="piko_rec_flag_46551_name" formatted="false">"Allow profile photo expansion"</string>
     <string name="piko_rec_flag_46551_desc" formatted="false">"Display a new button in the 'Account Privacy' settings section that allows users to enable or disable zooming on their profile picture."</string>

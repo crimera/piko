@@ -103,6 +103,12 @@
     "type" : "long"
   },
   {
+    "category" : "reels",
+    "name" : "Hide the emoji bar in Reels comments",
+    "desc" : "Applies when the Reel stays visible above the comments",
+    "code" : "102504::0"
+  },
+  {
     "category" : "messages",
     "name" : "Show a spoiler of the temporary photo/video in direct",
     "desc" : "",
