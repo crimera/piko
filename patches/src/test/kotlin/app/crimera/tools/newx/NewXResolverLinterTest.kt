@@ -15,6 +15,8 @@ import app.crimera.patches.newx.misc.postdetails.MediaInlineComposerFactoryGate
 import app.crimera.patches.newx.misc.postdetails.resolveMediaInlineComposerFactoryGate
 import app.crimera.patches.newx.misc.mediatab.isInitialSubTabSeed
 import app.crimera.patches.newx.misc.mediatab.isPendingSubTabStore
+import app.crimera.patches.newx.misc.mediatab.resolveItemClickConsumerTargets
+import app.crimera.patches.newx.misc.mediatab.resolveRequiredItemEventDispatcherOwners
 import app.crimera.patches.newx.models.isInlineActionKindModelConstructor
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.resolveInlineActionKindLayoutMethod
@@ -3743,6 +3745,131 @@ class NewXResolverLinterTest {
         val (ctor, paramIdx) = resolveHazeBlurEnabledConstructor(styleClass, field)
         assertEquals("<init>", ctor.name)
         assertEquals(1, paramIdx)
+    }
+
+
+    @Test
+    fun `gallery item-click consumer resolver matches outlined concrete-event helpers and fails closed on unmatched dispatchers`() {
+        val eventInterfaceType = "Lcom/x/urt/m3;"
+        val eventConcreteType = "Lcom/x/urt/p2;"
+        val itemType = "Lcom/x/models/timelines/items/p0;"
+        val itemField = "$eventConcreteType->a:$itemType"
+        val navType = "Lcom/x/navigation/pq;"
+        val eventInterfaces = setOf(eventInterfaceType)
+
+        fun dispatcherImpl() =
+            MethodImplementationBuilder(2).apply {
+                addInstruction("check-cast v1, $eventConcreteType".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation
+
+        val postDetailOwner = "Lcom/x/postdetail/t;"
+        val postDetailDispatch =
+            ImmutableMethod(
+                postDetailOwner,
+                "d0",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val postDetailClass =
+            ImmutableClassDef(
+                postDetailOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(postDetailOwner, "c", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(postDetailDispatch),
+            )
+
+        // Deliberately placed outside com/x/urt/ to verify resolution does not depend on package names.
+        val timelineOwner = "Lcom/x/repackaged/s0;"
+        val timelineDispatch =
+            ImmutableMethod(
+                timelineOwner,
+                "k",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val timelineOutlined =
+            ImmutableMethod(
+                timelineOwner,
+                "f0",
+                listOf(ImmutableMethodParameter(eventConcreteType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineObjectNoise =
+            ImmutableMethod(
+                timelineOwner,
+                "ignore",
+                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineClass =
+            ImmutableClassDef(
+                timelineOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(timelineOwner, "b", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(timelineDispatch, timelineOutlined, timelineObjectNoise),
+            )
+
+        val requiredOwners = resolveRequiredItemEventDispatcherOwners(
+            classDefs = listOf(postDetailClass, timelineClass),
+            itemEventType = eventConcreteType,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+        )
+        assertEquals(setOf(postDetailOwner, timelineOwner), requiredOwners)
+
+        val matched = resolveItemClickConsumerTargets(
+            candidates = listOf(
+                postDetailClass to postDetailDispatch,
+                timelineClass to timelineOutlined,
+                timelineClass to timelineObjectNoise,
+            ),
+            itemEventType = eventConcreteType,
+            itemEventField = itemField,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+            requiredDispatcherOwners = requiredOwners,
+        )
+        assertEquals(
+            listOf("$postDetailOwner->d0", "$timelineOwner->f0"),
+            matched.map { "${it.ownerType}->${it.methodName}" },
+        )
+
+        // Missing any CHECK_CAST dispatcher owner must fail closed instead of silently shipping a partial hook.
+        assertFailsWith<PatchException> {
+            resolveItemClickConsumerTargets(
+                candidates = listOf(postDetailClass to postDetailDispatch),
+                itemEventType = eventConcreteType,
+                itemEventField = itemField,
+                eventInterfaces = eventInterfaces,
+                navigationOwner = navType,
+                requiredDispatcherOwners = requiredOwners,
+            )
+        }
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =
