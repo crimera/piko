@@ -869,6 +869,13 @@ public class ScreenBuilder {
                     Settings.RESUME_REELS_AFTER_SCROLLING
             ));
         }
+        if (SettingsStatus.hideReelsCommentBar) {
+            addPreference(helper.switchPreference(
+                    str("piko_hide_reels_comment_bar"),
+                    str("piko_hide_reels_comment_bar_desc"),
+                    Settings.HIDE_REELS_COMMENT_BAR
+            ));
+        }
     }
 
     public void buildInstantsSection() {
@@ -1318,7 +1325,7 @@ public class ScreenBuilder {
             );
         }
 
-        if (SettingsStatus.resumeReelsAfterScrolling){
+        if (SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar) {
             addPreference(
                     helper.categoryPreference(
                             str("piko_navigation_tab_reels"),

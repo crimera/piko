@@ -130,6 +130,8 @@
     <string name="piko_follow_list_non_follower_badge_desc">Adds a badge to rows in your own Following list for accounts that don\'t follow you back</string>
     <string name="piko_resume_reels_after_scrolling">Remember playback position in Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Remembers your playback position when you scroll to another Reel</string>
+    <string name="piko_hide_reels_comment_bar">Hide Reels comment bar</string>
+    <string name="piko_hide_reels_comment_bar_desc">Hides the comment bar at the bottom of Reels</string>
     <string name="piko_improve_image_viewing">Improve image viewing</string>
     <string name="piko_improve_image_viewing_desc">Fetches max resolution images from server. May reduce performance, increase app data size, or cause the app to switch to an older layout</string>
     <string name="piko_copy_comment">Copy comment</string>
