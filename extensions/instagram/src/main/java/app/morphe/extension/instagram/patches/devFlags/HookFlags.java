@@ -7,6 +7,8 @@
 
 package app.morphe.extension.instagram.patches.devFlags;
 
+import android.content.Context;
+
 import java.util.Map;
 import java.util.HashMap;
 import java.util.Set;
@@ -17,6 +19,9 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
+import app.morphe.extension.instagram.settings.SettingsBackup;
+import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 
 public class HookFlags {
     private static Map<String, Boolean> BOOL_FLAGS = new HashMap<>();
@@ -77,6 +82,14 @@ public class HookFlags {
     }
 
     public static void load() {
+        Context context = Utils.getContext();
+        if (context != null) {
+            try {
+                SettingsBackup.finishPendingFlagRestore(context);
+            } catch (Exception e) {
+                Logger.printException(() -> "Could not finish restoring recommended flags", e);
+            }
+        }
         addRecommendedFlags();
     }
 

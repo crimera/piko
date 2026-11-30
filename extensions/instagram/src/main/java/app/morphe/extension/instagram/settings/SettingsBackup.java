@@ -1,0 +1,211 @@
+/*
+ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
+ *
+ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
+ */
+
+package app.morphe.extension.instagram.settings;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Xml;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlSerializer;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import app.morphe.extension.instagram.constants.Constants;
+
+public final class SettingsBackup {
+    private static final String FLAG_SNAPSHOT = "piko_backup_recommended_flags_v3";
+    private static final String RESTORE_ID = "piko_flags_restore_id";
+
+    private SettingsBackup() {}
+
+    public static synchronized void write(Context context, OutputStream out) throws Exception {
+        SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
+        SharedPreferences flags = context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE);
+        XmlSerializer xml = Xml.newSerializer();
+        xml.setOutput(out, "UTF-8");
+        xml.startDocument("UTF-8", true);
+        xml.startTag(null, "map");
+        for (Map.Entry<String, ?> entry : settings.getAll().entrySet()) {
+            if (!FLAG_SNAPSHOT.equals(entry.getKey()) && !RESTORE_ID.equals(entry.getKey())) {
+                writeEntry(xml, entry.getKey(), entry.getValue());
+            }
+        }
+        String restoreId = settings.getString(RESTORE_ID, null);
+        String snapshot = settings.getString(FLAG_SNAPSHOT, null);
+        if (snapshot == null || (restoreId != null && restoreId.equals(flags.getString(RESTORE_ID, null)))) {
+            JSONObject choices = new JSONObject(flags.getAll());
+            choices.remove(RESTORE_ID);
+            snapshot = choices.toString();
+        }
+        writeEntry(xml, FLAG_SNAPSHOT, snapshot);
+        xml.endTag(null, "map");
+        xml.endDocument();
+    }
+
+    private static void writeEntry(XmlSerializer xml, String name, Object value) throws IOException {
+        String tag;
+        if (value instanceof String) tag = "string";
+        else if (value instanceof Set) tag = "set";
+        else if (value instanceof Boolean) tag = "boolean";
+        else if (value instanceof Integer) tag = "int";
+        else if (value instanceof Long) tag = "long";
+        else if (value instanceof Float) tag = "float";
+        else throw new IOException("Unknown preference type for " + name);
+
+        xml.startTag(null, tag).attribute(null, "name", name);
+        if (value instanceof Set) {
+            for (Object item : (Set<?>) value) {
+                xml.startTag(null, "string");
+                writeText(xml, (String) item);
+                xml.endTag(null, "string");
+            }
+        } else if (value instanceof String) {
+            writeText(xml, (String) value);
+        } else {
+            xml.attribute(null, "value", value.toString());
+        }
+        xml.endTag(null, tag);
+    }
+
+    private static void writeText(XmlSerializer xml, String value) throws IOException {
+        // XML readers normalize literal carriage returns, including those in pasted text.
+        int start = 0;
+        for (int cr = value.indexOf('\r'); cr >= 0; cr = value.indexOf('\r', start)) {
+            xml.text(value.substring(start, cr));
+            xml.entityRef("#13");
+            start = cr + 1;
+        }
+        xml.text(value.substring(start));
+    }
+
+    public static synchronized void restore(Context context, InputStream in) throws Exception {
+        SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = settings.edit().clear();
+        XmlPullParser xml = Xml.newPullParser();
+        xml.setInput(in, null);
+        xml.nextTag();
+        xml.require(XmlPullParser.START_TAG, null, "map");
+        Set<String> names = new HashSet<>();
+        while (xml.nextTag() == XmlPullParser.START_TAG) {
+            String name = xml.getAttributeValue(null, "name");
+            if (name == null || name.isEmpty() || !names.add(name)) throw new IOException("Invalid preference name");
+            readEntry(xml, name, editor);
+        }
+        xml.require(XmlPullParser.END_TAG, null, "map");
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.getEventType() != XmlPullParser.TEXT || !xml.isWhitespace()) {
+                throw new IOException("Unexpected content after preferences");
+            }
+        }
+        if (names.contains(FLAG_SNAPSHOT)) {
+            editor.putString(RESTORE_ID, UUID.randomUUID().toString());
+        } else {
+            finishPendingFlagRestore(context);
+        }
+        if (!editor.commit()) throw new IOException("Could not restore settings");
+        finishPendingFlagRestore(context);
+    }
+
+    private static void readEntry(XmlPullParser xml, String name, SharedPreferences.Editor editor) throws Exception {
+        String tag = xml.getName();
+        if (RESTORE_ID.equals(name) || (FLAG_SNAPSHOT.equals(name) && !"string".equals(tag))) {
+            throw new IOException("Invalid backup metadata");
+        }
+        String value = xml.getAttributeValue(null, "value");
+        switch (tag) {
+            case "string":
+                String text = xml.nextText();
+                if (FLAG_SNAPSHOT.equals(name)) readFlags(text, null);
+                editor.putString(name, text);
+                return;
+            case "set":
+                Set<String> values = new HashSet<>();
+                while (xml.nextTag() == XmlPullParser.START_TAG) {
+                    xml.require(XmlPullParser.START_TAG, null, "string");
+                    values.add(xml.nextText());
+                }
+                editor.putStringSet(name, values);
+                return;
+            case "boolean":
+                if (!"true".equals(value) && !"false".equals(value)) throw new IOException("Invalid boolean");
+                editor.putBoolean(name, Boolean.parseBoolean(value));
+                break;
+            case "int":
+                editor.putInt(name, Integer.parseInt(value));
+                break;
+            case "long":
+                editor.putLong(name, Long.parseLong(value));
+                break;
+            case "float":
+                float number = Float.parseFloat(value);
+                if (!Float.isFinite(number)) throw new IOException("Invalid float");
+                editor.putFloat(name, number);
+                break;
+            default:
+                throw new IOException("Unknown preference type " + tag);
+        }
+        xml.next();
+        xml.require(XmlPullParser.END_TAG, null, tag);
+    }
+
+    // The two stores cannot commit together. Keep the snapshot in ordinary settings until
+    // all flag choices reach disk, so startup can finish an interrupted import before loading flags.
+    public static synchronized void finishPendingFlagRestore(Context context) throws IOException, JSONException {
+        SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
+        String snapshot = settings.getString(FLAG_SNAPSHOT, null);
+        if (snapshot == null) return;
+        SharedPreferences flags = context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE);
+        String restoreId = settings.getString(RESTORE_ID, null);
+        if (restoreId == null) {
+            restoreId = UUID.randomUUID().toString();
+            if (!settings.edit().putString(RESTORE_ID, restoreId).commit()) throw new IOException("Could not mark restore");
+        }
+        SharedPreferences.Editor editor = flags.edit();
+        // Cleanup can fail after flags have reached disk. Preserve any edits made since then.
+        if (!restoreId.equals(flags.getString(RESTORE_ID, null))) {
+            readFlags(snapshot, editor.clear());
+            editor.putString(RESTORE_ID, restoreId);
+        }
+        if (!editor.commit() || !settings.edit().remove(FLAG_SNAPSHOT).remove(RESTORE_ID).commit()) {
+            throw new IOException("Could not finish restoring recommended flags");
+        }
+    }
+
+    private static void readFlags(String snapshot, SharedPreferences.Editor editor) throws JSONException, IOException {
+        JSONTokener tokens = new JSONTokener(snapshot);
+        Object parsed = tokens.nextValue();
+        if (!(parsed instanceof JSONObject) || tokens.nextClean() != 0) throw new IOException("Invalid flag snapshot");
+        JSONObject flags = (JSONObject) parsed;
+        for (Iterator<String> keys = flags.keys(); keys.hasNext();) {
+            String key = keys.next();
+            Object raw = flags.get(key);
+            if (key.isEmpty() || RESTORE_ID.equals(key) || !(raw instanceof String)) throw new IOException("Invalid flag preference");
+            String value = (String) raw;
+            switch (value) {
+                case "":
+                case "default":
+                case "enable":
+                case "disable":
+                    break;
+                default:
+                    Long.parseLong(value);
+            }
+            if (editor != null) editor.putString(key, value);
+        }
+    }
+}
