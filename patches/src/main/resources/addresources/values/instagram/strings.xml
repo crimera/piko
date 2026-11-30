@@ -571,6 +571,8 @@
     <string name="piko_rec_flag_77064_desc" formatted="false">"for notifications and in direct"</string>
     <string name="piko_rec_flag_91066_name" formatted="false">"Redesign for notification settings"</string>
     <string name="piko_rec_flag_127260_name" formatted="false">"Send quick emoji reactions by long-pressing the Story Like button"</string>
+    <string name="piko_rec_flag_107892_3_name" formatted="false">"Audio card in the story menu"</string>
+    <string name="piko_rec_flag_107892_3_desc" formatted="false">"Disable to hide the song title, artist and artwork in the story menu"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"Show Meta AI entry points and prompts"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_desc" formatted="false">"Disable to hide Meta AI entry points and prompts"</string>
     <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_name" formatted="false">"Hide additional Meta AI prompts and entry points"</string>
@@ -585,6 +587,7 @@
     <string name="piko_rec_flag_84236_0_desc" formatted="false">"Set to 1 and disable Interested option in the reels menu to hide both feedback options in the redesigned overflow menu"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR code sharing"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Also controls the QR code option in the post menu"</string>
+    <string name="piko_rec_flag_97046_0_name" formatted="false">"Hide Remix and Sequence in the reels menu"</string>
     <string name="piko_rec_flag_97046_1_name" formatted="false">"Hide the See all remixes option"</string>
     <string name="piko_rec_flag_97046_1_desc" formatted="false">"May also hide grouped remix options on eligible original posts"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Hide the unfollow option in the post menu"</string>

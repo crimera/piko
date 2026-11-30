@@ -157,6 +157,12 @@
     "code" : "127260"
   },
   {
+    "category" : "stories",
+    "name" : "Audio card in the story menu",
+    "desc" : "Disable to hide the song title, artist and artwork in the story menu",
+    "code" : "107892::3"
+  },
+  {
     "category" : "other",
     "name" : "Show Meta AI entry points and prompts",
     "desc" : "Disable to hide Meta AI entry points and prompts",
@@ -198,6 +204,12 @@
     "name" : "QR code sharing",
     "desc" : "Also controls the QR code option in the post menu",
     "code" : "45023::0"
+  },
+  {
+    "category" : "reels",
+    "name" : "Hide Remix and Sequence in the reels menu",
+    "desc" : "",
+    "code" : "97046::0"
   },
   {
     "category" : "reels",
