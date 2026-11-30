@@ -133,6 +133,22 @@ internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
 }
 
 private fun hideStoryLikes() {
+    // The regular toolbar reserves a fixed-width slot around the like icon.
+    val toolbar = Fingerprint(
+        name = "<init>",
+        filters = listOf(
+            resourceLiteral(ResourceType.ID, "toolbar_like_container"),
+            methodCall(smali = "Landroid/view/View;->requireViewById(I)Landroid/view/View;", location = MatchAfterImmediately()),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        ),
+    ).match()
+    val container = toolbar.instructionMatches.last()
+    val view = container.instruction.registersUsed.single()
+    toolbar.method.addInstructions(
+        container.index + 1,
+        "invoke-static/range {v$view .. v$view}, $PREF_DESCRIPTOR->hideStoryLikeContainer(Landroid/view/View;)V",
+    )
+
     val component = storyComponentType("StoryLikeButtonViewComponent")
     val regular = Fingerprint(
         parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),

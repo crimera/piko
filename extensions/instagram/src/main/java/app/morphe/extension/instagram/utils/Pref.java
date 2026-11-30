@@ -298,8 +298,16 @@ public class Pref {
         return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
+    private static boolean hideStoryLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("stories");
+    }
+
     public static boolean showStoryLikeButton(boolean visible) {
-        return visible && !(SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("stories"));
+        return visible && !hideStoryLikes();
+    }
+
+    public static void hideStoryLikeContainer(View container) {
+        if (hideStoryLikes()) container.setVisibility(View.GONE);
     }
 
     public static void hideFeedLikeView(View view) {
