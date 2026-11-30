@@ -25,6 +25,7 @@ import java.util.WeakHashMap;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.instagram.patches.dm.JumpToOldestMessage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -214,7 +215,7 @@ public class ActionBarPatch {
         }
     }
 
-    public static void chatActionBarButton(ViewGroup viewGroup) {
+    public static void chatActionBarButton(ViewGroup viewGroup, View threadRoot, Object thread) {
         try {
             if (viewGroup == null) {
                 return;
@@ -231,8 +232,7 @@ public class ActionBarPatch {
             }
 
             if(pref.contains(Constants.AB_JUMP_OLDEST_ICON)) {
-                UI.addImageViewToViewGroup(viewGroup, "instagram_chevron_up_outline_24",
-                        () -> app.morphe.extension.instagram.patches.dm.JumpToOldestMessage.toggle(viewGroup));
+                JumpToOldestMessage.addButton(viewGroup, threadRoot, thread);
             }
 
         } catch (Exception e) {

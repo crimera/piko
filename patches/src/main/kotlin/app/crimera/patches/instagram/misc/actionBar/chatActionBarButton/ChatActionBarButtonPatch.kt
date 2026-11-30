@@ -6,23 +6,58 @@
 
 package app.crimera.patches.instagram.misc.actionBar.chatActionBarButton
 
+import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.utils.Constants.ACTIONBAR_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.resourceLiteral
+import app.morphe.patcher.string
+import app.morphe.patcher.util.addFreeRegisters
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
+import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val FIND_VIEW = "Landroid/view/View;->findViewById(I)Landroid/view/View;"
+private const val JUMP_OLDEST = "$PATCHES_DESCRIPTOR/dm/JumpToOldestMessage;"
+
+private object ThreadLoaderFingerprint : Fingerprint(
+    filters = listOf(string("DirectThreadViewDataLoader"), string("InboxLoad.onSnapshotRequestComplete")),
+)
+
+private object OlderPageStateFingerprint : Fingerprint(
+    classFingerprint = ThreadLoaderFingerprint,
+    parameters = emptyList(),
+    returnType = "V",
+    filters = listOf(
+        methodCall(definingClass = "this", parameters = emptyList(), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.NEW_INSTANCE, location = MatchAfterImmediately()),
+        methodCall(name = "<init>", parameters = List(4) { "Z" }, location = MatchAfterImmediately()),
+        fieldAccess(definingClass = "this", opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately()),
+    ),
+)
+
+private object HistoryEndExtensionFingerprint : Fingerprint(definingClass = JUMP_OLDEST, name = "historyComplete")
 
 object ChatActionBarBuilderFingerprint : Fingerprint(
     returnType = "V",
@@ -38,6 +73,7 @@ object ChatActionBarBuilderFingerprint : Fingerprint(
             methodCall(opcode = Opcode.INVOKE_VIRTUAL_RANGE, returnType = "Landroid/view/View;"),
             opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
             opcode(Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+            methodCall(name = "<init>", parameters = listOf("Landroid/content/Context;", "L", USER_SESSION_CLASS, "L")),
         ),
 )
 
@@ -46,17 +82,51 @@ val chatActionBarButtonPatch =
         description = "This patch is adds support for adding buttons inside chat action bar.",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
+        dependsOn(sharedExtensionPatch)
 
         execute {
-
             ChatActionBarBuilderFingerprint.match().let { match ->
                 val root = match.instructionMatches[1].instruction.registersUsed.first()
-                val join = match.instructionMatches.last()
+                val join = match.instructionMatches[9]
+                val contextBuilder = match.instructionMatches[10]
+                val thread = contextBuilder.instruction.registersUsed.last()
+                val threadType = contextBuilder.methodReference.parameterTypes.last().toString()
                 val (scratch, receiver) = join.instruction.registersUsed
-                if (root > 15 || scratch == root || scratch == receiver) {
+                if (root > 15 || thread > 15 || scratch in listOf(root, receiver, thread)) {
                     throw PatchException("Expected a free destination at the chat header layout join")
                 }
                 val headerId = resourceId(ResourceType.ID, "direct_thread_header")
+
+                val state = OlderPageStateFingerprint.instructionMatches
+                val hasOlder = state[0].methodReference
+                val page = state[4].fieldReference
+                val loaderRead = match.method.indexOfFirstInstructionOrThrow(
+                    contextBuilder.index,
+                    fieldAccess(definingClass = threadType, type = hasOlder.definingClass, opcode = Opcode.IGET_OBJECT),
+                )
+                val loader = match.method.getInstruction(loaderRead).getReference<FieldReference>()!!
+                val flags = classDefBy(page.type).instanceFields.filter { it.type == "Z" }
+                if (page.type != state[3].methodReference.definingClass || flags.size != 4) {
+                    throw PatchException("Expected the four older-page state flags")
+                }
+                val historyEnd = HistoryEndExtensionFingerprint.method.addFreeRegisters(1).first
+                historyEnd.removeInstructions(0, historyEnd.instructions.size)
+                // Loading, retry and local or remote pages must all be exhausted.
+                val checkFlags = flags.joinToString("\n") { "iget-boolean v0, p0, $it\nif-nez v0, :pending" }
+                historyEnd.addInstructions(0, """
+                    check-cast p0, $threadType
+                    iget-object p0, p0, $loader
+                    invoke-virtual {p0}, $hasOlder
+                    move-result v0
+                    if-nez v0, :pending
+                    iget-object p0, p0, $page
+                    $checkFlags
+                    const/4 v0, 0x1
+                    return v0
+                    :pending
+                    const/4 v0, 0x0
+                    return v0
+                """.trimIndent())
 
                 // Both layouts now have their native children. Inflation can overwrite the original header register.
                 match.method.addInstructionsAtControlFlowLabel(
@@ -66,7 +136,7 @@ val chatActionBarButtonPatch =
                     invoke-virtual {v$root, v$scratch}, $FIND_VIEW
                     move-result-object v$scratch
                     check-cast v$scratch, Landroid/widget/LinearLayout;
-                    invoke-static {v$scratch}, $ACTIONBAR_DESCRIPTOR->chatActionBarButton(Landroid/view/ViewGroup;)V
+                    invoke-static {v$scratch, v$root, v$thread}, $ACTIONBAR_DESCRIPTOR->chatActionBarButton(Landroid/view/ViewGroup;Landroid/view/View;Ljava/lang/Object;)V
                     """.trimIndent(),
                 )
             }
