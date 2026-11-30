@@ -16,7 +16,9 @@ import android.view.ViewGroup;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.shared.ResourceUtils;
+import app.morphe.extension.instagram.settings.ButtonLocationSetting;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.settings.preference.Helper;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationSettingsAccessPolicy.ActionBar;
 import app.morphe.extension.instagram.utils.Pref;
@@ -102,7 +104,8 @@ public class MultiSelectListPref extends MultiSelectListPreference {
         return copy;
     }
 
-    public void setInitialValue(String key) {
+    public void setInitialValue(StringSetting setting) {
+        String key = setting.key;
         CharSequence[] entries = new CharSequence[]{};
         CharSequence[] entriesValues = new CharSequence[]{};
         // Migrate legacy action visibility before the preference reads its saved selection.
@@ -133,11 +136,12 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             entries = ResourceUtils.getStringArray("piko_array_user_type");
             entriesValues = ResourceUtils.getStringArray("piko_array_user_type_val");
         }
-        else if (key == Settings.HIDE_SAVE_BUTTON_SURFACES.key) {
-            // Migrate the pre-per-surface switch before the preference reads its saved selection.
-            Pref.hideSaveButtonSurfaces();
-            entries = ResourceUtils.getStringArray("piko_array_hide_save_button_surfaces");
-            entriesValues = ResourceUtils.getStringArray("piko_array_hide_save_button_surfaces_val");
+        else if (setting instanceof ButtonLocationSetting) {
+            ButtonLocationSetting button = (ButtonLocationSetting) setting;
+            String array = button.includesStories ? "piko_array_post_reel_story_buttons" : "piko_array_post_reel_buttons";
+            entries = ResourceUtils.getStringArray(array);
+            entriesValues = ResourceUtils.getStringArray(array + "_val");
+            setValues(button.selectedLocations());
         }
         setEntries(entries);
         setEntryValues(entriesValues);

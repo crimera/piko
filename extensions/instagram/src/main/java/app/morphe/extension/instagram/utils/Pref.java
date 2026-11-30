@@ -290,44 +290,40 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.UNLIMITED_REPLAYS) && SettingsStatus.unlimitedReplaysOnEphemeralMedia;
     }
 
-    public static boolean hideLikes() {
-        return SharedPref.getBooleanPref(Settings.HIDE_LIKES) && SettingsStatus.hideLikes;
+    public static boolean hideFeedLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
-    public static boolean showLikeButton(boolean visible) {
-        return visible && !hideLikes();
+    public static boolean hideReelLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
-    public static void hideLikeView(View view) {
-        if (hideLikes()) view.setVisibility(View.GONE);
+    public static boolean showStoryLikeButton(boolean visible) {
+        return visible && !(SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("stories"));
     }
 
-    public static boolean hideShareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_SHARE_BUTTON) && SettingsStatus.hideShareButton;
+    public static void hideFeedLikeView(View view) {
+        if (hideFeedLikes()) view.setVisibility(View.GONE);
     }
 
-    /** The surfaces the save button is hidden on; "posts" / "reels" (hide_save_button_surfaces). */
-    public static Set<String> hideSaveButtonSurfaces() {
-        Set<String> surfaces = SharedPref.getSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-        if (preferences == null || preferences.contains(Settings.HIDE_SAVE_BUTTON_SURFACES.key)) return surfaces;
-        if (SharedPref.getBooleanPref(Settings.HIDE_SAVE_BUTTONS_LEGACY)) {
-            surfaces = new HashSet<>(surfaces);
-            surfaces.add("posts");
-            surfaces.add("reels");
-            SharedPref.setSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES.key, surfaces);
-        }
-        return surfaces;
+    public static boolean hideFeedShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideStoryShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("stories");
     }
 
     public static boolean hideSaveButtons() {
-        return hideSaveButtonSurfaces().contains("posts") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
     public static boolean hideSaveButtonReels() {
-        return hideSaveButtonSurfaces().contains("reels") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
     public static boolean showSaveButton(boolean original) {
@@ -343,8 +339,18 @@ public class Pref {
         return original && !hideSaveButtonReels();
     }
 
-    public static boolean hideReshareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_RESHARE_BUTTON) && SettingsStatus.hideReshareButton;
+    public static boolean hideFeedReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideReshareOnAllSurfaces() {
+        if (!SettingsStatus.hideReshareButton) return false;
+        Set<String> locations = Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations();
+        return locations.contains("posts") && locations.contains("reels");
     }
 
     public static boolean hideGroupCreationOnSharesheet() {

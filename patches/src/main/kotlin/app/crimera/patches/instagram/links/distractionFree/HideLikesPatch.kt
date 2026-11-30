@@ -34,7 +34,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 
-internal const val HIDE_LIKES = "$PREF_CALL_DESCRIPTOR->hideLikes()Z"
+private const val HIDE_REEL_LIKES = "$PREF_CALL_DESCRIPTOR->hideReelLikes()Z"
 
 @Suppress("unused")
 val hideLikesPatch = patch(
@@ -66,8 +66,8 @@ private fun hideReelLikes() {
         returnType = "L",
         filters = listOf(fieldAccess(type = "Lcom/instagram/clips/intf/ClipsViewerSource;", opcode = Opcode.IGET_OBJECT)),
     ).method
-    count.returnHiddenLikeState()
-    button.returnHiddenLikeState()
+    count.returnHiddenLikeState(HIDE_REEL_LIKES)
+    button.returnHiddenLikeState(HIDE_REEL_LIKES)
 
     // Reject the liked-by row during selection so Instagram can pick the next
     // social context or display the timestamp on its own.
@@ -103,7 +103,7 @@ private fun hideReelLikes() {
         method.addInstructionsWithLabels(
             gate.index + 1,
             """
-            $HIDE_LIKES
+            $HIDE_REEL_LIKES
             move-result v$scratch
             if-nez v$scratch, :reject
             """.trimIndent(),
@@ -112,7 +112,7 @@ private fun hideReelLikes() {
     }
 }
 
-internal fun MutableMethod.returnHiddenLikeState() {
+internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
     val returnOpcode = when {
         returnType == "Z" -> "return"
         returnType.startsWith("L") -> "return-object"
@@ -122,7 +122,7 @@ internal fun MutableMethod.returnHiddenLikeState() {
     addInstructionsWithLabels(
         0,
         """
-        $HIDE_LIKES
+        $preferenceCall
         move-result v$scratch
         if-eqz v$scratch, :original
         const/4 v$scratch, 0x0
@@ -177,7 +177,7 @@ private fun hideStoryLikes() {
         binding.method.addInstructions(
             branch.index,
             """
-            invoke-static {v$visible}, $PREF_DESCRIPTOR->showLikeButton(Z)Z
+            invoke-static {v$visible}, $PREF_DESCRIPTOR->showStoryLikeButton(Z)Z
             move-result v$visible
             """.trimIndent(),
         )

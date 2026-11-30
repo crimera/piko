@@ -622,19 +622,19 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideLikes) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_likes"),
                             "",
-                            Settings.HIDE_LIKES
+                            Settings.HIDE_LIKE_BUTTON_SURFACES
                     )
             );
         }
         if (SettingsStatus.hideShareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_share_button"),
                             "",
-                            Settings.HIDE_SHARE_BUTTON
+                            Settings.HIDE_SHARE_BUTTON_SURFACES
                     )
             );
         }
@@ -649,10 +649,10 @@ public class ScreenBuilder {
         }
         if (SettingsStatus.hideReshareButton) {
             addPreference(
-                    helper.switchPreference(
+                    helper.multiSelectListPref(
                             str("piko_hide_reshare_button"),
                             "",
-                            Settings.HIDE_RESHARE_BUTTON
+                            Settings.HIDE_RESHARE_BUTTON_SURFACES
                     )
             );
         }

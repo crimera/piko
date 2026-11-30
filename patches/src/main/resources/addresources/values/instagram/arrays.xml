@@ -285,14 +285,26 @@
         <item>disable</item>
     </string-array>
 
-    <string-array name="piko_array_hide_save_button_surfaces">
+    <string-array name="piko_array_post_reel_buttons">
         <item>@string/piko_download_buttons_feed</item>
         <item>@string/piko_navigation_tab_reels</item>
     </string-array>
 
-    <string-array name="piko_array_hide_save_button_surfaces_val">
+    <string-array name="piko_array_post_reel_buttons_val">
         <item>posts</item>
         <item>reels</item>
+    </string-array>
+
+    <string-array name="piko_array_post_reel_story_buttons">
+        <item>@string/piko_download_buttons_feed</item>
+        <item>@string/piko_navigation_tab_reels</item>
+        <item>@string/piko_download_buttons_stories</item>
+    </string-array>
+
+    <string-array name="piko_array_post_reel_story_buttons_val">
+        <item>posts</item>
+        <item>reels</item>
+        <item>stories</item>
     </string-array>
 
     <string-array name="piko_array_download_conflict_policy">

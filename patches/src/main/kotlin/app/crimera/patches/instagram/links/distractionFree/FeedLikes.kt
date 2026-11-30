@@ -6,6 +6,7 @@
 
 package app.crimera.patches.instagram.links.distractionFree
 
+import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.feedUfiStateField
 import app.crimera.patches.instagram.utils.hideFeedUfiStates
@@ -26,8 +27,10 @@ import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
+private const val HIDE_FEED_LIKES = "$PREF_CALL_DESCRIPTOR->hideFeedLikes()Z"
+
 internal fun hideFeedLikes() {
-    hideFeedUfiStates(HIDE_LIKES, ", shouldShowLikeCountInUfi=")
+    hideFeedUfiStates(HIDE_FEED_LIKES, ", shouldShowLikeCountInUfi=")
 
     val viewHolder = Fingerprint(
         name = "<init>",
@@ -42,7 +45,7 @@ internal fun hideFeedLikes() {
     val button = view.instruction.registersUsed.single()
     viewHolder.method.addInstructions(
         view.index + 1,
-        "invoke-static/range {v$button .. v$button}, $PREF_DESCRIPTOR->hideLikeView(Landroid/view/View;)V",
+        "invoke-static/range {v$button .. v$button}, $PREF_DESCRIPTOR->hideFeedLikeView(Landroid/view/View;)V",
     )
 
     hideLithoLikeButton()
@@ -57,7 +60,7 @@ internal fun hideFeedLikes() {
             string("open_carousel_prompt"),
             methodCall(smali = "Ljava/lang/String;->endsWith(Ljava/lang/String;)Z"),
         ),
-    ).method.returnHiddenLikeState()
+    ).method.returnHiddenLikeState(HIDE_FEED_LIKES)
 }
 
 private fun hideFeedLikeSummary() {
@@ -86,7 +89,7 @@ private fun hideFeedLikeSummary() {
     summary.method.addInstructionsWithLabels(
         likesOnly,
         """
-        $HIDE_LIKES
+        $HIDE_FEED_LIKES
         move-result v$scratch
         if-eqz v$scratch, :original
         const/16 v$scratch, 0x0
@@ -118,7 +121,7 @@ private fun hideFeedLikeSummary() {
         branch.index,
         """
         if-nez v$empty, :original
-        $HIDE_LIKES
+        $HIDE_FEED_LIKES
         move-result v$empty
         """.trimIndent(),
         ExternalLabel("original", mixed.method.getInstruction(branch.index)),
@@ -153,7 +156,7 @@ private fun hideLithoLikeButton() {
     row.method.addInstructionsWithLabels(
         add.index,
         """
-        $HIDE_LIKES
+        $HIDE_FEED_LIKES
         move-result v$scratch
         if-nez v$scratch, :skipLike
         """.trimIndent(),
@@ -188,7 +191,7 @@ private fun hideComposeLikeButton() {
     row.method.addInstructionsWithLabels(
         icons.index,
         """
-        $HIDE_LIKES
+        $HIDE_FEED_LIKES
         move-result v$scratch
         if-eqz v$scratch, :original
         const/4 v${slots.first()}, 0x0

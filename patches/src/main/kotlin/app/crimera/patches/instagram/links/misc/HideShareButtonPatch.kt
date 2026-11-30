@@ -28,8 +28,6 @@ import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
-private const val HIDE_SHARE_BUTTON = "$PREF_CALL_DESCRIPTOR->hideShareButton()Z"
-
 @Suppress("unused")
 val hideShareButtonPatch = patch(
     name = "Hide share button",
@@ -40,7 +38,7 @@ val hideShareButtonPatch = patch(
 
     execute {
         hideFeedUfiStates(
-            HIDE_SHARE_BUTTON,
+            "$PREF_CALL_DESCRIPTOR->hideFeedShareButton()Z",
             ", isShareEnabled=",
             ", shouldShowShareCountInUfi=",
         )
@@ -60,7 +58,7 @@ val hideShareButtonPatch = patch(
         reels.addInstructionsWithLabels(
             0,
             """
-            $HIDE_SHARE_BUTTON
+            $PREF_CALL_DESCRIPTOR->hideReelShareButton()Z
             move-result v$scratch
             if-eqz v$scratch, :original
             const/4 v$scratch, 0x0
@@ -102,7 +100,7 @@ val hideShareButtonPatch = patch(
                 read.index + 1,
                 """
                 if-eqz v$visible, :original
-                $HIDE_SHARE_BUTTON
+                $PREF_CALL_DESCRIPTOR->hideStoryShareButton()Z
                 move-result v$visible
                 xor-int/lit8 v$visible, v$visible, 0x1
                 """.trimIndent(),
