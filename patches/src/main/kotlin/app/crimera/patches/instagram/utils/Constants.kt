@@ -22,6 +22,7 @@ object Constants {
                 listOf(
                     AppTarget(
                         version = "456.0.0.53.78",
+                        minSdk = 28,
                         versionCodes =
                             mapOf(
                                 ARM64_V8A to 386214534,
