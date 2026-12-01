@@ -17,6 +17,7 @@ import java.net.ProxySelector;
 import java.net.SocketAddress;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLConnection;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -240,6 +241,55 @@ public final class WithheldBypass {
     }
 
     /**
+     * Hooked into Media3 {@code DefaultHttpDataSource} URL opening so Spaces/Periscope HLS
+     * playlists and audio segments respect the configured proxy or API relay.
+     */
+    @Nullable
+    public static URLConnection openMediaConnection(@Nullable URL url) throws IOException {
+        if (url == null) {
+            return null;
+        }
+        if (!isEnabled()) {
+            return url.openConnection();
+        }
+        String rawHost = url.getHost();
+        if (rawHost == null || rawHost.isEmpty()) {
+            return url.openConnection();
+        }
+        String host = rawHost.toLowerCase(Locale.US);
+        String path = url.getPath() != null ? url.getPath() : "";
+        boolean isSpaceHost = isXApiHost(host);
+        boolean isTwimgLive = "video.twimg.com".equals(host)
+                && (path.contains("broadcast") || path.contains("periscope") || path.contains("audiospace"));
+        if (!isSpaceHost && !isTwimgLive) {
+            return url.openConnection();
+        }
+
+        ProxyConfig config = parseProxyConfig(getProxyUrl());
+        Proxy proxy = config != null
+                ? new Proxy(config.type, InetSocketAddress.createUnresolved(config.host, config.port))
+                : null;
+        String relayUrl = getRelayUrl();
+        if (!relayUrl.isEmpty()) {
+            HttpUrl relayBase = HttpUrl.parse(relayUrl);
+            if (relayBase != null && !host.equals(relayBase.host().toLowerCase(Locale.US))) {
+                int port = relayBase.port();
+                URL relayedUrl = new URL(
+                        relayBase.scheme(),
+                        relayBase.host(),
+                        (port == 443 && "https".equalsIgnoreCase(relayBase.scheme()))
+                                || (port == 80 && "http".equalsIgnoreCase(relayBase.scheme())) ? -1 : port,
+                        url.getFile()
+                );
+                URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
+                conn.setRequestProperty("X-Relay-Target-Host", rawHost);
+                return conn;
+            }
+        }
+        return proxy != null ? url.openConnection(proxy) : url.openConnection();
+    }
+
+    /**
      * Filters {@code withheld_scope} before constructing X's withheld fragment model.
      */
     @Nullable
@@ -385,7 +435,7 @@ public final class WithheldBypass {
             }
 
             HttpUrl origUrl = request.url();
-            if (isWebSocketUpgrade(request, origUrl)) {
+            if (isWebSocketUpgrade(request, origUrl) || isStreamingRequest(request, origUrl)) {
                 return chain.proceed(request);
             }
             String host = origUrl.host().toLowerCase(Locale.US);
@@ -796,12 +846,64 @@ public final class WithheldBypass {
     }
 
     static boolean isWebSocketUpgrade(Request request, HttpUrl url) {
-        String scheme = url.scheme();
+        return isWebSocketEndpoint(
+                url.scheme(),
+                url.host(),
+                url.encodedPath(),
+                request.header("Upgrade"),
+                request.header("Sec-WebSocket-Key")
+        );
+    }
+
+    static boolean isWebSocketEndpoint(
+            @Nullable String scheme,
+            @Nullable String host,
+            @Nullable String path,
+            @Nullable String upgradeHeader,
+            @Nullable String secWebSocketKey
+    ) {
         if ("ws".equalsIgnoreCase(scheme) || "wss".equalsIgnoreCase(scheme)) {
             return true;
         }
-        String upgrade = request.header("Upgrade");
-        return "websocket".equalsIgnoreCase(upgrade) || request.header("Sec-WebSocket-Key") != null;
+        if ("websocket".equalsIgnoreCase(upgradeHeader) || secWebSocketKey != null) {
+            return true;
+        }
+        String lowerHost = safeTrim(host).toLowerCase(Locale.US);
+        String cleanPath = path != null ? path : "";
+        return lowerHost.startsWith("chat-ws.")
+                || lowerHost.endsWith("-ws.x.com")
+                || lowerHost.endsWith("-ws.twitter.com")
+                || lowerHost.startsWith("chatman")
+                || "/ws".equals(cleanPath)
+                || cleanPath.startsWith("/ws/");
+    }
+
+    static boolean isStreamingRequest(Request request, HttpUrl url) {
+        return isStreamingEndpoint(
+                request.method(),
+                url.encodedPath(),
+                request.header("Accept")
+        );
+    }
+
+    static boolean isStreamingEndpoint(
+            @Nullable String method,
+            @Nullable String path,
+            @Nullable String acceptHeader
+    ) {
+        String cleanPath = path != null ? path : "";
+        if ("/live-chat".equals(cleanPath)
+                || cleanPath.startsWith("/live-chat/")
+                || cleanPath.startsWith("/2/live_pipeline/")
+                || cleanPath.startsWith("/1.1/live_pipeline/")
+                || ("GET".equalsIgnoreCase(method) && cleanPath.contains("/janus/"))) {
+            return true;
+        }
+        if (acceptHeader != null) {
+            String lower = acceptHeader.toLowerCase(Locale.US);
+            return lower.contains("text/event-stream") || lower.contains("application/x-ndjson");
+        }
+        return false;
     }
 
     static boolean isXApiHost(String host) {

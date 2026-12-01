@@ -17,6 +17,8 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.toggle
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -24,8 +26,10 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
@@ -35,8 +39,12 @@ private const val WITHHELD_BYPASS_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/Withheld
 private const val RELAY_URL_VALIDATOR_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/WithheldRelayUrlValidator;"
 private const val PROXY_URL_VALIDATOR_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/WithheldProxyUrlValidator;"
 
+private const val URL_DESCRIPTOR = "Ljava/net/URL;"
+private const val URL_CONNECTION_DESCRIPTOR = "Ljava/net/URLConnection;"
 private const val CONFIGURE_BUILDER_METHOD =
     "$WITHHELD_BYPASS_DESCRIPTOR->configureBuilder($OKHTTP_BUILDER_DESCRIPTOR)V"
+private const val OPEN_MEDIA_CONNECTION_METHOD =
+    "$WITHHELD_BYPASS_DESCRIPTOR->openMediaConnection($URL_DESCRIPTOR)$URL_CONNECTION_DESCRIPTOR"
 private const val FILTER_WITHHELD_SCOPE_METHOD =
     "$WITHHELD_BYPASS_DESCRIPTOR->filterWithheldScope($STRING_DESCRIPTOR)$STRING_DESCRIPTOR"
 private const val FILTER_WITHHELD_COUNTRIES_METHOD =
@@ -47,6 +55,19 @@ private object OkHttpBuilderBuildFingerprint : Fingerprint(
     name = "build",
     returnType = "Lokhttp3/OkHttpClient;",
     parameters = emptyList(),
+)
+
+private object Media3HttpOpenConnectionFingerprint : Fingerprint(
+    definingClass = "Landroidx/media3/datasource/",
+    returnType = "Ljava/net/HttpURLConnection;",
+    filters = listOf(
+        methodCall(
+            definingClass = URL_DESCRIPTOR,
+            name = "openConnection",
+            parameters = emptyList(),
+            returnType = URL_CONNECTION_DESCRIPTOR,
+        ),
+    ),
 )
 
 private object WithheldFragmentAdapterFingerprint : Fingerprint(
@@ -132,10 +153,32 @@ val newXBypassWithheldPatch =
                 )
             }
 
+            patchMedia3HttpDataSource()
             patchWithheldFragmentConstructors()
             patchOnboardingWithheldCountries()
         }
     }
+
+private fun patchMedia3HttpDataSource() {
+    val openMatch =
+        requireAtMostOne(
+            label = "NewX Media3 DefaultHttpDataSource.makeConnection",
+            candidates = Media3HttpOpenConnectionFingerprint.matchAllOrNull().orEmpty(),
+        ) ?: return
+
+    val callMatch = openMatch.instructionMatches.firstOrNull() ?: return
+    val urlRegister =
+        (callMatch.instruction as? FiveRegisterInstruction)?.registerC
+            ?: (callMatch.instruction as? RegisterRangeInstruction)?.startRegister
+            ?: return
+    val invokeSmali =
+        if (urlRegister <= 15) {
+            "invoke-static { v$urlRegister }, $OPEN_MEDIA_CONNECTION_METHOD"
+        } else {
+            "invoke-static/range { v$urlRegister .. v$urlRegister }, $OPEN_MEDIA_CONNECTION_METHOD"
+        }
+    openMatch.method.replaceInstruction(callMatch.index, invokeSmali)
+}
 
 private fun patchWithheldFragmentConstructors() {
     val adapterMatch =

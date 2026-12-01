@@ -5,6 +5,10 @@ public final class Request {
         throw new UnsupportedOperationException("Stub!");
     }
 
+    public String method() {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
     public String header(String name) {
         throw new UnsupportedOperationException("Stub!");
     }

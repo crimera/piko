@@ -180,4 +180,19 @@ public final class WithheldBypassTest {
         assertFalse(creator.getJSONObject("legacy").getBoolean("is_withheld_for_profile_policy"));
         assertEquals(0, creator.getJSONObject("legacy").getJSONArray("withheld_in_countries").length());
     }
+
+    @Test
+    public void detectsWebSocketAndStreamingEndpointsToBypassBufferedRelay() {
+        assertTrue(WithheldBypass.isWebSocketEndpoint("https", "chat-ws.x.com", "/ws", null, null));
+        assertTrue(WithheldBypass.isWebSocketEndpoint("https", "chatman-prod.pscp.tv", "/chatapi/v1/chat", null, null));
+        assertTrue(WithheldBypass.isWebSocketEndpoint("wss", "api.x.com", "/stream", null, null));
+        assertFalse(WithheldBypass.isWebSocketEndpoint("https", "api.x.com", "/graphql/abc/HomeTimeline", null, null));
+
+        assertTrue(WithheldBypass.isStreamingEndpoint("GET", "/live-chat", null));
+        assertTrue(WithheldBypass.isStreamingEndpoint("GET", "/2/live_pipeline/events", null));
+        assertTrue(WithheldBypass.isStreamingEndpoint("GET", "/janus/12345", null));
+        assertTrue(WithheldBypass.isStreamingEndpoint("GET", "/custom", "application/x-ndjson"));
+        assertFalse(WithheldBypass.isStreamingEndpoint("POST", "/janus/12345", "application/json"));
+        assertFalse(WithheldBypass.isStreamingEndpoint("GET", "/1.1/live_video_stream/status/28_1.json", "application/json"));
+    }
 }

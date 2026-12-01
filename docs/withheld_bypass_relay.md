@@ -33,7 +33,7 @@ The script creates the minimal `AWSLambdaBasicExecutionRole` IAM role, packages 
 
 ## Supported Relayed Domains & Security Notes
 
-- Only explicitly allowlisted domains are forwarded (`*.x.com`, `*.twitter.com`, `*.pscp.tv`, `*.periscope.tv`). Including `*.pscp.tv` and `*.periscope.tv` allows X Audio Spaces (`proxsee.pscp.tv`, `guest.pscp.tv`, `signer.pscp.tv`) to resolve through the relay; requests to disallowed hosts return `403`.
-- WebSocket upgrade requests (such as Space Chatman live chat) bypass HTTP serverless relays cleanly; use the per-app `socks5://` / `http://` proxy option if Chatman WebSockets also need tunneling.
+- Only explicitly allowlisted domains are forwarded (`*.x.com`, `*.twitter.com`, `*.pscp.tv`, `*.periscope.tv`, and `video.twimg.com`). Including `*.pscp.tv`, `*.periscope.tv`, and Media3 Spaces HLS streams allows X Audio Spaces (`proxsee.pscp.tv`, `guest.pscp.tv`, `signer.pscp.tv`, Periscope HLS) to resolve through the relay; requests to disallowed hosts return `403`.
+- WebSocket upgrade and long-lived streaming endpoints (`chat-ws.*`, `/ws`, `/live-chat`, `/2/live_pipeline/`, Janus `GET` long-polling) bypass HTTP serverless relays cleanly; use the per-app `socks5://` / `http://` proxy option if live chat streams also need tunneling.
 - Hop-by-hop and AWS forwarding headers (`host`, `x-relay-target-host`, `x-forwarded-*`, `x-amzn-*`, `cloudfront-*`, `content-length`) are stripped before forwarding upstream.
 - Always deploy and use your own private endpoint; never share your deployment URL publicly since requests carry your session headers (`authorization`, `cookie`).

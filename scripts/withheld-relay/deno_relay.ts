@@ -6,6 +6,7 @@ const ALLOWED_EXACT_HOSTS = new Set([
   "twitter.com",
   "pscp.tv",
   "periscope.tv",
+  "video.twimg.com",
 ]);
 
 const ALLOWED_SUFFIXES = [".x.com", ".twitter.com", ".pscp.tv", ".periscope.tv"];

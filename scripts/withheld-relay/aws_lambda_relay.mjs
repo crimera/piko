@@ -8,6 +8,7 @@ const ALLOWED_EXACT_HOSTS = new Set([
   "twitter.com",
   "pscp.tv",
   "periscope.tv",
+  "video.twimg.com",
 ]);
 
 const ALLOWED_SUFFIXES = [".x.com", ".twitter.com", ".pscp.tv", ".periscope.tv"];
@@ -95,11 +96,31 @@ export const handler = async (event) => {
   }
 
   const upstream = await fetch(targetUrl, init);
+  const contentType = (upstream.headers.get("content-type") || "").toLowerCase();
+  if (
+    contentType.includes("text/event-stream") ||
+    contentType.includes("application/x-ndjson")
+  ) {
+    await upstream.body?.cancel();
+    return {
+      statusCode: 501,
+      headers: { "content-type": "text/plain" },
+      body: "Streaming endpoints are not supported on buffered Lambda relay",
+    };
+  }
+
   const respHeaders = {};
   for (const [k, v] of upstream.headers.entries()) {
     const lower = k.toLowerCase();
     if (HOP_BY_HOP_HEADERS.has(lower) || lower === "set-cookie") {
       continue;
+    }
+    if (lower === "location") {
+      try {
+        respHeaders[k] = new URL(v, targetUrl).toString();
+        continue;
+      } catch {
+      }
     }
     respHeaders[k] = v;
   }
