@@ -1,0 +1,152 @@
+package app.morphe.extension.newx.misc;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+
+import java.net.Proxy;
+import java.util.Collections;
+
+public final class WithheldBypassTest {
+
+    @Test
+    public void validatesRelayAndFallbackUrls() {
+        assertTrue(WithheldBypass.isValidHttpUrl(""));
+        assertTrue(WithheldBypass.isValidHttpUrl("   "));
+        assertTrue(WithheldBypass.isValidHttpUrl("https://relay.example.com"));
+        assertTrue(WithheldBypass.isValidHttpUrl("http://127.0.0.1:8787"));
+        assertFalse(WithheldBypass.isValidHttpUrl("ftp://relay.example.com"));
+        assertFalse(WithheldBypass.isValidHttpUrl("not a url"));
+        assertFalse(WithheldBypass.isValidHttpUrl("https://"));
+    }
+
+    @Test
+    public void parsesAndValidatesProxyUrls() {
+        assertTrue(WithheldBypass.isValidProxyUrl(""));
+        assertNull(WithheldBypass.parseProxyConfig(""));
+
+        WithheldBypass.ProxyConfig socks =
+                WithheldBypass.parseProxyConfig("socks5://user%40mail:p%3Ass@proxy.example.com:1080");
+        assertNotNull(socks);
+        assertEquals(Proxy.Type.SOCKS, socks.type);
+        assertEquals("proxy.example.com", socks.host);
+        assertEquals(1080, socks.port);
+        assertEquals("user@mail", socks.username);
+        assertEquals("p:ss", socks.password);
+
+        WithheldBypass.ProxyConfig http = WithheldBypass.parseProxyConfig("http://127.0.0.1:8080");
+        assertNotNull(http);
+        assertEquals(Proxy.Type.HTTP, http.type);
+        assertEquals("127.0.0.1", http.host);
+        assertEquals(8080, http.port);
+        assertEquals("", http.username);
+
+        assertFalse(WithheldBypass.isValidProxyUrl("https://proxy.example.com:443"));
+        assertFalse(WithheldBypass.isValidProxyUrl("socks5://proxy.example.com"));
+        assertFalse(WithheldBypass.isValidProxyUrl("socks5://proxy.example.com:70000"));
+    }
+
+    @Test
+    public void rewritesWithheldTweetTombstoneUsingFallback() throws Exception {
+        String raw = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("tweetResult", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("__typename", "TweetTombstone")
+                                        .put("rest_id", "1234567890")
+                                        .put("tombstone", new JSONObject()
+                                                .put("text", new JSONObject()
+                                                        .put("text", "This Post has been withheld in response to a report from the copyright holder."))))))
+                .toString();
+
+        String fxResponse = new JSONObject()
+                .put("code", 200)
+                .put("tweet", new JSONObject()
+                        .put("text", "Recovered tweet body")
+                        .put("author", new JSONObject()
+                                .put("screen_name", "example_user")
+                                .put("name", "Example User")))
+                .toString();
+
+        String rewritten = WithheldBypass.rewriteGraphQlJson(
+                raw,
+                null,
+                null,
+                path -> "/i/status/1234567890".equals(path) ? fxResponse : null
+        );
+
+        JSONObject textObj = new JSONObject(rewritten)
+                .getJSONObject("data")
+                .getJSONObject("tweetResult")
+                .getJSONObject("result")
+                .getJSONObject("tombstone")
+                .getJSONObject("text");
+        String updatedText = textObj.getString("text");
+        assertTrue(updatedText.contains("@example_user"));
+        assertTrue(updatedText.contains("Recovered tweet body"));
+    }
+
+    @Test
+    public void clearsWithheldUserMetadataAndRestoresProfile() throws Exception {
+        String raw = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("user", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("__typename", "User")
+                                        .put("core", new JSONObject()
+                                                .put("screen_name", "withheld_acct")
+                                                .put("name", "withheld_acct"))
+                                        .put("profile_bio", new JSONObject()
+                                                .put("description", "@withheld_acct has been withheld in XX in response to a legal demand.")
+                                                .put("entities", new JSONObject()
+                                                        .put("description", new JSONObject()
+                                                                .put("urls", new JSONArray().put(new JSONObject().put("url", "https://t.co/help"))))))
+                                        .put("legacy", new JSONObject()
+                                                .put("withheld_in_countries", new JSONArray().put("XX"))
+                                                .put("withheld_scope", "user")))))
+                .toString();
+
+        String fxUserResponse = new JSONObject()
+                .put("code", 200)
+                .put("user", new JSONObject()
+                        .put("name", "Real Display Name")
+                        .put("description", "Real unwithheld bio")
+                        .put("avatar_url", "https://pbs.twimg.com/avatar.jpg")
+                        .put("banner_url", "https://pbs.twimg.com/banner.jpg"))
+                .toString();
+
+        String rewritten = WithheldBypass.rewriteGraphQlJson(
+                raw,
+                null,
+                null,
+                path -> "/withheld_acct".equals(path) ? fxUserResponse : null
+        );
+
+        JSONObject result = new JSONObject(rewritten)
+                .getJSONObject("data")
+                .getJSONObject("user")
+                .getJSONObject("result");
+        assertEquals(0, result.getJSONObject("legacy").getJSONArray("withheld_in_countries").length());
+        assertFalse(result.getJSONObject("legacy").has("withheld_scope"));
+        assertEquals("Real Display Name", result.getJSONObject("core").getString("name"));
+        assertEquals("Real unwithheld bio", result.getJSONObject("profile_bio").getString("description"));
+        assertEquals(0, result.getJSONObject("profile_bio").getJSONObject("entities").getJSONObject("description").getJSONArray("urls").length());
+        assertEquals("https://pbs.twimg.com/avatar.jpg", result.getJSONObject("avatar").getString("image_url"));
+        assertEquals("https://pbs.twimg.com/banner.jpg", result.getJSONObject("banner").getString("image_url"));
+    }
+
+    @Test
+    public void filtersClientWithheldHelpersAndHosts() {
+        assertNull(WithheldBypass.filterWithheldScope("user"));
+        assertEquals(Collections.emptyList(), WithheldBypass.filterWithheldCountries(Collections.singletonList("DE")));
+        assertTrue(WithheldBypass.isXApiHost("api.x.com"));
+        assertTrue(WithheldBypass.isXApiHost("api.twitter.com"));
+        assertFalse(WithheldBypass.isXApiHost("pbs.twimg.com"));
+    }
+}

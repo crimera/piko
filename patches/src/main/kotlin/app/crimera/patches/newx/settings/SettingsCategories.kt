@@ -149,4 +149,13 @@ internal object Groups {
             iconResourceName = "ic_vector_bug_stroke",
             order = 300,
         )
+
+    val WITHHELD_BYPASS =
+        SettingsGroupMetadata(
+            id = "newx.content.withheld_bypass",
+            titleResourceName = "piko_newx_group_withheld_bypass_title",
+            summaryResourceName = "piko_newx_group_withheld_bypass_summary",
+            iconResourceName = "ic_vector_globe_stroke",
+            order = 500,
+        )
 }

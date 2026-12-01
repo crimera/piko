@@ -518,4 +518,17 @@
     <string name="piko_newx_translation_inline_summary">X\'s inline translate button uses your selected translator instead of Grok. FxTwitter falls back to Google here.</string>
     <string name="piko_newx_translation_translator_title">Translator</string>
     <string name="piko_newx_translation_translator_summary">Choose a free or custom translator and the target language</string>
+
+    <string name="piko_newx_group_withheld_bypass_title">Withheld bypass</string>
+    <string name="piko_newx_group_withheld_bypass_summary">Unblock country-withheld posts and profiles without a system VPN</string>
+    <string name="piko_newx_withheld_bypass_enabled_title">Bypass withheld restrictions</string>
+    <string name="piko_newx_withheld_bypass_enabled_summary">Unblocks country-withheld posts and profiles via fallback lookups, an optional serverless relay, or a per-app proxy</string>
+    <string name="piko_newx_withheld_relay_url_title">API relay URL</string>
+    <string name="piko_newx_withheld_relay_url_summary">Optional HTTPS serverless relay URL (for example AWS Lambda, Deno Deploy, or Cloudflare Workers) to route X API traffic without a VPN. Leave blank to disable. Restart app after changing.</string>
+    <string name="piko_newx_withheld_proxy_url_title">Per-app proxy URL</string>
+    <string name="piko_newx_withheld_proxy_url_summary">Optional SOCKS5 or HTTP proxy for X API domains only (for example socks5://user:pass@host:1080 or http://host:8080). Leave blank to disable. Restart app after changing.</string>
+    <string name="piko_newx_withheld_fallback_url_title">Fallback API base URL</string>
+    <string name="piko_newx_withheld_fallback_url_summary">FxTwitter-compatible API base URL used when a post or profile bio is withheld. Leave blank to disable fallback lookups.</string>
+    <string name="piko_newx_withheld_url_invalid">Enter a valid http:// or https:// URL or leave blank</string>
+    <string name="piko_newx_withheld_proxy_url_invalid">Use socks5://, socks://, or http:// with host and port (1–65535), or leave blank</string>
 </resources>
