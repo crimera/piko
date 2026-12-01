@@ -245,7 +245,8 @@ public final class SettingsSearchIndex {
 
         IndexedResult(Result result, int order) {
             this.result = result;
-            this.searchDocument = new SettingsSearchMatcher.SearchDocument(result);
+            this.searchDocument = new SettingsSearchMatcher.SearchDocument(
+                    result.title, result.summary, result.parentTitle);
             this.order = order;
         }
     }
