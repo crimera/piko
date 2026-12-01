@@ -158,7 +158,7 @@
   },
   {
     "category" : "stories",
-    "name" : "Audio card in the story menu",
+    "name" : "Show the audio card in the story menu",
     "desc" : "Disable to hide the song title, artist and artwork in the story menu",
     "code" : "107892::3"
   },
@@ -253,6 +253,12 @@
     "desc" : "Set to 9000000000 to hide suggestions in the DM inbox",
     "code" : "75196::8",
     "type" : "long"
+  },
+  {
+    "category" : "profile",
+    "name" : "Swipeable tab layout",
+    "desc" : "Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed",
+    "code" : "79665::16"
   },
   {
     "category" : "profile",

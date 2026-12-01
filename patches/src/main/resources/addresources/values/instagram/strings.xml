@@ -571,7 +571,7 @@
     <string name="piko_rec_flag_77064_desc" formatted="false">"for notifications and in direct"</string>
     <string name="piko_rec_flag_91066_name" formatted="false">"Redesign for notification settings"</string>
     <string name="piko_rec_flag_127260_name" formatted="false">"Send quick emoji reactions by long-pressing the Story Like button"</string>
-    <string name="piko_rec_flag_107892_3_name" formatted="false">"Audio card in the story menu"</string>
+    <string name="piko_rec_flag_107892_3_name" formatted="false">"Show the audio card in the story menu"</string>
     <string name="piko_rec_flag_107892_3_desc" formatted="false">"Disable to hide the song title, artist and artwork in the story menu"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"Show Meta AI entry points and prompts"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_desc" formatted="false">"Disable to hide Meta AI entry points and prompts"</string>
@@ -599,6 +599,8 @@
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"Replaces the search bar with a header search icon"</string>
     <string name="piko_rec_flag_75196_8_name" formatted="false">"DM inbox suggestions"</string>
     <string name="piko_rec_flag_75196_8_desc" formatted="false">"Set to 9000000000 to hide suggestions in the DM inbox"</string>
+    <string name="piko_rec_flag_79665_16_name" formatted="false">"Swipeable tab layout"</string>
+    <string name="piko_rec_flag_79665_16_desc" formatted="false">"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Floating tab bar"</string>
     <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable with the Homecoming navigation layout"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Pill background for the selected tab"</string>
