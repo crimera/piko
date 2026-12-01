@@ -581,6 +581,7 @@
     <string name="piko_rec_flag_136724_7_desc" formatted="false">"Does not hide the shortcut when a supported version of the Muse app is installed"</string>
     <string name="piko_rec_flag_66222_6_name" formatted="false">"Hide interest buttons below reels"</string>
     <string name="piko_rec_flag_66222_6_desc" formatted="false">"Applies to the Interested and Not interested buttons below reels that are not ads, without affecting the overflow menu"</string>
+    <string name="piko_rec_flag_101583_3_name" formatted="false">"Show product search suggestions above the username in reels"</string>
     <string name="piko_rec_flag_55922_2_name" formatted="false">"Interested option in the reels menu"</string>
     <string name="piko_rec_flag_55922_2_desc" formatted="false">"Disable and set Reels interest option layout to 1 to hide both Interested and Not interested in the redesigned overflow menu"</string>
     <string name="piko_rec_flag_84236_0_name" formatted="false">"Reels interest option layout"</string>

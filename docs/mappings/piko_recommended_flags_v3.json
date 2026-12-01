@@ -188,6 +188,12 @@
   },
   {
     "category" : "reels",
+    "name" : "Show product search suggestions above the username in reels",
+    "desc" : "",
+    "code" : "101583::3"
+  },
+  {
+    "category" : "reels",
     "name" : "Interested option in the reels menu",
     "desc" : "Disable and set Reels interest option layout to 1 to hide both Interested and Not interested in the redesigned overflow menu",
     "code" : "55922::2"
