@@ -147,6 +147,37 @@ public final class WithheldBypassTest {
         assertEquals(Collections.emptyList(), WithheldBypass.filterWithheldCountries(Collections.singletonList("DE")));
         assertTrue(WithheldBypass.isXApiHost("api.x.com"));
         assertTrue(WithheldBypass.isXApiHost("api.twitter.com"));
+        assertTrue(WithheldBypass.isXApiHost("proxsee.pscp.tv"));
+        assertTrue(WithheldBypass.isXApiHost("guest.pscp.tv"));
+        assertTrue(WithheldBypass.isXApiHost("signer.pscp.tv"));
+        assertTrue(WithheldBypass.isXApiHost("api.periscope.tv"));
         assertFalse(WithheldBypass.isXApiHost("pbs.twimg.com"));
+    }
+
+    @Test
+    public void clearsWithheldForProfilePolicyWithoutFallback() throws Exception {
+        String raw = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("audioSpace", new JSONObject()
+                                .put("metadata", new JSONObject()
+                                        .put("creator_results", new JSONObject()
+                                                .put("result", new JSONObject()
+                                                        .put("__typename", "User")
+                                                        .put("is_withheld_for_profile_policy", true)
+                                                        .put("legacy", new JSONObject()
+                                                                .put("withheld_in_countries", new JSONArray().put("SA"))
+                                                                .put("is_withheld_for_profile_policy", true)))))))
+                .toString();
+
+        String rewritten = WithheldBypass.rewriteGraphQlJson(raw, null, null, path -> null);
+        JSONObject creator = new JSONObject(rewritten)
+                .getJSONObject("data")
+                .getJSONObject("audioSpace")
+                .getJSONObject("metadata")
+                .getJSONObject("creator_results")
+                .getJSONObject("result");
+        assertFalse(creator.getBoolean("is_withheld_for_profile_policy"));
+        assertFalse(creator.getJSONObject("legacy").getBoolean("is_withheld_for_profile_policy"));
+        assertEquals(0, creator.getJSONObject("legacy").getJSONArray("withheld_in_countries").length());
     }
 }

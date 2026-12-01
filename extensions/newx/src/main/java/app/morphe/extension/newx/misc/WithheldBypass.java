@@ -385,6 +385,9 @@ public final class WithheldBypass {
             }
 
             HttpUrl origUrl = request.url();
+            if (isWebSocketUpgrade(request, origUrl)) {
+                return chain.proceed(request);
+            }
             String host = origUrl.host().toLowerCase(Locale.US);
             if (!isXApiHost(host) || host.equals(relayBase.host().toLowerCase(Locale.US))) {
                 return chain.proceed(request);
@@ -461,7 +464,9 @@ public final class WithheldBypass {
         try {
             boolean hasWithheldKeyword = rawJson.toLowerCase(Locale.US).contains("withheld");
             boolean hasTombstone = rawJson.contains("TweetTombstone") || rawJson.contains("TweetUnavailable");
-            boolean hasWithheldUser = rawJson.contains("withheld_in_countries") || rawJson.contains("withheld_scope");
+            boolean hasWithheldUser = rawJson.contains("withheld_in_countries")
+                    || rawJson.contains("withheld_scope")
+                    || rawJson.contains("is_withheld_for_profile_policy");
             if (hasWithheldKeyword && (hasTombstone || hasWithheldUser)) {
                 JSONObject root = new JSONObject(rawJson);
                 if (patchNode(root, requestTweetId, requestScreenName, fetcher)) {
@@ -552,7 +557,9 @@ public final class WithheldBypass {
         JSONArray withheldCountries = legacy != null ? legacy.optJSONArray("withheld_in_countries") : null;
         boolean hasWithheldCountries = withheldCountries != null && withheldCountries.length() > 0;
         boolean hasWithheldScope = legacy != null && !legacy.optString("withheld_scope", "").isEmpty();
-        if (!hasWithheldCountries && !hasWithheldScope && !isWithheldNotice(currentBio)) {
+        boolean hasPolicyWithheld = userObj.optBoolean("is_withheld_for_profile_policy", false)
+                || (legacy != null && legacy.optBoolean("is_withheld_for_profile_policy", false));
+        if (!hasWithheldCountries && !hasWithheldScope && !hasPolicyWithheld && !isWithheldNotice(currentBio)) {
             return false;
         }
 
@@ -561,12 +568,17 @@ public final class WithheldBypass {
         if (screenName.isEmpty()) {
             screenName = contextScreenName != null ? contextScreenName : "";
         }
-        if (screenName.isEmpty()) {
-            return false;
-        }
 
-        JSONObject fxUser = fetchFallbackUser(screenName, fetcher);
+        JSONObject fxUser = screenName.isEmpty() ? null : fetchFallbackUser(screenName, fetcher);
         boolean modified = false;
+
+        if (userObj.optBoolean("is_withheld_for_profile_policy", false)) {
+            try {
+                userObj.put("is_withheld_for_profile_policy", false);
+                modified = true;
+            } catch (Throwable ignored) {
+            }
+        }
 
         if (legacy != null) {
             try {
@@ -576,6 +588,10 @@ public final class WithheldBypass {
                 }
                 if (hasWithheldScope) {
                     legacy.remove("withheld_scope");
+                    modified = true;
+                }
+                if (legacy.optBoolean("is_withheld_for_profile_policy", false)) {
+                    legacy.put("is_withheld_for_profile_policy", false);
                     modified = true;
                 }
             } catch (Throwable ignored) {
@@ -779,13 +795,26 @@ public final class WithheldBypass {
         return null;
     }
 
+    static boolean isWebSocketUpgrade(Request request, HttpUrl url) {
+        String scheme = url.scheme();
+        if ("ws".equalsIgnoreCase(scheme) || "wss".equalsIgnoreCase(scheme)) {
+            return true;
+        }
+        String upgrade = request.header("Upgrade");
+        return "websocket".equalsIgnoreCase(upgrade) || request.header("Sec-WebSocket-Key") != null;
+    }
+
     static boolean isXApiHost(String host) {
         return host.equals("api.x.com")
                 || host.equals("api.twitter.com")
                 || host.equals("x.com")
                 || host.equals("twitter.com")
                 || host.endsWith(".x.com")
-                || host.endsWith(".twitter.com");
+                || host.endsWith(".twitter.com")
+                || host.equals("pscp.tv")
+                || host.endsWith(".pscp.tv")
+                || host.equals("periscope.tv")
+                || host.endsWith(".periscope.tv");
     }
 
     private static String readStreamUtf8(InputStream in) throws IOException {
