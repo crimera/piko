@@ -869,6 +869,18 @@ public class ScreenBuilder {
                     Settings.RESUME_REELS_AFTER_SCROLLING
             ));
         }
+        if (SettingsStatus.findReelOrigin) {
+            addPreference(helper.switchPreference(
+                    str("piko_find_reel_origin"),
+                    str("piko_find_reel_origin_desc"),
+                    Settings.FIND_REEL_ORIGIN
+            ));
+            addPreference(helper.switchPreference(
+                    str("piko_find_reel_origin_on_tap"),
+                    str("piko_find_reel_origin_on_tap_desc"),
+                    Settings.FIND_REEL_ORIGIN_ON_TAP
+            ));
+        }
         if (SettingsStatus.hideReelsCommentBar) {
             addPreference(helper.switchPreference(
                     str("piko_hide_reels_comment_bar"),
@@ -1325,7 +1337,7 @@ public class ScreenBuilder {
             );
         }
 
-        if (SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar) {
+        if (SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar || SettingsStatus.findReelOrigin) {
             addPreference(
                     helper.categoryPreference(
                             str("piko_navigation_tab_reels"),

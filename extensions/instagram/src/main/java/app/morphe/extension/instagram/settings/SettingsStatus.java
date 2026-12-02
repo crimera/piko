@@ -233,6 +233,8 @@ public class SettingsStatus {
     public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
+    public static boolean findReelOrigin = false;
+    public static void findReelOrigin() { findReelOrigin = true; }
     public static boolean hideReelsCommentBar = false;
     public static void hideReelsCommentBar() {
         hideReelsCommentBar = true;
@@ -339,6 +341,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_hide_share_button"), SettingsStatus.hideShareButton);
         FLAGS.put(str("piko_improve_image_viewing"),SettingsStatus.improveImageViewing);
         FLAGS.put(str("piko_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
+        FLAGS.put(str("piko_find_reel_origin"), SettingsStatus.findReelOrigin);
         FLAGS.put(str("piko_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         FLAGS.put(str("piko_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);
         FLAGS.put(str("piko_disable_disappearing_messages_gesture"), SettingsStatus.disableDisappearingMessagesGesture);

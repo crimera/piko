@@ -644,4 +644,14 @@
     <string name="piko_rec_flag_80122_1_desc" formatted="false">"Set this to 100 for the highest webp quality when instagram creates a temporary copy of a gallery photo for a direct message. this setting only applies when igd_webp_device_gallery is enabled."</string>
     <string name="piko_rec_flag_55416_1_name" formatted="false">"Heic uploads compression"</string>
     <string name="piko_rec_flag_55416_1_desc" formatted="false">"Set this to 100 for highest quality of regular heic uploads."</string>
+    <string name="piko_find_reel_origin" formatted="false">"Find the reel you came from"</string>
+    <string name="piko_find_reel_origin_desc" formatted="false">"When opening a creator\'s profile from a reel, their Reels tab (or posts grid for photo reels) scrolls to that reel and highlights it."</string>
+    <string name="piko_find_reel_origin_on_tap" formatted="false">"Wait for a tap to find it"</string>
+    <string name="piko_find_reel_origin_on_tap_desc" formatted="false">"Hold the search until you tap the Find the reel button on their profile."</string>
+    <string name="piko_reel_origin_trial_toast" formatted="false">"That\'s a trial reel, so it isn\'t on their profile"</string>
+    <string name="piko_reel_origin_not_on_profile_toast" formatted="false">"That reel isn\'t on their profile. It might be a trial reel."</string>
+    <string name="piko_reel_origin_not_found_toast" formatted="false">"Couldn\'t find the reel you came from"</string>
+    <string name="piko_reel_origin_stop_looking" formatted="false">"Stop looking"</string>
+    <string name="piko_reel_origin_find_the_reel" formatted="false">"Find the reel"</string>
+    <string name="piko_reel_origin_just_watched" formatted="false">"You just watched"</string>
 </resources>
