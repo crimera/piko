@@ -538,6 +538,7 @@
     <string name="piko_rec_flag_85030_name" formatted="false">"New fonts and animations for Stories"</string>
     <string name="piko_rec_flag_125004_name" formatted="false">"New Instagram Plus fonts for Stories"</string>
     <string name="piko_rec_flag_125004_desc" formatted="false">"Make sure to enable the option to access Instagram Plus features."</string>
+    <string name="piko_rec_flag_117613_0_name" formatted="false">"Use a lined icon for the options menu"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_name" formatted="false">"Show Instagram Plus upsells"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_desc" formatted="false">"Disable to hide Instagram Plus upgrade prompts and introductory tips"</string>
     <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_name" formatted="false">"Selected Instagram Plus features and entry points"</string>
@@ -598,14 +599,11 @@
     <string name="piko_rec_flag_83371_0_desc" formatted="false">"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll"</string>
     <string name="piko_rec_flag_94528_0_name" formatted="false">"Simplified DM inbox navigation"</string>
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"Replaces the search bar with a header search icon"</string>
-    <string name="piko_rec_flag_75196_8_name" formatted="false">"DM inbox suggestions"</string>
-    <string name="piko_rec_flag_75196_8_desc" formatted="false">"Set to 9000000000 to hide suggestions in the DM inbox"</string>
     <string name="piko_rec_flag_79665_16_name" formatted="false">"Swipeable tab layout"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Floating tab bar"</string>
     <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable with the Homecoming navigation layout"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Pill background for the selected tab"</string>
-    <string name="piko_rec_flag_33903_2_name" formatted="false">"Suggested accounts on your profile"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"Hide the sort arrow on profile reels"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"Edge-to-edge layout"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"Extends the main screen into the status bar and system navigation bar areas on Android 15 or later"</string>
@@ -619,8 +617,6 @@
     <string name="piko_rec_flag_111509_21_desc" formatted="false">"Disable to show recent searches in a vertical list instead."</string>
     <string name="piko_rec_flag_111509_25_name" formatted="false">"Search bar hint carousel"</string>
     <string name="piko_rec_flag_111509_26_name" formatted="false">"Search bar hint carousel (dynamic)"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_name" formatted="false">"Suggested users in search null state"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_desc" formatted="false">"Disable to hide suggested accounts from the search screen."</string>
     <string name="piko_rec_flag_111509_17_name" formatted="false">"Max recent searches shown (Android)"</string>
     <string name="piko_rec_flag_111509_17_desc" formatted="false">"Number of recent profiles kept in search history. Classic value was 25."</string>
     <string name="piko_rec_flag_111509_1_name" formatted="false">"Max recent searches shown"</string>
@@ -636,11 +632,8 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Poll notes"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Enable to have the notes Poll feature (Not guaranted to work)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Blends"</string>
-    <string name="piko_rec_flag_76757_0_desc" formatted="false">"Disable to hide the Blends button in the header of eligible chats."</string>
-    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse profile button"</string>
-    <string name="piko_rec_flag_140592_0_desc" formatted="false">"Disable to hide the Muse button in your profile navigation bar"</string>
-    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads profile button"</string>
-    <string name="piko_rec_flag_58467_20_desc" formatted="false">"Disable to remove the threads button in profiles."</string>
+    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse button"</string>
+    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads button"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Per-session auto-scroll"</string>
     <string name="piko_rec_flag_83371_10_desc" formatted="false">"Disable to keep auto-scroll in the state you left it, instead of resetting to off every time Instagram is closed."</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"High quality uploads"</string>

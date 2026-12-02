@@ -8,6 +8,7 @@
 package app.morphe.extension.instagram.patches.devFlags;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import java.util.Map;
 import java.util.HashMap;
@@ -20,6 +21,8 @@ import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.SettingsBackup;
+import app.morphe.extension.instagram.settings.RestartPolicy;
+import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -28,9 +31,56 @@ public class HookFlags {
     private static Map<String, Long> LONG_FLAGS = new HashMap<>();
     private static DeveloperOptions developerOptions = new DeveloperOptions();
 
+    private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
+    private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
+    private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
+    private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+    // Older catalogs also grouped the search layout and styling flags with the visibility flag.
+    private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
+            PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
+            "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
+            "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
+            "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
+            "130063::0,130063::4,130063::3,130063::2");
+
+    public enum ActionBarButton {
+        BLENDS("show_chat_blends", "76757::0"), // ig_android_blends_fbid::enable_thread_header_entrypoint
+        MUSE("show_profile_muse", "140592::0"), // ig_profile_hatch_nav_bar_upsell::is_hatch_icon_in_self_nav_bar_enabled
+        THREADS("show_profile_threads", "58467::20"); // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
+
+        private final String settingKey;
+        private final String catalogKey;
+
+        ActionBarButton(String settingKey, String catalogKey) {
+            this.settingKey = settingKey;
+            this.catalogKey = catalogKey;
+        }
+
+        private Boolean savedChoice(SharedPreferences settings) {
+            return settings.contains(settingKey) ? settings.getBoolean(settingKey, false) : null;
+        }
+
+        public Boolean override() {
+            Context context = Utils.getContext();
+            if (context == null) return null;
+            Boolean choice = savedChoice(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE));
+            if (choice != null) return choice;
+            String state = context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getString(catalogKey, null);
+            if ("enable".equals(state)) return true;
+            if ("disable".equals(state)) return false;
+            return null;
+        }
+
+        public void setShown(boolean shown) {
+            Boolean previous = override();
+            Utils.getContext().getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE)
+                    .edit().putBoolean(settingKey, shown).apply();
+            SettingsRestart.markChanged(settingKey, RestartPolicy.REQUIRED, previous, shown);
+        }
+    }
+
     private static void simpleOverflowMenuFlags() {
         BOOL_FLAGS.put("104772", false); //ig_ini
-        BOOL_FLAGS.put("117613::0", true); //ig_overflow_menu_icon::use_more_lines_icon
         BOOL_FLAGS.put("100002", true); //ig_igds_android_prism_overflow_sheet
     }
 
@@ -50,7 +100,6 @@ public class HookFlags {
 
     // Thanks to @brosssh
     private static void suggestedContentFlags() {
-        BOOL_FLAGS.put("111509::3", false); //ig_search_ta_nullstate_suggestions::is_android_enabled
         BOOL_FLAGS.put("82771::0", false); //igx_foundation_litho_stories_tray::is_litho_stories_tray_enabled
 //        BOOL_FLAGS.put("109730", false); //ig_android_ai_discovery_menu
 //        BOOL_FLAGS.put("80654", false); //ig_meta_ai_cdd_reels_viewer
@@ -72,13 +121,39 @@ public class HookFlags {
         }
     }
 
-    private static void addRecommendedFlags(){
-        if(SettingsStatus.recommendedFlags) {
-            Map<String, Boolean> recFlags = FlagsSharedPref.getAll();
-            BOOL_FLAGS.putAll(recFlags);
-            Map<String, Long> recLongFlags = FlagsSharedPref.getAllLong();
-            LONG_FLAGS.putAll(recLongFlags);
+    static boolean ownsCatalogEntry(String code) {
+        if (SUGGESTED_ACCOUNT_KEYS.contains(code)) return true;
+        for (ActionBarButton button : ActionBarButton.values()) {
+            if (button.catalogKey.equals(code)) return true;
         }
+        return false;
+    }
+
+    static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
+                                  Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        previous.keySet().removeAll(SUGGESTED_ACCOUNT_KEYS);
+        if (hideSuggestedAccounts) {
+            overrides.put(PROFILE_SUGGESTIONS, false);
+            overrides.put(SEARCH_SUGGESTIONS, false);
+            overrides.put(LEGACY_SEARCH_SUGGESTIONS, false);
+        }
+        for (ActionBarButton button : ActionBarButton.values()) {
+            Boolean old = previous.remove(button.catalogKey);
+            Boolean choice = button.savedChoice(settings);
+            Boolean effective = choice != null ? choice : old;
+            if (effective != null) overrides.put(button.catalogKey, effective);
+        }
+    }
+
+    static Map<String, Long> loadLongFlags(boolean hideSuggestedAccounts) {
+        Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
+        if (hideSuggestedAccounts) {
+            // Older catalogs used this delay to suppress inbox suggestion requests.
+            flags.put(INBOX_SUGGESTIONS_DELAY, 9_000_000_000L);
+        } else {
+            flags.remove(INBOX_SUGGESTIONS_DELAY);
+        }
+        return flags;
     }
 
     public static void load() {
@@ -89,8 +164,16 @@ public class HookFlags {
             } catch (Exception e) {
                 Logger.printException(() -> "Could not finish restoring recommended flags", e);
             }
+            Map<String, Boolean> choices = FlagsSharedPref.getAll();
+            boolean hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
+                    && Pref.disableDiscoverPeople();
+            applyFeatureFlags(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE),
+                    choices, BOOL_FLAGS, hideSuggestedAccounts);
+            LONG_FLAGS = loadLongFlags(hideSuggestedAccounts);
+            if (SettingsStatus.recommendedFlags) {
+                BOOL_FLAGS.putAll(choices);
+            }
         }
-        addRecommendedFlags();
     }
 
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {

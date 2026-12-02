@@ -26,6 +26,7 @@ import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.shared.Utils;
 
 public class RecommendedFlags {
+    private static final String MENU_ICON = "117613::0"; // ig_overflow_menu_icon::use_more_lines_icon
     // All parameters for these catalog entries were removed in 456.0.0.53.78.
     private static final Set<String> UNAVAILABLE_FLAGS_456 = Set.of(
             "97046::1",
@@ -76,10 +77,18 @@ public class RecommendedFlags {
         try {
             JSONArray arr = readFlagsFromFileDir(notifyErrors);
             boolean is456Stable = "456.0.0.53.78".equals(Utils.getAppVersionName());
+            boolean hasMenuIcon = false;
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.getJSONObject(i);
-                if (is456Stable && UNAVAILABLE_FLAGS_456.contains(obj.optString("code"))) continue;
+                String code = obj.optString("code");
+                if (HookFlags.ownsCatalogEntry(code) || (is456Stable && UNAVAILABLE_FLAGS_456.contains(code))) continue;
+                if (MENU_ICON.equals(code)) hasMenuIcon = true;
                 flags.add(new Flag(obj));
+            }
+            // Previously downloaded catalogs predate the menu icon's move out of the download patch.
+            if (arr.length() > 0 && !hasMenuIcon) {
+                flags.add(new Flag(new JSONObject().put("code", MENU_ICON).put("category", "other")
+                        .put("name", str("piko_rec_flag_117613_0_name"))));
             }
         } catch (Exception e) {
             PikoUtils.logger(e);

@@ -13,7 +13,9 @@ import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 
+import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.devFlags.HookFlags.ActionBarButton;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.instagram.settings.ButtonLocationSetting;
@@ -29,6 +31,7 @@ import java.util.Set;
 
 public class MultiSelectListPref extends MultiSelectListPreference {
     private static Helper helper;
+    private ActionBarButton[] nativeButtons;
 
     public MultiSelectListPref(Context context) {
         super(InstagramPreferenceStyle.dialogContext(context));
@@ -63,8 +66,7 @@ public class MultiSelectListPref extends MultiSelectListPreference {
                     });
                     return false;
                 }
-                helper.setValue(preference,newValue);
-                return true;
+                return helper.setValue(preference, newValue);
             }
         });
     }
@@ -104,6 +106,33 @@ public class MultiSelectListPref extends MultiSelectListPreference {
         return copy;
     }
 
+    private void setActionBarButtons(Set<String> buttons, ActionBarButton... nativeButtons) {
+        this.nativeButtons = nativeButtons;
+        Set<String> displayed = new HashSet<>(buttons);
+        for (ActionBarButton button : nativeButtons) {
+            if (!Boolean.FALSE.equals(button.override())) displayed.add(button.name());
+        }
+        setValues(displayed);
+    }
+
+    @Override
+    protected boolean shouldPersist() {
+        // Native buttons and layout buttons have separate stores. Keep Android's dialog state handling.
+        return nativeButtons == null && super.shouldPersist();
+    }
+
+    public boolean saveSelection(Set<String> selected) {
+        if (nativeButtons == null) return SharedPref.setSetPref(getKey(), selected);
+        Set<String> buttons = new HashSet<>(selected);
+        for (ActionBarButton button : nativeButtons) buttons.remove(button.name());
+        if (!SharedPref.setSetPref(getKey(), buttons)) return false;
+        for (ActionBarButton button : nativeButtons) {
+            boolean shown = selected.contains(button.name());
+            if (shown != getValues().contains(button.name())) button.setShown(shown);
+        }
+        return true;
+    }
+
     public void setInitialValue(StringSetting setting) {
         String key = setting.key;
         CharSequence[] entries = new CharSequence[]{};
@@ -115,12 +144,12 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_main_feed_val");
         }
         else if (key == Settings.ACTION_BAR_USER_PROFILE.key) {
-            Pref.userProfileActionBarButtons();
+            setActionBarButtons(Pref.userProfileActionBarButtons(), ActionBarButton.MUSE, ActionBarButton.THREADS);
             entries = ResourceUtils.getStringArray("piko_array_action_bar_user_profile");
             entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_user_profile_val");
         }
         else if (key == Settings.ACTION_BAR_CHAT.key) {
-            Pref.chatActionsWithCallDefaults();
+            setActionBarButtons(Pref.chatActionsWithCallDefaults(), ActionBarButton.BLENDS);
             entries = ResourceUtils.getStringArray("piko_array_action_bar_chat");
             entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_chat_val");
         }
