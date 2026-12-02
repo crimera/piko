@@ -29,7 +29,16 @@ public class RecommendedFlags {
     private static final String MENU_ICON = "117613::0"; // ig_overflow_menu_icon::use_more_lines_icon
     // All parameters for these catalog entries were removed in 456.0.0.53.78.
     private static final Set<String> UNAVAILABLE_FLAGS_456 = Set.of(
-            "97046::1",
+            "97046::1", // ig_android_h2_2025_remix_changes::is_pivot_page_entrypoint_disabled
+            // 75689::0 = ig_android_video_super_resolution_ml::enable_clips_hq
+            // 75689::1 = ig_android_video_super_resolution_ml::enable_story
+            // 75689::2 = ig_android_video_super_resolution_ml::enable_clips
+            // 75689::3 = ig_android_video_super_resolution_ml::enable_story_480
+            // 75689::4 = ig_android_video_super_resolution_ml::enable_clips_1080
+            // 75689::5 = ig_android_video_super_resolution_ml::enable_story_720
+            // 75689::6 = ig_android_video_super_resolution_ml::enable_clips_480
+            // 75689::7 = ig_android_video_super_resolution_ml::enable_clips_720
+            // 75689::8 = ig_android_video_super_resolution_ml::enable_story_1080
             "75689::0,75689::1,75689::2,75689::3,75689::4,75689::5,75689::6,75689::7,75689::8"
     );
     private static final Set<Runnable> changeListeners = new CopyOnWriteArraySet<>();

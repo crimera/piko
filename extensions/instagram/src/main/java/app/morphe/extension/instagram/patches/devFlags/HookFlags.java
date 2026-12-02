@@ -41,6 +41,10 @@ public class HookFlags {
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
+            // 130063::0 = ig_su_in_search_null_state_fbid::is_enabled
+            // 130063::4 = ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
+            // 130063::3 = ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
+            // 130063::2 = ig_su_in_search_null_state_fbid::new_see_all_label_enabled
             "130063::0,130063::4,130063::3,130063::2");
 
     public enum ActionBarButton {
@@ -85,10 +89,10 @@ public class HookFlags {
     }
 
     private static void adsFlags() {
-//        BOOL_FLAGS.put("58206::0", false); //is_acp_enabled
-//        BOOL_FLAGS.put("72396::0", false); //is_mae_exclusion_feed_enabled
-//        BOOL_FLAGS.put("78046::0", false); //is_mae_exclusion_feed_enabled
-//        BOOL_FLAGS.put("78046::9", false); //enable_no_invalidation_reason_for_mae_exclusion
+//        BOOL_FLAGS.put("58206::0", false); // ig_android_search_grid_ads::is_acp_enabled
+//        BOOL_FLAGS.put("72396::0", false); // ig_android_signal_loss_app_ad_invalidation::is_mae_exclusion_feed_enabled
+//        BOOL_FLAGS.put("78046::0", false); // ig_android_signal_loss_app_ad_invalidation_v2::is_mae_exclusion_feed_enabled
+//        BOOL_FLAGS.put("78046::9", false); // ig_android_signal_loss_app_ad_invalidation_v2::enable_no_invalidation_reason_for_mae_exclusion
 //        BOOL_FLAGS.put("79181::0", false); //ig_reels_ads_1x2_explore_halc_android::is_enabled
         BOOL_FLAGS.put("110800::0", false); //ig_android_controller_migration::use_v2_controller Removed in version 435.0.0.0.2
         BOOL_FLAGS.put("114983", false); //ig_stories_restyle_midcard
@@ -109,7 +113,7 @@ public class HookFlags {
         Set<String> pref = Pref.userProfileActionBarButtons();
         if (!pref.equals(Set.of(Constants.AB_CREATE))) {
             BOOL_FLAGS.put("81826::0", true); //igx_action_bar_service_replacement::is_profile_replaced
-            BOOL_FLAGS.put("89230::0", true); //ig_android_profile_overflow_menu_redesign_launcher:enabled
+            BOOL_FLAGS.put("89230::0", true); // ig_android_profile_overflow_menu_redesign_launcher::enabled
         }
     }
 

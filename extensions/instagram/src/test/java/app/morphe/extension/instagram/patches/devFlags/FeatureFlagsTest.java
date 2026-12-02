@@ -49,32 +49,48 @@ public class FeatureFlagsTest {
         settings.edit().putBoolean("show_search_suggested_accounts", true)
                 .putBoolean("show_profile_suggested_accounts", true).apply();
         Map<String, Boolean> previous = new HashMap<>(Map.of(
-                "130063::0", true, "130063::4", true, "130063::3", true, "130063::2", true,
-                "63806::0", true, "33903::2", true, "111509::3", true));
+                "130063::0", true, // ig_su_in_search_null_state_fbid::is_enabled
+                "130063::4", true, // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
+                "130063::3", true, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
+                "130063::2", true, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
+                "63806::0", true, // ig_su_in_search_null_state::is_enabled
+                "33903::2", true, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "111509::3", true)); // ig_search_ta_nullstate_suggestions::is_android_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, true);
-        assertEquals(Map.of("130063::0", false, "63806::0", false, "33903::2", false), overrides);
-        assertEquals(Map.of("111509::3", true), previous);
+        assertEquals(Map.of(
+                "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
+                "63806::0", false, // ig_su_in_search_null_state::is_enabled
+                "33903::2", false), overrides); // ig_account_discovery_launcher::self_profile_chaining_enabled
+        assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
 
     @Test
     public void priorChoicesMoveWithoutOverridingUntouchedButtonsOrSearchAI() {
         Map<String, Boolean> previous = new HashMap<>(Map.of(
-                "76757::0", false, "58467::20", false, "111509::3", true));
+                "76757::0", false, // ig_android_blends_fbid::enable_thread_header_entrypoint
+                "58467::20", false, // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
+                "111509::3", true)); // ig_search_ta_nullstate_suggestions::is_android_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
-        assertEquals(Map.of("76757::0", false, "58467::20", false), overrides);
-        assertEquals(Map.of("111509::3", true), previous);
-        assertTrue(HookFlags.ownsCatalogEntry("58467::20"));
+        assertEquals(Map.of(
+                "76757::0", false, // ig_android_blends_fbid::enable_thread_header_entrypoint
+                "58467::20", false), overrides); // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
+        assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
+        assertTrue(HookFlags.ownsCatalogEntry("58467::20")); // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
     }
 
     @Test
     public void changingThreadsPreservesTheSeparateMuseChoice() {
         settings.edit().putBoolean("show_profile_threads", false).apply();
-        Map<String, Boolean> previous = new HashMap<>(Map.of("58467::20", true, "140592::0", true));
+        Map<String, Boolean> previous = new HashMap<>(Map.of(
+                "58467::20", true, // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
+                "140592::0", true)); // ig_profile_hatch_nav_bar_upsell::is_hatch_icon_in_self_nav_bar_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
-        assertEquals(Map.of("58467::20", false, "140592::0", true), overrides);
+        assertEquals(Map.of(
+                "58467::20", false, // ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android
+                "140592::0", true), overrides); // ig_profile_hatch_nav_bar_upsell::is_hatch_icon_in_self_nav_bar_enabled
         assertTrue(previous.isEmpty());
     }
 
@@ -83,30 +99,40 @@ public class FeatureFlagsTest {
         settings.edit().putBoolean("show_search_suggested_accounts", false)
                 .putBoolean("show_profile_suggested_accounts", false).apply();
         Map<String, Boolean> previous = new HashMap<>(Map.of(
-                "130063::0", false, "130063::4", false, "130063::3", false, "130063::2", false,
-                "63806::0", true, "33903::2", false));
+                "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
+                "130063::4", false, // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
+                "130063::3", false, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
+                "130063::2", false, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
+                "63806::0", true, // ig_su_in_search_null_state::is_enabled
+                "33903::2", false)); // ig_account_discovery_launcher::self_profile_chaining_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
         assertTrue(overrides.isEmpty());
         assertTrue(previous.isEmpty());
-        assertTrue(HookFlags.ownsCatalogEntry("63806::0"));
-        assertTrue(HookFlags.ownsCatalogEntry("33903::2"));
+        assertTrue(HookFlags.ownsCatalogEntry("63806::0")); // ig_su_in_search_null_state::is_enabled
+        assertTrue(HookFlags.ownsCatalogEntry("33903::2")); // ig_account_discovery_launcher::self_profile_chaining_enabled
+        // 130063::0 = ig_su_in_search_null_state_fbid::is_enabled
+        // 130063::4 = ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
+        // 130063::3 = ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
+        // 130063::2 = ig_su_in_search_null_state_fbid::new_see_all_label_enabled
         assertTrue(HookFlags.ownsCatalogEntry("130063::0,130063::4,130063::3,130063::2"));
-        assertFalse(HookFlags.ownsCatalogEntry("111509::3"));
+        assertFalse(HookFlags.ownsCatalogEntry("111509::3")); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
 
     @Test
     public void hideSwitchControlsInboxSuggestionsEvenWithAnOldRecommendedDelay() {
         createHost();
-        FlagsSharedPref.setStringPref("75196::8", "3000");
-        FlagsSharedPref.setStringPref("111509::17", "25");
+        FlagsSharedPref.setStringPref("75196::8", "3000"); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+        FlagsSharedPref.setStringPref("111509::17", "25"); // ig_search_ta_nullstate_suggestions::android_max_recent_count
         SettingsStatus.recommendedFlags = true;
-        assertTrue(HookFlags.ownsCatalogEntry("75196::8"));
-        assertEquals(Map.of("75196::8", 9_000_000_000L, "111509::17", 25L), HookFlags.loadLongFlags(true));
-        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags(false));
+        assertTrue(HookFlags.ownsCatalogEntry("75196::8")); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+        assertEquals(Map.of(
+                "75196::8", 9_000_000_000L, // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+                "111509::17", 25L), HookFlags.loadLongFlags(true)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
+        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags(false)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
 
         SettingsStatus.recommendedFlags = false;
-        assertEquals(Map.of("75196::8", 9_000_000_000L), HookFlags.loadLongFlags(true));
+        assertEquals(Map.of("75196::8", 9_000_000_000L), HookFlags.loadLongFlags(true)); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
         assertTrue(HookFlags.loadLongFlags(false).isEmpty());
     }
 
