@@ -12,7 +12,7 @@ import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -56,7 +56,7 @@ val hideNotesTrayPatch = patch(
         val (callback, model) = publish.instruction.registersUsed
 
         // A null model removes the row before either the RecyclerView or Compose renderer runs.
-        update.method.addInstructionsWithLabels(
+        update.method.addInstructions(
             publish.index,
             """
             $PREF_CALL_DESCRIPTOR->hideNotesTray()Z
@@ -74,7 +74,7 @@ val hideNotesTrayPatch = patch(
 
         // Only note creation and consumption are registered so far. Keep the native fallback
         // for unavailable registrations and let Instagram append the other Friend Apps.
-        friendApps.method.addInstructionsWithLabels(
+        friendApps.method.addInstructions(
             nextIndex,
             """
             $PREF_CALL_DESCRIPTOR->hideNotesTray()Z

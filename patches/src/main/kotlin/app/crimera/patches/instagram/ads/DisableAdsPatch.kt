@@ -15,7 +15,7 @@ import app.crimera.patches.instagram.utils.addFlags
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchFirst
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -66,7 +66,7 @@ val disableAdsPatch =
         execute {
 
             DisableAdsFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z
@@ -84,7 +84,7 @@ val disableAdsPatch =
             ContextualFeedFilterFingerprint.let {
                 val getMedia = it.instructionMatches[2].methodReference
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     1,
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z

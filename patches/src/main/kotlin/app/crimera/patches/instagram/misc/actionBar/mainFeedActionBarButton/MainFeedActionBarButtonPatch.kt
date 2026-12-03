@@ -16,7 +16,6 @@ import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -103,7 +102,7 @@ val hideHomeActionButtonsPatch = patch {
                 hasNext?.definingClass != "Ljava/util/Iterator;" || hasNext.name != "hasNext" ||
                 hasNext.parameterTypes.isNotEmpty() || hasNext.returnType != "Z"
             ) throw PatchException("Expected home action name null guard or collection loop")
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 callIndex + 2,
                 "$filter\nif-eqz v$register, :next_action",
                 ExternalLabel("next_action", loop),

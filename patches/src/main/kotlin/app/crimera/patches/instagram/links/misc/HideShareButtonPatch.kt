@@ -15,7 +15,7 @@ import app.crimera.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -53,7 +53,7 @@ val hideShareButtonPatch = patch(
             ),
         ).method
         // Instagram's false result selects the hidden state for both the button and count.
-        reels.addInstructionsWithLabels(
+        reels.addInstructions(
             0,
             """
             $PREF_CALL_DESCRIPTOR->hideReelShareButton()Z
@@ -94,7 +94,7 @@ val hideShareButtonPatch = patch(
                 throw PatchException("Unexpected story share visibility branch")
             }
             val visible = registers[0]
-            fingerprint.method.addInstructionsWithLabels(
+            fingerprint.method.addInstructions(
                 read.index + 1,
                 """
                 if-eqz v$visible, :original

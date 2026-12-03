@@ -10,7 +10,7 @@ import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -26,7 +26,7 @@ val viewDmAnonymouslyPatch =
 
         execute {
             DMSeenFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     1,
                     """
                     invoke-static {}, $PREF_DESCRIPTOR->viewDmAnonymously()Z

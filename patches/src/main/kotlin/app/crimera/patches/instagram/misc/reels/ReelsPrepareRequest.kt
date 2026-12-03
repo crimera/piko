@@ -10,7 +10,6 @@ import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -59,7 +58,7 @@ private fun patchShortReelPrepare() = Fingerprint(
         hits[3].instruction.registersUsed.first() == floor && hits[5].instruction.registersUsed.single() == position &&
         (hits[5].instruction as NarrowLiteralInstruction).narrowLiteral == 0 && position != floor)
     // This comparison can run again when Instagram defers the same prepare request.
-    method.addInstructionsWithLabels(clear, """
+    method.addInstructions(clear, """
         move-object/from16 v$floor, p1
         iget v$floor, v$floor, $marker
         if-ne v$floor, v$position, :clear

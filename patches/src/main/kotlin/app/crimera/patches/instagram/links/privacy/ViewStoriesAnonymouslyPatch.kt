@@ -14,7 +14,6 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.classDefBy
@@ -217,7 +216,7 @@ val viewStoriesAnonymouslyPatch =
             storySeenScheduleFingerprint(pendingSeenClass, requestBuilder).match().let {
                 val managerGetter = it.instructionMatches.first().methodReference
                 val scheduleRequest = it.instructionMatches.last().methodReference
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     0,
                     """
                     invoke-static {}, $LINKS_DESCRIPTOR->shouldSkipStorySeenRequest()Z

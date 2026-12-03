@@ -13,7 +13,6 @@ import app.crimera.patches.instagram.utils.hideFeedUfiStates
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -84,7 +83,7 @@ private fun hideFeedLikeSummary() {
     // This row also renders follower, tagged-user and ad text. Only omit the row
     // after Instagram has picked the likes-only branch.
     val likesOnly = summary.instructionMatches[6].index
-    summary.method.addInstructionsWithLabels(
+    summary.method.addInstructions(
         likesOnly,
         """
         $HIDE_FEED_LIKES
@@ -115,7 +114,7 @@ private fun hideFeedLikeSummary() {
     if (mixed.instructionMatches[1].instruction.registersUsed.single() != empty) {
         throw PatchException("Unexpected liked-by list check")
     }
-    mixed.method.addInstructionsWithLabels(
+    mixed.method.addInstructions(
         branch.index,
         """
         if-nez v$empty, :original
@@ -150,7 +149,7 @@ private fun hideLithoLikeButton() {
     ).match()
     // Skip adding the entire wrapped child, including its click handler and spacing.
     val add = row.instructionMatches.last()
-    row.method.addInstructionsWithLabels(
+    row.method.addInstructions(
         add.index,
         """
         $HIDE_FEED_LIKES
@@ -184,7 +183,7 @@ private fun hideComposeLikeButton() {
     val icons = row.instructionMatches.first()
     val slots = icons.instruction.registersUsed
     if (slots.size != 4 || slots.distinct().size != 4) throw PatchException("Unexpected feed icon slots")
-    row.method.addInstructionsWithLabels(
+    row.method.addInstructions(
         icons.index,
         """
         $HIDE_FEED_LIKES

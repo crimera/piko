@@ -12,7 +12,6 @@ import app.crimera.patches.twitter.utils.is_11_40_or_greater
 import app.crimera.patches.twitter.utils.versionCheckPatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -111,7 +110,7 @@ val handleModernShareSheetLinks =
                             .replace("v$dummy", "t0")
                             .replace(dummy2, linkRegister.toString())
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         linkMergeIndex + 1,
                         """
                         if-eqz v$shareSheetWRegister, :piko_skip_share_hook

@@ -18,7 +18,6 @@ import app.crimera.patches.twitter.utils.Constants.SSTS_DESCRIPTOR
 import app.crimera.patches.twitter.utils.Constants.UTILS_DESCRIPTOR
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -82,7 +81,7 @@ val settingsPatch =
                     val index = it.instructionMatches.first().index + numberOfParameterRegistersLogical
                     val register = getInstruction<TwoRegisterInstruction>(index).registerA
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         index + 1,
                         """
                             invoke-static { v$register }, $ACTIVITY_HOOK_CLASS->startSettingsActivity(Ljava/lang/String;)Z
@@ -136,7 +135,7 @@ val settingsPatch =
                     val activityRegister =
                         getInstruction<FiveRegisterInstruction>(insertIndex - 1).registerC
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         insertIndex,
                         """
                             invoke-static { v$activityRegister }, $extensionMethodCall
@@ -160,7 +159,7 @@ val settingsPatch =
                         existingOnBackPressed.apply {
                             val activityRegister = implementation!!.registerCount - 1
 
-                            addInstructionsWithLabels(
+                            addInstructions(
                                 0,
                                 """
                                     invoke-static { v$activityRegister }, $SETTINGS_SEARCH_UI_CONTROLLER_CLASS->handleBackPressed(Landroid/app/Activity;)Z
@@ -202,7 +201,7 @@ val settingsPatch =
                             ),
                         )
 
-                    method.addInstructionsWithLabels(
+                    method.addInstructions(
                         0,
                         """
                             invoke-static { v1 }, $SETTINGS_SEARCH_UI_CONTROLLER_CLASS->handleBackPressed(Landroid/app/Activity;)Z

@@ -12,7 +12,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -39,7 +39,7 @@ internal fun hideStoryComments(preferenceCall: String) {
         val registers = read.instruction.registersUsed
         val visible = registers[0]
         // Keep native hidden states; otherwise use the native hide path when disabled.
-        binding.method.addInstructionsWithLabels(
+        binding.method.addInstructions(
             read.index + 1,
             """
             if-eqz v$visible, :original
@@ -70,7 +70,7 @@ internal fun hideStoryComments(preferenceCall: String) {
     }
     // The native hidden-state handler clears every comment provider, including recycled views.
     val branch = binding.instructionMatches[2]
-    binding.method.addInstructionsWithLabels(
+    binding.method.addInstructions(
         branch.index,
         """
         if-nez v$hidden, :original
@@ -97,7 +97,7 @@ private fun hideStoryCommentPreviews(preferenceCall: String) {
         parameters = listOf(commentsGetter.definingClass),
         filters = listOf(methodCall(reference = commentsGetter)),
     ).method
-    supplier.addInstructionsWithLabels(
+    supplier.addInstructions(
         0,
         """
         $preferenceCall
@@ -128,7 +128,7 @@ private fun hideStoryCommentPreviews(preferenceCall: String) {
             val registers = instruction.registersUsed
             if (registers.size != 2) throw PatchException("Expected story comment visibility registers")
             val visible = registers[0]
-            renderer.addInstructionsWithLabels(
+            renderer.addInstructions(
                 index + 1,
                 """
                 if-eqz v$visible, :original

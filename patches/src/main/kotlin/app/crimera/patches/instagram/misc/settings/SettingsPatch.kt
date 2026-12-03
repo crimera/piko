@@ -39,7 +39,6 @@ import app.crimera.utils.InitMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
@@ -79,7 +78,7 @@ internal val whitehatIndicatorPatch = patch {
             val activityRegister = parameterRegisterStart(this)
 
             // Piko modal layouts do not contain Instagram's certificate indicator stub.
-            addInstructionsWithLabels(
+            addInstructions(
                 0,
                 """
                     invoke-static/range {v$activityRegister .. v$activityRegister}, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
@@ -152,7 +151,7 @@ val settingsPatch =
 
                 val thisRegister = parameterRegisterStart(this)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     overrideIndex,
                     """
                         invoke-static/range { v$thisRegister .. v${thisRegister + 1} }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->create(Landroid/app/Activity;Landroid/os/Bundle;)Z
@@ -173,7 +172,7 @@ val settingsPatch =
 
                 val thisRegister = parameterRegisterStart(this)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     overrideIndex,
                     """
                         invoke-static/range { v$thisRegister .. v$thisRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
@@ -189,7 +188,7 @@ val settingsPatch =
             ModalActivityInitStartingFragment.method.apply {
                 val thisRegister = parameterRegisterStart(this)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                         invoke-static/range { v$thisRegister .. v$thisRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
@@ -212,7 +211,7 @@ val settingsPatch =
                         existingOnBackPressed.apply {
                             val activityRegister = implementation!!.registerCount - 1
 
-                            addInstructionsWithLabels(
+                            addInstructions(
                                 0,
                                 """
                                     invoke-static/range { v$activityRegister .. v$activityRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->onBackPressed(Landroid/app/Activity;)Z
@@ -254,7 +253,7 @@ val settingsPatch =
                             ),
                         )
 
-                    method.addInstructionsWithLabels(
+                    method.addInstructions(
                         0,
                         """
                             invoke-static { v1 }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->onBackPressed(Landroid/app/Activity;)Z

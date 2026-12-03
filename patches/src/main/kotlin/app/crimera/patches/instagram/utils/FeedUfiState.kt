@@ -8,7 +8,7 @@ package app.crimera.patches.instagram.utils
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -79,7 +79,7 @@ internal fun hideFeedUfiStates(preferenceCall: String, vararg labels: String) {
         val writeIndex = stateBuilderMatch.instructionMatches.first().index
         val write = stateBuilder.getInstruction(writeIndex)
         val registers = write.registersUsed
-        stateBuilder.addInstructionsWithLabels(
+        stateBuilder.addInstructions(
             writeIndex,
             """
             $preferenceCall

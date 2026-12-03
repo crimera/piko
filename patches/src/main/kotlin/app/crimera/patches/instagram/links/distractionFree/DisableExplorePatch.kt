@@ -15,7 +15,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.returnOfflineRequestIf
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.opcode
@@ -81,7 +81,7 @@ val disableExplorePatch =
                 throw PatchException("Missing recent-search prefetch state")
             }
             // Skip only the REST prefetch, before it marks itself in flight.
-            recent.method.addInstructionsWithLabels(
+            recent.method.addInstructions(
                 pending.index - 1,
                 """
                 $PREF_CALL_DESCRIPTOR->disableExplore()Z

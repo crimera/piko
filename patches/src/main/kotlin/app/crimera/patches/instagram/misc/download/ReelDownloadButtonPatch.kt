@@ -17,7 +17,6 @@ import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.PatchException
@@ -303,7 +302,7 @@ private fun hookBuilderCallSites(
         val show = mutableCaller.reserveFreeRegisters(
             addIndex, 1, 255, mutableCaller.parameterBlock() + addRegisters,
         ).single()
-        mutableCaller.addInstructionsWithLabels(
+        mutableCaller.addInstructions(
             addIndex,
             """
                 const/16 v$show, 1
@@ -320,7 +319,7 @@ private fun hookBuilderCallSites(
         )
         val copy = registers[0]
         val list = registers[1]
-        mutableCaller.addInstructionsWithLabels(
+        mutableCaller.addInstructions(
             site.index,
             """
                 invoke-static {}, $IS_ENABLED

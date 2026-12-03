@@ -101,7 +101,7 @@ internal val newXSettingsPatch =
                 val iconParameter = parameterStart + layout.iconRegister
                 val clickParameter = parameterStart + layout.clickRegister
 
-                // The old `addInstructionsWithLabels` was a plain insertion, so labels the method
+                // The old `addInstructions` was a plain insertion, so labels the method
                 // entry may carry stay on the original instruction: a path that branched straight
                 // at the entry keeps skipping the row override.
                 match.method.insertHook(

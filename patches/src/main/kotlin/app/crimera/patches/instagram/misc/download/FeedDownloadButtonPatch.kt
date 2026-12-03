@@ -24,7 +24,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -229,7 +228,7 @@ private fun pinMainFeedToViewUfi() {
         val moduleRegister = method.parameterRegister(STRING_DESCRIPTOR)
         val (expected, module) = method.reserveFreeRegisters(0, 2, maximum = 15)
 
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             0,
             """
                 const-string v$expected, "$MAIN_FEED_MODULE"

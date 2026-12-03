@@ -15,7 +15,6 @@ import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -91,7 +90,7 @@ val disableAutoScrollPatch =
         execute {
             // Preserve the original patch's shared home decision only while the setting is enabled.
             HomeColdStartDecisionFingerprint.method.apply {
-                addInstructionsWithLabels(0, """
+                addInstructions(0, """
                     invoke-static {}, $PREF_DESCRIPTOR;->disableAutoTimelineScroll()Z
                     move-result v0
                     if-eqz v0, :native
@@ -129,7 +128,7 @@ val disableAutoScrollPatch =
 
                 // Automatic refresh responses can request a jump independently of the cold-start decision.
                 // A false setting result preserves the shared zero arguments; either path consumes the request.
-                addInstructionsWithLabels(
+                addInstructions(
                     scrollIndex,
                     """
                     invoke-virtual/range {p0 .. p0}, $scope
@@ -261,7 +260,7 @@ internal fun preserveTimelineCache(forYouType: Int) {
     response.classDef.fields.add(
         ImmutableField(response.classDef.type, fieldName, "I", AccessFlags.PUBLIC.value, null, emptySet(), emptySet()).toMutable(),
     )
-    factory.addInstructionsWithLabels(
+    factory.addInstructions(
         fetchIndex + 1,
         """
         iget-object v$temporary, v$configRegister, $identifier

@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -48,7 +48,7 @@ val unlockDeveloperOptionPatch =
 
                 val userSessionCastType = fragmentConstructor.parameterTypes[1]
 
-                addInstructionsWithLabels(
+                addInstructions(
                     matches[2].index,
                     """
                     $PREF_CALL_DESCRIPTOR->enableDevOptions()Z

@@ -19,7 +19,6 @@ import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -97,7 +96,7 @@ val makeEphemeralPermanentPatch =
                 val ephemeralMediaRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
                 val (registerA, registerB) = ifEq.instruction.registersUsed
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     ifEq.index,
                     """
                     if-ne v$registerA, v$registerB, :piko
@@ -196,7 +195,7 @@ private fun suppressEphemeralMediaReceipts() {
         returnType = "Z",
         parameters = listOf(USER_MODEL_CLASS_NAME),
     ).method
-    unseen.addInstructionsWithLabels(
+    unseen.addInstructions(
         0,
         """
         invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z
@@ -209,7 +208,7 @@ private fun suppressEphemeralMediaReceipts() {
     )
 
     // Stop before enqueueing: returning from the network handler would leave its queued task unfinished.
-    producer.addInstructionsWithLabels(
+    producer.addInstructions(
         index,
         """
         invoke-static {v$sessionRegister, v$itemRegister}, $EXTENSION->shouldSuppressEphemeralMediaReceipt(${USER_SESSION_CLASS}Ljava/lang/Object;)Z

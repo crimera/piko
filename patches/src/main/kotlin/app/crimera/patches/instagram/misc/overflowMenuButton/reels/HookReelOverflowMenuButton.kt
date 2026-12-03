@@ -16,8 +16,7 @@ import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.patch
@@ -73,7 +72,7 @@ val hookReelOverflowMenuButton =
                 val stateParameter = p0Register + REEL_MENU_STATE_PARAMETER
 
                 // Native overflow menus use index 0 when no carousel state is attached.
-                addInstructionsWithLabels(
+                addInstructions(
                     insertionIndex,
                     """
                     move-object/from16 t0, v$controllerParameter

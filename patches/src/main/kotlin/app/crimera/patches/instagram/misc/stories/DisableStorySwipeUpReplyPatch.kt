@@ -12,7 +12,7 @@ import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -51,7 +51,7 @@ val disableStorySwipeUpReplyPatch = patch(
             val handledReturn = instructionMatches[2].index
 
             // Consume the swipe as usual so it cannot trigger another gesture handler.
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 openReply,
                 """
                 $PREF_CALL_DESCRIPTOR->disableStorySwipeUpReply()Z

@@ -11,7 +11,6 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
@@ -77,7 +76,7 @@ val markAsReadAfterReplyPatch = patch(
                 it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
             } ?: throw PatchException("Could not uniquely resolve the DM success session field")
             success.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     move-object/from16 t1, p2

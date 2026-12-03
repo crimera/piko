@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -50,7 +50,7 @@ val hideGroupCreationOnShareSheetPatch =
             ShareSheetItemsBinderFingerprint.method.apply {
                 val conditionIndex = ShareSheetItemsBinderFingerprint.instructionMatches.last().index
 
-                addInstructionsWithLabels(
+                addInstructions(
                     conditionIndex,
                     """
                     ${PREF_CALL_DESCRIPTOR}->hideGroupCreationOnSharesheet()Z

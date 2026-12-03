@@ -11,7 +11,7 @@ import app.crimera.patches.instagram.misc.directMessage.markChatAsReadPatch.Thre
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -35,7 +35,7 @@ internal val chatMenuActionPatch = patch {
                 val button = parameters.indices.single { parameters[it].type == buttonType } + 1
                 val key = parameters.indices.single { parameters[it].type == keyType } + 1
                 val threadInfo = chatMenuThreadInfoParameter?.let { "move-object/from16 v4, p$it" } ?: "const/4 v4, 0x0"
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     move-object/from16 v0, p0

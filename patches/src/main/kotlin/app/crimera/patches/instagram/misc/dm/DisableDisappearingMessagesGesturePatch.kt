@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -67,7 +67,7 @@ val disableDisappearingMessagesGesturePatch = patch(
             val index = stateMatch.index + 1
 
             // Keep swipe-to-disable available; use Instagram's own gesture cleanup when inactive.
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 index,
                 """
                 if-nez v$activeRegister, :piko_continue

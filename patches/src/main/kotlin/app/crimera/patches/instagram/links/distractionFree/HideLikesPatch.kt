@@ -17,7 +17,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -99,7 +98,7 @@ private fun hideReelLikes() {
         // The tested candidate (or fallback eligibility result) is consumed by
         // this branch. Both successors overwrite it before its next read.
         val scratch = gate.instruction.registersUsed.first()
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             gate.index + 1,
             """
             $HIDE_REEL_LIKES
@@ -117,7 +116,7 @@ internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
         returnType.startsWith("L") -> "return-object"
         else -> throw PatchException("Unexpected like state type: $returnType")
     }
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         $preferenceCall

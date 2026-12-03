@@ -15,7 +15,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -244,7 +243,7 @@ val sendKeyboardGifsPatch = patch(
             val index = mimeTypeMatch.index
 
             // The path register is replaced too, so the mime type that follows is guessed from the GIF file.
-            it.method.addInstructionsWithLabels(
+            it.method.addInstructions(
                 index,
                 """
                     invoke-static {v$pathRegister}, $EXTENSION_CLASS->keyboardGifPath($STRING_CLASS)$STRING_CLASS

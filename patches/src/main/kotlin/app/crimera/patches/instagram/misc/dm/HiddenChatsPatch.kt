@@ -13,7 +13,6 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -204,7 +203,7 @@ val hiddenChatsPatch =
             }
 
             MessageNotificationFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static/range {p1 .. p3}, $EXTENSION_CLASS->shouldMuteNotification(Ljava/lang/Object;Ljava/lang/Runnable;Ljava/lang/String;)Z
@@ -222,7 +221,7 @@ val hiddenChatsPatch =
                 val session = BadgeSetterFingerprint.classDef.fields.single { it.type == USER_SESSION_CLASS }
                 val count = classDefBy(badgeType).fields.single { it.type == "I" }
                 val first = instructions.first()
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     const/4 v0, -0x1
@@ -317,7 +316,7 @@ val hiddenChatsPatch =
                     .mapNotNull { it.getReference<MethodReference>() }.distinct()
                     .single { it.returnType == THREAD_KEY && it.parameterTypes.isEmpty() }
                 extension.methods.single { it.name == "threadKeyOf" }.apply {
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         instance-of t0, p0, ${keyGetter.definingClass}

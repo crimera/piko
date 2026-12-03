@@ -12,7 +12,7 @@ package app.crimera.patches.instagram.misc.originalsigners
 import app.crimera.patches.common.parameterRegisterStart
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -73,7 +73,7 @@ internal fun MutableMethod.answerOriginalSigners(packageInfo: String) {
         throw PatchException("Expected an instance signer reader with no parameters and at least three locals")
     }
     // Copy this to a low register because iget-object cannot encode a receiver above v15.
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
             move-object/from16 v0, p0

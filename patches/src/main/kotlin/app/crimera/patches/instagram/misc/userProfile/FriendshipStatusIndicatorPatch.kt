@@ -19,7 +19,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeString
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -121,7 +121,7 @@ val friendshipStatusIndicatorPatch =
                 // Get the view  and check if its not null
                 // and then cast it to the profile model class*.
                 // class the indicator hook.
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     0,
                     """
                     invoke-virtual/range {p$viewParameter .. p$viewParameter}, $viewType->getTag()Ljava/lang/Object;
