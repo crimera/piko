@@ -55,6 +55,7 @@ import java.util.regex.Pattern;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.db.PikoMessageDb;
+import app.morphe.extension.instagram.db.PikoMessageDb.DeletedMessage;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -201,7 +202,7 @@ public final class DeletedMessagesActivity {
         private final Activity activity;
         private boolean resumed;
         private boolean confirming;
-        private List<String[]> messages;
+        private List<DeletedMessage> messages;
         private ListView messageList;
         private MessageAdapter adapter;
         private SimpleDateFormat timestampFormatter;
@@ -338,10 +339,10 @@ public final class DeletedMessagesActivity {
                     updateSelectionUi();
                     return;
                 }
-                String[] message = messages.get(position);
-                String messageId = message[0];
-                String body = message[3];
-                String type = message[4];
+                DeletedMessage message = messages.get(position);
+                String messageId = message.messageId;
+                String body = message.content;
+                String type = message.messageType;
                 if (body != null && body.startsWith("http")) {
                     showMediaOptions(messageId, body, type);
                 } else if (type != null && !"text".equals(type)) {
@@ -510,7 +511,7 @@ public final class DeletedMessagesActivity {
             SparseBooleanArray checked = messageList.getCheckedItemPositions();
             ArrayList<String> selectedIds = new ArrayList<>();
             for (int position = 0; position < messages.size(); position++) {
-                if (checked.get(position)) selectedIds.add(messages.get(position)[0]);
+                if (checked.get(position)) selectedIds.add(messages.get(position).messageId);
             }
             if (selectedIds.isEmpty()) return;
 
@@ -693,12 +694,12 @@ public final class DeletedMessagesActivity {
                     metaView    = row.findViewWithTag("m");
                 }
 
-                String[] msg = messages.get(position);
-                String sender    = msg[2];
-                String content   = msg[3];
-                String type      = msg[4];
-                long   timestamp = 0;
-                try { timestamp = Long.parseLong(msg[5]); } catch (Exception ignored) {}
+                DeletedMessage message = messages.get(position);
+                String sender = message.senderUsername;
+                String content = message.content;
+                String type = message.messageType;
+                long timestamp = 0;
+                try { timestamp = Long.parseLong(message.timestamp); } catch (Exception ignored) {}
 
                 final String who;
                 if (sender != null && !sender.isEmpty()) {

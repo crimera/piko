@@ -29,6 +29,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.*;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.instagram.utils.Pref;
@@ -104,8 +105,6 @@ public class ScreenBuilder {
         addPreference(null, pref);
     }
 
-    // Adding preference category might be used in the future
-    // to segregate the preference inside the fragment
     private void addPreference(PreferenceCategory category, Preference pref) {
         if (category != null) {
             category.addPreference(pref);
@@ -191,7 +190,6 @@ public class ScreenBuilder {
     public void buildDeveloperSection() {
         if (!(SettingsStatus.developerOptionsSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_dev_options"));
         if (SettingsStatus.recommendedFlags) {
             addPreference(
                     helper.buttonPreference(
@@ -390,8 +388,6 @@ public class ScreenBuilder {
     public void ghostSection() {
         if (!(SettingsStatus.ghostSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_ghost"));
-
         addPreference(
                 helper.switchPreference(
                         str("piko_turn_on_all_ghost_modes"),
@@ -473,7 +469,6 @@ public class ScreenBuilder {
     public void linksSection() {
         if (!(SettingsStatus.linksSection())) return;
 
-        // PreferenceCategory category= addCategory(str("piko_category_links"));
         if (SettingsStatus.openLinksExternally) {
             addPreference(
                     helper.switchPreference(
@@ -505,8 +500,6 @@ public class ScreenBuilder {
 
     public void distractionFreeSection() {
         if (!(SettingsStatus.distractionFreeSection())) return;
-
-        // PreferenceCategory category= addCategory(str("piko_category_distraction_free"));
 
         if (SettingsStatus.focusLock) {
             addPreference(
@@ -706,11 +699,8 @@ public class ScreenBuilder {
     }
 
     /**
-     * The Focus Lock screen: what to hold, for how long, and the lock itself.
-     *
-     * The picker lists the same settings as the Distraction free screen, by the same names, so
-     * it is obvious what each entry will do. Everything except the action row is disabled while
-     * the lock is on, since changing it then would defeat the point.
+     * The picker offers only targets this build can lock. While a lock is active, its duration
+     * and selected targets stay fixed so the lock cannot be weakened from this screen.
      */
     public void buildFocusLockSection() {
         if (!SettingsStatus.focusLock) return;
@@ -1254,174 +1244,74 @@ public class ScreenBuilder {
         }
     }
 
+    private void addHomeCategory(String key) {
+        addPreference(helper.categoryPreference(str(FragmentHook.titleKeyForFragment(key)), "", key));
+    }
+
     public void buildSettingsPage() {
         if (SettingsStatus.adsSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_ads"),
-                            "",
-                            Constants.PIKO_FRAGMENT_ADS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_ADS);
         }
 
         if (SettingsStatus.filterContentSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_filter_content"),
-                            "",
-                            Constants.PIKO_FRAGMENT_FILTER_CONTENT
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_FILTER_CONTENT);
         }
 
         if (SettingsStatus.distractionFreeSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_distraction_free"),
-                            "",
-                            Constants.PIKO_FRAGMENT_DISTRACTION_FREE
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_DISTRACTION_FREE);
         }
 
         if (SettingsStatus.ghostSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_ghost"),
-                            "",
-                            Constants.PIKO_FRAGMENT_GHOST
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_GHOST);
         }
 
         if (SettingsStatus.dmSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_dm"),
-                            "",
-                            Constants.PIKO_FRAGMENT_DM
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_DM);
         }
 
         if (SettingsStatus.profileSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_navigation_tab_profile"),
-                            "",
-                            Constants.PIKO_FRAGMENT_PROFILE
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_PROFILE);
         }
 
         if (SettingsStatus.postsSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_posts"),
-                            "",
-                            Constants.PIKO_FRAGMENT_POSTS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_POSTS);
         }
 
         if (SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar) {
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_navigation_tab_reels"),
-                            "",
-                            Constants.PIKO_FRAGMENT_REELS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_REELS);
         }
 
         if (SettingsStatus.storySection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_story"),
-                            "",
-                            Constants.PIKO_FRAGMENT_STORY
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_STORY);
         }
 
         if (SettingsStatus.instantsDownload){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_instants_title"),
-                            "",
-                            Constants.PIKO_FRAGMENT_INSTANTS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_INSTANTS);
         }
 
         if (SettingsStatus.linksSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_links"),
-                            "",
-                            Constants.PIKO_FRAGMENT_LINKS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_LINKS);
         }
 
         if (SettingsStatus.downloadSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_downloads"),
-                            "",
-                            Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA);
         }
 
         if (SettingsStatus.appearanceSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_appearance"),
-                            "",
-                            Constants.PIKO_FRAGMENT_APPEARANCE
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_APPEARANCE);
         }
 
-        addPreference(
-                helper.categoryPreference(
-                        str("piko_category_action_bar"),
-                        "",
-                        Constants.PIKO_FRAGMENT_ACTION_BAR
-                )
-        );
+        addHomeCategory(Constants.PIKO_FRAGMENT_ACTION_BAR);
 
         if (SettingsStatus.hideNavigationButtons){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_navigation_tabs"),
-                            "",
-                            Constants.PIKO_FRAGMENT_NAV_BTNS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_NAV_BTNS);
         }
 
         if (SettingsStatus.developerOptionsSection()){
-            addPreference(
-                    helper.categoryPreference(
-                            str("piko_category_dev_options"),
-                            "",
-                            Constants.PIKO_FRAGMENT_DEV_OPTIONS
-                    )
-            );
+            addHomeCategory(Constants.PIKO_FRAGMENT_DEV_OPTIONS);
         }
 
-        addPreference(
-                helper.categoryPreference(
-                        str("piko_category_about"),
-                        "",
-                        Constants.PIKO_FRAGMENT_ABOUT
-                )
-        );
+        addHomeCategory(Constants.PIKO_FRAGMENT_ABOUT);
 
     }
-
-    //end
 }

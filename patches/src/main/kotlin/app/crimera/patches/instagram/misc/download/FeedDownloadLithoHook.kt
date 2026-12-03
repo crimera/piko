@@ -49,6 +49,16 @@ private const val CLICK_HANDLER_CONSTRUCTOR =
     "$CLICK_HANDLER_DESCRIPTOR-><init>($CONTEXT_DESCRIPTOR$USER_SESSION_DESCRIPTOR$OBJECT_DESCRIPTOR)V"
 private const val DOWNLOAD_ICON_METHOD = "pikoCreateDownloadIcon"
 
+private fun moveInt(
+    destination: Int,
+    source: Int,
+) = "move/16 v$destination, v$source"
+
+private fun registerRange(
+    first: Int,
+    last: Int = first,
+) = "{v$first .. v$last}"
+
 private fun saveIconFingerprint(stateType: String, inline: Boolean = false) = Fingerprint(
     parameters = if (inline) listOf("L") else listOf("L", "L", "L", stateType, "Z"),
     returnType = "L",
@@ -84,7 +94,7 @@ private fun saveIconFingerprint(stateType: String, inline: Boolean = false) = Fi
     ),
 )
 
-/** The download component is added by the caller, independently of the save helper's visibility. */
+/** The download button needs its own visibility decision so it can appear when the save button is hidden. */
 internal fun injectLithoDownloadButton(stateType: String) {
     val legacy = saveIconFingerprint(stateType).matchOrNull()
     val inline = legacy == null

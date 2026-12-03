@@ -39,7 +39,6 @@ import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.entity.DashVideoData;
 import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
@@ -71,17 +70,9 @@ public class DownloadUtils {
         return SPLIT_BY_USERNAME ? username : null;
     }
 
-    private static List<VideoResolution> videoResolutions(MediaData media) throws Exception {
-        List<VideoVariant> videos = new ArrayList<>();
-        if (Pref.preferDashFormat()) videos.addAll(media.getDashVideos());
-        List<VideoData> progressive = media.getVideoVariants();
-        if (progressive != null) videos.addAll(progressive);
-        return VideoResolution.group(videos);
-    }
-
     private static List<? extends MediaInterface> menuResolutions(MediaData media, MediaType type) {
         try {
-            return type == MediaType.VIDEO ? videoResolutions(media) : ImageResolution.group(media.getImageVariants());
+            return type == MediaType.VIDEO ? DownloadSources.videoResolutions(media) : ImageResolution.group(media.getImageVariants());
         } catch (Exception | LinkageError e) {
             Logger.printException(() -> "Could not read download resolutions for " + type, e);
             return Collections.emptyList();
@@ -419,7 +410,7 @@ public class DownloadUtils {
         String fileName = fallbackFileName;
         String variantTag = variant == null ? null : variant.getVariantTag();
         if (isVideo && variant == null) {
-            List<VideoResolution> resolutions = videoResolutions(childMediaData);
+            List<VideoResolution> resolutions = DownloadSources.videoResolutions(childMediaData);
             if (!resolutions.isEmpty()) variant = resolutions.get(0);
         }
         String mediaUrl = variant != null ? variant.getUrl()
@@ -463,7 +454,7 @@ public class DownloadUtils {
             request.audioUrl = variant == null ? null : variant.getAudioUrl();
             request.readDashIndexes = childMediaData.getDashIndexReader();
             request.audioToAacLc = Pref.dashAudioAacLc();
-            addVideoSources(request, childMediaData, variant);
+            DownloadSources.addVideoSources(request, childMediaData, variant);
         } else if (variant instanceof ImageResolution) {
             List<String> urls = ((ImageResolution) variant).getCandidateUrls();
             for (int i = 1; i < urls.size(); i++) {
@@ -477,10 +468,10 @@ public class DownloadUtils {
             if (originalImage != null && !originalImage.getUrl().equals(mediaUrl)) request.fallbackUrl = originalImage.getUrl();
         }
         if (!isVideo && variant == null && (mediaType == MediaType.ANY || mediaType == MediaType.IMAGE)) {
-            addBestImageFallbacks(request, childMediaData);
+            DownloadSources.addBestImageFallbacks(request, childMediaData);
         }
         if (originalImage != null) {
-            addFinalImageFallbacks(request, childMediaData, originalImage);
+            DownloadSources.addFinalImageFallbacks(request, childMediaData, originalImage);
         }
         if (!isVideo || !Pref.embedDownloadMetadata()) {
             return request;
@@ -509,115 +500,9 @@ public class DownloadUtils {
         }
     }
 
-    private static void addBestImageFallbacks(DownloadRequest request, MediaData media) {
-        try {
-            MediaInterface image = media.getBestImage();
-            // Only use dimensions belonging to the URL already selected by the existing path.
-            if (image != null && request.url != null && request.url.equals(image.getUrl())) {
-                addImageFallbacks(request, media, image.getWidth(), image.getHeight());
-                request.sameResolutionFallbacks = request.fallbackSources.size();
-            }
-        } catch (Exception | LinkageError ignored) {
-            // Optional alternatives must not prevent the original image from being saved.
-        }
-    }
-
-    private static void addFinalImageFallbacks(DownloadRequest request, MediaData mediaData,
-                                              MediaInterface image) {
-        if (image == null || request.fallbackUrl == null) return;
-        try {
-            if (!request.fallbackUrl.equals(image.getUrl())) return;
-            DownloadRequest fallback = new DownloadRequest(request.fallbackUrl, request.subFolder, request.fileName);
-            addImageFallbacks(fallback, mediaData, image.getWidth(), image.getHeight());
-            Set<String> seen = new HashSet<>();
-            seen.add(request.url);
-            seen.add(request.fallbackUrl);
-            for (DownloadRequest.Source source : request.fallbackSources) seen.add(source.url);
-            fallback.fallbackSources.removeIf(source -> !seen.add(source.url));
-            if (fallback.fallbackSources.isEmpty()) return;
-            // Sources run before fallbackUrl, so move the original cover ahead of its new peers.
-            request.fallbackSources.add(new DownloadRequest.Source(request.fallbackUrl, null));
-            request.fallbackSources.addAll(fallback.fallbackSources);
-            request.fallbackUrl = null;
-        } catch (Exception | LinkageError ignored) {
-            // Keep the legacy fallback if its dimensions or optional peers cannot be read.
-        }
-    }
-
-    private static void addImageFallbacks(DownloadRequest request, MediaData mediaData,
-                                          Integer width, Integer height) {
-        if (request.url != null && request.url.equals(request.fallbackUrl)) request.fallbackUrl = null;
-        if (width == null || height == null || width <= 0 || height <= 0) return;
-        try {
-            Set<String> seen = new HashSet<>();
-            seen.add(request.url);
-            seen.add(request.fallbackUrl);
-            for (ImageResolution resolution : ImageResolution.group(mediaData.getImageVariants())) {
-                if (!width.equals(resolution.getWidth()) || !height.equals(resolution.getHeight())) continue;
-                for (String url : resolution.getCandidateUrls()) {
-                    if (seen.add(url)) request.fallbackSources.add(new DownloadRequest.Source(url, null));
-                }
-                break;
-            }
-        } catch (Exception | LinkageError ignored) {
-            // Keep the initial image and legacy fallback when alternatives cannot be read.
-        }
-    }
-
-    private static void addVideoSources(DownloadRequest request, MediaData media, MediaInterface selected) {
-        boolean allowDash = Pref.preferDashFormat();
-        try {
-            List<VideoVariant> videos = new ArrayList<>();
-            if (selected instanceof VideoResolution) {
-                videos.addAll(((VideoResolution) selected).getCandidates());
-                if (!allowDash) {
-                    for (DashVideoData dash : media.getDashVideos()) {
-                        if (dash.shortSide() == selected.shortSide()) videos.add(dash);
-                    }
-                }
-            } else if (selected instanceof VideoVariant) {
-                videos.add((VideoVariant) selected);
-            } else {
-                List<VideoData> progressive = media.getVideoVariants();
-                if (progressive != null) videos.addAll(progressive);
-                videos.addAll(media.getDashVideos());
-            }
-            List<VideoResolution> resolutions = VideoResolution.group(videos);
-            request.prepareQualitySources = () -> {
-                for (VideoResolution resolution : resolutions) {
-                    List<VideoVariant> candidates = resolution.getCandidates();
-                    if (candidates.size() > 1) {
-                        for (VideoVariant candidate : candidates) {
-                            if (!(candidate instanceof VideoData)) continue;
-                            try (InputStream cached = request.localSource.open(candidate.getUrl())) {
-                                ((VideoData) candidate).readCachedQuality(cached);
-                            } catch (Exception | LinkageError ignored) {
-                                // Quality is optional. Keep the URL even if its local header disappeared.
-                            }
-                        }
-                    }
-                    for (VideoVariant candidate : resolution.rankedCandidates()) {
-                        try {
-                            request.qualitySources.add(new DownloadRequest.Source(candidate.getUrl(),
-                                    candidate.getAudioUrl(), !allowDash && candidate instanceof DashVideoData));
-                        } catch (Exception | LinkageError ignored) {
-                            // An unreadable rendition must not hide the other candidates.
-                        }
-                    }
-                }
-                // Some posts expose a playable URL without a readable rendition list.
-                if (request.url != null && !request.url.isEmpty()) {
-                    request.qualitySources.add(new DownloadRequest.Source(request.url, request.audioUrl));
-                }
-            };
-        } catch (Exception | LinkageError e) {
-            PikoUtils.logger(e);
-        }
-    }
-
     public static void downloadCommentMedia(Context context, MediaData media, String subFolder, String fileName) throws Exception {
         DownloadRequest request = createDownloadRequest(media.getMediaLink(), subFolder, fileName);
-        if (!media.isVideo()) addBestImageFallbacks(request, media);
+        if (!media.isVideo()) DownloadSources.addBestImageFallbacks(request, media);
         enqueueDownload(context, request);
     }
 
