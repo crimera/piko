@@ -14,14 +14,12 @@ import app.crimera.patches.instagram.utils.hideFeedUfiStates
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -63,7 +61,7 @@ val hideReshareButtonPatch =
             val hideEverywhere = "$PREF_CALL_DESCRIPTOR->hideReshareOnAllSurfaces()Z"
 
             FeedResponseMediaParserFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $hideEverywhere
@@ -118,14 +116,13 @@ private fun hideReelReshareButton() {
     val gate = reelState.instructionMatches[3].index
     val method = reelState.method
     val hidden = method.getInstruction<BuilderOffsetInstruction>(gate).target.location.index
-    val scratch = method.findFreeRegister(gate + 1)
     // All Reels layouts derive the repost button and count from this state, including the server fallback.
-    method.addInstructionsWithLabels(
+    method.addInstructions(
         gate + 1,
         """
         $PREF_CALL_DESCRIPTOR->hideReelReshareButton()Z
-        move-result v$scratch
-        if-nez v$scratch, :hidden
+        move-result t0
+        if-nez t0, :hidden
         """.trimIndent(),
         ExternalLabel("hidden", method.getInstruction(hidden)),
     )

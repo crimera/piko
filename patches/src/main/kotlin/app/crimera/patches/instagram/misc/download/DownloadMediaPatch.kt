@@ -24,7 +24,7 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.crimera.patches.instagram.utils.addFlags
 import app.crimera.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -50,7 +50,7 @@ internal val directMessageDownloadPatch = patch {
             if (p0Register < 2 || parameterTypes[1].toString() != activity.definingClass) {
                 throw PatchException("Unexpected DM media saver parameters or local registers")
             }
-            addInstructionsWithLabels(
+            addInstructions(
                 0,
                 """
                 move-object/from16 v0, p1

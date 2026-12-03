@@ -15,7 +15,7 @@ import app.crimera.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -23,7 +23,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -53,16 +52,15 @@ val hideShareButtonPatch = patch(
                 literal("ig_media_sharing_disabled".hashCode()),
             ),
         ).method
-        val scratch = reels.findFreeRegister(0)
         // Instagram's false result selects the hidden state for both the button and count.
-        reels.addInstructionsWithLabels(
+        reels.addInstructions(
             0,
             """
             $PREF_CALL_DESCRIPTOR->hideReelShareButton()Z
-            move-result v$scratch
-            if-eqz v$scratch, :original
-            const/4 v$scratch, 0x0
-            return v$scratch
+            move-result t0
+            if-eqz t0, :original
+            const/4 t0, 0x0
+            return t0
             """.trimIndent(),
             ExternalLabel("original", reels.getInstruction(0)),
         )
@@ -96,7 +94,7 @@ val hideShareButtonPatch = patch(
                 throw PatchException("Unexpected story share visibility branch")
             }
             val visible = registers[0]
-            fingerprint.method.addInstructionsWithLabels(
+            fingerprint.method.addInstructions(
                 read.index + 1,
                 """
                 if-eqz v$visible, :original

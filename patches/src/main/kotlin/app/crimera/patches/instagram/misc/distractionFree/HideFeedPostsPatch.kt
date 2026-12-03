@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -89,7 +89,7 @@ private fun MutableMethod.stopHiddenFeedLoading() {
         throw PatchException("Could not resolve a home feed loading scratch register")
     }
     val scratch = registers[0]
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         $PREF_CALL_DESCRIPTOR->hideFeedPosts()Z
@@ -126,7 +126,7 @@ val hideFeedPostsPatch = patch(
 
         // The story header is already built. Skip only the item loop, preserving the feed
         // data and the normal model finalization. The loop reloads the scratch register.
-        match.method.addInstructionsWithLabels(
+        match.method.addInstructions(
             insertIndex,
             """
             $PREF_CALL_DESCRIPTOR->hideFeedPosts()Z

@@ -11,7 +11,6 @@ import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.utils.changeString
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
@@ -196,7 +195,7 @@ internal fun preserveTimelinePosition(): Pair<String, Int> {
             """.trimIndent())
         },
     )
-    capture.addInstructionsWithLabels(0, """
+    capture.addInstructions(0, """
         invoke-static/range {p0 .. p0}, $snapshot
         move-result-object v0
         if-eqz v0, :native
@@ -361,7 +360,7 @@ private fun preserveTimelineIdentity(
         resetResultRegister >= restore.implementation!!.registerCount - 1
     ) throw PatchException("Unexpected reset guard register")
     val afterReset = restore.instructions[resetIndex + 1]
-    restore.addInstructionsWithLabels(resetIndex, """
+    restore.addInstructions(resetIndex, """
         invoke-virtual/range {p0 .. p0}, $homeType->pikoKeepPosition()Z
         move-result v$resetResultRegister
         if-nez v$resetResultRegister, :keep
@@ -374,7 +373,7 @@ private fun preserveTimelineIdentity(
     val saveReceiver = save.implementation!!.registerCount - 1
     if (positionRegister !in 0..15 || saveReceiver !in 0..15) throw PatchException("Unexpected position persistence registers")
     save.addInstructions(saveIndex, "invoke-virtual {v$saveReceiver, v$positionRegister}, $homeType->pikoPreparePositions(Ljava/util/List;)V")
-    save.addInstructionsWithLabels(0, """
+    save.addInstructions(0, """
         invoke-virtual/range {p0 .. p0}, $homeType->pikoCanSavePosition()Z
         move-result v0
         if-nez v0, :save

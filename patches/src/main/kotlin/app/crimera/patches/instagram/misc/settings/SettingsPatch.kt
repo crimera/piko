@@ -39,14 +39,12 @@ import app.crimera.utils.InitMethod
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
@@ -78,15 +76,14 @@ internal val whitehatIndicatorPatch = patch {
     execute {
         WhitehatIndicatorFingerprint.method.apply {
             val activityRegister = parameterRegisterStart(this)
-            val freeRegister = findFreeRegister(0, activityRegister)
 
             // Piko modal layouts do not contain Instagram's certificate indicator stub.
-            addInstructionsWithLabels(
+            addInstructions(
                 0,
                 """
                     invoke-static/range {v$activityRegister .. v$activityRegister}, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
-                    move-result v$freeRegister
-                    if-eqz v$freeRegister, :instagram_indicator
+                    move-result t0
+                    if-eqz t0, :instagram_indicator
                     return-void
                 """.trimIndent(),
                 ExternalLabel("instagram_indicator", getInstruction(0)),
@@ -153,14 +150,13 @@ val settingsPatch =
                 } + 1
 
                 val thisRegister = parameterRegisterStart(this)
-                val freeRegister = findFreeRegister(overrideIndex, thisRegister)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     overrideIndex,
                     """
                         invoke-static/range { v$thisRegister .. v${thisRegister + 1} }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->create(Landroid/app/Activity;Landroid/os/Bundle;)Z
-                        move-result v$freeRegister
-                        if-eqz v$freeRegister, :not_piko
+                        move-result t0
+                        if-eqz t0, :not_piko
                         return-void
                         :not_piko
                         nop
@@ -175,14 +171,13 @@ val settingsPatch =
                 } + 1
 
                 val thisRegister = parameterRegisterStart(this)
-                val freeRegister = findFreeRegister(overrideIndex, thisRegister)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     overrideIndex,
                     """
                         invoke-static/range { v$thisRegister .. v$thisRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
-                        move-result v$freeRegister
-                        if-eqz v$freeRegister, :not_piko_post_create
+                        move-result t0
+                        if-eqz t0, :not_piko_post_create
                         return-void
                         :not_piko_post_create
                         nop
@@ -192,14 +187,13 @@ val settingsPatch =
 
             ModalActivityInitStartingFragment.method.apply {
                 val thisRegister = parameterRegisterStart(this)
-                val freeRegister = findFreeRegister(0, thisRegister)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                         invoke-static/range { v$thisRegister .. v$thisRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->isPiko(Landroid/app/Activity;)Z
-                        move-result v$freeRegister
-                        if-eqz v$freeRegister, :not_piko_init
+                        move-result t0
+                        if-eqz t0, :not_piko_init
                         return-void
                         :not_piko_init
                         nop
@@ -216,14 +210,13 @@ val settingsPatch =
                     try {
                         existingOnBackPressed.apply {
                             val activityRegister = implementation!!.registerCount - 1
-                            val freeRegister = findFreeRegister(0, activityRegister)
 
-                            addInstructionsWithLabels(
+                            addInstructions(
                                 0,
                                 """
                                     invoke-static/range { v$activityRegister .. v$activityRegister }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->onBackPressed(Landroid/app/Activity;)Z
-                                    move-result v$freeRegister
-                                    if-eqz v$freeRegister, :continue_back_press
+                                    move-result t0
+                                    if-eqz t0, :continue_back_press
                                     return-void
                                     :continue_back_press
                                     nop
@@ -260,7 +253,7 @@ val settingsPatch =
                             ),
                         )
 
-                    method.addInstructionsWithLabels(
+                    method.addInstructions(
                         0,
                         """
                             invoke-static { v1 }, $ACTIVITY_SETTINGS_CLASS/ActivityHook;->onBackPressed(Landroid/app/Activity;)Z
@@ -279,14 +272,13 @@ val settingsPatch =
 
                 val firstInvokeSuperIndex = indexOfFirstInstructionOrThrow(Opcode.INVOKE_SUPER)
                 val contextRegister = getInstruction(firstInvokeSuperIndex).registersUsed[0]
-                val freeRegister = findFreeRegister(firstInvokeSuperIndex, listOf(firstInvokeSuperIndex))
 
                 addInstructions(
                     firstInvokeSuperIndex + 1,
                     """
-                    new-instance v$freeRegister, Lapp/morphe/extension/crimera/CustomCrashHandler;
-                    invoke-direct {v$freeRegister, v$contextRegister}, Lapp/morphe/extension/crimera/CustomCrashHandler;-><init>(Landroid/content/Context;)V
-                    invoke-static {v$freeRegister}, Ljava/lang/Thread;->setDefaultUncaughtExceptionHandler(Ljava/lang/Thread${'$'}UncaughtExceptionHandler;)V
+                    new-instance t0, Lapp/morphe/extension/crimera/CustomCrashHandler;
+                    invoke-direct {t0, v$contextRegister}, Lapp/morphe/extension/crimera/CustomCrashHandler;-><init>(Landroid/content/Context;)V
+                    invoke-static {t0}, Ljava/lang/Thread;->setDefaultUncaughtExceptionHandler(Ljava/lang/Thread${'$'}UncaughtExceptionHandler;)V
                     
                     ${SSTS_DESCRIPTOR.format("load")}
                     ${LOAD_FLAGS_DESCRIPTOR.format("load")}

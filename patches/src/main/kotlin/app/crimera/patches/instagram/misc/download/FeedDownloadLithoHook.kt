@@ -10,7 +10,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -235,7 +234,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
         }
         val session = owner.instanceFields.single { it.type == USER_SESSION_DESCRIPTOR }
         val (contextArg, sessionArg) = member.reserveFreeRegisters(index, 2, 15, listOf(state, list))
-        member.addInstructionsWithLabels(
+        member.addInstructions(
             index,
             """
                 ${moveObject(contextArg, member.parameterRegister(contextType))}
@@ -301,7 +300,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
     val categoryField = category.getReference<FieldReference>()!!
 
 
-    builder.addInstructionsWithLabels(
+    builder.addInstructions(
         saveIndex,
         """
             ${moveObject(call[0], saveCall[1])}

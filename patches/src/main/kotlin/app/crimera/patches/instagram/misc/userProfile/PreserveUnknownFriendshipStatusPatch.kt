@@ -14,7 +14,7 @@ import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.Match
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -98,7 +98,7 @@ val preserveUnknownFriendshipStatusPatch = patch(
         ).let {
             val converterIndex = it.instructionMatches[2].index
             val sourceRegister = it.instructionMatches[1].getInstruction<OneRegisterInstruction>().registerA
-            it.method.addInstructionsWithLabels(
+            it.method.addInstructions(
                 converterIndex,
                 "if-eqz v$sourceRegister, :preserve_friendship",
                 ExternalLabel("preserve_friendship", it.method.getInstruction(it.instructionMatches.last().index + 1)),

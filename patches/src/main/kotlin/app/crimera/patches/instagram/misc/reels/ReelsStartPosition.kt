@@ -11,7 +11,7 @@ import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -135,7 +135,7 @@ internal fun patchReelsStartPosition(): ReelStartPosition {
                 getInstruction(target + 1).opcode == Opcode.MOVE_RESULT &&
                 getInstruction(target + 1).registersUsed.single() == scratch &&
                 scratch !in getInstruction(target).registersUsed && scratch !in listOf(controller, item, stopped))
-        addInstructionsWithLabels(index, """
+        addInstructions(index, """
             if-eqz v$stopped, :native
             invoke-static {v$controller, v$item, v$stopped}, $PATCHES_DESCRIPTOR/ReelsPlayback;->savedStopState(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Integer;)I
             move-result v$scratch

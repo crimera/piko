@@ -12,7 +12,6 @@ import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -132,7 +131,7 @@ val disableScreenshotDetection =
 
             InstantSecureWindowFingerprint.method.apply {
                 // Instants manage their own secure state outside the DM window controller.
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $PREF_CALL v0
@@ -150,7 +149,7 @@ val disableScreenshotDetection =
                     val nextConstInstruction = getInstruction<OneRegisterInstruction>(index + 1)
                     val freeRegister = nextConstInstruction.registerA
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         index,
                         """
                         $PREF_CALL v$freeRegister
@@ -164,7 +163,7 @@ val disableScreenshotDetection =
 
                     // DM viewers and threads request protection directly, bypassing state reconciliation.
                     listOf(secureWindowState, secureWindowRequest).forEach { secureMethod ->
-                        secureMethod.addInstructionsWithLabels(
+                        secureMethod.addInstructions(
                             0,
                             """
                             ${PREF_CALL} v0
@@ -182,7 +181,7 @@ val disableScreenshotDetection =
 
                     // Thanks to InstaPro
                     DirectScreenshotCaptureTriggerFingerprint.method.apply {
-                        addInstructionsWithLabels(
+                        addInstructions(
                             0,
                             """
                             $PREF_CALL v0
@@ -199,7 +198,7 @@ val disableScreenshotDetection =
                         val freeRegister = ChatRecyclerViewRelatedFingerprint.instructionMatches.first().getInstruction<OneRegisterInstruction>().registerA
                         val firstIGetObjectAfterFlagIntIndex = ChatRecyclerViewRelatedFingerprint.instructionMatches.last().index
 
-                        addInstructionsWithLabels(
+                        addInstructions(
                             flagIntIndex,
                             """
                             $PREF_CALL v$freeRegister

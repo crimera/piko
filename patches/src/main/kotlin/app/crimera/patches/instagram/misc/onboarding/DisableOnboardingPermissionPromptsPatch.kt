@@ -9,7 +9,7 @@ package app.crimera.patches.instagram.misc.onboarding
 import app.crimera.patches.instagram.utils.Constants.LINKS_DESCRIPTOR
 import app.crimera.patches.common.parameterRegisterStart
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.patch
@@ -39,7 +39,7 @@ internal val disableOnboardingPermissionPromptsPatch = patch {
             val method = it.method
             check(parameterRegisterStart(method) > 0) { "Bloks opener has no local register" }
 
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 0,
                 """
                 move-object/from16 v0, p0

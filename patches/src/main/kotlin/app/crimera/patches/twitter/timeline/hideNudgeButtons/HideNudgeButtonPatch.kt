@@ -11,12 +11,11 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patcher.util.findFreeRegister
 import com.android.tools.smali.dexlib2.Opcode
 
 private object HideNudgeButtonPatchFingerprint : Fingerprint(
@@ -38,16 +37,15 @@ val hideNudgeButtonPatch =
 
             HideNudgeButtonPatchFingerprint.method.apply {
                 val toggleButtonIndex = instructions.filter { it.opcode == Opcode.IGET_OBJECT }[1].location.index
-                val dummyReg = findFreeRegister(toggleButtonIndex)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     toggleButtonIndex + 1,
                     """
                     invoke-static {}, $PREF_DESCRIPTOR;->hideNudgeButton()Z
-                    move-result v$dummyReg
-                    if-eqz v$dummyReg, :piko
-                    const/16 v$dummyReg, 0x8
-                    invoke-virtual {p1, v$dummyReg}, Landroidx/appcompat/widget/AppCompatButton;->setVisibility(I)V
+                    move-result t0
+                    if-eqz t0, :piko
+                    const/16 t0, 0x8
+                    invoke-virtual {p1, t0}, Landroidx/appcompat/widget/AppCompatButton;->setVisibility(I)V
                     """.trimIndent(),
                     ExternalLabel("piko", getInstruction(toggleButtonIndex + 1)),
                 )

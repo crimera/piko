@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -51,7 +51,7 @@ val hidePostMetrics =
             var patch1 = false
             var patch2 = false
             InlineActionViewTextFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     $DESCRIPTOR HIDE_INLINE_METRICS:Z
@@ -68,7 +68,7 @@ val hidePostMetrics =
 
                 val ifNezLoc = instructions.first { it.opcode == Opcode.IF_NEZ }.location.index
 
-                addInstructionsWithLabels(
+                addInstructions(
                     ifNezLoc + 1,
                     """
                     $DESCRIPTOR HIDE_DETAILED_METRICS:Z

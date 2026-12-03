@@ -17,7 +17,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -27,7 +26,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -100,7 +98,7 @@ private fun hideReelLikes() {
         // The tested candidate (or fallback eligibility result) is consumed by
         // this branch. Both successors overwrite it before its next read.
         val scratch = gate.instruction.registersUsed.first()
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             gate.index + 1,
             """
             $HIDE_REEL_LIKES
@@ -118,15 +116,14 @@ internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
         returnType.startsWith("L") -> "return-object"
         else -> throw PatchException("Unexpected like state type: $returnType")
     }
-    val scratch = findFreeRegister(0)
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         $preferenceCall
-        move-result v$scratch
-        if-eqz v$scratch, :original
-        const/4 v$scratch, 0x0
-        $returnOpcode v$scratch
+        move-result t0
+        if-eqz t0, :original
+        const/4 t0, 0x0
+        $returnOpcode t0
         """.trimIndent(),
         ExternalLabel("original", getInstruction(0)),
     )

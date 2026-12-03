@@ -164,8 +164,6 @@ private fun installTransform(navigationMatch: Match) {
     val allCandidates = navigationMatch.instructionMatches[1].methodReference
     val returnMatch = navigationMatch.instructionMatches.last()
     val tabsRegister = returnMatch.getInstruction<OneRegisterInstruction>().registerA
-    val candidatesRegister = method.findFreeRegister(returnMatch.index, tabsRegister)
-    requireLocalRegisters(method, listOf(candidatesRegister))
     if (tabsRegister !in 0..0xf) {
         throw PatchException("Navigation transform requires 4-bit registers")
     }
@@ -174,8 +172,8 @@ private fun installTransform(navigationMatch: Match) {
         returnMatch.index,
         """
             invoke-static {}, $allCandidates
-            move-result-object v$candidatesRegister
-            invoke-static {v$tabsRegister, v$candidatesRegister}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
+            move-result-object t0
+            invoke-static {v$tabsRegister, t0}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
             move-result-object v$tabsRegister
         """.trimIndent(),
     )

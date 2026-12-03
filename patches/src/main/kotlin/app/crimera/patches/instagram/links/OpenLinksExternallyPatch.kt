@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -22,7 +22,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -113,17 +112,16 @@ val openLinksExternallyPatch =
 
                 it.method.apply {
                     val urlRegister = moveRegisters[0]
-                    val freeRegister = findFreeRegister(urlResultObjIndex + 1)
                     val handledResult = externalBrowserResult(returnType)
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         urlResultObjIndex + 1,
                         """
                         invoke-static/range { v$urlRegister .. v$urlRegister }, ${Constants.LINKS_DESCRIPTOR}->openExternally(Ljava/lang/String;)Z
-                        move-result v$freeRegister
-                        if-eqz v$freeRegister, :piko
-                        sget-object v$freeRegister, $handledResult
-                        return-object v$freeRegister
+                        move-result t0
+                        if-eqz t0, :piko
+                        sget-object t0, $handledResult
+                        return-object t0
                     """,
                         ExternalLabel("piko", getInstruction(urlResultObjIndex + 1)),
                     )
