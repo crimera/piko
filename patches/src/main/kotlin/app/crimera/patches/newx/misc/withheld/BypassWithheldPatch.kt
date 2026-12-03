@@ -120,6 +120,12 @@ val newXBypassWithheldPatch =
                         rebootApp = true,
                         validatorClassDescriptor = RELAY_URL_VALIDATOR_DESCRIPTOR,
                     )
+                    toggle(
+                        id = "newx.content.withheld_bypass.selective_relay",
+                        strings = settingStrings("piko_newx_withheld_selective_relay"),
+                        order = 250,
+                        defaultValue = true,
+                    )
                     input(
                         id = "newx.content.withheld_bypass.proxy_url",
                         strings = settingStrings("piko_newx_withheld_proxy_url"),

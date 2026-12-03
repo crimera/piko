@@ -33,6 +33,7 @@ The script creates the minimal `AWSLambdaBasicExecutionRole` IAM role, packages 
 
 ## Supported Relayed Domains & Security Notes
 
+- By default, **Selective on-demand relay** is enabled: normal timelines, analytics (`/1.1/jot/client_event`), badges, and unblocked profiles stay direct (`0` relay calls), while only withheld profiles, tweets, and blocked Audio Spaces replay through the relay (and single withheld posts/bios first try the free fallback lookup). Toggle **Selective on-demand relay** off in Piko settings if you want all non-streaming API traffic routed through the relay.
 - Only explicitly allowlisted domains are forwarded (`*.x.com`, `*.twitter.com`, `*.pscp.tv`, `*.periscope.tv`, and `video.twimg.com`). Including `*.pscp.tv`, `*.periscope.tv`, and Media3 Spaces HLS streams allows X Audio Spaces (`proxsee.pscp.tv`, `guest.pscp.tv`, `signer.pscp.tv`, Periscope HLS) to resolve through the relay; requests to disallowed hosts return `403`.
 - WebSocket upgrade and long-lived streaming endpoints (`chat-ws.*`, `/ws`, `/live-chat`, `/2/live_pipeline/`, Janus `GET` long-polling) bypass HTTP serverless relays cleanly; use the per-app `socks5://` / `http://` proxy option if live chat streams also need tunneling.
 - Hop-by-hop and AWS forwarding headers (`host`, `x-relay-target-host`, `x-forwarded-*`, `x-amzn-*`, `cloudfront-*`, `content-length`) are stripped before forwarding upstream.

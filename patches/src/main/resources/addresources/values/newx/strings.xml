@@ -525,6 +525,8 @@
     <string name="piko_newx_withheld_bypass_enabled_summary">Unblocks country-withheld posts and profiles via fallback lookups, an optional serverless relay, or a per-app proxy</string>
     <string name="piko_newx_withheld_relay_url_title">API relay URL</string>
     <string name="piko_newx_withheld_relay_url_summary">Optional HTTPS serverless relay URL (for example AWS Lambda, Deno Deploy, or Cloudflare Workers) to route X API traffic without a VPN. Leave blank to disable. Restart app after changing.</string>
+    <string name="piko_newx_withheld_selective_relay_title">Selective on-demand relay</string>
+    <string name="piko_newx_withheld_selective_relay_summary">Routes normal X traffic directly and only uses the API relay when withheld content or a blocked Space is encountered, reducing relay requests by ~95%.</string>
     <string name="piko_newx_withheld_proxy_url_title">Per-app proxy URL</string>
     <string name="piko_newx_withheld_proxy_url_summary">Optional SOCKS5 or HTTP proxy for X API domains only (for example socks5://user:pass@host:1080 or http://host:8080). Leave blank to disable. Restart app after changing.</string>
     <string name="piko_newx_withheld_fallback_url_title">Fallback API base URL</string>

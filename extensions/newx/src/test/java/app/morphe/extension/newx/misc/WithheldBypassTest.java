@@ -195,4 +195,29 @@ public final class WithheldBypassTest {
         assertFalse(WithheldBypass.isStreamingEndpoint("POST", "/janus/12345", "application/json"));
         assertFalse(WithheldBypass.isStreamingEndpoint("GET", "/1.1/live_video_stream/status/28_1.json", "application/json"));
     }
+
+    @Test
+    public void selectiveRelayClassifiesTelemetrySpaceBlocksAndActiveWithheldSignals() {
+        assertTrue(WithheldBypass.isTelemetryOrRoutinePath("/1.1/jot/client_event.json"));
+        assertTrue(WithheldBypass.isTelemetryOrRoutinePath("/2/badge_count/badge_count.json"));
+        assertTrue(WithheldBypass.isTelemetryOrRoutinePath("/graphql/abc/GenerateAttestation"));
+        assertTrue(WithheldBypass.isTelemetryOrRoutinePath("/graphql/abc/Hashflags"));
+        assertFalse(WithheldBypass.isTelemetryOrRoutinePath("/graphql/abc/UserByScreenName"));
+
+        assertTrue(WithheldBypass.isHomeTimelinePath("/graphql/xyz/HomeTimeline"));
+        assertTrue(WithheldBypass.isHomeTimelinePath("/graphql/xyz/HomeLatestTimeline"));
+        assertFalse(WithheldBypass.isHomeTimelinePath("/graphql/xyz/UserTweets"));
+
+        assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("prod-fastly-ap-south-1.video.pscp.tv", "/live.m3u8", 403));
+        assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/1.1/live_video_stream/status/123.json", 405));
+        assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/graphql/abc/AudioSpaceById", 451));
+        assertFalse(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/graphql/abc/HomeTimeline", 403));
+
+        assertFalse(WithheldBypass.hasActiveWithheldSignal("{\"withheld_in_countries\":[],\"withheld_scope\":null}", "/graphql/abc/UserByScreenName"));
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"withheld_in_countries\":[\"SA\"]}", "/graphql/abc/UserByScreenName"));
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"withheld_scope\":\"country\"}", "/graphql/abc/UserTweets"));
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"is_withheld_for_profile_policy\":true}", "/graphql/abc/AudioSpaceById"));
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"__typename\":\"TweetTombstone\",\"text\":\"This Post is withheld\"}", "/graphql/abc/TweetDetail"));
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"__typename\":\"UserUnavailable\"}", "/graphql/abc/AudioSpaceById"));
+    }
 }

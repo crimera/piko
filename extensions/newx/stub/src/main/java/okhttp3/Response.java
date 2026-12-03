@@ -1,7 +1,13 @@
 package okhttp3;
 
-public final class Response {
+import java.io.Closeable;
+
+public final class Response implements Closeable {
     public Request request() {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
+    public int code() {
         throw new UnsupportedOperationException("Stub!");
     }
 
@@ -10,6 +16,11 @@ public final class Response {
     }
 
     public ResponseBody body() {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
+    @Override
+    public void close() {
         throw new UnsupportedOperationException("Stub!");
     }
 

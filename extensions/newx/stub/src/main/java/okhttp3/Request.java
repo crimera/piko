@@ -9,6 +9,10 @@ public final class Request {
         throw new UnsupportedOperationException("Stub!");
     }
 
+    public RequestBody body() {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
     public String header(String name) {
         throw new UnsupportedOperationException("Stub!");
     }
