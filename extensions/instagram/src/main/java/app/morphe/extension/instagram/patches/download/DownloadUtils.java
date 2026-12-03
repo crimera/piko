@@ -26,6 +26,7 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -33,6 +34,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
@@ -118,7 +120,8 @@ public class DownloadUtils {
                             data.getMediaType(),
                             subFolder,
                             fileName,
-                            data
+                            data,
+                            System.currentTimeMillis()
                     );
                     enqueueDownload(context, request);
                 } catch (Exception e) {
@@ -319,12 +322,13 @@ public class DownloadUtils {
         String username = group.username();
         String subFolder = getSubfolderName(username);
         List<DownloadRequest> requests = new ArrayList<>(indexes.size());
+        long downloadTimestampMillis = System.currentTimeMillis();
         for (int index : new TreeSet<>(indexes)) {
             if (index < 0 || index >= total) throw new IllegalArgumentException("Invalid media index");
             MediaData child = group.itemAt(index);
             MediaData root = group.carouselParent == null ? child : group.carouselParent;
             requests.add(buildMediaRequest(root, child, group.carouselParent == null ? 0 : index, index, MediaType.ANY,
-                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null));
+                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, downloadTimestampMillis));
         }
         InstagramDownloadBatch.enqueue(context, requests);
     }
@@ -358,7 +362,8 @@ public class DownloadUtils {
                     mediaType,
                     subFolder,
                     fileName,
-                    null
+                    null,
+                    System.currentTimeMillis()
             );
             if (mediaType == MediaType.IMAGE && mediaData.isVideo()) {
                 request.readDashIndexes = mediaData.getDashIndexReader();
@@ -403,7 +408,8 @@ public class DownloadUtils {
             MediaType mediaType,
             String subFolder,
             String fallbackFileName,
-            MediaInterface variant
+            MediaInterface variant,
+            long downloadTimestampMillis
     ) throws Exception {
         boolean isVideo = mediaType.equals(MediaType.VIDEO)
                 || (mediaType.equals(MediaType.ANY) && childMediaData.isVideo());
@@ -416,7 +422,23 @@ public class DownloadUtils {
         String mediaUrl = variant != null ? variant.getUrl()
                 : mediaType == MediaType.IMAGE ? childMediaData.getImageLink() : childMediaData.getMediaLink();
 
+        boolean embedMetadata = isVideo && Pref.embedDownloadMetadata();
+        String caption = null;
         try {
+            String template = Pref.downloadFileNameTemplate();
+            if (embedMetadata || template.contains(DownloadFileNameFormatter.Token.CAPTION.placeholder())) {
+                try {
+                    caption = rootMediaData.getDescriptionText();
+                } catch (Exception | LinkageError e) {
+                    Logger.printException(() -> "Could not read download caption", e);
+                }
+            }
+            String postType = null;
+            if (template.contains(DownloadFileNameFormatter.Token.POST_TYPE.placeholder())) {
+                PostType kind = rootMediaData.getObject() == childMediaData.getObject()
+                        ? rootMediaData.getPostType() : PostType.CAROUSEL;
+                postType = kind.name().toLowerCase(Locale.ROOT);
+            }
             String username = rootMediaData.getUserData().getUsername();
             Long takenAtSeconds = rootMediaData.getTakenAtSeconds();
             Long uploadTimestampMillis = takenAtSeconds == null
@@ -431,12 +453,15 @@ public class DownloadUtils {
                             childMediaData.getMediaPkId(),
                             rootMediaData.getShortcode(),
                             uploadTimestampMillis,
+                            downloadTimestampMillis,
                             isVideo ? "video" : "image",
+                            postType,
+                            caption,
                             filenameIndex,
                             variantSuffix
                     );
             fileName = DownloadFileNameFormatter.format(
-                    Pref.downloadFileNameTemplate(),
+                    template,
                     fileNameValues,
                     isVideo ? ".mp4" : ".jpg",
                     ZoneId.systemDefault()
@@ -473,7 +498,7 @@ public class DownloadUtils {
         if (originalImage != null) {
             DownloadSources.addFinalImageFallbacks(request, childMediaData, originalImage);
         }
-        if (!isVideo || !Pref.embedDownloadMetadata()) {
+        if (!embedMetadata) {
             return request;
         }
 
@@ -484,7 +509,7 @@ public class DownloadUtils {
                     ? null
                     : takenAtSeconds * 1000L;
             request.metadata = new DownloadMetadata(
-                    rootMediaData.getDescriptionText(),
+                    caption,
                     Links.generatePostLink(rootMediaData, postPosition),
                     username,
                     uploadTimestampMillis
