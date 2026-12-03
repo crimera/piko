@@ -20,7 +20,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patcher.util.findFreeRegister
 import com.android.tools.smali.dexlib2.Opcode
 
 internal object ShareSheetItemsBinderFingerprint : Fingerprint(
@@ -50,14 +49,13 @@ val hideGroupCreationOnShareSheetPatch =
         execute {
             ShareSheetItemsBinderFingerprint.method.apply {
                 val conditionIndex = ShareSheetItemsBinderFingerprint.instructionMatches.last().index
-                val freeRegister = findFreeRegister(conditionIndex + 1)
 
                 addInstructionsWithLabels(
                     conditionIndex,
                     """
                     ${PREF_CALL_DESCRIPTOR}->hideGroupCreationOnSharesheet()Z
-                     move-result v$freeRegister
-                     if-eqz v$freeRegister, :piko
+                     move-result t0
+                     if-eqz t0, :piko
                      return-void
                     """.trimIndent(),
                     ExternalLabel("piko", getInstruction(conditionIndex)),

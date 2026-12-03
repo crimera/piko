@@ -27,7 +27,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -118,15 +117,14 @@ internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
         returnType.startsWith("L") -> "return-object"
         else -> throw PatchException("Unexpected like state type: $returnType")
     }
-    val scratch = findFreeRegister(0)
     addInstructionsWithLabels(
         0,
         """
         $preferenceCall
-        move-result v$scratch
-        if-eqz v$scratch, :original
-        const/4 v$scratch, 0x0
-        $returnOpcode v$scratch
+        move-result t0
+        if-eqz t0, :original
+        const/4 t0, 0x0
+        $returnOpcode t0
         """.trimIndent(),
         ExternalLabel("original", getInstruction(0)),
     )

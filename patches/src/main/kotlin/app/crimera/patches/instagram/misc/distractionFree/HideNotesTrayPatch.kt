@@ -18,7 +18,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -55,15 +54,14 @@ val hideNotesTrayPatch = patch(
         val update = NotesTrayUpdateFingerprint.match()
         val publish = update.instructionMatches.last()
         val (callback, model) = publish.instruction.registersUsed
-        val scratch = update.method.findFreeRegister(publish.index, listOf(callback, model))
 
         // A null model removes the row before either the RecyclerView or Compose renderer runs.
         update.method.addInstructionsWithLabels(
             publish.index,
             """
             $PREF_CALL_DESCRIPTOR->hideNotesTray()Z
-            move-result v$scratch
-            if-eqz v$scratch, :publish
+            move-result t0
+            if-eqz t0, :publish
             const/16 v$model, 0
             """.trimIndent(),
             ExternalLabel("publish", update.method.getInstruction(publish.index)),
@@ -73,7 +71,6 @@ val hideNotesTrayPatch = patch(
         val builder = friendApps.instructionMatches.last()
         val registrations = builder.instruction.registersUsed.single()
         val nextIndex = builder.index + 1
-        val check = friendApps.method.findFreeRegister(nextIndex, listOf(registrations))
 
         // Only note creation and consumption are registered so far. Keep the native fallback
         // for unavailable registrations and let Instagram append the other Friend Apps.
@@ -81,8 +78,8 @@ val hideNotesTrayPatch = patch(
             nextIndex,
             """
             $PREF_CALL_DESCRIPTOR->hideNotesTray()Z
-            move-result v$check
-            if-eqz v$check, :other_apps
+            move-result t0
+            if-eqz t0, :other_apps
             invoke-interface/range {v$registrations .. v$registrations}, Ljava/util/List;->clear()V
             """.trimIndent(),
             ExternalLabel("other_apps", friendApps.method.getInstruction(nextIndex)),

@@ -15,7 +15,6 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.Opcode
 
@@ -52,15 +51,14 @@ internal fun MutableMethod.returnOfflineRequestIf(index: Int, predicateCall: Str
         name = "<clinit>",
         filters = listOf(fieldAccess(type = factory.parameterTypes.first().toString(), opcode = Opcode.SPUT_OBJECT)),
     ).instructionMatches.single().fieldReference
-    val scratch = findFreeRegister(index)
     // Both temporaries on the disabled branch die at return. Only the predicate must
     // preserve live registers on the original branch.
     addInstructionsAtControlFlowLabel(
         index,
         """
         $predicateCall
-        move-result v$scratch
-        if-eqz v$scratch, :piko_original
+        move-result t0
+        if-eqz t0, :piko_original
         sget-object v0, $taskFactory
         sget-object v1, $UTILS_DESCRIPTOR/OfflineRequest;->REQUEST:$CALLABLE
         invoke-static {v0, v1}, $factory

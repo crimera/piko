@@ -23,7 +23,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -246,7 +245,6 @@ val sensitiveMediaPatch =
                         val dialogVisibilityMatch = it.instructionMatches[0]
                         val dialogVisibilityIndex = dialogVisibilityMatch.index
                         val dialogVisibilityRegister = dialogVisibilityMatch.instruction.registersUsed[1]
-                        val freeRegister = findFreeRegister(dialogVisibilityIndex)
 
                         val titleInstruction = instructionToString(it.instructionMatches[1].instruction)
 
@@ -267,8 +265,8 @@ val sensitiveMediaPatch =
                             dialogVisibilityIndex,
                             """
                                 $titleInstruction
-                                move-result-object v$freeRegister
-                                invoke-static { v$freeRegister, v$dialogVisibilityRegister }, $EXTENSION_CLASS->setSensitiveProfileWarningDialogTitle(Ljava/lang/String;I)I
+                                move-result-object t0
+                                invoke-static { t0, v$dialogVisibilityRegister }, $EXTENSION_CLASS->setSensitiveProfileWarningDialogTitle(Ljava/lang/String;I)I
                                 move-result v$dialogVisibilityRegister
                             """
                         )

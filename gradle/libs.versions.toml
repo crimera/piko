@@ -1,6 +1,6 @@
 [versions]
 morphe-patcher = "2.8.2"
-morphe-patches-library = "2.2.0-dev.4"
+morphe-patches-library = "2.3.3"
 #noinspection GradleDependency
 smali = "a68ae1212f"
 gson = "2.15.0"

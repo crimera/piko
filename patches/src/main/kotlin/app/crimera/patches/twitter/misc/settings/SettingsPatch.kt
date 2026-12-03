@@ -28,7 +28,6 @@ import app.morphe.patches.all.misc.resources.addAppResources
 import app.morphe.patches.all.misc.resources.addResourcesPatch
 import app.morphe.patcher.util.cloneParameters
 import app.morphe.patcher.util.numberOfParameterRegistersLogical
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.util.indexOfFirstInstruction
 import app.morphe.util.indexOfFirstInstructionOrThrow
@@ -136,14 +135,13 @@ val settingsPatch =
                 insertMethod.apply {
                     val activityRegister =
                         getInstruction<FiveRegisterInstruction>(insertIndex - 1).registerC
-                    val freeRegister = findFreeRegister(insertIndex, activityRegister)
 
                     addInstructionsWithLabels(
                         insertIndex,
                         """
                             invoke-static { v$activityRegister }, $extensionMethodCall
-                            move-result v$freeRegister
-                            if-eqz v$freeRegister, :ignore
+                            move-result t0
+                            if-eqz t0, :ignore
                             return-void
                             :ignore
                             nop
@@ -161,14 +159,13 @@ val settingsPatch =
                     try {
                         existingOnBackPressed.apply {
                             val activityRegister = implementation!!.registerCount - 1
-                            val freeRegister = findFreeRegister(0, activityRegister)
 
                             addInstructionsWithLabels(
                                 0,
                                 """
                                     invoke-static { v$activityRegister }, $SETTINGS_SEARCH_UI_CONTROLLER_CLASS->handleBackPressed(Landroid/app/Activity;)Z
-                                    move-result v$freeRegister
-                                    if-eqz v$freeRegister, :continue_back_press
+                                    move-result t0
+                                    if-eqz t0, :continue_back_press
                                     return-void
                                     :continue_back_press
                                     nop

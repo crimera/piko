@@ -19,7 +19,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -98,16 +97,15 @@ private fun hideStoryCommentPreviews(preferenceCall: String) {
         parameters = listOf(commentsGetter.definingClass),
         filters = listOf(methodCall(reference = commentsGetter)),
     ).method
-    val scratch = supplier.findFreeRegister(0)
     supplier.addInstructionsWithLabels(
         0,
         """
         $preferenceCall
-        move-result v$scratch
-        if-eqz v$scratch, :original
+        move-result t0
+        if-eqz t0, :original
         invoke-static {}, Ljava/util/Collections;->emptyList()Ljava/util/List;
-        move-result-object v$scratch
-        return-object v$scratch
+        move-result-object t0
+        return-object t0
         """.trimIndent(),
         ExternalLabel("original", supplier.getInstruction(0)),
     )

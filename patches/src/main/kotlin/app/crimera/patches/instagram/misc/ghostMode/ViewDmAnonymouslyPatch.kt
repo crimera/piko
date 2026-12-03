@@ -14,7 +14,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLa
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patcher.util.getFreeRegisterProvider
 
 @Suppress("unused")
 val viewDmAnonymouslyPatch =
@@ -27,18 +26,12 @@ val viewDmAnonymouslyPatch =
 
         execute {
             DMSeenFingerprint.method.apply {
-                val shouldDisableRegister =
-                    getFreeRegisterProvider(
-                        index = 1,
-                        numberOfFreeRegistersNeeded = 1,
-                    ).getFreeRegister()
-
                 addInstructionsWithLabels(
                     1,
                     """
                     invoke-static {}, $PREF_DESCRIPTOR->viewDmAnonymously()Z
-                    move-result v$shouldDisableRegister
-                    if-eqz v$shouldDisableRegister, :piko_continue
+                    move-result t0
+                    if-eqz t0, :piko_continue
                     return-void
                     """.trimIndent(),
                     ExternalLabel("piko_continue", getInstruction(1)),

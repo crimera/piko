@@ -21,7 +21,6 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
@@ -67,14 +66,13 @@ val disableAdsPatch =
         execute {
 
             DisableAdsFingerprint.method.apply {
-                val scratch = findFreeRegister(0)
                 addInstructionsWithLabels(
                     0,
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :piko_original
-                    return v$scratch
+                    move-result t0
+                    if-eqz t0, :piko_original
+                    return t0
                     """.trimIndent(),
                     ExternalLabel("piko_original", getInstruction(0)),
                 )

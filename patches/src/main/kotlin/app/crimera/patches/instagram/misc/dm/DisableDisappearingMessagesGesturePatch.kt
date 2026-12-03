@@ -20,7 +20,6 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -66,7 +65,6 @@ val disableDisappearingMessagesGesturePatch = patch(
             val stateMatch = instructionMatches[1]
             val activeRegister = stateMatch.instruction.registersUsed.single()
             val index = stateMatch.index + 1
-            val scratchRegister = method.findFreeRegister(index)
 
             // Keep swipe-to-disable available; use Instagram's own gesture cleanup when inactive.
             method.addInstructionsWithLabels(
@@ -74,8 +72,8 @@ val disableDisappearingMessagesGesturePatch = patch(
                 """
                 if-nez v$activeRegister, :piko_continue
                 $PREF_CALL_DESCRIPTOR->disableDisappearingMessagesGesture()Z
-                move-result v$scratchRegister
-                if-nez v$scratchRegister, :piko_disable_gesture
+                move-result t0
+                if-nez t0, :piko_disable_gesture
                 """.trimIndent(),
                 ExternalLabel("piko_continue", method.getInstruction(index)),
                 ExternalLabel("piko_disable_gesture", method.getInstruction(instructionMatches.last().index)),

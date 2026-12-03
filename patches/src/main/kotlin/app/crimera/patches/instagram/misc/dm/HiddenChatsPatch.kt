@@ -24,7 +24,6 @@ import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -170,17 +169,14 @@ val hiddenChatsPatch =
                 val list = instructions[listCast].registersUsed.single()
                 val owner = instructions[ownerIndex].registersUsed.first()
                 val site = ownerIndex + 1
-                val task = findFreeRegister(site, listOf(owner, list))
-                val user = findFreeRegister(site, listOf(owner, list, task))
-                val host = findFreeRegister(site, listOf(owner, list, task, user))
                 addInstructions(
                     site,
                     """
-                    move-object/from16 v$task, p0
-                    iget-object v$user, v$owner, $factory
-                    iget-object v$host, v$user, $context
-                    iget-object v$user, v$user, $session
-                    invoke-static {v$task, v$list, v$user, v$host}, $EXTENSION_CLASS->filterRows(Ljava/lang/Runnable;$LIST${USER_SESSION_CLASS}Landroid/content/Context;)$LIST
+                    move-object/from16 t0, p0
+                    iget-object t1, v$owner, $factory
+                    iget-object t2, t1, $context
+                    iget-object t1, t1, $session
+                    invoke-static {t0, v$list, t1, t2}, $EXTENSION_CLASS->filterRows(Ljava/lang/Runnable;$LIST${USER_SESSION_CLASS}Landroid/content/Context;)$LIST
                     move-result-object v$list
                     """.trimIndent(),
                 )
@@ -256,12 +252,11 @@ val hiddenChatsPatch =
                 val result = instructions[query + 1]
                 if (result.opcode != Opcode.MOVE_RESULT_OBJECT) throw PatchException("Badge thread list result not found")
                 val list = result.registersUsed.single()
-                val argument = findFreeRegister(query + 2, listOf(list, session))
                 addInstructions(
                     query + 2,
                     """
-                    move-object/from16 v$argument, v$list
-                    invoke-static {v$argument, v$session}, $EXTENSION_CLASS->filterThreads($LIST$USER_SESSION_CLASS)$LIST
+                    move-object/from16 t0, v$list
+                    invoke-static {t0, v$session}, $EXTENSION_CLASS->filterThreads($LIST$USER_SESSION_CLASS)$LIST
                     move-result-object v$list
                     """.trimIndent(),
                 )
@@ -322,19 +317,18 @@ val hiddenChatsPatch =
                     .mapNotNull { it.getReference<MethodReference>() }.distinct()
                     .single { it.returnType == THREAD_KEY && it.parameterTypes.isEmpty() }
                 extension.methods.single { it.name == "threadKeyOf" }.apply {
-                    val temp = findFreeRegister(0, listOf(implementation!!.registerCount - 1))
                     addInstructionsWithLabels(
                         0,
                         """
-                        instance-of v$temp, p0, ${keyGetter.definingClass}
-                        if-eqz v$temp, :piko_entry
+                        instance-of t0, p0, ${keyGetter.definingClass}
+                        if-eqz t0, :piko_entry
                         check-cast p0, ${keyGetter.definingClass}
                         invoke-interface {p0}, $keyGetter
                         move-result-object p0
                         return-object p0
                         :piko_entry
-                        instance-of v$temp, p0, ${keyField.definingClass}
-                        if-eqz v$temp, :piko_unknown
+                        instance-of t0, p0, ${keyField.definingClass}
+                        if-eqz t0, :piko_unknown
                         check-cast p0, ${keyField.definingClass}
                         iget-object p0, p0, $keyField
                         return-object p0
