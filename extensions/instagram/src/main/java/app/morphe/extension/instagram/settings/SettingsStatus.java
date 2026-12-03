@@ -227,6 +227,8 @@ public class SettingsStatus {
 
     public static boolean changeLikeAnimation = false;
     public static void changeLikeAnimation() { changeLikeAnimation = true; }
+    public static boolean changeAppIcon = false;
+    public static void changeAppIcon() { changeAppIcon = true; }
     public static boolean followBackIndicator = false;
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
@@ -254,7 +256,7 @@ public class SettingsStatus {
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean appearanceSection() {
-        return changeLikeAnimation || removeEmptyBottomSpace || fontSection()
+        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || fontSection()
                 || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable();
     }
     public static boolean profileSection() {
@@ -354,6 +356,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
         FLAGS.put(str("piko_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
 
+        FLAGS.put(str("piko_app_icon"), SettingsStatus.changeAppIcon);
         FLAGS.put(str("piko_change_like_animation"),SettingsStatus.changeLikeAnimation);
         FLAGS.put(str("piko_inbox_lock"),SettingsStatus.inboxLock);
         FLAGS.put(str("piko_hidden_chats"),SettingsStatus.hiddenChats);

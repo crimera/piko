@@ -735,6 +735,9 @@ public class ScreenBuilder {
     }
 
     private void buildAppearanceSection() {
+        if (SettingsStatus.changeAppIcon) {
+            addPreference(new AppIconPreference(context));
+        }
         if (MaterialYouTheme.isAmoledAvailable()) {
             addPreference(
                     helper.availableWhen(

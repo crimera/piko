@@ -116,6 +116,22 @@
 
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">Appearance</string>
+    <string name="piko_app_icon">App icon</string>
+    <string name="piko_app_icon_original">Original</string>
+    <string name="piko_app_icon_custom">Custom icon</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">Floral</string>
+    <string name="piko_app_icon_flame">Fire</string>
+    <string name="piko_app_icon_slime">Slime</string>
+    <string name="piko_app_icon_neon">Neon</string>
+    <string name="piko_app_icon_metal">Metal</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">Throwback</string>
     <string name="piko_category_posts">Posts</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
