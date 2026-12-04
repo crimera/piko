@@ -554,7 +554,7 @@
   {
     "category" : "profile",
     "name" : "Floating tab bar",
-    "desc" : "Unavailable with the Homecoming navigation layout",
+    "desc" : "Unavailable when Reels is your home feed",
     "_comment" : {
       "126024::12" : "ig_android_modern_ui_edge_to_edge::is_floating_tab_bar_enabled"
     },

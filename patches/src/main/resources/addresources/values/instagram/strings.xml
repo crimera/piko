@@ -608,7 +608,7 @@
     <string name="piko_rec_flag_79665_16_name" formatted="false">"Swipeable tab layout"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Floating tab bar"</string>
-    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable with the Homecoming navigation layout"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable when Reels is your home feed"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Pill background for the selected tab"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"Hide the sort arrow on profile reels"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"Edge-to-edge layout"</string>
