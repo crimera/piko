@@ -705,7 +705,19 @@
     "_comment" : {
       "109125" : "ig_android_uhdr_always_on"
     },
-    "code" : "109125"
+    "code" : "109125",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR display headroom",
+        "desc" : "Enter 1 to 10000, or 0 for the Instagram fallback. A value of 1 disables extra brightness for the window.",
+        "_comment" : {
+          "109125::1" : "ig_android_uhdr_always_on::window_head_room"
+        },
+        "code" : "109125::1",
+        "type" : "double"
+      }
+    ]
   },
   {
     "category" : "quality",
@@ -715,6 +727,693 @@
       "68885" : "ig_android_clips_sdr_super_white_on_hdr_content"
     },
     "code" : "68885"
+  },
+  {
+    "category" : "quality",
+    "name" : "Dolby Vision video playback",
+    "desc" : "Applies the MCR playback setting, the Dolby codec override and Dolby Vision configuration 18.",
+    "_comment" : {
+      "73283::62" : "android_video_playback_groot_autogen_config_ig::ensure_dolby_vision_for_mcr",
+      "73283::63" : "android_video_playback_groot_autogen_config_ig::force_enable_dolby_codec",
+      "78165::112" : "android_video_playback_groot_autogen_config_ig4a::enable_dolby_vision_config_18"
+    },
+    "code" : "73283::62,73283::63,78165::112"
+  },
+  {
+    "category" : "quality",
+    "name" : "Disable HDR canvas rendering for AV1",
+    "desc" : "Applies to videos played with the dav1d decoder.",
+    "_comment" : {
+      "45757::49" : "ig_android_av1_playback::disable_dav1d_hdr_canvas_routing"
+    },
+    "code" : "45757::49"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use the HDR-to-SDR brightness ratio for video playback",
+    "desc" : "",
+    "_comment" : {
+      "74463::20" : "ig4a_groot_surface_optimization::enable_hdr_sdr_ratio"
+    },
+    "code" : "74463::20"
+  },
+  {
+    "category" : "quality",
+    "name" : "Skip setting the color space for SDR video playback",
+    "desc" : "",
+    "_comment" : {
+      "78165::369" : "android_video_playback_groot_autogen_config_ig4a::skip_sdr_set_data_space"
+    },
+    "code" : "78165::369"
+  },
+  {
+    "category" : "quality",
+    "name" : "Identify HDR for super white using the encoding tag",
+    "desc" : "",
+    "_comment" : {
+      "120903::0" : "ig4a_superwhite::use_encoding_tag_for_hdr"
+    },
+    "code" : "120903::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video capture",
+    "desc" : "Controls HDR capture availability, the camera preview, color range support and the MediaTek HDR encoder.",
+    "_comment" : {
+      "102818::0" : "ig4a_camera_hdr_capture_new::hdr_capture_enabled",
+      "102818::1" : "ig4a_camera_hdr_capture_new::hdr_capture_rollout",
+      "102818::2" : "ig4a_camera_hdr_capture_new::hdr_capture_capable_devices",
+      "102818::3" : "ig4a_camera_hdr_capture_new::enable_hdr_camera_preview",
+      "102818::5" : "ig4a_camera_hdr_capture_new::enable_color_range_support",
+      "102818::6" : "ig4a_camera_hdr_capture_new::enable_mtk_hdr_encoder"
+    },
+    "code" : "102818::0,102818::1,102818::2,102818::3,102818::5,102818::6"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo capture",
+    "desc" : "Applies to the Instagram camera, including photos taken from the lock screen.",
+    "_comment" : {
+      "64894::0" : "ig_camera_android_ultra_hdr_photo_capture::enable_jpegr_capture",
+      "80055::0" : "ig_camera_android_ultra_hdr_photo_creation::enable_jpegr_capture",
+      "128574::0" : "ig4a_lock_screen_camera::enable_jpeg_r_capture"
+    },
+    "code" : "64894::0,80055::0,128574::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "Edit Ultra HDR photos for the feed",
+    "desc" : "",
+    "_comment" : {
+      "64894::3" : "ig_camera_android_ultra_hdr_photo_capture::enable_jpegr_feed_photo_edit"
+    },
+    "code" : "64894::3"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR uploads for photos and reels",
+    "desc" : "Upload photos in Ultra HDR (JPEG/R) and reels in HDR.",
+    "_comment" : {
+      "80055::1" : "ig_camera_android_ultra_hdr_photo_creation::enable_jpegr_upload",
+      "59940::0" : "ig_android_reels_hdr_upload::allow_hdr_upload"
+    },
+    "code" : "80055::1,59940::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo compatibility fixes",
+    "desc" : "Covers multi-plane photos, emoji rendering, recycled gain map bitmaps and quick-snap photos in direct messages.",
+    "_comment" : {
+      "80055::4" : "ig_camera_android_ultra_hdr_photo_creation::enable_fix_for_multi_plane_ultra_hdr",
+      "64571::1" : "ig_android14_ultra_hdr_consumption::fix_emoji",
+      "119346::8" : "ig4a_image_reliability::guard_gainmap_recycled_bitmap",
+      "129440::57" : "ig_direct_fads_2026_h2::fix_mem_quicksnap_hq_photo_stream_skip_ultra_hdr"
+    },
+    "code" : "80055::4,64571::1,119346::8,129440::57"
+  },
+  {
+    "category" : "quality",
+    "name" : "Tone map HDR video to SDR in direct messages",
+    "desc" : "",
+    "_comment" : {
+      "63277::7" : "ig_instamadillo_dm_video_transcoder_params_android::enable_hdr_sdr_tonemapping"
+    },
+    "code" : "63277::7"
+  },
+  {
+    "category" : "quality",
+    "name" : "HLG HDR video transcoding",
+    "desc" : "Includes video effects processed by the Edits pipeline.",
+    "_comment" : {
+      "50233::11" : "android_videolite_configs_ig::enable_hlg_hdr_transcode",
+      "124767::8" : "mci_basel4a_vte_cleanup_v5::is_hlg_hdr_transcode_enabled_for_effects"
+    },
+    "code" : "50233::11,124767::8"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video transcoding fixes",
+    "desc" : "Applies the Samsung HLG fix and the dynamic media graph fixes for the Instagram and Edits pipelines.",
+    "_comment" : {
+      "66119::0" : "ig4a_samsung_hlg_hdr_transcoding_egl_fix::is_enabled",
+      "124768::32" : "mci_ig4a_vte_cleanup_v5::enable_dynamic_media_graph_hdr_transcoding_fix",
+      "124767::31" : "mci_basel4a_vte_cleanup_v5::enable_dynamic_media_graph_hdr_transcoding_fix"
+    },
+    "code" : "66119::0,124768::32,124767::31"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video editor windows",
+    "desc" : "Sets HDR window attributes in the Instagram and Edits video editors.",
+    "_comment" : {
+      "124768::12" : "mci_ig4a_vte_cleanup_v5::enable_hdr_window_surface_attributes",
+      "124767::13" : "mci_basel4a_vte_cleanup_v5::enable_hdr_window_surface_attributes"
+    },
+    "code" : "124768::12,124767::13"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo rendering options",
+    "desc" : "Controls software layers, static rendering and bitmap hints.",
+    "_comment" : {
+      "64571::2" : "ig_android14_ultra_hdr_consumption::set_sw_layertype",
+      "64571::6" : "ig_android14_ultra_hdr_consumption::use_static_mode",
+      "64571::11" : "ig_android14_ultra_hdr_consumption::use_bitmap_hint"
+    },
+    "code" : "64571::2,64571::6,64571::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Minimum width for Ultra HDR display",
+    "desc" : "",
+    "_comment" : {
+      "64571::5" : "ig_android14_ultra_hdr_consumption::mim_hdr_width"
+    },
+    "code" : "64571::5",
+    "type" : "long"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR on photo screens",
+    "desc" : "Enables HDR when a photo screen opens and keeps it enabled on that screen.",
+    "_comment" : {
+      "64571::7" : "ig_android14_ultra_hdr_consumption::enable_hdr_on_fragment",
+      "64571::12" : "ig_android14_ultra_hdr_consumption::avoid_disable_hdr_on_fragment"
+    },
+    "code" : "64571::7,64571::12",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR photo display probability",
+        "desc" : "",
+        "_comment" : {
+          "64571::4" : "ig_android14_ultra_hdr_consumption::probability"
+        },
+        "code" : "64571::4",
+        "type" : "double"
+      },
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR dummy gain map probability",
+        "desc" : "",
+        "_comment" : {
+          "64571::9" : "ig_android14_ultra_hdr_consumption::dummy_gainmap_probability"
+        },
+        "code" : "64571::9",
+        "type" : "double"
+      },
+      {
+        "category" : "quality",
+        "name" : "Use the value map implementation of the gain map filter",
+        "desc" : "",
+        "_comment" : {
+          "84843::1" : "oc_filter_updater_refactor_h1_2025::use_valuemap_gainmap_filter"
+        },
+        "code" : "84843::1"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR activation delay (milliseconds)",
+    "desc" : "",
+    "_comment" : {
+      "64571::14" : "ig_android14_ultra_hdr_consumption::delay_hdr_enable_ms"
+    },
+    "code" : "64571::14",
+    "type" : "long"
+  },
+  {
+    "category" : "quality",
+    "name" : "Detect HDR images in the Vito image pipeline",
+    "desc" : "",
+    "_comment" : {
+      "110796::92" : "ig4a_fresco_pipeline_with_igidv2::enable_vito_hdr_detection"
+    },
+    "code" : "110796::92"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR image scan fixes",
+    "desc" : "Applies to the Instagram and Threads image pipelines. On Instagram 456 it also covers the Edits image pipeline.",
+    "_comment" : {
+      "95077::11" : "ig_android_image_aiq_scans_config_v2::enable_hdr_scan_fix",
+      "86550::9" : "barcelona_android_image_aiq_config::enable_hdr_scan_fix",
+      "150905::15" : "basel_android_image_aiq_config::enable_hdr_scan_fix"
+    },
+    "code" : "95077::11,86550::9,150905::15"
+  },
+  {
+    "category" : "quality",
+    "name" : "Tone map video thumbnails during decoding",
+    "desc" : "",
+    "_comment" : {
+      "97246::11" : "ig4a_hardwarebuffer_thumbnail_decoding::decoder_tonemapping_enabled"
+    },
+    "code" : "97246::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use the Samsung fix for duplicate HDR content in the feed",
+    "desc" : "",
+    "_comment" : {
+      "107411::1" : "ig4a_samsung_compatibility_issues::enable_main_feed_hdr_duplication_fix"
+    },
+    "code" : "107411::1"
+  },
+  {
+    "category" : "quality",
+    "name" : "Include HDR screenshots in bug reports",
+    "desc" : "",
+    "_comment" : {
+      "107732::12" : "ig4a_bug_reporter_improvements_2026_h1::enable_hdr_screenshots"
+    },
+    "code" : "107732::12"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use SDR color transfer for live video from glasses",
+    "desc" : "",
+    "_comment" : {
+      "50359::55" : "ig_sn_live_streaming::color_transfer_yuv_sdr_enabled"
+    },
+    "code" : "50359::55"
+  },
+  {
+    "category" : "quality",
+    "name" : "Show HDR sparkles on the Best of Threads gem",
+    "desc" : "",
+    "_comment" : {
+      "127939::11" : "p92_android_best_of_threads::is_gem_hdr_sparkles_enabled"
+    },
+    "code" : "127939::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Show the HDR camera quality selector in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "77821::42" : "basel_android::enable_camera_quality_hdr_selector"
+    },
+    "code" : "77821::42",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Use HDR proxy media in the Edits pipeline",
+        "desc" : "",
+        "_comment" : {
+          "101178::102" : "basel_android_proxy_media_manager::enable_hdr_proxy"
+        },
+        "code" : "101178::102"
+      },
+      {
+        "category" : "quality",
+        "name" : "Allow HDR during slow-motion frame interpolation (Edits pipeline)",
+        "desc" : "",
+        "_comment" : {
+          "117873::23" : "basel_android_slow_motion::qnn_allow_hdr_rife"
+        },
+        "code" : "117873::23"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "SDR-to-HDR conversion in Edits",
+    "desc" : "Boosts preview brightness. On Instagram 456 it also enables the on-device super-resolution filter.",
+    "_comment" : {
+      "77821::80" : "basel_android::enable_sdr_to_hdr_view_booster",
+      "98050::2" : "basel_android_super_resolution_filter::enable_on_device_sdr_to_hdr"
+    },
+    "code" : "77821::80,98050::2"
+  },
+  {
+    "category" : "quality",
+    "name" : "Record SDR video with HEVC in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "87564::59" : "basel_video_recording2::enable_sdr_hevc_recording"
+    },
+    "code" : "87564::59",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Device models forced to record in SDR",
+        "desc" : "Enter the model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list.",
+        "_comment" : {
+          "90917::0" : "basel_android_force_sdr_recording::device_models"
+        },
+        "code" : "90917::0",
+        "type" : "string"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Skip HDR HEVC imports on unsupported chips in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "141766::3" : "basel_android_unplayable_media_import::skip_hdr_hevc_on_unsupported_soc"
+    },
+    "code" : "141766::3",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Chips that cannot import HDR HEVC video",
+        "desc" : "Enter the chip model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list.",
+        "_comment" : {
+          "141766::2" : "basel_android_unplayable_media_import::hdr_hevc_unsupported_soc_models"
+        },
+        "code" : "141766::2",
+        "type" : "string"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Inverse tone mapping method (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::41" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_approach"
+    },
+    "code" : "106214::41",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Limit inverse tone mapping to HD-capable devices (call video processor)",
+        "desc" : "",
+        "_comment" : {
+          "106214::77" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_gate_with_hd_capability"
+        },
+        "code" : "106214::77",
+        "type" : "long"
+      },
+      {
+        "category" : "quality",
+        "name" : "Inverse tone mapping method (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::7" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_approach"
+        },
+        "code" : "159126::7",
+        "type" : "long"
+      },
+      {
+        "category" : "quality",
+        "name" : "Limit inverse tone mapping to HD-capable devices (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::8" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_gate_with_hd_capability"
+        },
+        "code" : "159126::8",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Inverse tone mapping for I420 video (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::43" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_apply_to_i420"
+    },
+    "code" : "106214::43",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Inverse tone mapping for I420 video (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::6" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_apply_to_i420"
+        },
+        "code" : "159126::6",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR display mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::48" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::enable_hdr_display_mode"
+    },
+    "code" : "106214::48",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "HDR display mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::2" : "xstack_overlayconfig_videopostprocessingitmconfig::enable_hdr_display_mode"
+        },
+        "code" : "159126::2",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR-compatible buffer mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::49" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::use_hdr_compatible_buffer"
+    },
+    "code" : "106214::49",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "HDR-compatible buffer mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::15" : "xstack_overlayconfig_videopostprocessingitmconfig::use_hdr_compatible_buffer"
+        },
+        "code" : "159126::15",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Pause inverse tone mapping in picture-in-picture (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::51" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::pause_itm_in_pip"
+    },
+    "code" : "106214::51",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Pause inverse tone mapping in picture-in-picture (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::14" : "xstack_overlayconfig_videopostprocessingitmconfig::pause_itm_in_pip"
+        },
+        "code" : "159126::14",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Target peak brightness (nits) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::53" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_target_peak_nits"
+    },
+    "code" : "106214::53",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Target peak brightness (nits) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::13" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_target_peak_nits"
+        },
+        "code" : "159126::13",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Suspend inverse tone mapping on low battery (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::54" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_suspend_on_low_battery"
+    },
+    "code" : "106214::54",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Low battery threshold (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::0" : "xstack_overlayconfig_videopostprocessingitmconfig::battery_low_threshold_percent"
+        },
+        "code" : "159126::0",
+        "type" : "long"
+      },
+      {
+        "category" : "quality",
+        "name" : "Battery level to resume (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::1" : "xstack_overlayconfig_videopostprocessingitmconfig::battery_resume_threshold_percent"
+        },
+        "code" : "159126::1",
+        "type" : "long"
+      },
+      {
+        "category" : "quality",
+        "name" : "Suspend inverse tone mapping on low battery (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::12" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_suspend_on_low_battery"
+        },
+        "code" : "159126::12",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Inverse tone mapping during screen sharing (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::55" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_screenshare_enabled"
+    },
+    "code" : "106214::55",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Inverse tone mapping during screen sharing (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::11" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_screenshare_enabled"
+        },
+        "code" : "159126::11",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Inverse tone mapping passthrough mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::59" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::enable_itm_passthrough_mode"
+    },
+    "code" : "106214::59",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Inverse tone mapping passthrough mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::3" : "xstack_overlayconfig_videopostprocessingitmconfig::enable_itm_passthrough_mode"
+        },
+        "code" : "159126::3",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Adjust peak brightness to ambient light (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::64" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_ambient_adaptive_peak_enabled"
+    },
+    "code" : "106214::64",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Adjust peak brightness to ambient light (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::4" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_ambient_adaptive_peak_enabled"
+        },
+        "code" : "159126::4",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Target peak brightness in the dark (nits) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::65" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_ambient_dark_target_peak_nits"
+    },
+    "code" : "106214::65",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Target peak brightness in the dark (nits) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::5" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_ambient_dark_target_peak_nits"
+        },
+        "code" : "159126::5",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Highlight threshold in bright conditions (%) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::67" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_headroom_highlight_lit_threshold_percent"
+    },
+    "code" : "106214::67",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Highlight threshold in bright conditions (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::9" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_headroom_highlight_lit_threshold_percent"
+        },
+        "code" : "159126::9",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Highlight ceiling in dark conditions (%) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::68" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_headroom_highlight_unlit_ceiling_percent"
+    },
+    "code" : "106214::68",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Highlight ceiling in dark conditions (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::10" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_headroom_highlight_unlit_ceiling_percent"
+        },
+        "code" : "159126::10",
+        "type" : "long"
+      }
+    ]
   },
   {
     "category" : "messages",

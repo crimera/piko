@@ -15,6 +15,7 @@ import app.morphe.patcher.patch.patch
 internal object StringFlagCheckMethodFingerprint : Fingerprint(
     strings = listOf("__fbt_null__"),
     returnType = "Ljava/lang/String;",
+    parameters = listOf("L", "Ljava/lang/String;", "J"),
 )
 
 // Flag checks of a config value source with a config specifier.

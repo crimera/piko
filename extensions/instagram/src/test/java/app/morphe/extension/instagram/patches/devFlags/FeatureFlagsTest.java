@@ -7,10 +7,13 @@
 package app.morphe.extension.instagram.patches.devFlags;
 
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Parcel;
 import android.preference.MultiSelectListPreference;
 import android.preference.PreferenceActivity;
+import android.preference.EditTextPreference;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 
@@ -22,27 +25,76 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.Helper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
+import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
+import org.json.JSONObject;
 import app.morphe.extension.shared.Utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
 public class FeatureFlagsTest {
     private final SharedPreferences settings = RuntimeEnvironment.getApplication().getSharedPreferences(Constants.PIKO_SETTINGS, 0);
+
+    @Test
+    public void readingV3On456FiltersRemovedFlagsWithoutChangingTheCatalog() throws Exception {
+        Host host = create456Host();
+        Path file = host.getFilesDir().toPath().resolve("piko_recommended_flags_v3.json");
+        String catalog = "[{\"code\":\"97046::1\"},{\"code\":\"75689::0,75689::1\"},"
+                + "{\"code\":\"23744::0,55416::7,76431::0,116170::0\"},"
+                + "{\"code\":\"106214::54\",\"parameters\":[{\"code\":\"159126::0\",\"type\":\"long\"}]},"
+                + "{\"code\":\"80055::1,59940::0\"},{\"code\":\"117613::0\"}]";
+        Files.write(file, catalog.getBytes(StandardCharsets.UTF_8));
+
+        List<String> codes = RecommendedFlags.getFlags(false).stream()
+                .map(flag -> flag.getCode().key).collect(Collectors.toList());
+        assertEquals(List.of("23744::0,55416::7,76431::0,116170::0", "106214::54", "159126::0",
+                "80055::1,59940::0", "117613::0"), codes);
+        assertEquals(catalog, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    public void backupKeepsV3GroupKeysWhile456AppliesOnlyAvailableMembers() throws Exception {
+        Host host = create456Host();
+        SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
+        String uploads = "23744::0,55416::7,76431::0,116170::0";
+        choices.edit().putString(uploads, "disable").putString("23744::0", "enable")
+                .putString("97046::1", "enable").commit();
+        assertEquals(Map.of("23744::0", false, "55416::7", false, "76431::0", false), FlagsSharedPref.getAll());
+
+        ByteArrayOutputStream backup = new ByteArrayOutputStream();
+        SettingsBackup.write(host, backup);
+        choices.edit().clear().commit();
+        SettingsBackup.restore(host, new ByteArrayInputStream(backup.toByteArray()));
+        assertEquals("disable", choices.getString(uploads, null));
+        assertEquals("enable", choices.getString("97046::1", null));
+        assertFalse(choices.contains("23744::0,55416::7,76431::0"));
+        choices.edit().putString(uploads, "default").commit();
+        assertTrue(FlagsSharedPref.getAll().isEmpty());
+    }
 
     @Test
     public void hidingSuggestionsDisablesOnlyTheSearchAndProfileVisibilityFlags() {
@@ -138,6 +190,14 @@ public class FeatureFlagsTest {
 
     public static class Host extends PreferenceActivity {}
 
+    private static Host create456Host() throws PackageManager.NameNotFoundException {
+        Host host = createHost();
+        PackageInfo info = host.getPackageManager().getPackageInfo(host.getPackageName(), 0);
+        info.versionName = "456.0.0.53.78";
+        shadowOf(host.getPackageManager()).installPackage(info);
+        return host;
+    }
+
     private static Host createHost() {
         Host host = Robolectric.buildActivity(Host.class).create().get();
         Utils.setContext(host.getApplicationContext());
@@ -152,6 +212,36 @@ public class FeatureFlagsTest {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
         new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragmentName);
         return screen;
+    }
+
+    @Test
+    public void typedChoicesSurviveEditingWithoutChangingTheirType() throws Exception {
+        Host host = createHost();
+        host.getPreferenceManager().setSharedPreferencesName(Constants.REC_FLAGS);
+        PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
+        SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
+        for (String type : new String[]{"double", "string"}) {
+            String code = type.equals("double") ? "64571::4" : "90917::0";
+            Flag flag = new Flag(new JSONObject().put("type", type).put("code", code).put("name", type));
+            EditTextPreference preference = (EditTextPreference) RecommendedFlagPreference.create(host, flag, false);
+            screen.addPreference(preference);
+            String[] inputs = type.equals("double") ? new String[]{"0.0001"} : new String[]{"default", "42", "A\nB", ""};
+            for (String input : inputs) {
+                preference.getOnPreferenceChangeListener().onPreferenceChange(preference, input);
+                assertEquals(input, flag.getType().inputText(preference.getText()));
+                assertTrue(flag.isModified());
+                assertEquals(type.equals("double") ? Double.valueOf(input) : input,
+                        FlagsSharedPref.extendedOverrides(choices.getAll()).get(code));
+                ReflectionHelpers.callInstanceMethod(preference, "showDialog",
+                        ReflectionHelpers.ClassParameter.from(Bundle.class, null));
+                assertEquals(input, preference.getEditText().getText().toString());
+                preference.getDialog().dismiss();
+            }
+        }
+        assertEquals("default", FlagType.DOUBLE.fromInput("64571::4", ""));
+        assertThrows(NumberFormatException.class, () -> FlagType.DOUBLE.fromInput("109125::1", "0.5"));
+        assertThrows(NumberFormatException.class, () -> FlagType.DOUBLE.fromInput("64571::9", "NaN"));
+        assertTrue(FlagsSharedPref.extendedOverrides(Map.of("64571::4", "default", "90917::0", "default")).isEmpty());
     }
 
     @Test

@@ -29,6 +29,7 @@ import app.morphe.extension.shared.Utils;
 public class HookFlags {
     private static Map<String, Boolean> BOOL_FLAGS = new HashMap<>();
     private static Map<String, Long> LONG_FLAGS = new HashMap<>();
+    private static volatile Map<String, Object> extendedFlags = java.util.Collections.emptyMap();
     private static DeveloperOptions developerOptions = new DeveloperOptions();
 
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
@@ -174,10 +175,29 @@ public class HookFlags {
             applyFeatureFlags(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
             LONG_FLAGS = loadLongFlags(hideSuggestedAccounts);
+            extendedFlags = SettingsStatus.recommendedFlags
+                    ? FlagsSharedPref.extendedOverrides(context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll())
+                    : java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
                 BOOL_FLAGS.putAll(choices);
             }
         }
+    }
+
+    private static Object extendedOverride(long specifier) {
+        Map<String, Object> overrides = extendedFlags;
+        if (overrides.isEmpty()) return null;
+        return overrides.get(new DeveloperOptionsItem(specifier).getConfigId());
+    }
+
+    public static Double handleDoubleFlags(long specifier) {
+        Object value = extendedOverride(specifier);
+        return value instanceof Double ? (Double) value : null;
+    }
+
+    public static String handleStringFlags(long specifier) {
+        Object value = extendedOverride(specifier);
+        return value instanceof String ? (String) value : null;
     }
 
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {

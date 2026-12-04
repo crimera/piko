@@ -420,6 +420,8 @@
     <string name="piko_rec_flags_category_other">Other</string>
     <string name="piko_rec_flags_download_hint">Download the recommended flags to browse and configure them. Tap Refresh flags to get started.</string>
     <string name="piko_rec_flags_invalid_number">Enter a whole number between -9223372036854775808 and 9223372036854775807</string>
+    <string name="piko_rec_flags_invalid_decimal">Enter a finite decimal number</string>
+    <string name="piko_rec_flags_empty_list">Empty list</string>
     <string name="piko_rec_flags_no_file">Recommended flags file not found</string>
     <string name="piko_rec_flags_refresh_file">Refresh flags</string>
     <string name="piko_rec_flags_last_modified_at">Last modified: %s</string>
@@ -596,8 +598,6 @@
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR code sharing"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Also controls the QR code option in the post menu"</string>
     <string name="piko_rec_flag_97046_0_name" formatted="false">"Hide Remix and Sequence in the reels menu"</string>
-    <string name="piko_rec_flag_97046_1_name" formatted="false">"Hide the See all remixes option"</string>
-    <string name="piko_rec_flag_97046_1_desc" formatted="false">"May also hide grouped remix options on eligible original posts"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Hide the unfollow option in the post menu"</string>
     <string name="piko_rec_flag_40597_31_name" formatted="false">"Favorites option in the post menu"</string>
     <string name="piko_rec_flag_72006_9_name" formatted="false">"Fullscreen option in the redesigned reels menu"</string>
@@ -628,9 +628,92 @@
     <string name="piko_rec_flag_111509_1_name" formatted="false">"Max recent searches shown"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"Number of recent profiles kept in search history. Classic value was 25."</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR always on"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"Ultra HDR display headroom"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"Enter 1 to 10000, or 0 for the Instagram fallback. A value of 1 disables extra brightness for the window."</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"Ultra HDR photo display probability"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"Ultra HDR dummy gain map probability"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"Device models forced to record in SDR"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"Enter the model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list."</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"Chips that cannot import HDR HEVC video"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"Enter the chip model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list."</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"Disable to prevent rendering Ultra HDR photos at full brightness."</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"SDR super white on HDR content"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"Disable to remove the brightness boost on Reels and videos on HDR-capable screens."</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision video playback"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"Applies the MCR playback setting, the Dolby codec override and Dolby Vision configuration 18."</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"Disable HDR canvas rendering for AV1"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"Applies to videos played with the dav1d decoder."</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"Use the HDR-to-SDR brightness ratio for video playback"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"Skip setting the color space for SDR video playback"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"Identify HDR for super white using the encoding tag"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video capture"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"Controls HDR capture availability, the camera preview, color range support and the MediaTek HDR encoder."</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR photo capture"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Applies to the Instagram camera, including photos taken from the lock screen."</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"Edit Ultra HDR photos for the feed"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"HDR uploads for photos and reels"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Upload photos in Ultra HDR (JPEG/R) and reels in HDR."</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Ultra HDR photo compatibility fixes"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Covers multi-plane photos, emoji rendering, recycled gain map bitmaps and quick-snap photos in direct messages."</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"Tone map HDR video to SDR in direct messages"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG HDR video transcoding"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Includes video effects processed by the Edits pipeline."</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR video transcoding fixes"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Applies the Samsung HLG fix and the dynamic media graph fixes for the Instagram and Edits pipelines."</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"HDR video editor windows"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Sets HDR window attributes in the Instagram and Edits video editors."</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR photo rendering options"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Controls software layers, static rendering and bitmap hints."</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"Minimum width for Ultra HDR display"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Ultra HDR on photo screens"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Enables HDR when a photo screen opens and keeps it enabled on that screen."</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"Ultra HDR activation delay (milliseconds)"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"Detect HDR images in the Vito image pipeline"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR image scan fixes"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Applies to the Instagram and Threads image pipelines. On Instagram 456 it also covers the Edits image pipeline."</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"Use the value map implementation of the gain map filter"</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"Tone map video thumbnails during decoding"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"Use the Samsung fix for duplicate HDR content in the feed"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"Include HDR screenshots in bug reports"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"Use SDR color transfer for live video from glasses"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"Show HDR sparkles on the Best of Threads gem"</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"Show the HDR camera quality selector in the Edits pipeline"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"SDR-to-HDR conversion in Edits"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Boosts preview brightness. On Instagram 456 it also enables the on-device super-resolution filter."</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"Record SDR video with HEVC in the Edits pipeline"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"Use HDR proxy media in the Edits pipeline"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"Allow HDR during slow-motion frame interpolation (Edits pipeline)"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"Skip HDR HEVC imports on unsupported chips in the Edits pipeline"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"Inverse tone mapping method (call video processor)"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"Inverse tone mapping for I420 video (call video processor)"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"HDR display mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"HDR-compatible buffer mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"Pause inverse tone mapping in picture-in-picture (call video processor)"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"Target peak brightness (nits) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"Suspend inverse tone mapping on low battery (call video processor)"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"Inverse tone mapping during screen sharing (call video processor)"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"Inverse tone mapping passthrough mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"Adjust peak brightness to ambient light (call video processor)"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"Target peak brightness in the dark (nits) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"Highlight threshold in bright conditions (%) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"Highlight ceiling in dark conditions (%) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"Limit inverse tone mapping to HD-capable devices (call video processor)"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"Low battery threshold (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"Battery level to resume (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"HDR display mode (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"Inverse tone mapping passthrough mode (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"Adjust peak brightness to ambient light (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"Target peak brightness in the dark (nits) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"Inverse tone mapping for I420 video (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"Inverse tone mapping method (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"Limit inverse tone mapping to HD-capable devices (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"Highlight threshold in bright conditions (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"Highlight ceiling in dark conditions (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"Inverse tone mapping during screen sharing (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"Suspend inverse tone mapping on low battery (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"Target peak brightness (nits) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"Pause inverse tone mapping in picture-in-picture (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"HDR-compatible buffer mode (call tone mapper)"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Maps notes"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Disable to remove the notes maps feature (Also remove the friends maps)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF notes"</string>
@@ -644,8 +727,6 @@
     <string name="piko_rec_flag_83371_10_desc" formatted="false">"Disable to keep auto-scroll in the state you left it, instead of resetting to off every time Instagram is closed."</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"High quality uploads"</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_desc" formatted="false">"Enable to improve the quality of uploads."</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_name" formatted="false">"Video super resolution (Machine learning) uploads"</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_desc" formatted="false">"Enable to upscales all video to 1080p (if the resolution if below 1080p) using on device machine learning."</string>
     <string name="piko_rec_flag_80122_1_name" formatted="false">"Webp gallery compression"</string>
     <string name="piko_rec_flag_80122_1_desc" formatted="false">"Set this to 100 for the highest webp quality when instagram creates a temporary copy of a gallery photo for a direct message. this setting only applies when igd_webp_device_gallery is enabled."</string>
     <string name="piko_rec_flag_55416_1_name" formatted="false">"Heic uploads compression"</string>

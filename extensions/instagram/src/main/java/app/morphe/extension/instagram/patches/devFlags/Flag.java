@@ -65,9 +65,7 @@ public class Flag {
                 }
             }
             String codeKey = jsonObject.optString("code");
-            // No override by default -- both bool and long flags use FlagState.DEFAULT
-            // as the "no override" sentinel, so dev-options and override-backup restores
-            // (which don't touch this store) remain free to take effect unopposed.
+            // Default leaves Instagram's value in effect, including overrides set through developer options.
             this.code = new StringSetting(codeKey, FlagState.DEFAULT.toString(), REQUIRED);
             localize(codeKey);
         } catch (Exception e) {
@@ -127,8 +125,8 @@ public class Flag {
         return value != null && !value.isEmpty() && !FlagState.DEFAULT.toString().equals(value);
     }
 
-    public boolean isLongType() {
-        return type == FlagType.LONG;
+    public FlagType getType() {
+        return type;
     }
 
     public StringSetting getCode() {
