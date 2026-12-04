@@ -572,7 +572,7 @@
     <string name="piko_rec_flag_93316_name" formatted="false">"Post a Stories directly to Highlights"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"and add a sticker redirecting to the selected highlight"</string>
     <string name="piko_rec_flag_59117_1_name" formatted="false">"Disable adding stories to highlights"</string>
-    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Turn this off to allow the Highlight button on eligible stories you have posted"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Disable to allow the Highlight button on eligible stories you have posted"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Remove yourself from someone's Stories Close Friends list"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Click the Close Friends icon, and you'll see a button to leave."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Send Stories by pressing and holding the Stories airplane button"</string>
@@ -597,7 +597,7 @@
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Show the collection prompt when saving posts or Reels"</string>
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"To hide the prompt when you have no collections, disable this and set the collection prompt limit to 0 if available"</string>
     <string name="piko_rec_flag_146812_1_name" formatted="false">"Collection prompt limit when you have no collections"</string>
-    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Set to 0 and turn off the collection prompt to stop it appearing when you save a post or Reel"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Set to 0 and disable the collection prompt to stop it appearing when you save a post or Reel"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Redesign in the explore tab"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Display the user's username instead of the nickname"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"for notifications and in direct"</string>
@@ -747,6 +747,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Poll notes"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Enable to have the notes Poll feature (Not guaranted to work)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Blends"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"Move the DM camera button to the + menu"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"Move the DM gallery button to the + menu"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"The gallery button can still appear in the message field when you reply to a specific message"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"Move the DM sticker button to the + menu"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"Show the drawing tool in the DM + menu"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Disable to remove the drawing tool. The + button disappears if the menu is empty"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse button"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads button"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Per-session auto-scroll"</string>
