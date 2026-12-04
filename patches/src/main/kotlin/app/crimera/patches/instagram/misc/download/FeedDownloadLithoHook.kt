@@ -181,12 +181,14 @@ internal fun injectLithoDownloadButton(stateType: String) {
                 invoke-static {v2, v3}, $idSetter
                 move-result-object v2
                 invoke-static {v2, v0}, $onClickSetter
-                move-result-object v2
+                move-result-object v5
                 invoke-virtual {v0}, $CLICK_HANDLER_DESCRIPTOR->longClick()$FUNCTION1_DESCRIPTOR
                 move-result-object v0
-                invoke-static {v2, v0}, $onLongClickSetter
+                if-eqz v0, :icon
+                invoke-static {v5, v0}, $onLongClickSetter
                 move-result-object v5
 
+                :icon
                 const v3, $dimensionAttribute
                 invoke-static {p0, v3}, $themeAccessor
                 move-result v8

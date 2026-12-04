@@ -256,13 +256,21 @@ public class DownloadUtils {
         }
     }
 
-    private static boolean directDownloadEnabled() {
+    static boolean directDownloadEnabled() {
         return SettingsStatus.downloadMedia && Pref.enableDirectDownload();
     }
 
+    static void bindDownloadLongClick(View button, View.OnLongClickListener listener) {
+        if (directDownloadEnabled()) {
+            button.setOnLongClickListener(listener);
+        } else {
+            button.setOnLongClickListener(null);
+            // Clearing the listener alone leaves a reused View long-clickable.
+            button.setLongClickable(false);
+        }
+    }
+
     static boolean onPostDownloadLongClick(Context context, UserSession session, Object mediaObject, int position) {
-        // Consume the hold so releasing the button does not trigger a tap.
-        if (!directDownloadEnabled()) return true;
         try {
             MediaData post = new MediaData(mediaObject, session);
             downloadAllOrShowOptions(context, post, Math.max(0, position), DownloadMediaGroup.carousel(post));
@@ -577,7 +585,7 @@ public class DownloadUtils {
             }
             button.setOnClickListener(
                     v -> downloadPost(context, userSession, media, currentMediaIndex(mediaState)));
-            button.setOnLongClickListener(
+            bindDownloadLongClick(button,
                     v -> onPostDownloadLongClick(context, userSession, media, currentMediaIndex(mediaState)));
         } catch (Exception e) {
             Logger.printException(() -> "addFeedDownloadButton failure", e);
@@ -688,8 +696,8 @@ public class DownloadUtils {
             // Reset before the native binder applies any story-specific tint.
             button.getDrawable().setTint(Color.WHITE);
             button.setOnClickListener(v -> downloadStory(v, userSession, media, reel, false));
-            button.setOnLongClickListener(v -> {
-                if (directDownloadEnabled()) downloadStory(v, userSession, media, reel, true);
+            bindDownloadLongClick(button, v -> {
+                downloadStory(v, userSession, media, reel, true);
                 return true;
             });
         } catch (Exception e) {
