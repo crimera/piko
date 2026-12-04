@@ -24,6 +24,7 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val ERROR_PACKAGE = "Lcom/x/repositories/errors/"
@@ -56,19 +57,24 @@ private const val EXCEPTION_DESCRIPTOR = "Ljava/lang/Exception;"
 
 private data class ServerErrorConstructor(
     val className: String,
-    val parameterTypes: List<String>,
+    val constructorSignatures: List<List<String>>,
     val marker: String,
 )
 
 private val SERVER_ERROR_CONSTRUCTORS = listOf(
     ServerErrorConstructor(
         className = "XErrors",
-        parameterTypes = listOf(LIST_DESCRIPTOR, STRING_DESCRIPTOR),
+        constructorSignatures = listOf(listOf(LIST_DESCRIPTOR, STRING_DESCRIPTOR)),
         marker = "XErrors(errors=",
     ),
     ServerErrorConstructor(
         className = "HttpException",
-        parameterTypes = listOf("I", INTEGER_DESCRIPTOR, STRING_DESCRIPTOR, STRING_DESCRIPTOR),
+        constructorSignatures = listOf(
+            listOf("I", INTEGER_DESCRIPTOR, STRING_DESCRIPTOR, STRING_DESCRIPTOR),
+            // 12.47/12.48: code, message, traceId, retryAfterSeconds, rateLimitResetEpochSeconds.
+            // The (I, String) overload delegates here; hook only this complete constructor.
+            listOf("I", STRING_DESCRIPTOR, STRING_DESCRIPTOR, INTEGER_DESCRIPTOR, "Ljava/lang/Long;"),
+        ),
         marker = "HttpException(code=",
     ),
 )
@@ -110,6 +116,14 @@ val newXServerLoggingPatch =
         }
     }
 
+internal fun <T : Method> resolveServerErrorConstructor(className: String, methods: Collection<T>): T {
+    val target = requireExactlyOne("NewX server error contract for $className",
+        SERVER_ERROR_CONSTRUCTORS.filter { it.className == className })
+    return requireExactlyOne("NewX $className constructor", methods.filter { method ->
+        method.name == "<init>" && method.parameterTypes.map(CharSequence::toString) in target.constructorSignatures
+    })
+}
+
 private fun patchServerErrorConstructors() {
     SERVER_ERROR_CONSTRUCTORS.forEach { target ->
         val classDescriptor = "$ERROR_PACKAGE${target.className};"
@@ -120,16 +134,7 @@ private fun patchServerErrorConstructors() {
             )
         }
 
-        val constructors = errorClass.methods.filter { method ->
-            method.name == "<init>" &&
-                method.parameterTypes.map { type -> type.toString() } == target.parameterTypes
-        }
-        if (constructors.size != 1) {
-            throw PatchException(
-                "Expected one NewX ${target.className} constructor, found " +
-                    "${constructors.size}: ${constructors.joinToString()}",
-            )
-        }
+        val constructor = resolveServerErrorConstructor(target.className, errorClass.methods)
 
         val toStringMethods = errorClass.methods.filter { method ->
             method.name == "toString" &&
@@ -154,7 +159,6 @@ private fun patchServerErrorConstructors() {
             )
         }
 
-        val constructor = constructors.single()
         val implementation = constructor.implementation
             ?: throw PatchException("NewX ${target.className} constructor has no implementation")
         val returnIndices = implementation.instructions.mapIndexedNotNull { index, instruction ->
