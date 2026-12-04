@@ -293,6 +293,28 @@
   },
   {
     "category" : "feed",
+    "name" : "Show the collection prompt when saving posts or Reels",
+    "desc" : "To hide the prompt when you have no collections, disable this and set the collection prompt limit to 0 if available",
+    "_comment" : {
+      "137469::2" : "ig_studio_collab_collection_unship_android::always_show_save_sheet_on_save",
+      "141483::0" : "ig_studio_muse_saved_upsell::enable_save_bottomsheet_upsell"
+    },
+    "code" : "137469::2,141483::0",
+    "parameters" : [
+      {
+        "category" : "feed",
+        "name" : "Collection prompt limit when you have no collections",
+        "desc" : "Set to 0 and turn off the collection prompt to stop it appearing when you save a post or Reel",
+        "_comment" : {
+          "146812::1" : "ig_saved_sheet_nux_impression::impression_cap_with_no_collections"
+        },
+        "code" : "146812::1",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "feed",
     "name" : "Redesign in the explore tab",
     "desc" : "",
     "_comment" : {
