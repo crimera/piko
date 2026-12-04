@@ -30,17 +30,24 @@ public class Flag {
     private Category category = Category.OTHER;
 
     public enum Category {
-        STORIES("stories"), REELS("reels"), FEED("feed"), MESSAGES("messages"),
-        SEARCH("search"), PROFILE("profile"), QUALITY("quality"), OTHER("other");
+        STORIES("stories"), REELS("reels"), FEED("feed", "piko_rec_flags_category_feed_posts"),
+        MESSAGES("messages"), SEARCH("search"), PROFILE("profile", "piko_navigation_tab_profile"),
+        NAVIGATION("navigation"), QUALITY("quality"), VIDEO_CALLS("video_calls"), OTHER("other");
 
         public final String id;
+        private final String titleKey;
 
         Category(String id) {
+            this(id, "piko_rec_flags_category_" + id);
+        }
+
+        Category(String id, String titleKey) {
             this.id = id;
+            this.titleKey = titleKey;
         }
 
         public String titleKey() {
-            return this == SEARCH ? "piko_navigation_tab_search" : "piko_rec_flags_category_" + id;
+            return titleKey;
         }
 
         public static Category fromId(String id) {

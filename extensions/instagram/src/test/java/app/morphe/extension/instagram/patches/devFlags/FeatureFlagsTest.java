@@ -77,6 +77,32 @@ public class FeatureFlagsTest {
     }
 
     @Test
+    public void refreshingCatalogChangesCategoriesAndKeepsSavedChoices() throws Exception {
+        Host host = create456Host();
+        Path cache = host.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
+        String savedButton = "126311::1,133789::0";
+        SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
+        choices.edit().putString(savedButton, "enable").commit();
+
+        String before = "[{\"code\":\"" + savedButton + "\",\"category\":\"feed\"},"
+                + "{\"code\":\"106214::41\",\"category\":\"quality\","
+                + "\"parameters\":[{\"code\":\"159126::7\",\"category\":\"quality\"}]},"
+                + "{\"code\":\"117613::0\",\"category\":\"other\"}]";
+        Files.write(cache, before.getBytes(StandardCharsets.UTF_8));
+        assertEquals(List.of("feed", "quality", "quality", "other"), RecommendedFlags.getFlags(false).stream()
+                .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
+
+        String after = before.replace("\"feed\"", "\"search\"").replace("\"quality\"", "\"video_calls\"")
+                .replace("\"other\"", "\"navigation\"");
+        Files.write(cache, after.getBytes(StandardCharsets.UTF_8));
+        List<Flag> refreshed = RecommendedFlags.getFlags(false);
+        assertEquals(List.of("search", "video_calls", "video_calls", "navigation"), refreshed.stream()
+                .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
+        assertEquals(savedButton, refreshed.get(0).getCode().key);
+        assertTrue(refreshed.get(0).isModified());
+    }
+
+    @Test
     public void backupKeepsV3GroupKeysWhile456AppliesOnlyAvailableMembers() throws Exception {
         Host host = create456Host();
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);

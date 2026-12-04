@@ -431,10 +431,12 @@
     <string name="piko_rec_flags_modified">Modified flags</string>
     <string name="piko_rec_flags_category_stories">Stories and highlights</string>
     <string name="piko_rec_flags_category_reels">Reels and videos</string>
-    <string name="piko_rec_flags_category_feed">Feed and Explore</string>
+    <string name="piko_rec_flags_category_feed_posts">Feed and posts</string>
     <string name="piko_rec_flags_category_messages">DMs and notes</string>
-    <string name="piko_rec_flags_category_profile">Profile and navigation</string>
+    <string name="piko_rec_flags_category_search">Search and Explore</string>
+    <string name="piko_rec_flags_category_navigation">Display and navigation</string>
     <string name="piko_rec_flags_category_quality">Quality and uploads</string>
+    <string name="piko_rec_flags_category_video_calls">Video calls</string>
     <string name="piko_rec_flags_category_other">Other</string>
     <string name="piko_rec_flags_download_hint">Download the recommended flags to browse and configure them. Tap Refresh flags to get started.</string>
     <string name="piko_rec_flags_invalid_number">Enter a whole number between -9223372036854775808 and 9223372036854775807</string>
