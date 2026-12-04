@@ -461,7 +461,7 @@
     "type" : "long"
   },
   {
-    "category" : "feed",
+    "category" : "other",
     "name" : "QR code sharing",
     "desc" : "Also controls the QR code option in the post menu",
     "_comment" : {
@@ -567,7 +567,18 @@
     "_comment" : {
       "126411::0" : "ig_android_modernization::enable_active_pills_on_tab_bar"
     },
-    "code" : "126411::0"
+    "code" : "126411::0",
+    "parameters" : [
+      {
+        "category" : "profile",
+        "name" : "Tall Reels tab icon",
+        "desc" : "Availability depends on the navigation layout",
+        "_comment" : {
+          "155747::0" : "ig_android_reels_tall_icon::enabled"
+        },
+        "code" : "155747::0"
+      }
+    ]
   },
   {
     "category" : "profile",
@@ -982,7 +993,7 @@
     "code" : "107411::1"
   },
   {
-    "category" : "quality",
+    "category" : "other",
     "name" : "Include HDR screenshots in bug reports",
     "desc" : "",
     "_comment" : {
