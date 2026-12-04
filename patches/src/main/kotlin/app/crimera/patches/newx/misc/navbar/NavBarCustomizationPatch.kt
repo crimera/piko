@@ -24,6 +24,7 @@ import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.resource.ResourceType
@@ -234,7 +235,7 @@ private fun NavBarItemContentTarget.injectReplacementOverride(tabDataConstructor
     val paramTypes = tabDataConstructor.parameterTypes.map(CharSequence::toString)
     method.insertHook(
         index = rendererCallIndex,
-        excludedRegisters = listOf(iconRegister, labelRegister, tabDataValueRegister, navigationRegister),
+        excludedRegisters = method.instructions[rendererCallIndex].registersUsed + navigationRegister,
         // The label switch jumps straight at the renderer call, so every case has to run the hook.
         relocateBranchTargets = true,
     ) {
@@ -293,7 +294,12 @@ private fun resolveItemNavBarDestination(
             ?.takeIf { hasResourceId(ResourceType.STRING, it) }
             ?.let { resourceId(ResourceType.STRING, it) }
     val titleResourceIds = listOfNotNull(titleResourceId, alternateTitleResourceId).map(Long::toInt).distinct()
-    val branches = titleResourceIds.flatMap(model::branchesWithTitle).distinctBy { it.itemType }
+    val branches = if (spec.id == "BOOKMARKS" && hasResourceId(ResourceType.STRING, "drawer_history_title")) {
+        listOf(resolveBookmarksDrawerBranch(model.branches, titleResourceId.toInt(),
+            resourceId(ResourceType.STRING, "drawer_history_title").toInt()) { type ->
+            classDefByOrNull(type)?.methods?.any(::isNativeBookmarksItem) == true
+        })
+    } else titleResourceIds.flatMap(model::branchesWithTitle).distinctBy { it.itemType }
     if (branches.isEmpty()) {
         val nested = titleResourceIds.flatMap(model::branchesWithNestedTitle).distinctBy { it.itemType }
         throw PatchException(
