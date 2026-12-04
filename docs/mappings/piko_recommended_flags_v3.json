@@ -157,7 +157,7 @@
   {
     "category" : "stories",
     "name" : "Disable adding stories to highlights",
-    "desc" : "Turn this off to allow the Highlight button on eligible stories you have posted",
+    "desc" : "Disable to allow the Highlight button on eligible stories you have posted",
     "_comment" : {
       "59117::1" : "ig_stories_archive_negative_holdout::is_highlights_creation_disabled"
     },
@@ -304,7 +304,7 @@
       {
         "category" : "feed",
         "name" : "Collection prompt limit when you have no collections",
-        "desc" : "Set to 0 and turn off the collection prompt to stop it appearing when you save a post or Reel",
+        "desc" : "Set to 0 and disable the collection prompt to stop it appearing when you save a post or Reel",
         "_comment" : {
           "146812::1" : "ig_saved_sheet_nux_impression::impression_cap_with_no_collections"
         },
@@ -1492,6 +1492,42 @@
       "76757::0" : "ig_android_blends_fbid::enable_thread_header_entrypoint"
     },
     "code" : "76757::0"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM camera button to the + menu",
+    "desc" : "",
+    "_comment" : {
+      "110097::3" : "igd_android_composer_unification::simplify_thread_composer_camera_button"
+    },
+    "code" : "110097::3"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM gallery button to the + menu",
+    "desc" : "The gallery button can still appear in the message field when you reply to a specific message",
+    "_comment" : {
+      "110097::4" : "igd_android_composer_unification::simplify_thread_composer_gallery_button"
+    },
+    "code" : "110097::4"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM sticker button to the + menu",
+    "desc" : "",
+    "_comment" : {
+      "110097::5" : "igd_android_composer_unification::simplify_thread_composer_sticker_button"
+    },
+    "code" : "110097::5"
+  },
+  {
+    "category" : "messages",
+    "name" : "Show the drawing tool in the DM + menu",
+    "desc" : "Disable to remove the drawing tool. The + button disappears if the menu is empty",
+    "_comment" : {
+      "87754::2" : "igd_btg_doodles::android_doodles_composer_overflow_entrypoint_enabled"
+    },
+    "code" : "87754::2"
   },
   {
     "category" : "profile",
