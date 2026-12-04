@@ -6,12 +6,18 @@
 
 package app.morphe.extension.instagram.patches.navigation;
 
+import android.app.Activity;
+import android.app.Application;
 import android.content.Intent;
+import android.os.Bundle;
+
+import androidx.fragment.app.Fragment;
 
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.shared.Utils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,14 +25,19 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 @SuppressWarnings("unused")
 public final class NavigationBarPatch {
     private static final String CONFIG_VERSION = "v2";
     private static final String STARTUP_TAB_EXTRA =
             "MainActivityAccountHelper.STARTUP_TAB";
+    private static final String STARTUP_FEED_ARGUMENT = "piko_startup_feed";
+    private static final Map<Intent, HomeFeed> pendingFeeds =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private static final List<Tab> DEFAULT_ORDER = Collections.unmodifiableList(
             Arrays.asList(
                     Tab.HOME,
@@ -48,7 +59,42 @@ public final class NavigationBarPatch {
     private NavigationBarPatch() {
     }
 
-    public enum Tab {
+    public interface StartupChoice {
+        String key();
+        String labelName();
+        Tab navigationTab();
+
+        static StartupChoice fromKey(String key) {
+            for (HomeFeed feed : HomeFeed.values()) {
+                if (feed.key().equals(key)) return feed;
+            }
+            return Tab.fromKey(key);
+        }
+    }
+
+    public enum HomeFeed implements StartupChoice {
+        FOLLOWING("following"), FAVORITES("favorites");
+
+        private final String key;
+
+        HomeFeed(String key) {
+            this.key = key;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public String labelName() {
+            return "piko_navigation_tab_" + key;
+        }
+
+        public Tab navigationTab() {
+            return Tab.HOME;
+        }
+    }
+
+    public enum Tab implements StartupChoice {
         HOME("home", "piko_navigation_tab_home", "tab_home_drawable", "fragment_feed", "FEED"),
         REELS("reels", "piko_navigation_tab_reels", "tab_clips_drawable", "fragment_clips", "CLIPS"),
         MESSAGES("messages", "piko_navigation_tab_messages", "tab_prism_direct_drawable", "fragment_direct_tab", "DIRECT"),
@@ -90,6 +136,10 @@ public final class NavigationBarPatch {
             return iconName;
         }
 
+        public Tab navigationTab() {
+            return this;
+        }
+
         public static Tab fromKey(String key) {
             for (Tab tab : values()) {
                 if (tab.key.equals(key)) return tab;
@@ -116,9 +166,9 @@ public final class NavigationBarPatch {
     public static final class Config {
         private final List<Tab> order;
         private final Set<Tab> visible;
-        private final Tab startup;
+        private final StartupChoice startup;
 
-        private Config(List<Tab> order, Set<Tab> visible, Tab startup) {
+        private Config(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
             this.order = Collections.unmodifiableList(new ArrayList<>(order));
             this.visible = Collections.unmodifiableSet(EnumSet.copyOf(visible));
             this.startup = startup;
@@ -132,7 +182,7 @@ public final class NavigationBarPatch {
             return visible;
         }
 
-        public Tab startup() {
+        public StartupChoice startup() {
             return startup;
         }
     }
@@ -182,7 +232,7 @@ public final class NavigationBarPatch {
         return normalize(
                 order,
                 visible,
-                sections.length > 1 ? Tab.fromKey(sections[1]) : null
+                sections.length > 1 ? StartupChoice.fromKey(sections[1]) : null
         );
     }
 
@@ -221,7 +271,7 @@ public final class NavigationBarPatch {
         return normalize(config.order(), visible, config.startup());
     }
 
-    public static boolean saveConfig(List<Tab> order, Set<Tab> visible, Tab startup) {
+    public static boolean saveConfig(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
         Config normalized = normalize(order, visible, startup);
         String previous = encodeConfig(loadConfig());
         String next = encodeConfig(normalized);
@@ -311,8 +361,9 @@ public final class NavigationBarPatch {
         if (intent == null || !coldDefaultPath) return;
         try {
             if (intent.hasExtra(STARTUP_TAB_EXTRA)) return;
-            List<Candidate> candidates = classify(allCandidates);
             Config config = applyFocusLock(loadConfig());
+            if (config.startup() instanceof HomeFeed) return;
+            List<Candidate> candidates = classify(allCandidates);
             Tab[] choices = startupChoices(config);
             for (Tab tab : choices) {
                 Candidate candidate = find(candidates, tab, new IdentityHashMap<>());
@@ -326,7 +377,68 @@ public final class NavigationBarPatch {
         }
     }
 
-    private static Config normalize(List<Tab> requestedOrder, Set<Tab> requestedVisible, Tab startup) {
+    public static void registerStartupFeed() {
+        Application app = (Application) Utils.getContext().getApplicationContext();
+        app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity activity, Bundle state) {
+                if (!"com.instagram.mainactivity.InstagramMainActivity".equals(activity.getClass().getName())) return;
+                Intent intent = activity.getIntent();
+                pendingFeeds.remove(intent);
+                if (state == null) {
+                    try {
+                        prepareStartupFeed(intent);
+                    } catch (RuntimeException ignored) {
+                        // Let Instagram handle a launcher intent whose extras could not be read.
+                    }
+                }
+            }
+
+            @Override public void onActivityStarted(Activity activity) {}
+            @Override public void onActivityResumed(Activity activity) {}
+            @Override public void onActivityPaused(Activity activity) {}
+            @Override public void onActivityStopped(Activity activity) {}
+            @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
+            @Override public void onActivityDestroyed(Activity activity) {}
+        });
+    }
+
+    private static void prepareStartupFeed(Intent intent) {
+        if (intent == null || !Intent.ACTION_MAIN.equals(intent.getAction())
+                || !intent.hasCategory(Intent.CATEGORY_LAUNCHER) || intent.getData() != null
+                || intent.hasExtra(STARTUP_TAB_EXTRA)
+                || intent.hasExtra("MainActivityAccountHelper.SWITCHING_FROM_TAB")
+                || intent.hasExtra("MainActivityAccountHelper.ACCOUNT_SWITCH_EVENT")
+                || intent.hasExtra("INSTAGRAM_MAIN_ACTIVITY_INTENT_ENTRANCE_MODULE_EXTRA_FIELD")
+                || intent.getBooleanExtra("entry_point_push", false)
+                || intent.hasExtra("from_notification_category")) return;
+
+        StartupChoice choice = loadConfig().startup();
+        if (choice instanceof HomeFeed) {
+            // The navigation enum fingerprint verifies FEED is the native Home tab.
+            intent.putExtra(STARTUP_TAB_EXTRA, "FEED");
+            pendingFeeds.put(intent, (HomeFeed) choice);
+        }
+    }
+
+    public static Bundle startupFeedArguments(Activity activity, Bundle originalArgs) {
+        if (activity == null) return null;
+        HomeFeed feed = pendingFeeds.remove(activity.getIntent());
+        if (feed == null) return null;
+
+        // The native factory merges these into its session arguments after constructing Home.
+        Bundle args = originalArgs == null ? new Bundle() : new Bundle(originalArgs);
+        args.putString("main_feed_feed_switcher_feed_type", HomeFeed.FOLLOWING.name());
+        args.putString(STARTUP_FEED_ARGUMENT, feed.name());
+        return args;
+    }
+
+    public static String initialFollowingFeed(String restored, Fragment switcher, Bundle savedState) {
+        if (savedState != null) return restored;
+        Bundle args = switcher.getArguments();
+        return args == null ? restored : args.getString(STARTUP_FEED_ARGUMENT, restored);
+    }
+
+    private static Config normalize(List<Tab> requestedOrder, Set<Tab> requestedVisible, StartupChoice startup) {
         List<Tab> order = new ArrayList<>();
         if (requestedOrder != null) {
             for (Tab tab : requestedOrder) {
@@ -344,8 +456,8 @@ public final class NavigationBarPatch {
         return new Config(order, visible, startup);
     }
 
-    public static Tab resolveStartupTab(List<Tab> order, Set<Tab> visible, Tab startup) {
-        if (startup != null && startup != Tab.CREATE && visible.contains(startup)) return startup;
+    private static StartupChoice resolveStartupTab(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
+        if (startup != null && startup != Tab.CREATE && visible.contains(startup.navigationTab())) return startup;
         if (visible.contains(Tab.HOME)) return Tab.HOME;
         for (Tab tab : order) {
             if (tab != Tab.CREATE && visible.contains(tab)) return tab;
@@ -376,7 +488,7 @@ public final class NavigationBarPatch {
 
     private static Tab[] startupChoices(Config config) {
         List<Tab> choices = new ArrayList<>();
-        choices.add(config.startup());
+        choices.add(config.startup().navigationTab());
         if (config.visible().contains(Tab.HOME) && !choices.contains(Tab.HOME)) choices.add(Tab.HOME);
         for (Tab tab : config.order()) {
             if (tab != Tab.CREATE && config.visible().contains(tab) && !choices.contains(tab)) choices.add(tab);

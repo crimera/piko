@@ -7,6 +7,7 @@
 package app.morphe.extension.instagram.settings;
 
 import app.morphe.extension.instagram.patches.dm.HiddenChats;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
 import static app.morphe.extension.instagram.utils.IgStr.str;
@@ -302,7 +303,11 @@ public class SettingsStatus {
 
     //Navigation Section
     public static boolean hideNavigationButtons = false;
-    public static void hideNavigationButtons() { hideNavigationButtons = true; }
+    public static void hideNavigationButtons() {
+        // Registering the callback during navigation patch initialization avoids an extra Instagram startup hook.
+        if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
+        hideNavigationButtons = true;
+    }
 
     // Developer section.
     public static boolean enableDeveloperOptions = false;

@@ -16,35 +16,37 @@ import app.morphe.extension.instagram.utils.Pref;
 
 @SuppressWarnings("unused")
 public final class LimitFeedToFollowingProfiles {
+    private static final String SOURCE = "pagination_source";
     private static final boolean LIMIT_FOLLOWING_FEED;
 
     static {
         LIMIT_FOLLOWING_FEED = Pref.limitFollowingFeed() && SettingsStatus.limitFollowingFeed;
     }
 
-    /**
-     * Injection point.
-     */
-    public static Map<String, String> setFollowingHeader(Map<String, String> requestHeaderMap) {
-        // The field is captured at class init, so Focus Lock is read per call: a lock that
-        // expires while the process is alive has to release the setting without a restart.
-        if (!LIMIT_FOLLOWING_FEED
-                && !(SettingsStatus.limitFollowingFeed
-                && FocusLock.isForced(Settings.LIMIT_FOLLOWING_FEED))) {
-            return requestHeaderMap;
+    private static boolean isLimitEnabled() {
+        // Focus Lock can expire without restarting the process.
+        return LIMIT_FOLLOWING_FEED || (SettingsStatus.limitFollowingFeed
+                && FocusLock.isForced(Settings.LIMIT_FOLLOWING_FEED));
+    }
+
+    public static boolean allowHomeFeedCache(boolean eligible) {
+        // Instagram selects its shared Home cache before it resolves the feed for the request.
+        return eligible && !isLimitEnabled();
+    }
+
+    public static Map<String, String> filterRequestParameters(Map<String, String> feedParameters,
+                                                               Map<String, String> requestParameters) {
+        if (!isLimitEnabled()) return requestParameters;
+
+        // Instagram applies the request parameters after resolving the selected feed.
+        String source = requestParameters.get(SOURCE);
+        if (source == null) source = feedParameters.get(SOURCE);
+        if (source != null && !"feed_recs".equals(source) && !"homecoming_all".equals(source)) {
+            return requestParameters;
         }
 
-        String paginationHeaderName = "pagination_source";
-
-        // Patch the header only if it's trying to fetch the default feed
-        String currentHeader = requestHeaderMap.get(paginationHeaderName);
-        if (currentHeader != null && !currentHeader.equals("feed_recs")) {
-            return requestHeaderMap;
-        }
-
-        // Create new map as original is unmodifiable.
-        Map<String, String> patchedRequestHeaderMap = new HashMap<>(requestHeaderMap);
-        patchedRequestHeaderMap.put(paginationHeaderName, "following");
-        return patchedRequestHeaderMap;
+        Map<String, String> filtered = new HashMap<>(requestParameters);
+        filtered.put(SOURCE, "following");
+        return filtered;
     }
 }
