@@ -590,6 +590,10 @@
     <string name="piko_rec_flag_46551_desc" formatted="false">"Display a new button in the 'Account Privacy' settings section that allows users to enable or disable zooming on their profile picture."</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"Explore zoom animation"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"Saved button in Explore"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Show the collection prompt when saving posts or Reels"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"To hide the prompt when you have no collections, disable this and set the collection prompt limit to 0 if available"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"Collection prompt limit when you have no collections"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Set to 0 and turn off the collection prompt to stop it appearing when you save a post or Reel"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Redesign in the explore tab"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Display the user's username instead of the nickname"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"for notifications and in direct"</string>
