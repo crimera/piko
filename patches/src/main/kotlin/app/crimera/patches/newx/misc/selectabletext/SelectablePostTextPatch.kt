@@ -28,9 +28,9 @@ val newXSelectablePostTextPatch =
     patch(
         name = "NewX: Selectable post text",
         description = "Adds a Select text option to NewX post menus that shows the post text in a selectable view, so part of it can be copied.",
-        default = false,
+        default = true,
     ) {
-        unsupportedOnMount(default = false)
+        unsupportedOnMount(default = true)
         compatibleWith(COMPATIBILITY_NEW_X)
         category("NewX patches")
 
