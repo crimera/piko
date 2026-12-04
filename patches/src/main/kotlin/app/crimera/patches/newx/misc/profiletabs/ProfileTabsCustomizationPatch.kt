@@ -56,14 +56,14 @@ private const val PROFILE_TAB_REGISTER_DESCRIPTOR =
     "$PROFILE_TABS_CATALOG_DESCRIPTOR->registerTab(${STRING_DESCRIPTOR}I)V"
 
 /**
- * Feature-switch literals that exist only in the profile page builder's tab-list arm. Each one is
- * unique in the APK, and the method has to contain all three, so a relocated builder still
- * resolves and a split builder fails closed instead of matching a partial shape.
+ * The combined-posts, reposts and all-posts gates occur together in the profile tab-list builder
+ * across 12.46-12.48. The photos/videos rollout gate was removed in 12.47. Require all three
+ * surviving literals in one method, so relocated builders resolve and split/partial shapes fail.
  */
 private val PROFILE_TAB_STABLE_STRINGS =
     listOf(
         "x_lite_profile_combined_posts_highlights_enabled",
-        "x_lite_profile_photos_videos_tabs_enabled",
+        "x_lite_profile_reposts_tab_enabled",
         "x_lite_profile_all_posts_tab_enabled",
     )
 
@@ -232,19 +232,21 @@ private fun injectProfileTabsRegistration(tabs: List<ProfileTabSpec>) {
     }
 }
 
+internal fun resolveProfileTabPageBuilder(methods: Collection<Method>): Method =
+    requireExactlyOne(
+        "NewX profile tab page builder",
+        methods.filter { method ->
+            method.implementation != null &&
+                PROFILE_TAB_STABLE_STRINGS.all { literal -> methodContainsString(method, literal) }
+        },
+    )
+
 private fun resolveProfileTabListTarget(): ProfileTabListTarget {
     val candidateClasses =
         PROFILE_TAB_STABLE_STRINGS
             .flatMap { literal -> classDefByStrings(literal) }
             .distinctBy { classDef -> classDef.type }
-    val candidateMethods =
-        candidateClasses.flatMap { classDef ->
-            classDef.methods.filter { method ->
-                method.implementation != null &&
-                    PROFILE_TAB_STABLE_STRINGS.all { literal -> methodContainsString(method, literal) }
-            }
-        }
-    val method = requireExactlyOne("NewX profile tab page builder", candidateMethods)
+    val method = resolveProfileTabPageBuilder(candidateClasses.flatMap { classDef -> classDef.methods.toList() })
 
     val instructions =
         method.implementation?.instructions?.toList()

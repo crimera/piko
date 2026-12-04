@@ -384,21 +384,16 @@ private val MERGED_LAMBDA_CONSTRUCTOR_PARAMETERS =
 
 internal fun resolveNavBarItemContent(tabData: NewXNavBarTabData): NavBarItemContentTarget {
     // The content class calls the item renderer, so both are found from the renderer calls.
-    val rendererCalls =
+    val rendererCalls = navBarRendererParameterLayouts(tabData.tabDataValueType).flatMap { parameters ->
         Fingerprint(
             filters = listOf(
                 methodCall(
-                    parameters = listOf(
-                        ICONS_DESCRIPTOR_PREFIX,
-                        STRING_DESCRIPTOR,
-                        tabData.tabDataValueType,
-                        COMPOSER_DESCRIPTOR,
-                        "I",
-                    ),
+                    parameters = parameters,
                     returnType = "V",
                 ),
             ),
-        ).matchAll()
+        ).matchAllOrNull().orEmpty()
+    }
     val rendererCandidates =
         rendererCalls.map { match ->
             val reference = match.instructionMatches.first().getInstruction<ReferenceInstruction>()
@@ -562,8 +557,9 @@ private fun MutableMethod.resolveDirectNavBarContent(
     }
 
     val iconType = renderer.parameterTypes.first().toString()
+    val (iconUseIndex, originalIconRegister) = resolveNavBarIconUse(this, rendererIndex, callRegisters[0])
     val iconCalls = code.withIndex().mapNotNull { (index, instruction) ->
-        if (index + 1 >= rendererIndex ||
+        if (index + 1 >= iconUseIndex ||
             instruction.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
         ) return@mapNotNull null
         val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
@@ -575,7 +571,7 @@ private fun MutableMethod.resolveDirectNavBarContent(
         (index to reference).takeIf {
             result.opcode == Opcode.MOVE_RESULT_OBJECT &&
                 provesParameterValue(index, tabArgument, navigationRegister) &&
-                provesValueFromInstructionOnSourcePaths(index + 1, result.registerA, rendererIndex, callRegisters[0])
+                provesValueFromInstructionOnSourcePaths(index + 1, result.registerA, iconUseIndex, originalIconRegister)
         }
     }.toMap()
     if (iconCalls.size != 2) {

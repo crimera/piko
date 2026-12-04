@@ -20,6 +20,8 @@ import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.canonicalurls.resolveUrlEntityFields
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
+import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.postoptions.TRANSLATE_ACTION
 import app.crimera.patches.newx.misc.postoptions.newXPostOption
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
@@ -566,6 +568,117 @@ private fun Method.stringBuilderParameterOrder(): List<Int>? {
     return order.takeIf { it.isNotEmpty() }
 }
 
+/** Prove POST is the request's content type and that this exact object reaches the typed API. */
+private fun postTranslationRequestSites(method: Method, constructor: MethodReference): List<Int> {
+    val code = method.implementation?.instructions?.toList() ?: return emptyList()
+    return code.indices.filter { index ->
+        val call = code[index]
+        if (call.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE) ||
+            call.getReference<MethodReference>()?.toString() != constructor.toString()
+        ) return@filter false
+        val arguments = call.registersUsed
+        if (arguments.size != 4) return@filter false
+        val hasPostTag = (0 until index).any { source ->
+            val instruction = code[source]
+            instruction.opcode in setOf(Opcode.CONST_STRING, Opcode.CONST_STRING_JUMBO) &&
+                instruction.getReference<StringReference>()?.string == "POST" &&
+                method.provesValueFromInstruction(source, (instruction as OneRegisterInstruction).registerA, index, arguments[2])
+        }
+        if (!hasPostTag) return@filter false
+        val allocations = (0 until index).filter { source ->
+            val instruction = code[source]
+            instruction.opcode == Opcode.NEW_INSTANCE &&
+                instruction.getReference<TypeReference>()?.type == constructor.definingClass &&
+                method.provesValueFromInstruction(source, (instruction as OneRegisterInstruction).registerA, index, arguments[0])
+        }
+        val allocation = requireAtMostOne("NewX POST request allocation in $method", allocations) ?: return@filter false
+        val requestRegister = (code[allocation] as OneRegisterInstruction).registerA
+        val dispatches = (index + 1 until code.size).filter { dispatch ->
+            val instruction = code[dispatch]
+            if (instruction.opcode !in setOf(Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)) return@filter false
+            val reference = instruction.getReference<MethodReference>() ?: return@filter false
+            val registers = instruction.registersUsed
+            reference.definingClass.startsWith("Lcom/x/http/translation/") &&
+                reference.parameterTypes.map(CharSequence::toString) == listOf(constructor.definingClass) &&
+                reference.returnType.startsWith("Lkotlinx/coroutines/flow/") && registers.size == 2 &&
+                method.provesValueFromInstruction(allocation, requestRegister, dispatch, registers[1])
+        }
+        requireAtMostOne("NewX typed POST request dispatch in $method", dispatches) != null
+    }
+}
+
+/** Prove only the presenter's outgoing receiver, ID and native language at the repository call. */
+private fun Method.provesPostTranslationRepositoryArguments(callIndex: Int, repositoryType: String): Boolean {
+    val code = implementation?.instructions?.toList() ?: return false
+    val registers = code[callIndex].registersUsed
+    if (registers.size != 3) return false
+    val parameters = parameterTypes.map(CharSequence::toString)
+    val idParameter = requireAtMostOne("NewX translation request ID parameter in $this",
+        parameters.indices.filter { parameters[it] == STRING_DESCRIPTOR }) ?: return false
+    val isStatic = AccessFlags.STATIC.isSet(accessFlags)
+    fun parameterRegister(index: Int): Int = p0Register + (if (isStatic) 0 else 1) +
+        parameters.take(index).sumOf { if (it == "J" || it == "D") 2 else 1 }
+    val presenterRegister = if (isStatic) {
+        val index = requireAtMostOne("NewX translation presenter parameter in $this",
+            parameters.indices.filter { parameters[it] == definingClass }) ?: return false
+        parameterRegister(index)
+    } else p0Register
+    // The CFG proof also rejects an unreachable call and branch-local parameter clobbers.
+    if (!provesParameterValue(callIndex, registers[1], parameterRegister(idParameter))) return false
+    val repositoryLoads = (0 until callIndex).filter { index ->
+        val instruction = code[index]
+        val read = instruction as? TwoRegisterInstruction ?: return@filter false
+        val field = instruction.getReference<FieldReference>() ?: return@filter false
+        instruction.opcode == Opcode.IGET_OBJECT && field.definingClass == definingClass &&
+            field.type == repositoryType && provesParameterValue(index, read.registerB, presenterRegister) &&
+            provesValueFromInstruction(index, read.registerA, callIndex, registers[0])
+    }
+    if (requireAtMostOne("NewX presenter-owned translation repository load in $this", repositoryLoads) == null) return false
+    val languageResults = (0 until callIndex).filter { index ->
+        val instruction = code[index]
+        val reference = instruction.getReference<MethodReference>() ?: return@filter false
+        val result = code.getOrNull(index + 1) as? OneRegisterInstruction ?: return@filter false
+        instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
+            reference.definingClass == "Ljava/util/Locale;" && reference.name == "getLanguage" &&
+            reference.parameterTypes.isEmpty() && reference.returnType == STRING_DESCRIPTOR &&
+            instruction.registersUsed.size == 1 && result.opcode == Opcode.MOVE_RESULT_OBJECT &&
+            provesValueFromInstruction(index + 1, result.registerA, callIndex, registers[2])
+    }
+    return requireAtMostOne("NewX native translation language result in $this", languageResults) != null
+}
+
+/**
+ * 12.46.1 constructs the request in the presenter; 12.47+ outlines that construction into the
+ * translation repository's (id, language) method. Keep the hook in the presenter, not the shared API.
+ */
+internal fun isPostTranslationRequestHandler(
+    method: Method,
+    requestConstructor: MethodReference,
+    resolveMethod: (MethodReference) -> Method?,
+): Boolean {
+    if (!method.definingClass.startsWith(GROK_PACKAGE) || method.returnType != OBJECT_DESCRIPTOR) return false
+    val code = method.implementation?.instructions?.toList() ?: return false
+    val direct = postTranslationRequestSites(method, requestConstructor)
+    val delegated = code.indices.filter { index ->
+        val call = code[index]
+        if (call.opcode !in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE)) return@filter false
+        val reference = call.getReference<MethodReference>() ?: return@filter false
+        if (!reference.definingClass.startsWith("Lcom/x/repositories/translation/") ||
+            reference.parameterTypes.map(CharSequence::toString) != listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR) ||
+            call.registersUsed.size != 3
+        ) return@filter false
+        if (!method.provesPostTranslationRepositoryArguments(index, reference.definingClass)) return@filter false
+        val builder = resolveMethod(reference) ?: return@filter false
+        if (builder.toString() != reference.toString() || AccessFlags.STATIC.isSet(builder.accessFlags)) return@filter false
+        val site = requireAtMostOne("NewX repository POST request in $builder",
+            postTranslationRequestSites(builder, requestConstructor)) ?: return@filter false
+        val arguments = builder.implementation!!.instructions.toList()[site].registersUsed
+        builder.provesParameterValue(site, arguments[1], builder.p0Register + 1) &&
+            builder.provesParameterValue(site, arguments[3], builder.p0Register + 2)
+    }
+    return requireAtMostOne("NewX direct or repository POST request path in $method", direct + delegated) != null
+}
+
 private fun resolveTranslationPath(): ResolvedTranslationPath {
     val requestClass =
         GrokTranslateRequestFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
@@ -584,7 +697,16 @@ private fun resolveTranslationPath(): ResolvedTranslationPath {
         Fingerprint(
             definingClass = GROK_PACKAGE,
             returnType = OBJECT_DESCRIPTOR,
-            filters = listOf(string("POST"), methodCall(smali = requestConstructor.toString())),
+            custom = { method, _ ->
+                isPostTranslationRequestHandler(method, requestConstructor) { reference ->
+                    requireAtMostOne(
+                        "NewX translation repository method $reference",
+                        classDefByOrNull(reference.definingClass)?.methods?.filter {
+                            it.toString() == reference.toString()
+                        }.orEmpty(),
+                    )
+                }
+            },
         ).scopedMatchAllOrNull().orEmpty()
     val fetchMethod = requireExactlyOne("NewX post-specific Grok translation request handler", fetchMatches).method
     val isStatic = AccessFlags.STATIC.isSet(fetchMethod.accessFlags)
