@@ -156,6 +156,15 @@
   },
   {
     "category" : "stories",
+    "name" : "Disable adding stories to highlights",
+    "desc" : "Turn this off to allow the Highlight button on eligible stories you have posted",
+    "_comment" : {
+      "59117::1" : "ig_stories_archive_negative_holdout::is_highlights_creation_disabled"
+    },
+    "code" : "59117::1"
+  },
+  {
+    "category" : "stories",
     "name" : "Remove yourself from someone's Stories Close Friends list",
     "desc" : "Click the Close Friends icon, and you'll see a button to leave.",
     "_comment" : {

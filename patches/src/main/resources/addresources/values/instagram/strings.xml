@@ -569,6 +569,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"New style for the timestamp on the posted Stories"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"Post a Stories directly to Highlights"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"and add a sticker redirecting to the selected highlight"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"Disable adding stories to highlights"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Turn this off to allow the Highlight button on eligible stories you have posted"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Remove yourself from someone's Stories Close Friends list"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Click the Close Friends icon, and you'll see a button to leave."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Send Stories by pressing and holding the Stories airplane button"</string>
