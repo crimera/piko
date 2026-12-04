@@ -105,3 +105,25 @@ internal fun chatButtonConstructorFingerprint(action: FieldReference) = Fingerpr
     parameters = emptyList(),
     filters = chatButtonConstructorFilters(fieldAccess(reference = action, opcode = Opcode.SGET_OBJECT)),
 )
+
+internal fun commentButtonLabelFingerprint(stringClass: String) = Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        fieldAccess(definingClass = stringClass, type = "I", opcode = Opcode.IGET),
+        methodCall(
+            smali = "Landroid/content/Context;->getString(I)Ljava/lang/String;",
+            location = MatchAfterImmediately(),
+        ),
+    ),
+)
+
+internal fun commentButtonHookedLabelFingerprint(stringClass: String) = Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        fieldAccess(definingClass = stringClass, type = "I", opcode = Opcode.IGET),
+        methodCall(
+            smali = "$HANDLE_COMMENT_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
+            location = MatchAfterImmediately(),
+        ),
+    ),
+)
