@@ -13,11 +13,14 @@ import android.content.Context;
 import android.preference.PreferenceScreen;
 import android.preference.Preference;
 import android.preference.PreferenceCategory;
+import android.view.View;
+import android.view.ViewGroup;
 import java.util.TreeMap;
 import java.util.Map;
 import java.util.List;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
+import app.morphe.extension.instagram.patches.navigation.LiquidGlassDock;
 
 
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
@@ -1115,16 +1118,97 @@ public class ScreenBuilder {
                             Settings.LIQUID_GLASS_DOCK
                     )
             );
-            addPreference(
-                    helper.availableWhen(
-                            helper.listPreference(
-                                    str("piko_liquid_glass_dock_style"),
-                                    str("piko_liquid_glass_dock_style_desc"),
-                                    Settings.LIQUID_GLASS_DOCK_STYLE
-                            ),
-                            () -> Pref.liquidGlassDock()
-                    )
+            GlassSliderPreference heightSlider = new GlassSliderPreference(
+                    context,
+                    Settings.LIQUID_GLASS_DOCK_HEIGHT,
+                    str("piko_liquid_glass_dock_height"),
+                    null,
+                    80,
+                    135,
+                    "%",
+                    null
             );
+            GlassSliderPreference maxWidthSlider = new GlassSliderPreference(
+                    context,
+                    Settings.LIQUID_GLASS_DOCK_MAX_WIDTH,
+                    str("piko_liquid_glass_dock_max_width"),
+                    null,
+                    65,
+                    100,
+                    "%",
+                    null
+            );
+            GlassSliderPreference spacingSlider = new GlassSliderPreference(
+                    context,
+                    Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING,
+                    str("piko_liquid_glass_dock_button_spacing"),
+                    null,
+                    0,
+                    24,
+                    "dp",
+                    null
+            );
+            GlassSliderPreference frostSlider = new GlassSliderPreference(
+                    context,
+                    Settings.LIQUID_GLASS_DOCK_FROST,
+                    str("piko_liquid_glass_dock_frost"),
+                    str("piko_liquid_glass_dock_frost_desc"),
+                    0,
+                    100,
+                    "%",
+                    "Clear"
+            );
+            GlassSliderPreference rimSlider = new GlassSliderPreference(
+                    context,
+                    Settings.LIQUID_GLASS_DOCK_RIM,
+                    str("piko_liquid_glass_dock_rim"),
+                    str("piko_liquid_glass_dock_rim_desc"),
+                    0,
+                    100,
+                    "%",
+                    null
+            );
+            addPreference(helper.availableWhen(heightSlider, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(maxWidthSlider, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(spacingSlider, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(frostSlider, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(rimSlider, () -> Pref.liquidGlassDock()));
+
+            Preference resetPref = new Preference(context) {
+                @Override
+                protected View onCreateView(ViewGroup parent) {
+                    return InstagramPreferenceStyle.createPreferenceView(
+                            getContext(), InstagramPreferenceStyle.TRAILING_NONE);
+                }
+
+                @Override
+                protected void onBindView(View view) {
+                    InstagramPreferenceStyle.bindText(this, view);
+                }
+            };
+            resetPref.setPersistent(false);
+            resetPref.setTitle(str("piko_liquid_glass_dock_reset"));
+            resetPref.setOnPreferenceClickListener(pref -> {
+                SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
+                        Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
+                SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
+                        Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.defaultValue);
+                SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key,
+                        Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.defaultValue);
+                SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_FROST.key,
+                        Settings.LIQUID_GLASS_DOCK_FROST.defaultValue);
+                SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key,
+                        Settings.LIQUID_GLASS_DOCK_RIM.defaultValue);
+                heightSlider.syncFromPrefs();
+                maxWidthSlider.syncFromPrefs();
+                spacingSlider.syncFromPrefs();
+                frostSlider.syncFromPrefs();
+                rimSlider.syncFromPrefs();
+                LiquidGlassDock.refreshAllControllers();
+                Utils.showToastShort(str("piko_liquid_glass_dock_reset_done"));
+                return true;
+            });
+            addPreference(helper.availableWhen(resetPref, () -> Pref.liquidGlassDock()));
         }
     }
 

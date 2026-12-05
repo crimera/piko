@@ -324,11 +324,15 @@
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
     <string name="piko_liquid_glass_dock">Liquid glass navigation dock</string>
     <string name="piko_liquid_glass_dock_desc">Replaces the solid floating bottom capsule with translucent liquid glass and an animated selection droplet</string>
-    <string name="piko_liquid_glass_dock_style">Liquid glass style</string>
-    <string name="piko_liquid_glass_dock_style_desc">Choose glass frost intensity for the floating navigation dock</string>
-    <string name="piko_liquid_glass_style_clear">Clear</string>
-    <string name="piko_liquid_glass_style_frosted">Frosted</string>
-    <string name="piko_liquid_glass_style_smoked">Smoked</string>
+    <string name="piko_liquid_glass_dock_height">Height</string>
+    <string name="piko_liquid_glass_dock_max_width">Maximum width</string>
+    <string name="piko_liquid_glass_dock_button_spacing">Button spacing</string>
+    <string name="piko_liquid_glass_dock_frost">Frost</string>
+    <string name="piko_liquid_glass_dock_frost_desc">0% = Crystal clear refraction, 50% = Frosted glass, 100% = Heavy frost</string>
+    <string name="piko_liquid_glass_dock_rim">Rim brightness</string>
+    <string name="piko_liquid_glass_dock_rim_desc">Outer glass edge highlight (0% = off)</string>
+    <string name="piko_liquid_glass_dock_reset">Reset glass dock settings</string>
+    <string name="piko_liquid_glass_dock_reset_done">Glass dock settings reset to defaults</string>
 
     <!-- Information Section -->
     <string name="piko_category_about">About</string>

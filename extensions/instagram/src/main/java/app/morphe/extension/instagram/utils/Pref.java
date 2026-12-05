@@ -666,8 +666,34 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK);
     }
 
-    public static String liquidGlassDockStyle() {
-        return SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_STYLE);
+    public static int parseClampedInt(String raw, int fallback, int min, int max) {
+        if (raw == null || raw.isEmpty()) return fallback;
+        try {
+            int val = Integer.parseInt(raw.trim());
+            return Math.max(min, Math.min(max, val));
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    public static int liquidGlassDockHeightPercent() {
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT), 100, 80, 135);
+    }
+
+    public static int liquidGlassDockMaxWidthPercent() {
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH), 100, 65, 100);
+    }
+
+    public static int liquidGlassDockButtonSpacingDp() {
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING), 5, 0, 24);
+    }
+
+    public static int liquidGlassDockFrostPercent() {
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_FROST), 50, 0, 100);
+    }
+
+    public static int liquidGlassDockRimPercent() {
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_RIM), 0, 0, 100);
     }
 
 }

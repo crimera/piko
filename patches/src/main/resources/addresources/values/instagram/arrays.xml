@@ -324,15 +324,4 @@
         <item>overwrite</item>
     </string-array>
 
-    <string-array name="piko_array_liquid_glass_dock_style">
-        <item>@string/piko_liquid_glass_style_clear</item>
-        <item>@string/piko_liquid_glass_style_frosted</item>
-        <item>@string/piko_liquid_glass_style_smoked</item>
-    </string-array>
-
-    <string-array name="piko_array_liquid_glass_dock_style_val">
-        <item>clear</item>
-        <item>frosted</item>
-        <item>smoked</item>
-    </string-array>
 </resources>

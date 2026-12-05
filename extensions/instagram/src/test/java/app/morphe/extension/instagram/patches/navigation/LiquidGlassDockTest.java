@@ -15,6 +15,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
@@ -40,16 +41,39 @@ public class LiquidGlassDockTest {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
         SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK.key, true);
-        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_STYLE.key, "frosted");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key, "100");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key, "100");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key, "5");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_FROST.key, "50");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key, "0");
     }
 
     @Test
-    public void resolvesStylesAndFallsBackToFrosted() {
-        assertEquals(LiquidGlassDock.GlassStyle.CLEAR, LiquidGlassDock.resolveStyle("clear"));
-        assertEquals(LiquidGlassDock.GlassStyle.FROSTED, LiquidGlassDock.resolveStyle("frosted"));
-        assertEquals(LiquidGlassDock.GlassStyle.SMOKED, LiquidGlassDock.resolveStyle("SMOKED"));
-        assertEquals(LiquidGlassDock.GlassStyle.FROSTED, LiquidGlassDock.resolveStyle("unknown"));
-        assertEquals(LiquidGlassDock.GlassStyle.FROSTED, LiquidGlassDock.resolveStyle(null));
+    public void readsNexTextDefaultGlassConfigWithZeroRim() {
+        LiquidGlassDock.GlassConfig defaults = LiquidGlassDock.readConfig();
+        assertEquals(100, defaults.heightPercent);
+        assertEquals(100, defaults.maxWidthPercent);
+        assertEquals(5, defaults.buttonSpacingDp);
+        assertEquals(50, defaults.frostPercent);
+        assertEquals(0, defaults.rimPercent);
+        assertEquals(0f, defaults.rim(), 0.0001f);
+        assertEquals(0.5f, defaults.frost(), 0.0001f);
+    }
+
+    @Test
+    public void clampsOutOfRangeGlassConfigValues() {
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key, "999");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key, "10");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key, "40");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_FROST.key, "-5");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key, "150");
+
+        LiquidGlassDock.GlassConfig config = LiquidGlassDock.readConfig();
+        assertEquals(135, config.heightPercent);
+        assertEquals(65, config.maxWidthPercent);
+        assertEquals(24, config.buttonSpacingDp);
+        assertEquals(0, config.frostPercent);
+        assertEquals(100, config.rimPercent);
     }
 
     @Test
@@ -76,13 +100,16 @@ public class LiquidGlassDockTest {
     }
 
     @Test
-    public void wrapsFloatingCapsulePreservingInsetsAndHandlesColorUpdates() {
+    public void wrapsFloatingCapsulePreservingVerticalCenteringPadding() {
         FrameLayout parent = new FrameLayout(context);
         LinearLayout tabBar = new LinearLayout(context);
+        tabBar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 196));
         parent.addView(tabBar);
 
         InsetDrawable stockBg = new InsetDrawable(new ColorDrawable(0xFF191C1F), 16, 12, 16, 24);
         tabBar.setBackground(stockBg);
+        // Simulate MainTabUtil.A0M restoring vertical centering padding (top=0, bottom=insetBottom + v5)
+        tabBar.setPadding(24, 0, 24, 40);
 
         StateListDrawable pill = new StateListDrawable();
         pill.addState(new int[]{android.R.attr.state_selected}, new GradientDrawable());
@@ -100,6 +127,13 @@ public class LiquidGlassDockTest {
         Rect padding = new Rect();
         wrapped.getPadding(padding);
         assertEquals(new Rect(16, 12, 16, 24), padding);
+        assertEquals(24, tabBar.getPaddingLeft());
+        assertEquals(0, tabBar.getPaddingTop());
+        assertEquals(24, tabBar.getPaddingRight());
+        assertEquals(40, tabBar.getPaddingBottom());
+        assertFalse(tabBar.getClipChildren());
+        assertFalse(tabBar.getClipToPadding());
+        assertFalse(parent.getClipChildren());
         assertNull(child0.getBackground());
         assertTrue(LiquidGlassDock.onTabBarColorUpdated(tabBar, Color.WHITE));
         assertNull(LiquidGlassDock.filterTabItemBackground(child0, new StateListDrawable()));
@@ -130,6 +164,7 @@ public class LiquidGlassDockTest {
         assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform shader contents;"));
         assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform float2 uSize;"));
         assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform float uFrost;"));
+        assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform float uRim;"));
         assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform float4 uInk;"));
     }
 }

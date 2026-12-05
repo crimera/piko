@@ -66,9 +66,6 @@ public class ListPref extends ListPreference {
             } else if (key == Settings.CHANGE_LIKE_ANIMATION.key) {
                 entries = ResourceUtils.getStringArray("piko_array_change_like_animation");
                 entriesValues = ResourceUtils.getStringArray("piko_array_change_like_animation_val");
-            } else if (Settings.LIQUID_GLASS_DOCK_STYLE.key.equals(key)) {
-                entries = ResourceUtils.getStringArray("piko_array_liquid_glass_dock_style");
-                entriesValues = ResourceUtils.getStringArray("piko_array_liquid_glass_dock_style_val");
             }
         } else {
             entries = ResourceUtils.getStringArray("piko_array_recmd_flag_states");
