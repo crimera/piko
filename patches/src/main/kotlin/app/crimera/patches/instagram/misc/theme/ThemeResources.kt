@@ -476,7 +476,7 @@ private fun resolveBaseColors(
 
 private fun missingOptionalStockColors(): Set<String> = optionalStockColors - readColors("res/values/colors.xml").keys
 
-private fun supportedOverlayValues(values: OverlayValues): OverlayValues {
+internal fun supportedOverlayValues(values: OverlayValues): OverlayValues {
     val missing = missingOptionalStockColors()
 
     return values.copy(
