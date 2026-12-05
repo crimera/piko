@@ -6,7 +6,7 @@
 
 package app.crimera.patches.instagram.misc.navigation
 
-import app.crimera.patches.common.declaredParameterRegister
+import app.crimera.patches.common.parameterRegisterStart
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -122,8 +122,8 @@ internal fun installFloatingTabBarHook(
 }
 
 internal fun installColorUpdateHook(method: MutableMethod) {
-    val viewRegister = declaredParameterRegister(method, 0)
-    val colorRegister = declaredParameterRegister(method, 1)
+    val viewRegister = parameterRegisterStart(method)
+    val colorRegister = viewRegister + 1
 
     method.addInstructions(
         0,
@@ -140,7 +140,7 @@ internal fun installColorUpdateHook(method: MutableMethod) {
 }
 
 internal fun installGradientSuppressionHook(method: MutableMethod) {
-    val heightRegister = declaredParameterRegister(method, 2)
+    val heightRegister = parameterRegisterStart(method) + 2
 
     method.addInstructions(
         0,
