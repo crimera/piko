@@ -311,7 +311,9 @@ public final class MaterialYouTheme {
         }
 
         String previousSeedColor = currentSeedColor();
-        if (seedColor.equals(previousSeedColor)) {
+        // An unchanged color is rebuilt when its overlays fell back to the system palette.
+        Integer seed = MaterialYouState.parseSeedColor(seedColor);
+        if (seedColor.equals(previousSeedColor) && MaterialYouThemeAPI31.isSeedApplied(seed)) {
             return true;
         }
         boolean applied = false;

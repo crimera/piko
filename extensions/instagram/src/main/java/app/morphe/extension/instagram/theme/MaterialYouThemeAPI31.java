@@ -17,6 +17,8 @@ import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.RequiresApi;
 
+import app.morphe.extension.shared.Logger;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
@@ -177,6 +179,14 @@ final class MaterialYouThemeAPI31 {
         return true;
     }
 
+    /**
+     * True when the Material You overlays are built from {@code seed} (null meaning the system
+     * palette) and no mode fell back to the system palette.
+     */
+    static synchronized boolean isSeedApplied(Integer seed) {
+        return Objects.equals(seed, activeSeed) && !seedFallback;
+    }
+
     static String seedOverlayFileName(String baseName, int seedArgb) {
         return baseName + "-seed-" + seedHex(seedArgb) + ".arsc";
     }
@@ -271,6 +281,11 @@ final class MaterialYouThemeAPI31 {
             } catch (IOException exception) {
                 // Keep a theme: fall back to the system palette for this mode.
                 seedFallback = true;
+                Logger.printException(
+                        () -> "Failed to build " + mode + " resources from the seed color, "
+                                + "using the system palette: ",
+                        exception
+                );
             }
         }
         prepareOverlay(context, mode, null, PROVIDERS, LOADERS);
