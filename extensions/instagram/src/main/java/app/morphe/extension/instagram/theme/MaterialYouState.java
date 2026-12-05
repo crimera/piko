@@ -8,7 +8,12 @@ package app.morphe.extension.instagram.theme;
 import android.app.UiModeManager;
 import android.content.res.Configuration;
 
+import java.util.Locale;
+import java.util.regex.Pattern;
+
 final class MaterialYouState {
+    private static final Pattern SEED_COLOR_HEX = Pattern.compile("[0-9a-fA-F]{6}");
+
     private MaterialYouState() {
     }
 
@@ -281,6 +286,43 @@ final class MaterialYouState {
 
     static ThemeMode modeForNativeThemeSelection(ThemeMode currentMode) {
         return currentMode;
+    }
+
+    /**
+     * Parses {@code #RRGGBB} or {@code RRGGBB}, case-insensitive, ignoring surrounding
+     * whitespace. Returns the opaque ARGB seed, or null when the value is empty or invalid.
+     */
+    static Integer parseSeedColor(String value) {
+        String stored = storedSeedColor(value);
+        if (stored == null || stored.isEmpty()) {
+            return null;
+        }
+        return 0xff000000 | Integer.parseInt(stored, 16);
+    }
+
+    /**
+     * Returns the stored form of a seed color input: six lowercase hex digits without
+     * {@code #}, {@code ""} when the input is empty (system palette), or null when invalid.
+     */
+    static String storedSeedColor(String input) {
+        if (input == null) {
+            return null;
+        }
+        String value = input.trim();
+        if (value.isEmpty()) {
+            return "";
+        }
+        if (value.startsWith("#")) {
+            value = value.substring(1);
+        }
+        if (!SEED_COLOR_HEX.matcher(value).matches()) {
+            return null;
+        }
+        return value.toLowerCase(Locale.ROOT);
+    }
+
+    static boolean seedAffectsMode(ThemeMode mode) {
+        return hasMaterialYou(mode);
     }
 
 }

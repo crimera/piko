@@ -223,6 +223,10 @@ public class Helper {
                     saved = SharedPref.setBooleanPref(key, val);
                 } else if (newValClass.equals("String")) {
                     String val = (String) newValue;
+                    if (Settings.MATERIAL_YOU_SEED_COLOR.key.equals(key)) {
+                        // Stores the normalized value itself; the caller must persist that form.
+                        return MaterialYouTheme.requestSeedColorChange(context, val);
+                    }
                     if(key.contains("_")) {
                         saved = SharedPref.setStringPref(key, val);
                     }else{

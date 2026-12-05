@@ -17,6 +17,8 @@ import android.os.ParcelFileDescriptor;
 
 import androidx.annotation.RequiresApi;
 
+import app.morphe.extension.shared.Logger;
+
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.File;
@@ -28,8 +30,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RequiresApi(31)
 final class MaterialYouThemeAPI31 {
@@ -40,18 +46,38 @@ final class MaterialYouThemeAPI31 {
     private static final String AMOLED_OVERLAY_ASSET = "piko/amoled.arsc";
     private static final String AMOLED_MATERIAL_YOU_OVERLAY_ASSET =
             "piko/amoled_material_you.arsc";
+    private static final String MATERIAL_YOU_LIGHT_SEED_OVERLAY_ASSET =
+            "piko/material_you_light_seed.arsc";
+    private static final String MATERIAL_YOU_DARK_SEED_OVERLAY_ASSET =
+            "piko/material_you_dark_seed.arsc";
+    private static final String AMOLED_MATERIAL_YOU_SEED_OVERLAY_ASSET =
+            "piko/amoled_material_you_seed.arsc";
+    private static final OverlayMode[] SEEDED_MODES = {
+            OverlayMode.MATERIAL_YOU_LIGHT,
+            OverlayMode.MATERIAL_YOU_DARK,
+            OverlayMode.AMOLED_MATERIAL_YOU
+    };
+    private static final Pattern SEED_OVERLAY_FILE =
+            Pattern.compile("piko-.+-seed-([0-9a-f]{6})\\.arsc");
     private static final Map<Resources, OverlayMode> APPLIED_MODES = new WeakHashMap<>();
     private static final Map<OverlayMode, ResourcesProvider> PROVIDERS =
             new EnumMap<>(OverlayMode.class);
     private static final Map<OverlayMode, ResourcesLoader> LOADERS =
             new EnumMap<>(OverlayMode.class);
+    // Loaders replaced by a seed change. Live Resources may still hold them, so they are
+    // removed from every target and their providers are never closed.
+    private static final List<ResourcesLoader> RETIRED_LOADERS = new ArrayList<>();
 
     private static Context applicationContext;
+    // Seed the Material You loaders were built from; null means the system palette.
+    private static Integer activeSeed;
+    // True when initialize fell back to the system palette for some seeded mode.
+    private static boolean seedFallback;
 
     private MaterialYouThemeAPI31() {
     }
 
-    static synchronized void initialize(Context context) throws IOException {
+    static synchronized void initialize(Context context, Integer seed) throws IOException {
         if (applicationContext != null) {
             return;
         }
@@ -62,34 +88,24 @@ final class MaterialYouThemeAPI31 {
         }
 
         applicationContext = preparedContext;
+        activeSeed = seed;
+        seedFallback = false;
         IOException failure = null;
         try {
-            prepareOverlay(
-                    preparedContext,
-                    OverlayMode.MATERIAL_YOU_LIGHT,
-                    MATERIAL_YOU_LIGHT_OVERLAY_ASSET
-            );
-            prepareOverlay(
-                    preparedContext,
-                    OverlayMode.MATERIAL_YOU_DARK,
-                    MATERIAL_YOU_DARK_OVERLAY_ASSET
-            );
+            prepareSeededOverlay(preparedContext, OverlayMode.MATERIAL_YOU_LIGHT, seed);
+            prepareSeededOverlay(preparedContext, OverlayMode.MATERIAL_YOU_DARK, seed);
         } catch (IOException exception) {
             failure = exception;
         }
         try {
-            prepareOverlay(preparedContext, OverlayMode.AMOLED, AMOLED_OVERLAY_ASSET);
+            prepareOverlay(preparedContext, OverlayMode.AMOLED, null, PROVIDERS, LOADERS);
         } catch (IOException exception) {
             if (failure == null) {
                 failure = exception;
             }
         }
         try {
-            prepareOverlay(
-                    preparedContext,
-                    OverlayMode.AMOLED_MATERIAL_YOU,
-                    AMOLED_MATERIAL_YOU_OVERLAY_ASSET
-            );
+            prepareSeededOverlay(preparedContext, OverlayMode.AMOLED_MATERIAL_YOU, seed);
         } catch (IOException exception) {
             if (failure == null) {
                 failure = exception;
@@ -114,6 +130,88 @@ final class MaterialYouThemeAPI31 {
             default:
                 return false;
         }
+    }
+
+    /**
+     * Rebuilds the Material You overlays from {@code seed}, or from the system palette when
+     * {@code seed} is null. On failure the current loaders stay in place and false is returned.
+     * Callers must re-apply the overlay with {@link #setResourcesMode} afterwards.
+     */
+    static synchronized boolean setSeedColor(Integer seed) {
+        if (applicationContext == null) {
+            return false;
+        }
+        if (!seedFallback && Objects.equals(seed, activeSeed)) {
+            return true;
+        }
+
+        Map<OverlayMode, ResourcesProvider> providers = new EnumMap<>(OverlayMode.class);
+        Map<OverlayMode, ResourcesLoader> loaders = new EnumMap<>(OverlayMode.class);
+        try {
+            for (OverlayMode mode : SEEDED_MODES) {
+                prepareOverlay(applicationContext, mode, seed, providers, loaders);
+            }
+        } catch (IOException exception) {
+            for (OverlayMode mode : providers.keySet()) {
+                // A provider cannot be closed while a loader still references it.
+                loaders.get(mode).clearProviders();
+                providers.get(mode).close();
+            }
+            return false;
+        }
+
+        for (OverlayMode mode : SEEDED_MODES) {
+            ResourcesLoader retired = LOADERS.get(mode);
+            if (retired != null) {
+                RETIRED_LOADERS.add(retired);
+            }
+        }
+        PROVIDERS.putAll(providers);
+        LOADERS.putAll(loaders);
+        activeSeed = seed;
+        seedFallback = false;
+
+        // Unlinking is safe even while another process (e.g. :fbns) still maps the file.
+        File directory = applicationContext.getCodeCacheDir();
+        for (String name : staleSeedFiles(directory.list(), seed)) {
+            new File(directory, name).delete();
+        }
+        return true;
+    }
+
+    /**
+     * True when the Material You overlays are built from {@code seed} (null meaning the system
+     * palette) and no mode fell back to the system palette.
+     */
+    static synchronized boolean isSeedApplied(Integer seed) {
+        return Objects.equals(seed, activeSeed) && !seedFallback;
+    }
+
+    static String seedOverlayFileName(String baseName, int seedArgb) {
+        return baseName + "-seed-" + seedHex(seedArgb) + ".arsc";
+    }
+
+    /**
+     * Returns the names in {@code existing} that are seeded overlay files not built from
+     * {@code currentSeed}, in their original order. Other files are never returned.
+     */
+    static List<String> staleSeedFiles(String[] existing, Integer currentSeed) {
+        List<String> stale = new ArrayList<>();
+        if (existing == null) {
+            return stale;
+        }
+        String currentHex = currentSeed == null ? null : seedHex(currentSeed);
+        for (String name : existing) {
+            Matcher matcher = SEED_OVERLAY_FILE.matcher(name);
+            if (matcher.matches() && !matcher.group(1).equals(currentHex)) {
+                stale.add(name);
+            }
+        }
+        return stale;
+    }
+
+    private static String seedHex(int seedArgb) {
+        return String.format(Locale.ROOT, "%06x", seedArgb & 0xffffff);
     }
 
     static synchronized int getSystemNightMask() {
@@ -174,15 +272,53 @@ final class MaterialYouThemeAPI31 {
         }
     }
 
-    private static void prepareOverlay(Context context, OverlayMode mode, String assetName)
+    private static void prepareSeededOverlay(Context context, OverlayMode mode, Integer seed)
             throws IOException {
+        if (seed != null) {
+            try {
+                prepareOverlay(context, mode, seed, PROVIDERS, LOADERS);
+                return;
+            } catch (IOException exception) {
+                // Keep a theme: fall back to the system palette for this mode.
+                seedFallback = true;
+                Logger.printException(
+                        () -> "Failed to build " + mode + " resources from the seed color, "
+                                + "using the system palette: ",
+                        exception
+                );
+            }
+        }
+        prepareOverlay(context, mode, null, PROVIDERS, LOADERS);
+    }
+
+    private static void prepareOverlay(
+            Context context,
+            OverlayMode mode,
+            Integer seed,
+            Map<OverlayMode, ResourcesProvider> providers,
+            Map<OverlayMode, ResourcesLoader> loaders
+    ) throws IOException {
         ResourcesProvider provider = null;
         try {
-            File overlayFile = new File(
-                    context.getCodeCacheDir(),
-                    overlayFileName(mode)
-            );
-            copyOverlay(context, assetName, overlayFile);
+            File overlayFile;
+            byte[] overlay;
+            if (seed == null) {
+                overlayFile = new File(
+                        context.getCodeCacheDir(),
+                        overlayBaseName(mode) + ".arsc"
+                );
+                overlay = readAsset(context, overlayAsset(mode, false));
+            } else {
+                overlayFile = new File(
+                        context.getCodeCacheDir(),
+                        seedOverlayFileName(overlayBaseName(mode), seed)
+                );
+                overlay = SeedOverlayTable.apply(
+                        readAsset(context, overlayAsset(mode, true)),
+                        seed
+                );
+            }
+            writeAtomically(overlayFile, overlay);
 
             try (ParcelFileDescriptor descriptor = ParcelFileDescriptor.open(
                     overlayFile,
@@ -193,8 +329,8 @@ final class MaterialYouThemeAPI31 {
 
             ResourcesLoader loader = new ResourcesLoader();
             loader.addProvider(provider);
-            PROVIDERS.put(mode, provider);
-            LOADERS.put(mode, loader);
+            providers.put(mode, provider);
+            loaders.put(mode, loader);
         } catch (Exception exception) {
             if (provider != null) {
                 provider.close();
@@ -206,19 +342,45 @@ final class MaterialYouThemeAPI31 {
         }
     }
 
-    private static String overlayFileName(OverlayMode mode) {
+    /** Overlay file name without the {@code .arsc} extension. */
+    private static String overlayBaseName(OverlayMode mode) {
         switch (mode) {
             case MATERIAL_YOU_LIGHT:
-                return "piko-material-you-light.arsc";
+                return "piko-material-you-light";
             case MATERIAL_YOU_DARK:
-                return "piko-material-you-dark.arsc";
+                return "piko-material-you-dark";
             case AMOLED:
-                return "piko-amoled.arsc";
+                return "piko-amoled";
             case AMOLED_MATERIAL_YOU:
-                return "piko-amoled-material-you.arsc";
+                return "piko-amoled-material-you";
             default:
                 throw new IllegalArgumentException("No overlay for " + mode);
         }
+    }
+
+    private static String overlayAsset(OverlayMode mode, boolean seeded) {
+        switch (mode) {
+            case MATERIAL_YOU_LIGHT:
+                return seeded
+                        ? MATERIAL_YOU_LIGHT_SEED_OVERLAY_ASSET
+                        : MATERIAL_YOU_LIGHT_OVERLAY_ASSET;
+            case MATERIAL_YOU_DARK:
+                return seeded
+                        ? MATERIAL_YOU_DARK_SEED_OVERLAY_ASSET
+                        : MATERIAL_YOU_DARK_OVERLAY_ASSET;
+            case AMOLED:
+                if (!seeded) {
+                    return AMOLED_OVERLAY_ASSET;
+                }
+                break;
+            case AMOLED_MATERIAL_YOU:
+                return seeded
+                        ? AMOLED_MATERIAL_YOU_SEED_OVERLAY_ASSET
+                        : AMOLED_MATERIAL_YOU_OVERLAY_ASSET;
+        }
+        throw new IllegalArgumentException(
+                "No " + (seeded ? "seeded " : "") + "overlay for " + mode
+        );
     }
 
     private static OverlayMode overlayFor(ThemeMode mode, boolean instagramDark) {
@@ -241,6 +403,9 @@ final class MaterialYouThemeAPI31 {
         for (ResourcesLoader loader : LOADERS.values()) {
             target.removeLoaders(loader);
         }
+        for (ResourcesLoader loader : RETIRED_LOADERS) {
+            target.removeLoaders(loader);
+        }
         if (requestedLoader != null) {
             target.addLoaders(requestedLoader);
         }
@@ -257,8 +422,7 @@ final class MaterialYouThemeAPI31 {
         return targets;
     }
 
-    private static void copyOverlay(Context context, String assetName, File outputFile) throws IOException {
-        byte[] overlay = readAsset(context, assetName);
+    private static void writeAtomically(File outputFile, byte[] overlay) throws IOException {
         if (hasContent(outputFile, overlay)) {
             return;
         }
