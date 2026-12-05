@@ -22,15 +22,20 @@ public final class SeedPalette {
 
     private static final double[] CHROMA = {36, 16, 24, 6, 8};
 
+    // Below this seed chroma the hue is noise (grays, black, white), so all families are gray.
+    private static final double ACHROMATIC_SEED_CHROMA = 5.0;
+
     private static final int SENTINEL_PREFIX = 0x015A;
 
     private SeedPalette() {}
 
     public static int color(int seedArgb, Family family, int shade) {
         int index = shadeIndex(shade);
-        double hue = Hct.fromInt(seedArgb).getHue();
+        Hct seed = Hct.fromInt(seedArgb);
+        double hue = seed.getHue();
         if (family == Family.ACCENT3) hue = (hue + 60) % 360;
-        return 0xff000000 | tone(hue, CHROMA[family.ordinal()], TONES[index]);
+        double chroma = seed.getChroma() < ACHROMATIC_SEED_CHROMA ? 0 : CHROMA[family.ordinal()];
+        return 0xff000000 | tone(hue, chroma, TONES[index]);
     }
 
     /**

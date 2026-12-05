@@ -64,6 +64,30 @@ public class SeedPaletteTest {
     }
 
     @Test
+    public void achromaticSeedsProduceGrayPalettes() {
+        for (int seed : new int[]{0xff808080, 0xff7f7f80, 0xff000000, 0xffffffff}) {
+            for (Family f : Family.values()) {
+                for (int shade : SeedPalette.SHADES) {
+                    int c = SeedPalette.color(seed, f, shade);
+                    String label = "seed=" + Integer.toHexString(seed) + " " + f + " " + shade
+                            + " color=" + Integer.toHexString(c);
+                    int r = (c >> 16) & 0xff, g = (c >> 8) & 0xff, b = c & 0xff;
+                    // HCT gives sRGB grays a chroma of up to ~3, so check the channels instead.
+                    assertTrue(label, Math.abs(r - g) <= 1 && Math.abs(g - b) <= 1
+                            && Math.abs(r - b) <= 1);
+                }
+            }
+        }
+    }
+
+    @Test
+    public void chromaticSeedKeepsTonalSpotChroma() {
+        assertEquals(36.0, Hct.fromInt(SeedPalette.color(SEED, Family.ACCENT1, 600)).getChroma(), 1.0);
+        assertEquals(16.0, Hct.fromInt(SeedPalette.color(SEED, Family.ACCENT2, 600)).getChroma(), 1.0);
+        assertEquals(8.0, Hct.fromInt(SeedPalette.color(SEED, Family.NEUTRAL2, 600)).getChroma(), 1.0);
+    }
+
+    @Test
     public void matchesMaterialTonalPalettes() {
         // TonalSpot chroma per family, in Family order.
         double[] chroma = {36, 16, 24, 6, 8};
