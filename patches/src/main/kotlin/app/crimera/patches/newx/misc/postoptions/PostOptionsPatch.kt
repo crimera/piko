@@ -65,6 +65,12 @@ private const val HANDLE_OPTION_ACTION_SIGNATURE = "handleOptionAction($OBJECT_D
 internal const val BROWSE_OBJECT_ACTION = "None"
 internal const val FILTERED_REPLIES_ACTION = "ServerFeedbackAction"
 internal const val TRANSLATE_ACTION = "ProtectedRetweetEdu"
+/**
+ * Freed carrier: "ViewDebugDialog" was the share-image post option's carrier until that
+ * patch was removed (commit 432a91d4), so it is currently unused. Patch time fails
+ * closed (validateActionCarriers) if the target ever removes or renames it.
+ */
+internal const val SELECTABLE_TEXT_ACTION = "ViewDebugDialog"
 
 /** NewX icon resource initialization emits the field assignment within this small block. */
 private const val ICON_FIELD_INITIALIZATION_WINDOW = 4

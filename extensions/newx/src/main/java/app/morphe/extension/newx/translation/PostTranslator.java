@@ -466,6 +466,25 @@ public final class PostTranslator {
         }
     }
 
+    /**
+     * Returns the post's visible text (display range, with t.co links replaced by their
+     * display URLs). When the translation bridges are not patched (the translator patch
+     * is not selected), falls back to the post's raw text read by reflection.
+     * Returns null when the text cannot be read at all.
+     */
+    public static String visiblePostText(Object post) {
+        try {
+            return visibleText(readCanonicalPostOrNull(post), readPostTextOrNull(post));
+        } catch (RuntimeException exception) {
+            try {
+                Object text = NewXUtils.invoke(post, "getText");
+                return text instanceof String ? (String) text : null;
+            } catch (ReflectiveOperationException reflectiveException) {
+                return null;
+            }
+        }
+    }
+
     /** Uses the complete note body when available, otherwise the post's displayed text range. */
     static String visibleText(Object post, String text) {
         if (post == null) return text;
