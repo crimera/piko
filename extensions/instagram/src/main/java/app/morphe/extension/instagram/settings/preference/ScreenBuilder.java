@@ -1214,8 +1214,8 @@ public class ScreenBuilder {
                 spacingSlider.syncFromPrefs();
                 frostSlider.syncFromPrefs();
                 rimSlider.syncFromPrefs();
-                if (pref.getPreferenceManager() != null) {
-                    helper.updateDependencies(pref.getPreferenceManager().getPreferenceScreen());
+                if (screen != null) {
+                    helper.updateDependencies(screen);
                 }
                 LiquidGlassDock.refreshAllControllers();
                 Utils.showToastShort(str("piko_liquid_glass_dock_reset_done"));
