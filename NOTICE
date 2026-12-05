@@ -18,7 +18,10 @@ Third-party code: material-color-utilities
 The files under extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/
 are derived from material-color-utilities (https://github.com/material-foundation/material-color-utilities,
 java/, commit fac5217ed82f8e9674d4b23e590afd33862fcd2b).
+They were modified by piko: their package and imports were changed. Each modified file
+says so below its license header.
 
 Copyright Google LLC
-Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+Licensed under the Apache License, Version 2.0. The full license text is in
+extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE.
 These files are not covered by the GPLv3 terms of the rest of this project.
