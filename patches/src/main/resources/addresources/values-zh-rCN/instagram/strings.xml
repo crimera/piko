@@ -151,12 +151,8 @@
     <string name="piko_hidden_chats_desc">在聊天长按菜单中添加隐藏选项，将聊天移至私密收件箱；每个账号的隐藏聊天相互独立。</string>
     <string name="piko_hidden_chats_hidden">聊天已隐藏</string>
     <string name="piko_hidden_chats_unhidden">聊天已取消隐藏</string>
-    <string name="piko_hidden_chats_opened">隐藏聊天</string>
-    <string name="piko_hidden_chats_closed">返回收件箱</string>
     <string name="piko_hidden_chats_mute">静音隐藏聊天</string>
     <string name="piko_hidden_chats_mute_desc">不显示来自已隐藏聊天的消息通知</string>
-    <string name="piko_hidden_chats_taps">打开隐藏聊天的点击次数</string>
-    <string name="piko_hidden_chats_taps_desc">连续点击消息按钮这么多次，即可在收件箱和隐藏聊天之间切换</string>
     <!-- DM Section -->
     <string name="piko_category_dm">私信</string>
     <string name="piko_disable_disappearing_messages_gesture">禁用上滑开启阅后即焚</string>
@@ -228,10 +224,6 @@
     <string name="piko_download_file_name_token_username">用户名</string>
     <string name="piko_download_file_name_token_media_id">媒体 ID</string>
     <string name="piko_download_file_name_token_shortcode">短代码</string>
-    <string name="piko_download_file_name_token_upload_date">日期</string>
-    <string name="piko_download_file_name_token_upload_time">时间</string>
-    <string name="piko_download_file_name_token_upload_timestamp">时间戳</string>
-    <string name="piko_download_file_name_token_type">类型</string>
     <string name="piko_download_file_name_token_carousel_index">轮播序号</string>
     <string name="piko_download_file_name_token_variant_suffix">版本后缀</string>
     <string name="piko_download_current_media">下载当前媒体</string>
@@ -346,9 +338,6 @@
     <string name="piko_action_bar_button_settings_icon">设置图标</string>
     <string name="piko_action_bar_button_ghost_mode_icon">幽灵模式图标</string>
     <string name="piko_action_bar_button_jump_oldest_icon">跳到最早消息图标</string>
-    <string name="piko_jump_oldest_started">正在跳到最早的消息，再次点击可取消</string>
-    <string name="piko_jump_oldest_cancelled">已取消</string>
-    <string name="piko_jump_oldest_stopped">已停止等待更早的消息。再次点击可重试。</string>
     <string name="piko_action_bar_button_profile_info_icon">个人资料图标</string>
     <string name="piko_action_bar_button_create_icon">创建图标</string>
     <string name="piko_action_bar_button_notifications_icon">通知图标</string>

@@ -149,7 +149,7 @@
     <string name="piko_newx_theme_summary">يحافظ الوضع الافتراضي على ألوان X الأصلية؛ ويتبع Material You ألوان خلفية الشاشة الرئيسية؛ ويستخدم Material You (عالي التباين) خلفيات بيضاء وسوداء؛ ويعيد الوضع تعتيم المظهر الثابت الكلاسيكي.</string>
     <string name="piko_newx_theme_default">الافتراضي</string>
     <string name="piko_newx_theme_material">Material You</string>
-    <string name="piko_newx_theme_contrast">Material You (عالي الباين)</string>
+    <string name="piko_newx_theme_contrast">Material You (عالي التباين)</string>
     <string name="piko_newx_theme_dim">تعتيم</string>
     <string name="piko_newx_dynamic_color_like_title">لون أيقونة المنشور المُعجَب به</string>
     <string name="piko_newx_dynamic_color_like_summary">يستخدم لون التمييز الديناميكي للمنشورات المُعجَب بها. تحذير: هذا يعطّل حركة Lottie للقلب.</string>
