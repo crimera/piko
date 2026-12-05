@@ -57,6 +57,7 @@ import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
 import app.crimera.patches.downloader.downloaderManifestPatch
+import app.crimera.patches.newx.misc.mount.newXMountComponentProxyPatch
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -125,6 +126,7 @@ val newXInlineDownloadButtonPatch =
             newXThumbnailCachePatch,
             newXInAppNotificationPatch,
             downloaderManifestPatch,
+            newXMountComponentProxyPatch,
             newXExtensionPatch,
         )
 
