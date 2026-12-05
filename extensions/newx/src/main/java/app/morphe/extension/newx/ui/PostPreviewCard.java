@@ -27,7 +27,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-import app.morphe.extension.newx.misc.MediaThumbnailLoader;
+import app.morphe.extension.crimera.sheet.IconView;
+import app.morphe.extension.crimera.sheet.MediaThumbnailLoader;
 import app.morphe.extension.newx.misc.UpdateFont;
 
 /**

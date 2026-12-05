@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.Set;
 
 import app.morphe.extension.crimera.settings.SettingsUi;
+import app.morphe.extension.crimera.sheet.BottomSheetView;
 import app.morphe.extension.newx.settings.NewXLogger;
-import app.morphe.extension.newx.ui.BottomSheetView;
 import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.newx.utils.NewXUtils;
 import app.morphe.extension.shared.Utils;

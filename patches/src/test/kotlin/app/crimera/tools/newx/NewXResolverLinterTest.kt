@@ -2,9 +2,11 @@ package app.crimera.tools.newx
 
 import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
 import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
+import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRenderer
+import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRendererCandidates
 import app.crimera.patches.newx.misc.dynamiccolor.isDefaultPaletteConstructorAdapter
 import app.crimera.patches.newx.misc.dynamiccolor.isMediaViewerButtonContent
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
@@ -167,6 +169,72 @@ class NewXResolverLinterTest {
             ),
         )
         assertFalse(hasObjectAndIntParameterShape(listOf("I", "Lfixture/OtherCallback;"), "Lfixture/Callback;"))
+
+        // 12.48.1-prod.01: R8 outlines SurfaceControl$Builder.build() into an unrelated class
+        // while buildReparentTransaction stays in the reveal renderer and an unrelated Window helper
+        // (returning Z) also calls both.
+        val outlinedSurfaceHelper =
+            ImmutableMethod(
+                "Lfixture/unrelated/Helper;",
+                "buildSurface",
+                listOf(ImmutableMethodParameter("Landroid/view/ViewGroup;", emptySet(), null)),
+                "Landroid/view/SurfaceControl;",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("const-string v0, \"LaunchReveal\"".toInstruction())
+                    addInstruction("invoke-virtual {v0}, Landroid/view/SurfaceControl\$Builder;->build()Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val splitSplashRenderer =
+            ImmutableMethod(
+                "Lfixture/launchreveal/Renderer;",
+                "render",
+                listOf(
+                    ImmutableMethodParameter("Landroid/window/SplashScreenView;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("Lkotlin/jvm/functions/Function1;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val unrelatedWindowReveal =
+            ImmutableMethod(
+                "Lfixture/unrelated/Playback;",
+                "renderWindow",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/Window;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("J", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(
+            listOf(splitSplashRenderer),
+            resolveLaunchRevealRendererCandidates(
+                surfaceMethods = listOf(outlinedSurfaceHelper),
+                reparentMethods = listOf(unrelatedWindowReveal, splitSplashRenderer),
+                classMethodsByDescriptor = { emptyList() },
+            ),
+        )
     }
 
     @Test
@@ -3747,6 +3815,92 @@ class NewXResolverLinterTest {
         assertEquals(1, paramIdx)
     }
 
+    @Test
+    fun `bookmark long-press resolver hooks right after DidLongClick check-cast before register clobber`() {
+        val presenterType = "Lcom/x/inlineactionbar/k1;"
+        val longClickType = "Lcom/x/inlineactionbar/l0;"
+        val entryType = "Lcom/x/models/n4;"
+        val actionEnumType = "Lcom/x/models/y5;"
+        val handlerWithAliasedPresenter =
+            ImmutableMethod(
+                presenterType,
+                "d",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(6).apply {
+                    // p0 = v4 (presenter), p1 = v5 (event)
+                    addInstruction("move-object v1, v4".toInstruction())
+                    addInstruction("const/4 v4, 0x0".toInstruction()) // overwrite p0 before check-cast
+                    addInstruction("move-object v0, v5".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    // Inlined entry unpacking clobbers v0 with isEnabled boolean
+                    addInstruction("iget-object v2, v0, $longClickType->a:$entryType".toInstruction())
+                    addInstruction("iget-object v3, v2, $entryType->a:$actionEnumType".toInstruction())
+                    addInstruction("iget-boolean v0, v2, $entryType->c:Z".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val aliasedSite = resolveInlineActionLongClickHookSite(handlerWithAliasedPresenter, longClickType)
+        assertEquals(4, aliasedSite.hookIndex)
+        assertEquals(0, aliasedSite.castRegister)
+        assertEquals(1, aliasedSite.presenterRegister)
+
+        val handlerWithDirectP0 =
+            ImmutableMethod(
+                presenterType,
+                "dDirect",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    // p0 = v2, p1 = v3
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val directSite = resolveInlineActionLongClickHookSite(handlerWithDirectP0, longClickType)
+        assertEquals(2, directSite.hookIndex)
+        assertEquals(0, directSite.castRegister)
+        assertEquals(2, directSite.presenterRegister)
+
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(handlerWithDirectP0, "Lcom/x/inlineactionbar/Missing;")
+        }
+        val ambiguousHandler =
+            ImmutableMethod(
+                presenterType,
+                "dAmbiguous",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(ambiguousHandler, longClickType)
+        }
+    }
 
     @Test
     fun `gallery item-click consumer resolver matches outlined concrete-event helpers and fails closed on unmatched dispatchers`() {

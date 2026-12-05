@@ -21,6 +21,7 @@ import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
+import app.crimera.patches.newx.models.ModelFieldAccessor
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.ResolvedNewXInlineMediaModels
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
@@ -28,6 +29,8 @@ import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
 import app.crimera.patches.newx.models.newXPostMediaModelResolutionPatch
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
+import app.crimera.patches.newx.models.readModelAccessor
+import app.crimera.patches.newx.models.resolveFieldAccessor
 import app.crimera.patches.newx.models.resolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.resolvedNewXInlineMediaModels
 import app.crimera.patches.newx.models.resolvedNewXPostMediaModels
@@ -91,9 +94,14 @@ private const val NAV_BAR_DESTINATION_BOOKMARK_FOLDERS = "BOOKMARK_FOLDERS"
 private val STATIC_INVOKES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
 private val DIRECT_INVOKES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
 
-private object BookmarkTrayEnabledFingerprint : Fingerprint(
-    returnType = "Z",
-    filters = listOf(string("bookmarks_tray_android_enabled")),
+private const val DID_LONG_CLICK_INLINE_ACTION_LABEL = "DidLongClickInlineActionEntry(inlineActionEntry="
+
+private object DidLongClickInlineActionEntryFingerprint : Fingerprint(
+    definingClass = "Lcom/x/inlineactionbar/",
+    name = "toString",
+    returnType = STRING_DESCRIPTOR,
+    parameters = emptyList(),
+    filters = listOf(string(DID_LONG_CLICK_INLINE_ACTION_LABEL)),
 )
 
 private object SafeNavigateToFingerprint : Fingerprint(
@@ -193,6 +201,12 @@ val newXBookmarkFoldersPatch =
                         defaultValue = true,
                     )
                     toggle(
+                        id = "newx.bookmarks.auto_download",
+                        strings = settingStrings("piko_newx_bookmark_folders_auto_download"),
+                        order = 225,
+                        defaultValue = false,
+                    )
+                    toggle(
                         id = "newx.bookmarks.show_in_drawer",
                         strings = settingStrings("piko_newx_bookmark_folders_show_in_drawer"),
                         order = 250,
@@ -288,8 +302,41 @@ val newXBookmarkFoldersPatch =
                 mediaGalleryArgsCtor = mediaGalleryArgsCtor,
             )
 
-            val eventHandlerMatch = resolveInlineActionEventHandler()
-            val eventHandler = eventHandlerMatch.method
+            val mediaGalleryFactory = resolveMediaGalleryFactory(
+                mediaGalleryArgsDescriptor = mediaGalleryArgsCtor.definingClass,
+                navigatorInterface = navigatorInterface,
+            )
+            hookMediaGalleryCreated(mediaGalleryFactory)
+            val essentyLifecycle = resolveEssentyLifecycleSupport(mediaGalleryFactory.componentContextDescriptor)
+            patchSubscribeComponentOnDestroyBridge(
+                bridgeClass = bridgeClass,
+                lifecycle = essentyLifecycle,
+            )
+
+            val longClickMatch = requireExactlyOne(
+                "NewX DidLongClickInlineActionEntry model",
+                DidLongClickInlineActionEntryFingerprint.scopedMatchAll(),
+            )
+            if (!AccessFlags.PUBLIC.isSet(longClickMatch.originalClassDef.accessFlags)) {
+                throw PatchException(
+                    "NewX DidLongClickInlineActionEntry model is not public: ${longClickMatch.originalClassDef.type}",
+                )
+            }
+            val longClickEventDescriptor = longClickMatch.originalClassDef.type
+            val longClickEntryField =
+                longClickMatch.originalMethod.fieldForToStringLabelOrHelper(DID_LONG_CLICK_INLINE_ACTION_LABEL)
+            if (longClickEntryField.type != inlineActionModels.inlineActionEntryDescriptor) {
+                throw PatchException(
+                    "NewX DidLongClickInlineActionEntry field type ${longClickEntryField.type} " +
+                        "does not match ${inlineActionModels.inlineActionEntryDescriptor}",
+                )
+            }
+            val longClickEntryAccessor =
+                mutableClassDefBy(longClickEventDescriptor).resolveFieldAccessor(
+                    longClickEntryField,
+                    "DidLongClickInlineActionEntry.inlineActionEntry",
+                )
+            val eventHandler = resolveInlineActionEventHandler(longClickEventDescriptor)
             val presenterDescriptor = eventHandler.parameterTypes[0].toString()
             val presenterClass = classDefByOrNull(presenterDescriptor)
                 ?: throw PatchException("NewX inline action presenter class not found: $presenterDescriptor")
@@ -307,6 +354,8 @@ val newXBookmarkFoldersPatch =
             patchHandleLongPressEntryBridge(
                 bridgeClass = bridgeClass,
                 inlineActionModels = inlineActionModels,
+                longClickEventDescriptor = longClickEventDescriptor,
+                longClickEntryAccessor = longClickEntryAccessor,
                 presenterDescriptor = presenterDescriptor,
                 presenterPostField = presenterPostField,
                 presenterActionRepoField = presenterActionRepoField,
@@ -315,9 +364,8 @@ val newXBookmarkFoldersPatch =
             )
             hookInlineActionLongPress(
                 eventHandler = eventHandler,
-                bookmarkTrayCallIndex = eventHandlerMatch.instructionMatches.single().index,
+                longClickEventDescriptor = longClickEventDescriptor,
                 presenterDescriptor = presenterDescriptor,
-                inlineActionEntryDescriptor = inlineActionModels.inlineActionEntryDescriptor,
             )
 
             patchPostSnapshotBridges(
@@ -1017,29 +1065,273 @@ private fun patchNavigateToFullMediaGalleryBridge(
     }
 }
 
-private fun resolveInlineActionEventHandler(): app.morphe.patcher.Match {
-    val trayEnabledMatch = requireExactlyOne(
-        "NewX bookmarkTrayEnabled method",
-        BookmarkTrayEnabledFingerprint.scopedMatchAll(),
-    )
-    val trayEnabled = trayEnabledMatch.originalMethod
-    return requireExactlyOne(
-        "NewX inlineActionEventHandler calling $trayEnabled",
+private data class ResolvedMediaGalleryFactory(
+    val match: app.morphe.patcher.Match,
+    val componentContextParamIndex: Int,
+    val componentContextDescriptor: String,
+)
+
+private data class ResolvedEssentyLifecycle(
+    val lifecycleOwnerInterface: String,
+    val getLifecycleMethod: MethodReference,
+    val lifecycleInterface: String,
+    val callbacksInterface: String,
+    val subscribeMethod: MethodReference,
+    val callbacksCtor: MethodReference,
+    val onDestroyParamIndex: Int,
+)
+
+private fun resolveMediaGalleryFactory(
+    mediaGalleryArgsDescriptor: String,
+    navigatorInterface: String,
+): ResolvedMediaGalleryFactory {
+    val match = requireExactlyOne(
+        "NewX MediaGallery component factory taking ($mediaGalleryArgsDescriptor, $navigatorInterface)",
         Fingerprint(
-            returnType = "V",
-            filters = listOf(
-                methodCall(
-                    definingClass = trayEnabled.definingClass,
-                    name = trayEnabled.name,
-                    parameters = trayEnabled.parameterDescriptors(),
-                    returnType = "Z",
-                ),
-            ),
+            definingClass = "Lcom/x/",
             custom = { method, _ ->
-                AccessFlags.STATIC.isSet(method.accessFlags) && method.parameterTypes.isNotEmpty()
+                if (AccessFlags.STATIC.isSet(method.accessFlags)) return@Fingerprint false
+                if (method.name == "<init>" || method.returnType == "V") return@Fingerprint false
+                val params = method.parameterDescriptors()
+                mediaGalleryArgsDescriptor in params &&
+                    navigatorInterface in params &&
+                    params.any { param -> param.startsWith("Lcom/arkivanov/decompose/") }
             },
         ).scopedMatchAll(),
     )
+    val params = match.originalMethod.parameterDescriptors()
+    val componentContextParamIndex = requireExactlyOne(
+        "NewX MediaGallery ComponentContext parameter in ${match.originalMethod}",
+        params.indices.filter { index -> params[index].startsWith("Lcom/arkivanov/decompose/") },
+    )
+    return ResolvedMediaGalleryFactory(
+        match = match,
+        componentContextParamIndex = componentContextParamIndex,
+        componentContextDescriptor = params[componentContextParamIndex],
+    )
+}
+
+private fun hookMediaGalleryCreated(factory: ResolvedMediaGalleryFactory) {
+    val method = factory.match.method
+    val params = method.parameterDescriptors()
+    val componentContextReg =
+        method.p0Register + 1 +
+            params.take(factory.componentContextParamIndex).sumOf { if (it == "J" || it == "D") 2 else 1 }
+
+    method.insertHook(0, relocateBranchTargets = false) {
+        val argReg =
+            if (componentContextReg <= 15) {
+                componentContextReg
+            } else {
+                scratchRegister(RegisterLimit.FOUR_BIT).also {
+                    move(it, componentContextReg, factory.componentContextDescriptor)
+                }
+            }
+        invokeStatic(
+            methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->onMediaGalleryCreated($OBJECT_DESCRIPTOR)V"),
+            argReg,
+        )
+    }
+}
+
+private fun resolveEssentyLifecycleSupport(componentContextDescriptor: String): ResolvedEssentyLifecycle {
+    val getLifecycleMethod = resolveInterfaceMethodAnyReturn(
+        descriptor = componentContextDescriptor,
+        name = "getLifecycle",
+        parameterTypes = emptyList(),
+    ) ?: throw PatchException(
+        "NewX Decompose ComponentContext $componentContextDescriptor does not expose getLifecycle()",
+    )
+    val lifecycleOwnerInterface = getLifecycleMethod.definingClass
+    val lifecycleInterface = getLifecycleMethod.returnType
+    val lifecycleClass = classDefByOrNull(lifecycleInterface)
+        ?: throw PatchException("NewX Essenty Lifecycle interface not found: $lifecycleInterface")
+
+    val callbacksInterface = requireExactlyOne(
+        "NewX Essenty Lifecycle callbacks parameter type in $lifecycleInterface",
+        lifecycleClass.methods.mapNotNull { method ->
+            val params = method.parameterDescriptors()
+            if (method.returnType == "V" && params.size == 1) params[0] else null
+        }.distinct(),
+    )
+
+    val subscribeImplMatch = requireExactlyOne(
+        "NewX Essenty Lifecycle subscribe implementation for $lifecycleInterface($callbacksInterface)V",
+        Fingerprint(
+            definingClass = "Lcom/arkivanov/essenty/lifecycle/",
+            parameters = listOf(callbacksInterface),
+            returnType = "V",
+            filters = listOf(
+                methodCall(
+                    definingClass = callbacksInterface,
+                    name = "onCreate",
+                    parameters = emptyList(),
+                    returnType = "V",
+                ),
+            ),
+            custom = { method, classDef ->
+                !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    lifecycleInterface in classDef.interfaces &&
+                    callbacksInterface in classDef.interfaces
+            },
+        ).scopedMatchAll(),
+    )
+    val subscribeInterfaceMethod = resolveInterfaceMethod(
+        descriptor = lifecycleInterface,
+        name = subscribeImplMatch.originalMethod.name,
+        parameterTypes = listOf(callbacksInterface),
+        returnType = "V",
+    ) ?: throw PatchException(
+        "NewX Essenty Lifecycle interface $lifecycleInterface does not expose " +
+            "${subscribeImplMatch.originalMethod.name}($callbacksInterface)V",
+    )
+
+    val callbacksCtorMatch = requireExactlyOne(
+        "NewX Essenty Lifecycle.Callbacks lambda constructor for $callbacksInterface",
+        Fingerprint(
+            definingClass = "Lcom/arkivanov/essenty/lifecycle/",
+            name = "<init>",
+            returnType = "V",
+            custom = { method, classDef ->
+                val params = method.parameterDescriptors()
+                callbacksInterface in classDef.interfaces &&
+                    params.isNotEmpty() &&
+                    params.all { it == FUNCTION0_DESCRIPTOR }
+            },
+        ).scopedMatchAll(),
+    )
+    val callbacksImplClass = callbacksCtorMatch.originalClassDef
+    val callbacksCtor = callbacksCtorMatch.originalMethod
+    val onDestroyMethod = requireExactlyOne(
+        "NewX Essenty Callbacks onDestroy()V in ${callbacksImplClass.type}",
+        callbacksImplClass.methods.filter { method ->
+            method.name == "onDestroy" && method.parameterTypes.isEmpty() && method.returnType == "V"
+        },
+    )
+    val onDestroyField = requireExactlyOne(
+        "NewX Essenty Callbacks onDestroy field read in $onDestroyMethod",
+        onDestroyMethod.implementation?.instructions?.toList().orEmpty().mapNotNull { insn ->
+            if (insn.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
+            insn.getReference<FieldReference>()?.takeIf { it.definingClass == callbacksImplClass.type }
+        }.distinctBy(FieldReference::toString),
+    )
+
+    val ctorInstructions = callbacksCtor.implementation?.instructions?.toList().orEmpty()
+    val onDestroyWriteIndex = requireExactlyOne(
+        "NewX Essenty Callbacks onDestroy field write in $callbacksCtor",
+        ctorInstructions.indices.filter { index ->
+            val insn = ctorInstructions[index]
+            insn.opcode == Opcode.IPUT_OBJECT &&
+                insn.getReference<FieldReference>()?.toString() == onDestroyField.toString()
+        },
+    )
+    val writeValueReg = (ctorInstructions[onDestroyWriteIndex] as? TwoRegisterInstruction)?.registerA
+        ?: throw PatchException("NewX Essenty Callbacks onDestroy field write has no value reg in $callbacksCtor")
+    val ctorParams = callbacksCtor.parameterDescriptors()
+    val onDestroyParamIndex = requireExactlyOne(
+        "NewX Essenty Callbacks onDestroy ctor parameter index in $callbacksCtor",
+        ctorParams.indices.filter { paramIdx ->
+            callbacksCtor.provesParameterValue(
+                onDestroyWriteIndex,
+                writeValueReg,
+                callbacksCtor.p0Register + 1 + paramIdx,
+            )
+        },
+    )
+
+    return ResolvedEssentyLifecycle(
+        lifecycleOwnerInterface = lifecycleOwnerInterface,
+        getLifecycleMethod = getLifecycleMethod,
+        lifecycleInterface = lifecycleInterface,
+        callbacksInterface = callbacksInterface,
+        subscribeMethod = subscribeInterfaceMethod,
+        callbacksCtor = ImmutableMethodReference(
+            callbacksCtor.definingClass,
+            callbacksCtor.name,
+            ctorParams,
+            callbacksCtor.returnType,
+        ),
+        onDestroyParamIndex = onDestroyParamIndex,
+    )
+}
+
+private fun patchSubscribeComponentOnDestroyBridge(
+    bridgeClass: MutableClass,
+    lifecycle: ResolvedEssentyLifecycle,
+) {
+    val ctorParamCount = lifecycle.callbacksCtor.parameterTypes.size
+    val totalCtorWords = 1 + ctorParamCount
+    val bridge = replaceBridgeMethod(
+        owner = bridgeClass,
+        name = "subscribeComponentOnDestroy",
+        parameters = listOf(OBJECT_DESCRIPTOR, FUNCTION0_DESCRIPTOR),
+        returnType = "V",
+        minLocals = maxOf(totalCtorWords, 3),
+    )
+    val componentContextParam = bridge.p0Register
+    val onDestroyParam = bridge.p0Register + 1
+
+    bridge.insertHook(0, relocateBranchTargets = false) {
+        newInstance(0, lifecycle.callbacksCtor.definingClass)
+        for (i in 0 until ctorParamCount) {
+            val reg = i + 1
+            if (i == lifecycle.onDestroyParamIndex) {
+                move(reg, onDestroyParam, FUNCTION0_DESCRIPTOR)
+            } else {
+                constInt(reg, 0)
+            }
+        }
+        invokeDirect(lifecycle.callbacksCtor, *IntArray(totalCtorWords) { it })
+
+        move(1, componentContextParam, OBJECT_DESCRIPTOR)
+        checkCast(1, lifecycle.lifecycleOwnerInterface)
+        invokeInterface(lifecycle.getLifecycleMethod, 1)
+        moveResult(1, lifecycle.lifecycleInterface)
+        checkCast(0, lifecycle.callbacksInterface)
+        invokeInterface(lifecycle.subscribeMethod, 1, 0)
+        returnVoid()
+    }
+}
+
+private fun resolveInterfaceMethodAnyReturn(
+    descriptor: String,
+    name: String,
+    parameterTypes: List<String>,
+    visited: MutableSet<String> = mutableSetOf(),
+): MethodReference? {
+    if (!visited.add(descriptor)) return null
+    val classDef: ClassDef = classDefByOrNull(descriptor) ?: return null
+    val matches = classDef.methods.filter { method ->
+        method.name == name && method.parameterDescriptors() == parameterTypes
+    }
+    if (matches.isNotEmpty()) {
+        val resolved = requireExactlyOne("NewX interface method $descriptor->$name", matches)
+        return ImmutableMethodReference(descriptor, name, parameterTypes, resolved.returnType)
+    }
+    for (iface in classDef.interfaces) {
+        resolveInterfaceMethodAnyReturn(iface.toString(), name, parameterTypes, visited)?.let { return it }
+    }
+    return null
+}
+
+private fun resolveInlineActionEventHandler(longClickEventDescriptor: String): MutableMethod {
+    val matches =
+        Fingerprint(
+            definingClass = "Lcom/x/inlineactionbar/",
+            returnType = "V",
+            custom = { method, _ ->
+                AccessFlags.STATIC.isSet(method.accessFlags) &&
+                    method.parameterTypes.isNotEmpty() &&
+                    method.implementation?.instructions?.any { insn ->
+                        insn.opcode == Opcode.CHECK_CAST &&
+                            insn.getReference<TypeReference>()?.type == longClickEventDescriptor
+                    } == true
+            },
+        ).scopedMatchAll()
+    return requireExactlyOne(
+        "NewX inlineActionEventHandler checking $longClickEventDescriptor",
+        matches,
+    ).method
 }
 
 private fun hookPresenterNavigator(
@@ -1087,6 +1379,8 @@ private fun hookPresenterNavigator(
 private fun patchHandleLongPressEntryBridge(
     bridgeClass: MutableClass,
     inlineActionModels: ResolvedNewXInlineActionModels,
+    longClickEventDescriptor: String,
+    longClickEntryAccessor: ModelFieldAccessor,
     presenterDescriptor: String,
     presenterPostField: FieldReference,
     presenterActionRepoField: FieldReference,
@@ -1105,6 +1399,9 @@ private fun patchHandleLongPressEntryBridge(
 
     bridge.insertHook(0, relocateBranchTargets = false) {
         move(0, entryParam, OBJECT_DESCRIPTOR)
+        ifEqz(0, Target.Local("piko_bm_not_handled"))
+        checkCast(0, longClickEventDescriptor)
+        readModelAccessor(longClickEntryAccessor, 0, 0)
         ifEqz(0, Target.Local("piko_bm_not_handled"))
         checkCast(0, inlineActionModels.inlineActionEntryDescriptor)
         iget(1, 0, inlineActionModels.inlineActionEnabledField)
@@ -1140,86 +1437,85 @@ private fun patchHandleLongPressEntryBridge(
     }
 }
 
+internal data class LongClickHookSite(
+    val hookIndex: Int,
+    val castRegister: Int,
+    val presenterRegister: Int,
+)
+
+internal fun resolveInlineActionLongClickHookSite(
+    eventHandler: Method,
+    longClickEventDescriptor: String,
+): LongClickHookSite {
+    val impl =
+        eventHandler.implementation
+            ?: throw PatchException("NewX inlineActionEventHandler has no implementation: $eventHandler")
+    val code = impl.instructions.toList()
+    val checkCastIndices =
+        code.indices.filter { index ->
+            val insn = code[index]
+            insn.opcode == Opcode.CHECK_CAST &&
+                insn.getReference<TypeReference>()?.type == longClickEventDescriptor
+        }
+    val checkCastIndex =
+        requireExactlyOne(
+            "NewX DidLongClickInlineActionEntry check-cast in $eventHandler",
+            checkCastIndices,
+        )
+    val castRegister =
+        (code[checkCastIndex] as? OneRegisterInstruction)?.registerA
+            ?: throw PatchException(
+                "NewX DidLongClickInlineActionEntry check-cast has no register at $checkCastIndex in $eventHandler",
+            )
+    val hookIndex = checkCastIndex + 1
+    val p0 = eventHandler.p0Register
+    val presenterRegister =
+        if (eventHandler.provesParameterValue(hookIndex, p0, p0)) {
+            p0
+        } else {
+            requireExactlyOne(
+                "NewX proven presenter alias at long-press hook in $eventHandler",
+                (0 until impl.registerCount).filter { reg ->
+                    reg != p0 && eventHandler.provesParameterValue(hookIndex, reg, p0)
+                },
+            )
+        }
+    return LongClickHookSite(
+        hookIndex = hookIndex,
+        castRegister = castRegister,
+        presenterRegister = presenterRegister,
+    )
+}
+
 private fun hookInlineActionLongPress(
     eventHandler: MutableMethod,
-    bookmarkTrayCallIndex: Int,
+    longClickEventDescriptor: String,
     presenterDescriptor: String,
-    inlineActionEntryDescriptor: String,
 ) {
-    val code = eventHandler.instructions.toList()
-    // Locate the preceding isBookmarkAction(InlineActionEntry)Z gate within the same handler block.
-    val isBookmarkCandidates =
-        (0 until bookmarkTrayCallIndex).filter { index ->
-            val insn = code[index]
-            if (insn.opcode !in STATIC_INVOKES) return@filter false
-            val ref = insn.getReference<MethodReference>() ?: return@filter false
-            ref.returnType == "Z" && ref.parameterTypes.map(CharSequence::toString) == listOf(inlineActionEntryDescriptor)
-        }
-    val isBookmarkCallIndex =
-        isBookmarkCandidates
-            .filter { candidate -> bookmarkTrayCallIndex - candidate in 1..12 }
-            .let { nearby ->
-                requireExactlyOne(
-                    "NewX isBookmarkAction gate before bookmarkTrayEnabled in $eventHandler",
-                    nearby,
-                )
-            }
-    val entryRegister = requireExactlyOne(
-        "NewX isBookmarkAction entry argument register in $eventHandler",
-        code[isBookmarkCallIndex].registersUsed,
-    )
+    val site = resolveInlineActionLongClickHookSite(eventHandler, longClickEventDescriptor)
 
-    // Prove which register holds the presenter (p0) at isBookmarkCallIndex by locating the
-    // presenter field read immediately feeding bookmarkTrayEnabled and verifying all-path provenance.
-    val presenterRegCandidates =
-        ((isBookmarkCallIndex + 1) until bookmarkTrayCallIndex).mapNotNull { index ->
-            val insn = code[index]
-            if (insn.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
-            val field = insn.getReference<FieldReference>() ?: return@mapNotNull null
-            if (field.definingClass != presenterDescriptor) return@mapNotNull null
-            val receiverReg = (insn as TwoRegisterInstruction).registerB
-            receiverReg.takeIf {
-                eventHandler.provesParameterValue(isBookmarkCallIndex, receiverReg, eventHandler.p0Register)
-            }
-        }.distinct()
-    val presenterRegister = requireExactlyOne(
-        "NewX proven presenter register at bookmark long-press gate in $eventHandler",
-        presenterRegCandidates,
-    )
-
-    // Hook immediately before isBookmarkAction(entry) so handleLongPressEntry sees the untouched
-    // entry and presenter registers; if not a bookmark action or disabled in settings, fall straight
-    // through to X's original code.
+    // Hook immediately after check-cast on DidLongClickInlineActionEntry, before R8 unpacks or
+    // overwrites the InlineActionEntry register; keep castRegister untouched on fall-through.
+    // Unwrap the payload inside handleLongPressEntry rather than in k1.d so downstream patches
+    // (such as InlineDownloadButtonPatch) still see a single payload consumer in k1.d.
     eventHandler.insertHook(
-        index = isBookmarkCallIndex,
-        relocateBranchTargets = true,
+        index = site.hookIndex,
+        excludedRegisters = listOf(site.castRegister, site.presenterRegister),
+        relocateBranchTargets = false,
     ) {
-        val resultRegister = scratchRegister(RegisterLimit.FOUR_BIT)
-        val presenterArg =
-            if (presenterRegister <= 15) {
-                presenterRegister
-            } else {
-                scratchRegister(RegisterLimit.FOUR_BIT).also {
-                    move(it, presenterRegister, presenterDescriptor)
-                }
-            }
-        val entryArg =
-            if (entryRegister <= 15) {
-                entryRegister
-            } else {
-                scratchRegister(RegisterLimit.FOUR_BIT).also {
-                    move(it, entryRegister, inlineActionEntryDescriptor)
-                }
-            }
+        val presenterScratch = scratchRegister(RegisterLimit.FOUR_BIT)
+        val eventRegister = scratchRegister(RegisterLimit.FOUR_BIT)
+        move(presenterScratch, site.presenterRegister, presenterDescriptor)
+        move(eventRegister, site.castRegister, longClickEventDescriptor)
         invokeStatic(
             methodReference(
                 "$BOOKMARK_FOLDERS_DESCRIPTOR->handleLongPressEntry($OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR)Z",
             ),
-            presenterArg,
-            entryArg,
+            presenterScratch,
+            eventRegister,
         )
-        moveResult(resultRegister, "Z")
-        ifEqz(resultRegister, Target.Original)
+        moveResult(presenterScratch, "Z")
+        ifEqz(presenterScratch, Target.Original)
         returnVoid()
     }
 }

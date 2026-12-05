@@ -9,6 +9,7 @@ package app.crimera.patches.newx.misc.bringbacktwitter
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.classDefFlatMap
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.patch.classDefByOrNull
@@ -57,6 +58,52 @@ internal fun resolveLaunchRevealRenderer(
         candidates = rendererCandidates,
     )
 }
+
+private fun Method.hasBuildReparentCall(): Boolean =
+    invokeReferences().any { (_, reference) ->
+        reference.definingClass == ATTACHED_SURFACE_CONTROL_DESCRIPTOR &&
+            reference.name == "buildReparentTransaction" &&
+            reference.parameterTypes.map(CharSequence::toString) == listOf("Landroid/view/SurfaceControl;") &&
+            reference.returnType == "Landroid/view/SurfaceControl\$Transaction;"
+    }
+
+private fun Method.isRendererCalling(surfaceDescriptor: String): Boolean =
+    returnType == "V" &&
+        isLaunchRevealRenderer(this) &&
+        staticInvokeReferences().any { (_, reference) ->
+            reference.descriptor() == surfaceDescriptor
+        }
+
+internal fun resolveLaunchRevealRendererCandidates(
+    surfaceMethods: Collection<Method>,
+    reparentMethods: Collection<Method>,
+    classMethodsByDescriptor: (String) -> Iterable<Method>,
+    allMethods: () -> Iterable<Method> = { emptyList() },
+): List<Method> =
+    surfaceMethods.flatMap { surfaceMethod ->
+        if (surfaceMethod.returnType == "V" && isLaunchRevealRenderer(surfaceMethod)) {
+            if (surfaceMethod.hasBuildReparentCall()) listOf(surfaceMethod) else emptyList()
+        } else {
+            val surfaceDescriptor = surfaceMethod.descriptor()
+            if (surfaceMethod.hasBuildReparentCall()) {
+                val sameOwnerCallers =
+                    classMethodsByDescriptor(surfaceMethod.definingClass).filter { candidate ->
+                        candidate.isRendererCalling(surfaceDescriptor)
+                    }
+                sameOwnerCallers.ifEmpty {
+                    allMethods().filter { candidate ->
+                        candidate.isRendererCalling(surfaceDescriptor)
+                    }
+                }
+            } else {
+                // R8 may outline and repackage SurfaceControl$Builder.build() into an unrelated
+                // class while keeping buildReparentTransaction in the static reveal renderer.
+                reparentMethods.filter { candidate ->
+                    candidate.isRendererCalling(surfaceDescriptor)
+                }
+            }
+        }
+    }.distinctBy { it.descriptor() }
 
 private fun Method.codeInstructions() = implementation?.instructions?.toList().orEmpty()
 
@@ -119,14 +166,20 @@ internal fun isLaunchRevealRenderer(method: Method): Boolean =
     AccessFlags.STATIC.isSet(method.accessFlags) &&
         hasObjectAndIntParameterShape(method.parameterTypes)
 
-private object TwitterLaunchRevealRendererFingerprint : Fingerprint(
+private object TwitterLaunchRevealSurfaceFingerprint : Fingerprint(
     filters = listOf(
+        string("LaunchReveal"),
         methodCall(
             definingClass = SURFACE_CONTROL_BUILDER_DESCRIPTOR,
             name = "build",
             parameters = emptyList(),
             returnType = "Landroid/view/SurfaceControl;",
         ),
+    ),
+)
+
+private object TwitterLaunchRevealReparentFingerprint : Fingerprint(
+    filters = listOf(
         methodCall(
             definingClass = ATTACHED_SURFACE_CONTROL_DESCRIPTOR,
             name = "buildReparentTransaction",
@@ -224,26 +277,17 @@ private val restoreTwitterLaunchRevealPatch =
 
         execute {
             val markerMethods = TwitterLaunchRevealMarkerFingerprint.scopedMatchAllOrNull().orEmpty()
-            val surfaceMatches = TwitterLaunchRevealRendererFingerprint.scopedMatchAllOrNull().orEmpty()
+            val surfaceMatches = TwitterLaunchRevealSurfaceFingerprint.scopedMatchAllOrNull().orEmpty()
+            val reparentMatches = TwitterLaunchRevealReparentFingerprint.scopedMatchAllOrNull().orEmpty()
             val resolvedRendererCandidates =
-                surfaceMatches.flatMap { match ->
-                    val surfaceMethod = match.originalMethod
-                    if (surfaceMethod.returnType == "V" && isLaunchRevealRenderer(surfaceMethod)) {
-                        listOf(surfaceMethod)
-                    } else {
-                        val surfaceDescriptor = surfaceMethod.descriptor()
-                        val owner =
-                            classDefByOrNull(surfaceMethod.definingClass)
-                                ?: return@flatMap emptyList()
-                        owner.methods.filter { candidate ->
-                            candidate.returnType == "V" &&
-                                isLaunchRevealRenderer(candidate) &&
-                                candidate.staticInvokeReferences().any { (_, reference) ->
-                                    reference.descriptor() == surfaceDescriptor
-                                }
-                        }
-                    }
-                }.distinctBy { it.descriptor() }
+                resolveLaunchRevealRendererCandidates(
+                    surfaceMethods = surfaceMatches.map { it.originalMethod },
+                    reparentMethods = reparentMatches.map { it.originalMethod },
+                    classMethodsByDescriptor = { descriptor ->
+                        classDefByOrNull(descriptor)?.methods ?: emptyList()
+                    },
+                    allMethods = { classDefFlatMap { it.methods.toList() } },
+                )
             val renderer =
                 resolveLaunchRevealRenderer(
                     markerMethods.map { it.originalMethod },

@@ -39,17 +39,20 @@ import androidx.annotation.DoNotInline;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.crimera.settings.SettingsUi;
+import app.morphe.extension.crimera.sheet.IconView;
+import app.morphe.extension.crimera.sheet.ListItem;
 import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.crimera.ui.DialogView;
+import app.morphe.extension.crimera.ui.TrayView;
 import app.morphe.extension.newx.misc.UpdateFont;
-import app.morphe.extension.newx.ui.IconView;
-import app.morphe.extension.newx.ui.ListItem;
+import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.PostPreviewCard;
 import app.morphe.extension.newx.ui.Theme;
@@ -65,6 +68,22 @@ final class BookmarkFoldersScreen {
     private static final int ROUTE_FOLDERS = 0;
     private static final int ROUTE_ALL_SAVED = 1;
     private static final int ROUTE_FOLDER = 2;
+
+    private static volatile WeakReference<Dialog> activeDialog = new WeakReference<>(null);
+
+    static final class SavedViewState {
+        final int routeKind;
+        @Nullable final String activeFolderId;
+        final String query;
+        final int scrollY;
+
+        SavedViewState(int routeKind, @Nullable String activeFolderId, @Nullable String query, int scrollY) {
+            this.routeKind = routeKind;
+            this.activeFolderId = activeFolderId;
+            this.query = query != null ? query : "";
+            this.scrollY = Math.max(0, scrollY);
+        }
+    }
 
     private final Activity activity;
     private final Theme.SettingsSnapshot themeSettings;
@@ -82,9 +101,14 @@ final class BookmarkFoldersScreen {
     @Nullable private PopupMenuView activePopupMenu;
     @Nullable private Object api33BackCallback;
 
-    private BookmarkFoldersScreen(Activity activity) {
+    private BookmarkFoldersScreen(Activity activity, @Nullable SavedViewState restoredState) {
         this.activity = activity;
         this.themeSettings = Theme.snapshot();
+        if (restoredState != null) {
+            this.routeKind = restoredState.routeKind;
+            this.activeFolderId = restoredState.activeFolderId;
+            this.query = restoredState.query;
+        }
         this.dialog = new Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar) {
             @Override
             public void onBackPressed() {
@@ -96,6 +120,9 @@ final class BookmarkFoldersScreen {
                 dismissActivePopup();
                 stopActiveDrag();
                 unregisterApi33BackCallback();
+                if (activeDialog.get() == this) {
+                    activeDialog = new WeakReference<>(null);
+                }
                 super.dismiss();
             }
         };
@@ -150,17 +177,33 @@ final class BookmarkFoldersScreen {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             api33BackCallback = Api33BackHelper.register(dialog, this::handleBack);
         }
+        Dialog previous = activeDialog.get();
+        if (previous != null && previous.isShowing()) {
+            try {
+                previous.dismiss();
+            } catch (Throwable ignored) {
+            }
+        }
+        activeDialog = new WeakReference<>(dialog);
         dialog.show();
         if (window != null) {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
             window.getDecorView().setPadding(0, 0, 0, 0);
             configureSystemBars(window);
         }
+        if (restoredState != null && restoredState.scrollY > 0) {
+            int targetScrollY = restoredState.scrollY;
+            scrollView.post(() -> scrollView.scrollTo(0, targetScrollY));
+        }
     }
 
     static void show(Activity activity) {
+        show(activity, null);
+    }
+
+    static void show(Activity activity, @Nullable SavedViewState restoredState) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        new BookmarkFoldersScreen(activity);
+        new BookmarkFoldersScreen(activity, restoredState);
     }
 
     private void handleBack() {
@@ -388,9 +431,6 @@ final class BookmarkFoldersScreen {
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                 ));
-                if (i < matchingFolders.size() - 1) {
-                    bodyContainer.addView(SettingsUi.divider(activity));
-                }
             }
         }
 
@@ -470,13 +510,11 @@ final class BookmarkFoldersScreen {
             controls.addView(downButton);
             row.setTrailingView(controls);
 
-            View divider = SettingsUi.divider(activity);
             itemWrapper.addView(row, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             ));
-            itemWrapper.addView(divider);
-            itemWrapper.setTag(new ReorderRowViews(row.getLeadingView(), upButton, downButton, divider));
+            itemWrapper.setTag(new ReorderRowViews(row.getLeadingView(), upButton, downButton));
 
             listContainer.addView(itemWrapper, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -888,22 +926,22 @@ final class BookmarkFoldersScreen {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        DialogView d = new DialogView(activity)
+        TrayView tray = new TrayView(activity)
                 .setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_rename_folder"))
                 .setBodyView(form);
-        d.getDialog().setCanceledOnTouchOutside(true);
+        Window trayWindow = tray.getDialog().getWindow();
+        if (trayWindow != null) {
+            trayWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
 
-        ButtonView cancel = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> d.dismiss());
-
-        ButtonView save = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_save"));
+        ButtonView save = SettingsUi.sheetButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_save"));
         save.setOnClickListener(ignored -> {
             if (BookmarkFolderStore.shared().renameFolder(activity, folder.getId(), input.getText().toString())) {
-                d.dismiss();
+                tray.dismiss();
                 render();
             }
         });
-        d.addButton(cancel).addButton(save).show();
+        tray.addButton(save).show();
     }
 
     private void showDeleteFolderDialog(BookmarkFolderStore.BookmarkFolder folder) {
@@ -1070,22 +1108,22 @@ final class BookmarkFoldersScreen {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        DialogView d = new DialogView(activity)
+        TrayView tray = new TrayView(activity)
                 .setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"))
                 .setBodyView(form);
-        d.getDialog().setCanceledOnTouchOutside(true);
+        Window trayWindow = tray.getDialog().getWindow();
+        if (trayWindow != null) {
+            trayWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
 
-        ButtonView cancel = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> d.dismiss());
-
-        ButtonView importBtn = SettingsUi.dialogButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_action"));
+        ButtonView importBtn = SettingsUi.sheetButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_action"));
         importBtn.setOnClickListener(ignored -> {
             BookmarkFolderStore.ImportSummary summary =
                     BookmarkFolderStore.shared().importJson(activity, input.getText().toString());
             if (summary == null) {
                 Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_failed"));
             } else {
-                d.dismiss();
+                tray.dismiss();
                 Utils.showToastShort(BookmarkFolderSheet.format(
                         "piko_newx_bookmark_folders_imported",
                         summary.getFoldersAdded(),
@@ -1094,7 +1132,7 @@ final class BookmarkFoldersScreen {
                 render();
             }
         });
-        d.addButton(cancel).addButton(importBtn).show();
+        tray.addButton(importBtn).show();
     }
 
     private void openPostInX(BookmarkFolderStore.SavedPost post) {
@@ -1103,8 +1141,19 @@ final class BookmarkFoldersScreen {
     }
 
     private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
-        dialog.dismiss();
-        BookmarkFolders.openMediaGalleryNatively(activity, post, index);
+        SavedViewState state = new SavedViewState(routeKind, activeFolderId, query, scrollView.getScrollY());
+        boolean openedGallery = BookmarkFolders.openMediaGalleryNatively(activity, post, index, state);
+        if (openedGallery && !(activity instanceof NewXSettingsActivity)) {
+            // Dismiss shortly after navigation starts so X's fullscreen media viewer renders
+            // underneath without briefly flashing the navigation drawer behind the dialog.
+            scrollView.postDelayed(() -> {
+                if (dialog.isShowing()) {
+                    dialog.dismiss();
+                }
+            }, 80L);
+        } else {
+            dialog.dismiss();
+        }
     }
 
     private void showPostActionsPopup(
@@ -1157,8 +1206,8 @@ final class BookmarkFoldersScreen {
     private LinearLayout dialogForm() {
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
-        int padH = dp(24f);
-        form.setPadding(padH, 0, padH, 0);
+        int pad = dp(24f);
+        form.setPadding(pad, pad, pad, 0);
         return form;
     }
 
@@ -1209,13 +1258,11 @@ final class BookmarkFoldersScreen {
         final View dragHandle;
         final View upButton;
         final View downButton;
-        final View divider;
 
-        ReorderRowViews(View dragHandle, View upButton, View downButton, View divider) {
+        ReorderRowViews(View dragHandle, View upButton, View downButton) {
             this.dragHandle = dragHandle;
             this.upButton = upButton;
             this.downButton = downButton;
-            this.divider = divider;
         }
     }
 
@@ -1332,7 +1379,6 @@ final class BookmarkFoldersScreen {
                 views.upButton.setAlpha(canMoveUp ? 1f : 0.28f);
                 views.downButton.setEnabled(canMoveDown);
                 views.downButton.setAlpha(canMoveDown ? 1f : 0.28f);
-                views.divider.setVisibility(i < count - 1 ? View.VISIBLE : View.INVISIBLE);
             }
         }
 

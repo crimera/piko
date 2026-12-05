@@ -1,4 +1,4 @@
-package app.morphe.extension.newx.misc;
+package app.morphe.extension.crimera.sheet;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -23,8 +23,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import app.morphe.extension.newx.settings.NewXLogger;
-import app.morphe.extension.newx.utils.NewXUtils;
 
 /** Loads small media previews without blocking the UI thread. */
 public final class MediaThumbnailLoader {
@@ -33,11 +31,11 @@ public final class MediaThumbnailLoader {
     private static final int TARGET_SIZE_PX = 256;
     private static final int CONNECT_TIMEOUT_MILLIS = 6_000;
     private static final int READ_TIMEOUT_MILLIS = 8_000;
-    private static final String LOG_PREFIX = "[PikoNewX][Thumbnail] ";
+    private static final String LOG_PREFIX = "[Piko][Thumbnail] ";
     private static final String COIL_DIAGNOSTIC_LOG_PREFIX =
-            "[PikoNewX][Thumbnail][CoilDiag] ";
+            "[Piko][Thumbnail][CoilDiag] ";
     private static final String GLIDE_DIAGNOSTIC_LOG_PREFIX =
-            "[PikoNewX][Thumbnail][GlideDiag] ";
+            "[Piko][Thumbnail][GlideDiag] ";
 
     private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(4);
     private static final AtomicInteger NEXT_REQUEST_ID = new AtomicInteger();
@@ -161,10 +159,10 @@ public final class MediaThumbnailLoader {
         final String memoryKey = resolvedTarget == TARGET_SIZE_PX
                 ? networkUrl
                 : networkUrl + "@" + resolvedTarget;
-        boolean loggingEnabled = NewXLogger.isLoggingEnabled();
-        if (!NewXUtils.isHttpUrl(networkUrl)) {
+        boolean loggingEnabled = SheetTheme.isLoggingEnabled();
+        if (!SheetUtils.isHttpUrl(networkUrl)) {
             if (loggingEnabled) {
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "ignored request with invalid network URL: " + describeUrl(networkUrl));
             }
             MAIN_HANDLER.post(() -> callback.onFailed(false));
@@ -173,7 +171,7 @@ public final class MediaThumbnailLoader {
 
         int requestId = loggingEnabled ? NEXT_REQUEST_ID.incrementAndGet() : 0;
         if (loggingEnabled) {
-            NewXLogger.printInfo(() -> LOG_PREFIX +
+            SheetTheme.log(() -> LOG_PREFIX +
                     "request #" + requestId + " queued network=" + describeUrl(networkUrl) +
                             " cache=" + describeUrl(cacheUrl) +
                             " target=" + resolvedTarget +
@@ -185,14 +183,14 @@ public final class MediaThumbnailLoader {
         if (cached != null && !cached.isRecycled()) {
             EXTENSION_MEMORY_HITS.incrementAndGet();
             if (loggingEnabled) {
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " hit extension memory cache size=" +
                                 dimensions(cached) + " usage=" + CACHE.size() + "/" + CACHE.maxSize() + "KB"
                 );
             }
             MAIN_HANDLER.post(() -> {
                 if (loggingEnabled) {
-                    NewXLogger.printInfo(() -> LOG_PREFIX +
+                    SheetTheme.log(() -> LOG_PREFIX +
                             "request #" + requestId + " delivered from extension memory cache");
                 }
                 callback.onLoaded(cached);
@@ -241,7 +239,7 @@ public final class MediaThumbnailLoader {
 
             if (bitmap == null) {
                 NETWORK_FAILED.incrementAndGet();
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " failed; no thumbnail available");
                 boolean retryable = transientFailure;
                 MAIN_HANDLER.post(() -> callback.onFailed(retryable));
@@ -251,14 +249,14 @@ public final class MediaThumbnailLoader {
             CACHE.put(memoryKey, bitmap);
             Bitmap loaded = bitmap;
             String loadedSource = source;
-            NewXLogger.printInfo(() -> LOG_PREFIX +
+            SheetTheme.log(() -> LOG_PREFIX +
                     "request #" + requestId + " completed source=" + loadedSource +
                             " size=" + dimensions(loaded) +
                             " extensionCache=" + CACHE.size() + "/" + CACHE.maxSize() + "KB"
             );
             MAIN_HANDLER.post(() -> {
-                if (NewXLogger.isLoggingEnabled()) {
-                    NewXLogger.printInfo(() -> LOG_PREFIX +
+                if (SheetTheme.isLoggingEnabled()) {
+                    SheetTheme.log(() -> LOG_PREFIX +
                             "request #" + requestId + " delivered source=" + loadedSource);
                 }
                 callback.onLoaded(loaded);
@@ -341,7 +339,7 @@ public final class MediaThumbnailLoader {
                 bitmap = null;
             }
             if (bitmap != null) {
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " disk cache hit key=" + describeUrl(key));
                 return bitmap;
             }
@@ -349,7 +347,7 @@ public final class MediaThumbnailLoader {
                 MediaDiskCache.deleteEntry(cacheDir, key);
             } catch (Throwable ignored) {
             }
-            NewXLogger.printInfo(() -> LOG_PREFIX +
+            SheetTheme.log(() -> LOG_PREFIX +
                     "request #" + requestId + " disk entry undecodable, deleted key=" +
                             describeUrl(key));
         }
@@ -362,11 +360,11 @@ public final class MediaThumbnailLoader {
             int targetSizePx,
             int requestId
     ) {
-        if (context == null || !NewXUtils.isHttpUrl(cacheUrl)) {
+        if (context == null || !SheetUtils.isHttpUrl(cacheUrl)) {
             return null;
         }
 
-        NewXLogger.printInfo(() -> LOG_PREFIX +
+        SheetTheme.log(() -> LOG_PREFIX +
                 "request #" + requestId + " thumbnail cache lookup start key=" + describeUrl(cacheUrl));
         try {
             Object cached = getCachedThumbnail(context, cacheUrl);
@@ -378,13 +376,13 @@ public final class MediaThumbnailLoader {
             }
 
             Bitmap thumbnail = fitToTarget(bitmap, targetSizePx);
-            NewXLogger.printInfo(() -> LOG_PREFIX +
+            SheetTheme.log(() -> LOG_PREFIX +
                     "request #" + requestId + " thumbnail cache lookup hit sourceSize=" + dimensions(bitmap) +
                             " pickerSize=" + dimensions(thumbnail)
             );
             return thumbnail;
         } catch (RuntimeException | LinkageError exception) {
-            NewXLogger.printException(() -> LOG_PREFIX +
+            SheetTheme.logException(() -> LOG_PREFIX +
                     "request #" + requestId +
                             " thumbnail cache lookup failed; using network fallback", exception);
             return null;
@@ -403,7 +401,7 @@ public final class MediaThumbnailLoader {
             int imageCount,
             int bitmapCount
     ) {
-        NewXLogger.printInfo(() ->
+        SheetTheme.log(() ->
                 COIL_DIAGNOSTIC_LOG_PREFIX +
                         "key=" + describeUrl(cacheUrl) +
                         " keys=" + keyCount +
@@ -420,7 +418,7 @@ public final class MediaThumbnailLoader {
      * 3 = key scan finished without a URL match. A sample key shows what the cache stores.
      */
     private static void logCoilLookupState(int stage, String sampleKey) {
-        NewXLogger.printInfo(() -> COIL_DIAGNOSTIC_LOG_PREFIX +
+        SheetTheme.log(() -> COIL_DIAGNOSTIC_LOG_PREFIX +
                 "state=" + coilStateName(stage) + " sampleKey=" + describeUrl(sampleKey));
     }
 
@@ -442,7 +440,7 @@ public final class MediaThumbnailLoader {
             int resourceCount,
             int bitmapCount
     ) {
-        NewXLogger.printInfo(() ->
+        SheetTheme.log(() ->
                 GLIDE_DIAGNOSTIC_LOG_PREFIX +
                         "key=" + describeUrl(cacheUrl) +
                         " memoryKeys=" + memoryKeyCount +
@@ -460,7 +458,7 @@ public final class MediaThumbnailLoader {
      * A sample key shows what the cache stores.
      */
     private static void logGlideLookupState(int stage, String sampleKey) {
-        NewXLogger.printInfo(() -> GLIDE_DIAGNOSTIC_LOG_PREFIX +
+        SheetTheme.log(() -> GLIDE_DIAGNOSTIC_LOG_PREFIX +
                 "state=" + glideStateName(stage) + " sampleKey=" + describeUrl(sampleKey));
     }
 
@@ -527,7 +525,7 @@ public final class MediaThumbnailLoader {
             int requestId
     ) {
         HttpURLConnection connection = null;
-        NewXLogger.printInfo(() -> LOG_PREFIX +
+        SheetTheme.log(() -> LOG_PREFIX +
                 "request #" + requestId + " network fetch start url=" + describeUrl(downloadUrl));
         try {
             connection = (HttpURLConnection) new URL(downloadUrl).openConnection();
@@ -541,7 +539,7 @@ public final class MediaThumbnailLoader {
             if (responseCode < HttpURLConnection.HTTP_OK ||
                     responseCode >= HttpURLConnection.HTTP_MULT_CHOICE) {
                 NETWORK_FAILED.incrementAndGet();
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " network rejected HTTP " + responseCode);
                 return new Fetch(null, isRetryableStatus(responseCode));
             }
@@ -549,7 +547,7 @@ public final class MediaThumbnailLoader {
             int contentLength = connection.getContentLength();
             if (contentLength > MAX_DOWNLOAD_BYTES) {
                 NETWORK_FAILED.incrementAndGet();
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " network response too large bytes=" +
                                 contentLength
                 );
@@ -560,7 +558,7 @@ public final class MediaThumbnailLoader {
                 byte[] data = readAtMost(input, contentLength);
                 if (data == null) {
                     NETWORK_FAILED.incrementAndGet();
-                    NewXLogger.printInfo(() -> LOG_PREFIX +
+                    SheetTheme.log(() -> LOG_PREFIX +
                             "request #" + requestId + " network response could not be read");
                     return new Fetch(null, false);
                 }
@@ -570,7 +568,7 @@ public final class MediaThumbnailLoader {
                 Bitmap bitmap = decode(data, targetSizePx);
                 if (bitmap == null) {
                     NETWORK_FAILED.incrementAndGet();
-                    NewXLogger.printInfo(() -> LOG_PREFIX +
+                    SheetTheme.log(() -> LOG_PREFIX +
                             "request #" + requestId + " network response failed to decode bytes=" +
                                     data.length
                     );
@@ -578,7 +576,7 @@ public final class MediaThumbnailLoader {
                 }
                 if (data.length > MediaDiskCache.MAX_DISK_ENTRY_BYTES) {
                     OVERSIZED_SKIPPED.incrementAndGet();
-                    NewXLogger.printInfo(() -> LOG_PREFIX +
+                    SheetTheme.log(() -> LOG_PREFIX +
                             "request #" + requestId + " network entry too large for disk bytes=" +
                                     data.length);
                 } else {
@@ -598,7 +596,7 @@ public final class MediaThumbnailLoader {
                 }
                 NETWORK_SUCCESS.incrementAndGet();
                 BYTES_DOWNLOADED.addAndGet(data.length);
-                NewXLogger.printInfo(() -> LOG_PREFIX +
+                SheetTheme.log(() -> LOG_PREFIX +
                         "request #" + requestId + " network decode success bytes=" + data.length +
                                 " size=" + dimensions(bitmap)
                 );
@@ -606,7 +604,7 @@ public final class MediaThumbnailLoader {
             }
         } catch (IOException | RuntimeException exception) {
             NETWORK_FAILED.incrementAndGet();
-            NewXLogger.printException(() -> LOG_PREFIX +
+            SheetTheme.logException(() -> LOG_PREFIX +
                     "request #" + requestId + " network fetch failed", exception);
             // Timeouts and DNS lookups can clear on retry; a runtime error will not.
             return new Fetch(null, exception instanceof IOException);

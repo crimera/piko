@@ -1,4 +1,4 @@
-package app.morphe.extension.newx.ui;
+package app.morphe.extension.crimera.sheet;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -31,6 +31,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -40,11 +41,9 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import app.morphe.extension.crimera.ui.ButtonView;
-import app.morphe.extension.newx.misc.UpdateFont;
-import app.morphe.extension.newx.utils.NewXUtils;
 
 /**
- * Reusable Bottom Sheet / Tray builder and view container for NewX UI.
+ * Reusable Bottom Sheet / Tray builder and view container for extension UI.
  * Features:
  * - Renders full width, behind the system navigation bar (edge-to-edge).
  * - Dynamic bottom padding based on the system navigation bar height.
@@ -58,6 +57,7 @@ import app.morphe.extension.newx.utils.NewXUtils;
 public class BottomSheetView {
 
     private static final float DEFAULT_DIM_AMOUNT = 0.55f;
+    private static final float TRAY_EDGE_MARGIN_DP = 8f;
 
     // Android Compose / Material 3 Motion Tokens
     private static final Interpolator COMPOSE_SETTLE_INTERPOLATOR =
@@ -84,8 +84,10 @@ public class BottomSheetView {
     private final FrameLayout rootLayout;
     private final SheetContainer mainContainer;
     private final FrameLayout dragHandleContainer;
+    private final LinearLayout headerRow;
     private final LinearLayout headerContainer;
     private final FrameLayout headerTrailingContainer;
+    private final ImageView closeButton;
     private final TextView titleView;
     private final TextView subtitleView;
     private final FrameLayout bodyContainer;
@@ -97,6 +99,8 @@ public class BottomSheetView {
     private boolean dialogContentAttached = false;
     private boolean isDismissing = false;
     private boolean canceledOnTouchOutside = true;
+    private boolean floatingTrayStyle = false;
+    private int lastBottomInset = 0;
     private boolean overlayMode = false;
     private boolean overlayDetached = false;
     @Nullable
@@ -160,10 +164,10 @@ public class BottomSheetView {
         mainContainer = new SheetContainer(context);
         mainContainer.setOrientation(LinearLayout.VERTICAL);
 
-        float cornerRadius = Theme.dpToPx(context, 24f);
+        float cornerRadius = SheetTheme.dpToPx(context, 24f);
         GradientDrawable sheetBg = new GradientDrawable();
         sheetBg.setCornerRadii(new float[]{cornerRadius, cornerRadius, cornerRadius, cornerRadius, 0f, 0f, 0f, 0f});
-        sheetBg.setColor(Theme.surfaceContainer(context));
+        sheetBg.setColor(SheetTheme.surfaceContainer(context));
         mainContainer.setBackground(sheetBg);
 
         FrameLayout.LayoutParams mainParams = new FrameLayout.LayoutParams(
@@ -229,33 +233,33 @@ public class BottomSheetView {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
-        dragHandleContainer.setPadding(0, Theme.dpToPx(context, 10f), 0, Theme.dpToPx(context, 4f));
+        dragHandleContainer.setPadding(0, SheetTheme.dpToPx(context, 10f), 0, SheetTheme.dpToPx(context, 4f));
 
         View pill = new View(context);
-        int pillWidth = Theme.dpToPx(context, 36f);
-        int pillHeight = Theme.dpToPx(context, 4f);
+        int pillWidth = SheetTheme.dpToPx(context, 36f);
+        int pillHeight = SheetTheme.dpToPx(context, 4f);
         FrameLayout.LayoutParams pillParams = new FrameLayout.LayoutParams(pillWidth, pillHeight, Gravity.CENTER_HORIZONTAL);
         pill.setLayoutParams(pillParams);
 
         GradientDrawable pillDrawable = new GradientDrawable();
         pillDrawable.setShape(GradientDrawable.RECTANGLE);
-        pillDrawable.setCornerRadius(Theme.dpToPx(context, 2f));
-        int pillColor = Theme.isDark(context) ? Color.rgb(60, 64, 68) : Color.rgb(207, 217, 222);
+        pillDrawable.setCornerRadius(SheetTheme.dpToPx(context, 2f));
+        int pillColor = SheetTheme.isDark(context) ? Color.rgb(60, 64, 68) : Color.rgb(207, 217, 222);
         pillDrawable.setColor(pillColor);
         pill.setBackground(pillDrawable);
 
         dragHandleContainer.addView(pill);
         mainContainer.addView(dragHandleContainer);
 
-        // 2. Header Container (Title & Subtitle + optional trailing action)
-        LinearLayout headerRow = new LinearLayout(context);
+        // 2. Header Container (Title & Subtitle + optional trailing action + optional tray close button)
+        headerRow = new LinearLayout(context);
         headerRow.setOrientation(LinearLayout.HORIZONTAL);
         headerRow.setGravity(Gravity.CENTER_VERTICAL);
         headerRow.setPadding(
-                Theme.dpToPx(context, 20f),
-                Theme.dpToPx(context, 6f),
-                Theme.dpToPx(context, 16f),
-                Theme.dpToPx(context, 10f)
+                SheetTheme.dpToPx(context, 20f),
+                SheetTheme.dpToPx(context, 6f),
+                SheetTheme.dpToPx(context, 16f),
+                SheetTheme.dpToPx(context, 10f)
         );
 
         headerContainer = new LinearLayout(context);
@@ -265,19 +269,19 @@ public class BottomSheetView {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
         );
-        headerTextParams.setMarginEnd(Theme.dpToPx(context, 4f));
+        headerTextParams.setMarginEnd(SheetTheme.dpToPx(context, 4f));
 
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        titleView.setTypeface(UpdateFont.customTypefaceOr(android.graphics.Typeface.DEFAULT_BOLD));
-        titleView.setTextColor(Theme.primaryText(context));
+        titleView.setTypeface(SheetTheme.typeface(android.graphics.Typeface.DEFAULT_BOLD));
+        titleView.setTextColor(SheetTheme.primaryText(context));
         headerContainer.addView(titleView);
 
         subtitleView = new TextView(context);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        subtitleView.setTypeface(UpdateFont.customTypefaceOr(subtitleView.getTypeface()));
-        subtitleView.setTextColor(Theme.secondaryText(context));
-        subtitleView.setPadding(0, Theme.dpToPx(context, 4f), 0, 0);
+        subtitleView.setTypeface(SheetTheme.typeface(subtitleView.getTypeface()));
+        subtitleView.setTextColor(SheetTheme.secondaryText(context));
+        subtitleView.setPadding(0, SheetTheme.dpToPx(context, 4f), 0, 0);
         subtitleView.setVisibility(View.GONE);
         headerContainer.addView(subtitleView);
 
@@ -288,6 +292,23 @@ public class BottomSheetView {
         headerRow.addView(headerTrailingContainer, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        closeButton = new ImageView(context);
+        closeButton.setImageDrawable(new CloseDrawable(
+                SheetTheme.primaryText(context),
+                SheetTheme.dpToPx(context, 2f),
+                SheetTheme.dpToPx(context, 14f)
+        ));
+        closeButton.setScaleType(ImageView.ScaleType.CENTER);
+        closeButton.setContentDescription("Close");
+        closeButton.setClickable(true);
+        closeButton.setFocusable(true);
+        closeButton.setVisibility(View.GONE);
+        closeButton.setOnClickListener(ignored -> dismiss());
+        headerRow.addView(closeButton, new LinearLayout.LayoutParams(
+                SheetTheme.dpToPx(context, 48f),
+                SheetTheme.dpToPx(context, 48f)
         ));
 
         mainContainer.addView(headerRow);
@@ -348,6 +369,74 @@ public class BottomSheetView {
         return this;
     }
 
+    /**
+     * Switches this sheet to the floating rounded-card tray style used by Piko Settings
+     * ({@code TrayView}): inset 8dp card with 28dp corners on all sides, {@code surfaceContainerHigh}
+     * background, bold 17sp title with close button, inset header divider, and pill action buttons.
+     */
+    public BottomSheetView setFloatingTrayStyle(boolean floating) {
+        this.floatingTrayStyle = floating;
+        if (floating) {
+            float cornerRadius = SheetTheme.dpToPx(context, 28f);
+            GradientDrawable sheetBg = new GradientDrawable();
+            sheetBg.setCornerRadius(cornerRadius);
+            sheetBg.setColor(SheetTheme.surfaceContainerHigh(context));
+            mainContainer.setBackground(sheetBg);
+            mainContainer.setClipToOutline(true);
+
+            dragHandleContainer.setVisibility(View.GONE);
+            headerRow.setPadding(
+                    SheetTheme.dpToPx(context, 24f),
+                    SheetTheme.dpToPx(context, 12f),
+                    SheetTheme.dpToPx(context, 12f),
+                    SheetTheme.dpToPx(context, 4f)
+            );
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+            closeButton.setVisibility(View.VISIBLE);
+
+            int inset = SheetTheme.dpToPx(context, 24f);
+            LinearLayout.LayoutParams topDivParams = (LinearLayout.LayoutParams) topDivider.getLayoutParams();
+            topDivParams.setMarginStart(inset);
+            topDivParams.setMarginEnd(inset);
+            topDivider.setLayoutParams(topDivParams);
+            topDivider.setVisibility(View.VISIBLE);
+
+            LinearLayout.LayoutParams bottomDivParams = (LinearLayout.LayoutParams) bottomDivider.getLayoutParams();
+            bottomDivParams.setMarginStart(inset);
+            bottomDivParams.setMarginEnd(inset);
+            bottomDivider.setLayoutParams(bottomDivParams);
+        } else {
+            float cornerRadius = SheetTheme.dpToPx(context, 24f);
+            GradientDrawable sheetBg = new GradientDrawable();
+            sheetBg.setCornerRadii(new float[]{cornerRadius, cornerRadius, cornerRadius, cornerRadius, 0f, 0f, 0f, 0f});
+            sheetBg.setColor(SheetTheme.surfaceContainer(context));
+            mainContainer.setBackground(sheetBg);
+
+            dragHandleContainer.setVisibility(View.VISIBLE);
+            headerRow.setPadding(
+                    SheetTheme.dpToPx(context, 20f),
+                    SheetTheme.dpToPx(context, 6f),
+                    SheetTheme.dpToPx(context, 16f),
+                    SheetTheme.dpToPx(context, 10f)
+            );
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            closeButton.setVisibility(View.GONE);
+
+            LinearLayout.LayoutParams topDivParams = (LinearLayout.LayoutParams) topDivider.getLayoutParams();
+            topDivParams.setMarginStart(0);
+            topDivParams.setMarginEnd(0);
+            topDivider.setLayoutParams(topDivParams);
+
+            LinearLayout.LayoutParams bottomDivParams = (LinearLayout.LayoutParams) bottomDivider.getLayoutParams();
+            bottomDivParams.setMarginStart(0);
+            bottomDivParams.setMarginEnd(0);
+            bottomDivider.setLayoutParams(bottomDivParams);
+        }
+        setActionBottomPadding(lastBottomInset);
+        updateScrollableDividers();
+        return this;
+    }
+
     public BottomSheetView setCanceledOnTouchOutside(boolean cancel) {
         this.canceledOnTouchOutside = cancel;
         return this;
@@ -384,13 +473,14 @@ public class BottomSheetView {
         actionContainer.setVisibility(View.VISIBLE);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
+                floatingTrayStyle ? SheetTheme.dpToPx(context, 48f) : ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
         );
         if (actionContainer.getChildCount() > 0) {
-            params.setMarginStart(Theme.dpToPx(context, 10f));
+            params.setMarginStart(SheetTheme.dpToPx(context, 10f));
         }
         actionContainer.addView(button, params);
+        setActionBottomPadding(lastBottomInset);
         return this;
     }
 
@@ -466,7 +556,7 @@ public class BottomSheetView {
         ));
         rootLayout.setClickable(true);
         rootLayout.setFocusable(true);
-        rootLayout.setElevation(Theme.dpToPx(context, 32f));
+        rootLayout.setElevation(SheetTheme.dpToPx(context, 32f));
 
         Window.Callback originalCallback = hostWindow.getCallback();
         if (originalCallback != null) {
@@ -491,7 +581,7 @@ public class BottomSheetView {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Activity activity = NewXUtils.findActivity(context);
+            Activity activity = SheetUtils.findActivity(context);
             if (activity != null) {
                 overlayBackActivity = activity;
                 overlayBackCallback = Api33BackHelper.register(activity, this::dismiss);
@@ -520,7 +610,7 @@ public class BottomSheetView {
             public boolean onPreDraw() {
                 mainContainer.getViewTreeObserver().removeOnPreDrawListener(this);
                 int height = mainContainer.getHeight();
-                float startY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
+                float startY = (height > 0 ? height : 1000) + SheetTheme.dpToPx(context, 100f);
                 mainContainer.setTranslationY(startY);
                 if (overlayScrim != null) {
                     overlayScrim.animate()
@@ -541,7 +631,10 @@ public class BottomSheetView {
 
     private static int extractBottomInset(android.view.WindowInsets insets) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            return insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+            return Math.max(
+                    insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom,
+                    insets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+            );
         }
         return insets.getSystemWindowInsetBottom();
     }
@@ -616,14 +709,41 @@ public class BottomSheetView {
     }
 
     private void setActionBottomPadding(int navbarHeightPx) {
-        int padHoriz = Theme.dpToPx(context, 16f);
-        int padTop = Theme.dpToPx(context, 8f);
-        int baseBottom = Theme.dpToPx(context, 12f);
+        lastBottomInset = Math.max(0, navbarHeightPx);
+        ViewGroup.LayoutParams rawParams = mainContainer.getLayoutParams();
+        if (floatingTrayStyle) {
+            int edgeMargin = SheetTheme.dpToPx(context, TRAY_EDGE_MARGIN_DP);
+            if (rawParams instanceof FrameLayout.LayoutParams margins) {
+                margins.setMargins(edgeMargin, 0, edgeMargin, edgeMargin + lastBottomInset);
+                mainContainer.setLayoutParams(margins);
+            }
+            if (actionContainer.getVisibility() != View.GONE) {
+                int padHoriz = SheetTheme.dpToPx(context, 24f);
+                actionContainer.setPadding(
+                        padHoriz,
+                        SheetTheme.dpToPx(context, 16f),
+                        padHoriz,
+                        SheetTheme.dpToPx(context, 20f)
+                );
+                mainContainer.setPadding(0, 0, 0, 0);
+            } else {
+                mainContainer.setPadding(0, 0, 0, SheetTheme.dpToPx(context, 12f));
+            }
+            return;
+        }
+
+        if (rawParams instanceof FrameLayout.LayoutParams margins) {
+            margins.setMargins(0, 0, 0, 0);
+            mainContainer.setLayoutParams(margins);
+        }
+        int padHoriz = SheetTheme.dpToPx(context, 16f);
+        int padTop = SheetTheme.dpToPx(context, 8f);
+        int baseBottom = SheetTheme.dpToPx(context, 12f);
         if (actionContainer.getVisibility() != View.GONE) {
-            actionContainer.setPadding(padHoriz, padTop, padHoriz, baseBottom + navbarHeightPx);
+            actionContainer.setPadding(padHoriz, padTop, padHoriz, baseBottom + lastBottomInset);
             mainContainer.setPadding(0, 0, 0, 0);
         } else {
-            mainContainer.setPadding(0, 0, 0, baseBottom + navbarHeightPx);
+            mainContainer.setPadding(0, 0, 0, baseBottom + lastBottomInset);
         }
     }
 
@@ -640,11 +760,11 @@ public class BottomSheetView {
 
     private View createDivider() {
         View divider = new View(context);
-        divider.setBackgroundColor(Theme.dividerColor(context));
+        divider.setBackgroundColor(SheetTheme.dividerColor(context));
         divider.setVisibility(View.GONE);
         divider.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                Theme.dpToPx(context, 1f)
+                SheetTheme.dpToPx(context, 1f)
         ));
         return divider;
     }
@@ -662,7 +782,7 @@ public class BottomSheetView {
 
     private void setDividersVisible(boolean visible) {
         int visibility = visible ? View.VISIBLE : View.GONE;
-        topDivider.setVisibility(visibility);
+        topDivider.setVisibility(floatingTrayStyle ? View.VISIBLE : visibility);
         bottomDivider.setVisibility(visibility);
     }
 
@@ -675,7 +795,7 @@ public class BottomSheetView {
             if (isDismissing || overlayDetached) return;
             isDismissing = true;
             int height = mainContainer.getHeight();
-            float targetY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
+            float targetY = (height > 0 ? height : 1000) + SheetTheme.dpToPx(context, 100f);
 
             if (overlayScrim != null) {
                 overlayScrim.animate()
@@ -701,7 +821,7 @@ public class BottomSheetView {
             if (isDismissing) return;
             isDismissing = true;
             int height = mainContainer.getHeight();
-            float targetY = (height > 0 ? height : 1000) + Theme.dpToPx(context, 100f);
+            float targetY = (height > 0 ? height : 1000) + SheetTheme.dpToPx(context, 100f);
 
             mainContainer.animate()
                     .translationY(targetY)
@@ -1110,6 +1230,45 @@ public class BottomSheetView {
         @Override
         public void onPointerCaptureChanged(boolean hasCapture) {
             delegate.onPointerCaptureChanged(hasCapture);
+        }
+    }
+
+    /** Cross drawn as two stroked lines, matching {@code TrayView}'s close button. */
+    private static final class CloseDrawable extends android.graphics.drawable.Drawable {
+        private final android.graphics.Paint paint =
+                new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private final float halfSpan;
+
+        CloseDrawable(int color, int strokeWidth, int span) {
+            halfSpan = span / 2f;
+            paint.setColor(color);
+            paint.setStyle(android.graphics.Paint.Style.STROKE);
+            paint.setStrokeWidth(strokeWidth);
+            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float cx = bounds.exactCenterX();
+            float cy = bounds.exactCenterY();
+            canvas.drawLine(cx - halfSpan, cy - halfSpan, cx + halfSpan, cy + halfSpan, paint);
+            canvas.drawLine(cx - halfSpan, cy + halfSpan, cx + halfSpan, cy - halfSpan, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
         }
     }
 

@@ -28,12 +28,12 @@ import java.util.Locale;
 import java.util.Set;
 
 import app.morphe.extension.crimera.settings.SettingsUi;
+import app.morphe.extension.crimera.sheet.BottomSheetView;
+import app.morphe.extension.crimera.sheet.IconView;
+import app.morphe.extension.crimera.sheet.ListItem;
 import app.morphe.extension.crimera.ui.ButtonView;
-import app.morphe.extension.crimera.ui.DialogView;
+import app.morphe.extension.crimera.ui.TrayView;
 import app.morphe.extension.newx.misc.UpdateFont;
-import app.morphe.extension.newx.ui.BottomSheetView;
-import app.morphe.extension.newx.ui.IconView;
-import app.morphe.extension.newx.ui.ListItem;
 import app.morphe.extension.newx.ui.Theme;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
@@ -73,22 +73,38 @@ final class BookmarkFolderSheet {
             @Nullable Runnable onAddedToFolder,
             @Nullable Runnable onFoldersChanged
     ) {
+        show(activity, post, hostWindow, fromLongPress, onAddedToFolder, onFoldersChanged, null);
+    }
+
+    static void show(
+            Activity activity,
+            BookmarkFolderStore.SavedPost post,
+            @Nullable Window hostWindow,
+            boolean fromLongPress,
+            @Nullable Runnable onAddedToFolder,
+            @Nullable Runnable onFoldersChanged,
+            @Nullable Runnable onDismissed
+    ) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         Window targetWindow = hostWindow != null ? hostWindow : activity.getWindow();
         if (targetWindow == null) return;
 
         Theme.SettingsSnapshot themeSettings = Theme.snapshot();
-        BottomSheetView sheet = new BottomSheetView(activity);
+        BottomSheetView sheet = new BottomSheetView(activity)
+                .setFloatingTrayStyle(true);
         sheet.setTitle(str("piko_newx_bookmark_folders_title"));
 
+        final boolean[] browseClicked = new boolean[]{false};
         ButtonView browseButton = new ButtonView(
                 activity,
                 ButtonView.ButtonStyle.TEXT,
                 str("piko_newx_bookmark_folders_open_all")
         );
-        browseButton.setOnClickListener(ignored ->
-                sheet.dismiss(() -> BookmarkFoldersScreen.show(activity))
-        );
+        browseButton.setPill(true);
+        browseButton.setOnClickListener(ignored -> {
+            browseClicked[0] = true;
+            sheet.dismiss(() -> BookmarkFoldersScreen.show(activity));
+        });
         sheet.setHeaderTrailingView(browseButton);
 
         LinearLayout listContainer = new LinearLayout(activity);
@@ -116,6 +132,9 @@ final class BookmarkFolderSheet {
         sheet.setOnOverlayCleanup(() -> {
             holdingGesture[0] = false;
             clearHoverHighlight.run();
+            if (onDismissed != null && !browseClicked[0]) {
+                onDismissed.run();
+            }
         });
 
         final Runnable[] rebuildFolders = new Runnable[1];
@@ -155,11 +174,17 @@ final class BookmarkFolderSheet {
                 return;
             }
 
+            int rowPadH = Theme.dpToPx(activity, 24f);
+            int rowPadV = Theme.dpToPx(activity, 8f);
+            int rowMinH = Theme.dpToPx(activity, 60f);
+
             for (int i = 0; i < folders.size(); i++) {
                 BookmarkFolderStore.BookmarkFolder folder = folders.get(i);
                 boolean selected = memberships.contains(folder.getId());
 
                 ListItem row = new ListItem(activity, themeSettings);
+                row.setMinimumHeight(rowMinH);
+                row.setPadding(rowPadH, rowPadV, rowPadH, rowPadV);
                 row.setTitle(folder.getName());
                 row.setSubtitle(postCountLabel(folder.getPostIds().size()));
                 row.setLeadingIcon(
@@ -182,9 +207,6 @@ final class BookmarkFolderSheet {
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
                 ));
-                if (i < folders.size() - 1) {
-                    listContainer.addView(SettingsUi.divider(activity));
-                }
                 folderRows.add(new FolderRowEntry(folder, row, selected));
             }
         };
@@ -197,6 +219,8 @@ final class BookmarkFolderSheet {
                 ButtonView.ButtonStyle.TONAL,
                 str("piko_newx_bookmark_folders_new_folder")
         );
+        newFolderBtn.setPill(true);
+        newFolderBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         newFolderBtn.setOnClickListener(ignored -> showCreateFolderDialog(activity, created -> {
             boolean added = BookmarkFolderStore.shared().addPostToFolder(activity, created.getId(), post);
             if (added && onAddedToFolder != null) onAddedToFolder.run();
@@ -209,6 +233,8 @@ final class BookmarkFolderSheet {
                 ButtonView.ButtonStyle.FILLED,
                 str("piko_newx_bookmark_folders_done")
         );
+        doneBtn.setPill(true);
+        doneBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         doneBtn.setOnClickListener(ignored -> sheet.dismiss());
 
         sheet.addButton(newFolderBtn);
@@ -273,8 +299,8 @@ final class BookmarkFolderSheet {
     static void showCreateFolderDialog(Activity activity, FolderCreatedCallback onCreated) {
         LinearLayout form = new LinearLayout(activity);
         form.setOrientation(LinearLayout.VERTICAL);
-        int padH = Theme.dpToPx(activity, 24f);
-        form.setPadding(padH, 0, padH, 0);
+        int pad = Theme.dpToPx(activity, 24f);
+        form.setPadding(pad, pad, pad, 0);
 
         EditText input = SettingsUi.textInput(
                 activity,
@@ -287,25 +313,25 @@ final class BookmarkFolderSheet {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
 
-        DialogView dialog = new DialogView(activity)
+        TrayView tray = new TrayView(activity)
                 .setTitle(str("piko_newx_bookmark_folders_new_folder"))
                 .setBodyView(form);
-        dialog.getDialog().setCanceledOnTouchOutside(true);
+        Window trayWindow = tray.getDialog().getWindow();
+        if (trayWindow != null) {
+            trayWindow.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+        }
 
-        ButtonView cancel = SettingsUi.dialogButton(activity, str("piko_newx_settings_cancel"));
-        cancel.setOnClickListener(ignored -> dialog.dismiss());
-
-        ButtonView create = SettingsUi.dialogButton(activity, str("piko_newx_bookmark_folders_create"));
+        ButtonView create = SettingsUi.sheetButton(activity, str("piko_newx_bookmark_folders_create"));
         create.setOnClickListener(ignored -> {
             BookmarkFolderStore.BookmarkFolder created =
                     BookmarkFolderStore.shared().createFolder(activity, input.getText().toString());
             if (created != null) {
-                dialog.dismiss();
+                tray.dismiss();
                 onCreated.onCreated(created);
             }
         });
 
-        dialog.addButton(cancel).addButton(create).show();
+        tray.addButton(create).show();
     }
 
     private static View buildEmptyCard(Context context, Theme.SettingsSnapshot themeSettings) {

@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
@@ -18,6 +21,7 @@ import java.util.Set;
 import kotlin.jvm.functions.Function0;
 
 import app.morphe.extension.crimera.settings.SettingsRegistry;
+import app.morphe.extension.newx.misc.InlineDownloadButton;
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.utils.NewXUtils;
@@ -32,11 +36,28 @@ import app.morphe.extension.shared.Utils;
 public final class BookmarkFolders {
     static final String SETTING_ENABLED = "newx.bookmarks.enabled";
     static final String SETTING_AUTO_BOOKMARK = "newx.bookmarks.auto_bookmark";
+    static final String SETTING_AUTO_DOWNLOAD = "newx.bookmarks.auto_download";
     static final String SETTING_SHOW_IN_DRAWER = "newx.bookmarks.show_in_drawer";
 
     private static volatile WeakReference<Object> activeNavigator = new WeakReference<>(null);
 
     private static final int MAX_LIVE_POST_CACHE = 64;
+    private static final long MEDIA_GALLERY_RETURN_WINDOW_MS = 3000L;
+
+    private static final class PendingMediaReturn {
+        final BookmarkFoldersScreen.SavedViewState state;
+        final long armedAtUptimeMs;
+
+        PendingMediaReturn(BookmarkFoldersScreen.SavedViewState state, long armedAtUptimeMs) {
+            this.state = state;
+            this.armedAtUptimeMs = armedAtUptimeMs;
+        }
+    }
+
+    private static final Object PENDING_RETURN_LOCK = new Object();
+    @Nullable
+    private static PendingMediaReturn pendingMediaReturn;
+
     private static final Map<String, Object> LIVE_POST_CACHE =
             new LinkedHashMap<String, Object>(32, 0.75f, true) {
                 @Override
@@ -100,6 +121,7 @@ public final class BookmarkFolders {
         BookmarkFolderStore.shared().refreshSnapshotIfPresent(activity, snapshot);
 
         final boolean[] bookmarkedOnX = new boolean[]{alreadyBookmarked};
+        final Set<String> initialFolders = BookmarkFolderStore.shared().folderIdsForPost(activity, snapshot.getId());
         NewXUtils.runOnUiThread(() -> BookmarkFolderSheet.show(
                 activity,
                 snapshot,
@@ -118,7 +140,31 @@ public final class BookmarkFolders {
                         }
                     }
                 },
-                null
+                null,
+                () -> {
+                    if (!isAutoDownloadEnabled()) return;
+                    Set<String> finalFolders =
+                            BookmarkFolderStore.shared().folderIdsForPost(activity, snapshot.getId());
+                    boolean savedToNewFolder = false;
+                    for (String folderId : finalFolders) {
+                        if (!initialFolders.contains(folderId)) {
+                            savedToNewFolder = true;
+                            break;
+                        }
+                    }
+                    if (!savedToNewFolder) return;
+                    try {
+                        List<Object> nativeMedia = collectNativeMedia(post);
+                        if (!nativeMedia.isEmpty()) {
+                            InlineDownloadButton.downloadPostMedia(activity, post, nativeMedia);
+                        }
+                    } catch (Throwable throwable) {
+                        NewXLogger.printException(
+                                () -> "Auto-download failed for post " + snapshot.getId(),
+                                throwable
+                        );
+                    }
+                }
         ));
         return true;
     }
@@ -167,15 +213,17 @@ public final class BookmarkFolders {
         }
     }
 
-    static void openMediaGalleryNatively(
+    static boolean openMediaGalleryNatively(
             Activity activity,
             BookmarkFolderStore.SavedPost post,
-            int tappedMediaIndex
+            int tappedMediaIndex,
+            @Nullable BookmarkFoldersScreen.SavedViewState returnState
     ) {
         List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
         if (tappedMediaIndex < 0 || tappedMediaIndex >= allMedia.size()) {
+            clearPendingMediaReturn();
             openPostNatively(activity, post.getId());
-            return;
+            return false;
         }
         Object navigator = activeNavigator.get();
         if (navigator != null) {
@@ -191,10 +239,12 @@ public final class BookmarkFolders {
                     if (activity instanceof NewXSettingsActivity) {
                         activity.finish();
                     }
+                    armMediaGalleryReturn(returnState);
                     try {
                         navigateToFullMediaGallery(navigator, contextualPost, nativeMedia, startIndex);
-                        return;
+                        return true;
                     } catch (Throwable throwable) {
+                        clearPendingMediaReturn();
                         NewXLogger.printException(
                                 () -> "Full native media gallery navigation failed for " + post.getId(),
                                 throwable
@@ -228,14 +278,16 @@ public final class BookmarkFolders {
                 }
             }
             if (!galleryItems.isEmpty()) {
+                armMediaGalleryReturn(returnState);
                 try {
                     navigateToMediaGallery(
                             navigator,
                             galleryItems,
                             Math.min(startIndex, galleryItems.size() - 1)
                     );
-                    return;
+                    return true;
                 } catch (Throwable throwable) {
+                    clearPendingMediaReturn();
                     NewXLogger.printException(
                             () -> "Native media gallery navigation failed for " + post.getId(),
                             throwable
@@ -243,7 +295,81 @@ public final class BookmarkFolders {
                 }
             }
         }
+        clearPendingMediaReturn();
         openPostNatively(activity, post.getId());
+        return false;
+    }
+
+    /**
+     * Injection point: called when X instantiates its native MediaGallery component. If this
+     * gallery was just opened from {@link BookmarkFoldersScreen}, subscribes to the component's
+     * Decompose lifecycle {@code onDestroy} so dismissing the fullscreen viewer returns to the
+     * exact bookmark folder view.
+     */
+    public static void onMediaGalleryCreated(@Nullable Object componentContext) {
+        if (componentContext == null) return;
+        PendingMediaReturn pending = consumePendingMediaReturn();
+        if (pending == null) return;
+        final BookmarkFoldersScreen.SavedViewState state = pending.state;
+        try {
+            subscribeComponentOnDestroy(componentContext, new Function0<Object>() {
+                @Override
+                public Object invoke() {
+                    restoreFolderScreenAfterMediaGallery(state);
+                    return null;
+                }
+            });
+        } catch (Throwable throwable) {
+            NewXLogger.printException(
+                    () -> "Failed to subscribe to MediaGallery onDestroy",
+                    throwable
+            );
+        }
+    }
+
+    private static void armMediaGalleryReturn(@Nullable BookmarkFoldersScreen.SavedViewState state) {
+        synchronized (PENDING_RETURN_LOCK) {
+            pendingMediaReturn = state != null
+                    ? new PendingMediaReturn(state, SystemClock.uptimeMillis())
+                    : null;
+        }
+    }
+
+    private static void clearPendingMediaReturn() {
+        synchronized (PENDING_RETURN_LOCK) {
+            pendingMediaReturn = null;
+        }
+    }
+
+    @Nullable
+    private static PendingMediaReturn consumePendingMediaReturn() {
+        synchronized (PENDING_RETURN_LOCK) {
+            PendingMediaReturn current = pendingMediaReturn;
+            pendingMediaReturn = null;
+            if (current == null) return null;
+            long ageMs = SystemClock.uptimeMillis() - current.armedAtUptimeMs;
+            if (ageMs < 0L || ageMs > MEDIA_GALLERY_RETURN_WINDOW_MS) {
+                return null;
+            }
+            return current;
+        }
+    }
+
+    private static void restoreFolderScreenAfterMediaGallery(BookmarkFoldersScreen.SavedViewState state) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            Activity host = NewXUtils.findUsableActivity(null);
+            if (host == null || host.isFinishing() || host.isDestroyed() || host.isChangingConfigurations()) {
+                return;
+            }
+            try {
+                BookmarkFoldersScreen.show(host, state);
+            } catch (Throwable throwable) {
+                NewXLogger.printException(
+                        () -> "Failed to restore bookmark folder screen after MediaGallery dismissal",
+                        throwable
+                );
+            }
+        });
     }
 
     @Nullable
@@ -364,6 +490,10 @@ public final class BookmarkFolders {
     ) {
     }
 
+    /** Patch-time replaced: subscribes {@code onDestroy} to a Decompose ComponentContext's Lifecycle. */
+    public static void subscribeComponentOnDestroy(Object componentContext, Function0<?> onDestroy) {
+    }
+
     /** Patch-time replaced: reads the effective canonical post ID from a ContextualPost. */
     public static long extractPostId(Object post) {
         return 0L;
@@ -452,6 +582,10 @@ public final class BookmarkFolders {
 
     private static boolean isAutoBookmarkEnabled() {
         return isToggleEnabled(SETTING_AUTO_BOOKMARK, true);
+    }
+
+    private static boolean isAutoDownloadEnabled() {
+        return isToggleEnabled(SETTING_AUTO_DOWNLOAD, false);
     }
 
     private static boolean isShowInDrawerEnabled() {
