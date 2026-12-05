@@ -19,6 +19,7 @@ import java.util.function.BooleanSupplier;
 
 import app.morphe.extension.instagram.patches.ReelsPlayback;
 import app.morphe.extension.instagram.patches.dm.InboxLock;
+import app.morphe.extension.instagram.patches.navigation.LiquidGlassDock;
 
 import app.morphe.extension.instagram.settings.preference.widgets.SwitchPref;
 import app.morphe.extension.instagram.settings.preference.widgets.ListPref;
@@ -235,6 +236,8 @@ public class Helper {
                 if (saved) {
                     if (Settings.RESUME_REELS_AFTER_SCROLLING.key.equals(key)) {
                         ReelsPlayback.onSettingChanged();
+                    } else if (Settings.LIQUID_GLASS_DOCK_CAPSULE.key.equals(key)) {
+                        LiquidGlassDock.refreshAllControllers();
                     }
                     SettingsRestart.markChanged(key, previousValue, newValue);
                 }

@@ -1118,6 +1118,12 @@ public class ScreenBuilder {
                             Settings.LIQUID_GLASS_DOCK
                     )
             );
+            SwitchPref capsuleToggle = (SwitchPref) helper.switchPreference(
+                    str("piko_liquid_glass_dock_capsule"),
+                    str("piko_liquid_glass_dock_capsule_desc"),
+                    Settings.LIQUID_GLASS_DOCK_CAPSULE
+            );
+            addPreference(helper.availableWhen(capsuleToggle, () -> Pref.liquidGlassDock()));
             GlassSliderPreference heightSlider = new GlassSliderPreference(
                     context,
                     Settings.LIQUID_GLASS_DOCK_HEIGHT,
@@ -1169,7 +1175,8 @@ public class ScreenBuilder {
                     null
             );
             addPreference(helper.availableWhen(heightSlider, () -> Pref.liquidGlassDock()));
-            addPreference(helper.availableWhen(maxWidthSlider, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(maxWidthSlider,
+                    () -> Pref.liquidGlassDock() && Pref.liquidGlassDockCapsule()));
             addPreference(helper.availableWhen(spacingSlider, () -> Pref.liquidGlassDock()));
             addPreference(helper.availableWhen(frostSlider, () -> Pref.liquidGlassDock()));
             addPreference(helper.availableWhen(rimSlider, () -> Pref.liquidGlassDock()));
@@ -1189,6 +1196,8 @@ public class ScreenBuilder {
             resetPref.setPersistent(false);
             resetPref.setTitle(str("piko_liquid_glass_dock_reset"));
             resetPref.setOnPreferenceClickListener(pref -> {
+                SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE.key,
+                        Settings.LIQUID_GLASS_DOCK_CAPSULE.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
                         Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
@@ -1199,11 +1208,15 @@ public class ScreenBuilder {
                         Settings.LIQUID_GLASS_DOCK_FROST.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key,
                         Settings.LIQUID_GLASS_DOCK_RIM.defaultValue);
+                capsuleToggle.setChecked(Settings.LIQUID_GLASS_DOCK_CAPSULE.defaultValue);
                 heightSlider.syncFromPrefs();
                 maxWidthSlider.syncFromPrefs();
                 spacingSlider.syncFromPrefs();
                 frostSlider.syncFromPrefs();
                 rimSlider.syncFromPrefs();
+                if (pref.getPreferenceManager() != null) {
+                    helper.updateDependencies(pref.getPreferenceManager().getPreferenceScreen());
+                }
                 LiquidGlassDock.refreshAllControllers();
                 Utils.showToastShort(str("piko_liquid_glass_dock_reset_done"));
                 return true;

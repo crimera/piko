@@ -666,6 +666,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK);
     }
 
+    public static boolean liquidGlassDockCapsule() {
+        return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE);
+    }
+
     public static int parseClampedInt(String raw, int fallback, int min, int max) {
         if (raw == null || raw.isEmpty()) return fallback;
         try {
@@ -689,7 +693,7 @@ public class Pref {
     }
 
     public static int liquidGlassDockFrostPercent() {
-        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_FROST), 50, 0, 100);
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_FROST), 20, 0, 100);
     }
 
     public static int liquidGlassDockRimPercent() {

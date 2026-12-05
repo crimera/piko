@@ -64,6 +64,21 @@ private object ApplyFloatingTabBarStyleFingerprint : Fingerprint(
     ),
 )
 
+private object ApplyStandardTabBarStyleFingerprint : Fingerprint(
+    classFingerprint = ApplyTabBarStyleFingerprint,
+    accessFlags = listOf(AccessFlags.PRIVATE, AccessFlags.FINAL),
+    parameters = listOf(ACTIVITY, VIEW, "L", "L", "L", "Ljava/lang/Integer;", "I", "I"),
+    returnType = "V",
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/drawable/ColorDrawable;", name = "<init>"),
+        fieldAccess(
+            definingClass = OUTLINE_PROVIDER,
+            name = "BACKGROUND",
+            opcode = Opcode.SGET_OBJECT,
+        ),
+    ),
+)
+
 private object UpdateTabBarBackgroundColorFingerprint : Fingerprint(
     classFingerprint = ApplyTabBarStyleFingerprint,
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
@@ -117,6 +132,24 @@ internal fun installFloatingTabBarHook(
         """
         move-object/from16 t0, v$viewRegister
         invoke-static {t0}, $EXTENSION->onFloatingTabBarStyled($VIEW)V
+        """.trimIndent(),
+    )
+}
+
+internal fun installStandardTabBarHook(method: MutableMethod) {
+    val returnIndex = method.instructions.indexOfLast { it.opcode == Opcode.RETURN_VOID }
+    if (returnIndex < 0) {
+        throw PatchException("Standard tab bar method missing return-void")
+    }
+    val activityRegister = parameterRegisterStart(method) + 1
+    val viewRegister = parameterRegisterStart(method) + 2
+
+    method.addInstructionsAtControlFlowLabel(
+        returnIndex,
+        """
+        move-object/from16 t0, v$activityRegister
+        move-object/from16 t1, v$viewRegister
+        invoke-static {t0, t1}, $EXTENSION->onFloatingTabBarStyled(${ACTIVITY}${VIEW})V
         """.trimIndent(),
     )
 }
@@ -190,7 +223,7 @@ internal fun installSelectedTabPillFilter(
 val liquidGlassNavigationDockPatch =
     patch(
         name = "Liquid glass navigation dock",
-        description = "Replaces Instagram's solid floating bottom capsule with translucent liquid glass and an animated selection droplet",
+        description = "Replaces Instagram's bottom navigation bar across all tabs with translucent liquid glass and an animated selection droplet",
         default = false,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -199,6 +232,9 @@ val liquidGlassNavigationDockPatch =
         execute {
             ApplyFloatingTabBarStyleFingerprint.let {
                 installFloatingTabBarHook(it.method, it.instructionMatches.last().index)
+            }
+            ApplyStandardTabBarStyleFingerprint.matchOrNull()?.let {
+                installStandardTabBarHook(it.method)
             }
             installColorUpdateHook(UpdateTabBarBackgroundColorFingerprint.method)
             installGradientSuppressionHook(UpdateFloatingGradientFingerprint.method)

@@ -3,7 +3,6 @@ package app.morphe.extension.instagram.patches.navigation;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -12,7 +11,6 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.view.ViewGroup;
@@ -41,27 +39,30 @@ public class LiquidGlassDockTest {
         context = RuntimeEnvironment.getApplication();
         Utils.setContext(context);
         SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK.key, true);
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE.key, false);
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key, "100");
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key, "100");
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key, "5");
-        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_FROST.key, "50");
+        SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_FROST.key, "20");
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key, "0");
     }
 
     @Test
-    public void readsNexTextDefaultGlassConfigWithZeroRim() {
+    public void readsDefaultEdgeToEdgeConfigWith20PercentFrostAndZeroRim() {
         LiquidGlassDock.GlassConfig defaults = LiquidGlassDock.readConfig();
+        assertFalse(defaults.capsuleShape);
         assertEquals(100, defaults.heightPercent);
         assertEquals(100, defaults.maxWidthPercent);
         assertEquals(5, defaults.buttonSpacingDp);
-        assertEquals(50, defaults.frostPercent);
+        assertEquals(20, defaults.frostPercent);
         assertEquals(0, defaults.rimPercent);
+        assertEquals(0.20f, defaults.frost(), 0.0001f);
         assertEquals(0f, defaults.rim(), 0.0001f);
-        assertEquals(0.5f, defaults.frost(), 0.0001f);
     }
 
     @Test
     public void clampsOutOfRangeGlassConfigValues() {
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE.key, true);
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key, "999");
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key, "10");
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key, "40");
@@ -69,6 +70,7 @@ public class LiquidGlassDockTest {
         SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key, "150");
 
         LiquidGlassDock.GlassConfig config = LiquidGlassDock.readConfig();
+        assertTrue(config.capsuleShape);
         assertEquals(135, config.heightPercent);
         assertEquals(65, config.maxWidthPercent);
         assertEquals(24, config.buttonSpacingDp);
@@ -100,7 +102,49 @@ public class LiquidGlassDockTest {
     }
 
     @Test
-    public void wrapsFloatingCapsulePreservingVerticalCenteringPadding() {
+    public void defaultsToEdgeToEdgeDockEvenFromFloatingCapsuleInput() {
+        FrameLayout parent = new FrameLayout(context);
+        LinearLayout tabBar = new LinearLayout(context);
+        tabBar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 196));
+        tabBar.setClipToOutline(true);
+        parent.addView(tabBar);
+
+        InsetDrawable stockBg = new InsetDrawable(new ColorDrawable(0xFF191C1F), 16, 12, 16, 24);
+        tabBar.setBackground(stockBg);
+        tabBar.setPadding(24, 0, 24, 40);
+
+        StateListDrawable pill = new StateListDrawable();
+        pill.addState(new int[]{android.R.attr.state_selected}, new ColorDrawable(Color.WHITE));
+        FrameLayout child0 = new FrameLayout(context);
+        child0.setBackground(pill);
+        child0.setSelected(true);
+        tabBar.addView(child0);
+
+        LiquidGlassDock.onFloatingTabBarStyled(null, tabBar);
+
+        // Edge-to-edge mode assigns LiquidGlassCapsuleDrawable directly with no capsule insets
+        assertTrue(tabBar.getBackground() instanceof LiquidGlassDock.LiquidGlassCapsuleDrawable);
+        assertEquals(24, tabBar.getPaddingLeft());
+        assertEquals(0, tabBar.getPaddingTop());
+        assertEquals(24, tabBar.getPaddingRight());
+        assertEquals(40, tabBar.getPaddingBottom());
+        assertEquals(184, tabBar.getLayoutParams().height); // top gap 12 stripped; bottom inset preserved
+        assertFalse(tabBar.getClipToOutline());
+        assertFalse(tabBar.getClipChildren());
+        assertFalse(tabBar.getClipToPadding());
+        assertFalse(parent.getClipChildren());
+        assertFalse(child0.getBackground() instanceof StateListDrawable);
+        assertNotNull(child0.getBackground());
+        assertTrue(child0.getBackground().isStateful());
+        assertTrue(LiquidGlassDock.onTabBarColorUpdated(tabBar, Color.WHITE));
+        Drawable filtered = LiquidGlassDock.filterTabItemBackground(child0, new StateListDrawable());
+        assertSame(child0.getBackground(), filtered);
+    }
+
+    @Test
+    public void wrapsFloatingCapsuleWhenCapsuleToggleIsEnabled() {
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE.key, true);
+
         FrameLayout parent = new FrameLayout(context);
         LinearLayout tabBar = new LinearLayout(context);
         tabBar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 196));
@@ -108,15 +152,7 @@ public class LiquidGlassDockTest {
 
         InsetDrawable stockBg = new InsetDrawable(new ColorDrawable(0xFF191C1F), 16, 12, 16, 24);
         tabBar.setBackground(stockBg);
-        // Simulate MainTabUtil.A0M restoring vertical centering padding (top=0, bottom=insetBottom + v5)
         tabBar.setPadding(24, 0, 24, 40);
-
-        StateListDrawable pill = new StateListDrawable();
-        pill.addState(new int[]{android.R.attr.state_selected}, new GradientDrawable());
-        FrameLayout child0 = new FrameLayout(context);
-        child0.setBackground(pill);
-        child0.setSelected(true);
-        tabBar.addView(child0);
 
         LiquidGlassDock.onFloatingTabBarStyled(null, tabBar);
 
@@ -131,12 +167,7 @@ public class LiquidGlassDockTest {
         assertEquals(0, tabBar.getPaddingTop());
         assertEquals(24, tabBar.getPaddingRight());
         assertEquals(40, tabBar.getPaddingBottom());
-        assertFalse(tabBar.getClipChildren());
-        assertFalse(tabBar.getClipToPadding());
-        assertFalse(parent.getClipChildren());
-        assertNull(child0.getBackground());
-        assertTrue(LiquidGlassDock.onTabBarColorUpdated(tabBar, Color.WHITE));
-        assertNull(LiquidGlassDock.filterTabItemBackground(child0, new StateListDrawable()));
+        assertEquals(196, tabBar.getLayoutParams().height);
     }
 
     @Test

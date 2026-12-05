@@ -32,12 +32,11 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.SystemClock;
 import android.view.Choreographer;
-import android.view.SurfaceView;
-import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -46,7 +45,6 @@ import androidx.annotation.RequiresApi;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.WeakHashMap;
 
 import app.morphe.extension.instagram.utils.Pref;
@@ -162,6 +160,7 @@ public final class LiquidGlassDock {
             + "}\n";
 
     static final class GlassConfig {
+        final boolean capsuleShape;
         final int heightPercent;
         final int maxWidthPercent;
         final int buttonSpacingDp;
@@ -169,12 +168,14 @@ public final class LiquidGlassDock {
         final int rimPercent;
 
         GlassConfig(
+                boolean capsuleShape,
                 int heightPercent,
                 int maxWidthPercent,
                 int buttonSpacingDp,
                 int frostPercent,
                 int rimPercent
         ) {
+            this.capsuleShape = capsuleShape;
             this.heightPercent = clampInt(heightPercent, 80, 135);
             this.maxWidthPercent = clampInt(maxWidthPercent, 65, 100);
             this.buttonSpacingDp = clampInt(buttonSpacingDp, 0, 24);
@@ -191,7 +192,8 @@ public final class LiquidGlassDock {
         }
 
         int signature() {
-            int h = heightPercent;
+            int h = capsuleShape ? 1 : 0;
+            h = 31 * h + heightPercent;
             h = 31 * h + maxWidthPercent;
             h = 31 * h + buttonSpacingDp;
             h = 31 * h + frostPercent;
@@ -217,7 +219,6 @@ public final class LiquidGlassDock {
             controller.captureBaselineIfNeeded(tabBar);
             controller.attach(activity, tabBar);
             controller.applyConfigAndLayout(tabBar, readConfig());
-            tabBar.setElevation(0f);
             stripExistingTabItemPills(tabBar, controller);
         } catch (Throwable t) {
             Logger.printException(() -> "LiquidGlassDock: onFloatingTabBarStyled failed", t);
@@ -261,16 +262,7 @@ public final class LiquidGlassDock {
     public static void onFloatingGradientUpdated(@Nullable Activity activity, @Nullable View tabBar) {
         if (tabBar == null || !Pref.liquidGlassDock()) return;
         try {
-            ViewParent parent = tabBar.getParent();
-            if (!(parent instanceof ViewGroup)) return;
-            ViewGroup parentGroup = (ViewGroup) parent;
-            int gradientId = resolveGradientId();
-            if (gradientId != 0) {
-                View gradientView = parentGroup.findViewById(gradientId);
-                if (gradientView != null && gradientView.getVisibility() != View.GONE) {
-                    gradientView.setVisibility(View.GONE);
-                }
-            }
+            hideShadowAndGradient(tabBar);
         } catch (Throwable t) {
             Logger.printException(() -> "LiquidGlassDock: onFloatingGradientUpdated failed", t);
         }
@@ -285,12 +277,12 @@ public final class LiquidGlassDock {
                 View parentView = (View) parent;
                 DockController controller = CONTROLLERS.get(parentView);
                 if (controller != null) {
-                    controller.onSelectionPulse();
-                    return null;
+                    return controller.getOrCreateItemTracker(tabItemView);
                 }
                 int tabBarId = resolveTabBarId();
-                if (tabBarId != 0 && parentView.getId() == tabBarId && isFloatingStyleTagged(parentView)) {
-                    return null;
+                if ((tabBarId != 0 && parentView.getId() == tabBarId) || isLiquidGlassBackground(parentView)) {
+                    DockController created = getOrCreateController(parentView);
+                    return created.getOrCreateItemTracker(tabItemView);
                 }
             }
         } catch (Throwable t) {
@@ -301,6 +293,7 @@ public final class LiquidGlassDock {
 
     static GlassConfig readConfig() {
         return new GlassConfig(
+                Pref.liquidGlassDockCapsule(),
                 Pref.liquidGlassDockHeightPercent(),
                 Pref.liquidGlassDockMaxWidthPercent(),
                 Pref.liquidGlassDockButtonSpacingDp(),
@@ -346,10 +339,6 @@ public final class LiquidGlassDock {
         return null;
     }
 
-    private static boolean isFloatingStyleTagged(View tabBar) {
-        return tabBar.getBackground() instanceof InsetDrawable;
-    }
-
     private static boolean isLiquidGlassBackground(View view) {
         Drawable bg = view.getBackground();
         if (bg instanceof LiquidGlassCapsuleDrawable) return true;
@@ -367,15 +356,36 @@ public final class LiquidGlassDock {
         return out;
     }
 
+    private static void hideShadowAndGradient(View tabBar) {
+        ViewParent parent = tabBar.getParent();
+        if (!(parent instanceof ViewGroup)) return;
+        ViewGroup parentGroup = (ViewGroup) parent;
+        int gradientId = resolveGradientId();
+        if (gradientId != 0) {
+            View gradientView = parentGroup.findViewById(gradientId);
+            if (gradientView != null && gradientView.getVisibility() != View.GONE) {
+                gradientView.setVisibility(View.GONE);
+            }
+        }
+        int shadowId = resolveShadowId();
+        if (shadowId != 0) {
+            View shadowView = parentGroup.findViewById(shadowId);
+            if (shadowView != null && shadowView.getVisibility() != View.GONE) {
+                shadowView.setVisibility(View.GONE);
+            }
+        }
+    }
+
     private static void stripExistingTabItemPills(View tabBar, DockController controller) {
         if (!(tabBar instanceof ViewGroup)) return;
         ViewGroup group = (ViewGroup) tabBar;
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
-            if (child != null) {
-                Drawable bg = child.getBackground();
-                if (bg instanceof StateListDrawable || bg instanceof LayerDrawable) {
-                    child.setBackground(null);
+            if (child == null) continue;
+            Drawable bg = child.getBackground();
+            if (!(bg instanceof TabItemTrackerDrawable)) {
+                if (bg == null || bg instanceof StateListDrawable || bg instanceof LayerDrawable) {
+                    child.setBackground(controller.getOrCreateItemTracker(child));
                 }
             }
         }
@@ -416,21 +426,89 @@ public final class LiquidGlassDock {
         return mask == Configuration.UI_MODE_NIGHT_YES;
     }
 
-    private static boolean isReelsChildView(@Nullable View child) {
-        if (child == null) return false;
-        CharSequence desc = child.getContentDescription();
-        if (desc != null) {
-            String lower = desc.toString().toLowerCase(Locale.US);
-            if (lower.contains("reel") || lower.contains("clips")) {
-                return true;
+    @SuppressWarnings("deprecation")
+    private static int resolveBottomSystemInset(View tabBar, int fallbackPadB) {
+        WindowInsets insets = tabBar.getRootWindowInsets();
+        if (insets != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                int navBottom = Api30InsetsBridge.getNavBarBottom(insets);
+                if (navBottom > 0) return navBottom;
             }
+            int sysBottom = insets.getSystemWindowInsetBottom();
+            if (sysBottom > 0) return sysBottom;
         }
-        Object tag = child.getTag();
-        if (tag != null) {
-            String lower = tag.toString().toLowerCase(Locale.US);
-            return lower.contains("reel") || lower.contains("clips");
+        return Math.max(0, fallbackPadB);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    private static final class Api30InsetsBridge {
+        static int getNavBarBottom(WindowInsets insets) {
+            return insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars()).bottom;
         }
-        return false;
+    }
+
+    /**
+     * Zero-draw stateful tracker assigned to each tab child so press-down and selection
+     * transitions immediately wake up the spring animator without conflicting with click/long-press.
+     */
+    private static final class TabItemTrackerDrawable extends Drawable {
+        private final WeakReference<DockController> controllerRef;
+        private final WeakReference<View> itemViewRef;
+        private boolean wasPressed;
+        private boolean wasSelected;
+
+        TabItemTrackerDrawable(DockController controller, View itemView) {
+            this.controllerRef = new WeakReference<>(controller);
+            this.itemViewRef = new WeakReference<>(itemView);
+            this.wasPressed = itemView.isPressed();
+            this.wasSelected = itemView.isSelected();
+        }
+
+        @Override
+        public boolean isStateful() {
+            return true;
+        }
+
+        @Override
+        protected boolean onStateChange(@NonNull int[] state) {
+            boolean pressed = false;
+            boolean selected = false;
+            for (int attr : state) {
+                if (attr == android.R.attr.state_pressed) pressed = true;
+                else if (attr == android.R.attr.state_selected) selected = true;
+            }
+            DockController controller = controllerRef.get();
+            View itemView = itemViewRef.get();
+            if (controller != null && itemView != null) {
+                if (pressed && !wasPressed) {
+                    controller.onTabPressed();
+                }
+                if (selected && !wasSelected) {
+                    controller.onTabSelected(itemView);
+                }
+            }
+            wasPressed = pressed;
+            wasSelected = selected;
+            return false;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSPARENT;
+        }
     }
 
     private static final class DockController implements
@@ -440,20 +518,25 @@ public final class LiquidGlassDock {
 
         private final float density;
         private final LiquidGlassCapsuleDrawable drawable;
+        private final DropletOverlayDrawable overlayDrawable;
+
         private WeakReference<Activity> activityRef = new WeakReference<>(null);
         private WeakReference<View> tabBarRef = new WeakReference<>(null);
+        private WeakReference<ViewGroup> overlayHostRef = new WeakReference<>(null);
         private ViewTreeObserver observedTree;
         private boolean attached;
         private boolean animScheduled;
-        private boolean isRecordingBackdrop;
+        private boolean isRecording;
 
         private boolean hasBaseline;
-        private final Rect baseInsets = new Rect();
+        private boolean hasFloatingInsets;
+        private final Rect floatingInsets = new Rect();
+        private int baseBottomSystemInset;
         private int basePadL;
         private int basePadT;
         private int basePadR;
         private int basePadB;
-        private int baseTabBarHeight;
+        private int baseCapH;
         private int lastAppliedConfigSig = Integer.MIN_VALUE;
         private int lastAppliedParentWidth = -1;
         private int lastSpacingChildCount = -1;
@@ -468,8 +551,6 @@ public final class LiquidGlassDock {
         private float popVelocity = 0f;
         private float expandProgress = 0f;
         private float expandVelocity = 0f;
-        private float reelsFrostBlend = 0f;
-        private boolean reelsActive = false;
 
         private long pressLatchUntilMs = 0L;
         private long lastFrameNanos = 0L;
@@ -478,22 +559,54 @@ public final class LiquidGlassDock {
         DockController(Context context) {
             this.density = context.getResources().getDisplayMetrics().density;
             this.drawable = new LiquidGlassCapsuleDrawable(context, isNightMode(context));
+            this.overlayDrawable = new DropletOverlayDrawable(this);
+        }
+
+        Drawable getOrCreateItemTracker(View itemView) {
+            Drawable existing = itemView.getBackground();
+            if (existing instanceof TabItemTrackerDrawable) {
+                return existing;
+            }
+            return new TabItemTrackerDrawable(this, itemView);
         }
 
         void captureBaselineIfNeeded(View tabBar) {
             if (hasBaseline && isLiquidGlassBackground(tabBar)) {
                 return;
             }
-            baseInsets.set(extractInsets(tabBar.getBackground()));
+            Drawable bg = tabBar.getBackground();
+            boolean cameFromFloating = bg instanceof InsetDrawable;
+            Rect ext = extractInsets(bg);
+
             basePadL = tabBar.getPaddingLeft();
             basePadT = tabBar.getPaddingTop();
             basePadR = tabBar.getPaddingRight();
             basePadB = tabBar.getPaddingBottom();
+
             ViewGroup.LayoutParams lp = tabBar.getLayoutParams();
-            baseTabBarHeight = lp != null && lp.height > 0 ? lp.height : tabBar.getHeight();
-            if (baseTabBarHeight <= 0) {
-                baseTabBarHeight = Math.round(60f * density) + baseInsets.top + baseInsets.bottom;
+            int origHeight = lp != null && lp.height > 0 ? lp.height : tabBar.getHeight();
+
+            if (cameFromFloating) {
+                floatingInsets.set(ext);
+                hasFloatingInsets = true;
+                baseBottomSystemInset = ext.bottom;
+                if (origHeight <= 0) {
+                    origHeight = Math.round(60f * density) + ext.top + ext.bottom;
+                }
+                baseCapH = Math.max(Math.round(40f * density), origHeight - ext.top - ext.bottom);
+            } else {
+                baseBottomSystemInset = resolveBottomSystemInset(tabBar, Math.max(0, basePadB - Math.round(6f * density)));
+                if (!hasFloatingInsets) {
+                    int defaultMarginX = Math.round(16f * density);
+                    int defaultTop = Math.round(8f * density);
+                    floatingInsets.set(defaultMarginX, defaultTop, defaultMarginX, baseBottomSystemInset);
+                }
+                if (origHeight <= 0) {
+                    origHeight = Math.round(60f * density) + baseBottomSystemInset;
+                }
+                baseCapH = Math.max(Math.round(40f * density), origHeight - baseBottomSystemInset);
             }
+
             hasBaseline = true;
             lastAppliedConfigSig = Integer.MIN_VALUE;
         }
@@ -503,6 +616,7 @@ public final class LiquidGlassDock {
                 activityRef = new WeakReference<>(activity);
             }
             disableClippingForPop(tabBar);
+            attachOverlayHost(tabBar);
             View previous = tabBarRef.get();
             if (previous != tabBar) {
                 detachTreeListeners(previous);
@@ -517,17 +631,66 @@ public final class LiquidGlassDock {
             }
         }
 
+        private void attachOverlayHost(View tabBar) {
+            ViewGroup newHost = findOverlayHost(tabBar);
+            ViewGroup oldHost = overlayHostRef.get();
+            if (oldHost != newHost) {
+                if (oldHost != null) {
+                    oldHost.getOverlay().remove(overlayDrawable);
+                }
+                overlayHostRef = new WeakReference<>(newHost);
+                if (newHost != null) {
+                    syncOverlayBounds(newHost);
+                    newHost.getOverlay().add(overlayDrawable);
+                }
+            } else if (newHost != null) {
+                syncOverlayBounds(newHost);
+            }
+        }
+
+        @Nullable
+        private ViewGroup findOverlayHost(View tabBar) {
+            int minExtra = Math.round(32f * density);
+            int barH = tabBar.getHeight();
+            ViewParent cursor = tabBar.getParent();
+            ViewGroup firstGroup = cursor instanceof ViewGroup ? (ViewGroup) cursor : null;
+            while (cursor instanceof ViewGroup) {
+                ViewGroup vg = (ViewGroup) cursor;
+                if (vg.getHeight() == 0 || barH == 0 || vg.getHeight() >= barH + minExtra) {
+                    return vg;
+                }
+                if (vg.getId() == android.R.id.content) {
+                    return vg;
+                }
+                cursor = vg.getParent();
+            }
+            return firstGroup;
+        }
+
+        private void syncOverlayBounds(ViewGroup host) {
+            int w = host.getWidth();
+            int h = host.getHeight();
+            if (w > 0 && h > 0) {
+                overlayDrawable.setBounds(0, 0, w, h);
+            }
+        }
+
         private static void disableClippingForPop(View tabBar) {
+            tabBar.setElevation(0f);
+            tabBar.setClipToOutline(false);
+            tabBar.setOutlineProvider(null);
             if (tabBar instanceof ViewGroup) {
                 ViewGroup group = (ViewGroup) tabBar;
                 group.setClipChildren(false);
                 group.setClipToPadding(false);
             }
-            ViewParent parent = tabBar.getParent();
-            if (parent instanceof ViewGroup) {
-                ViewGroup parentGroup = (ViewGroup) parent;
-                parentGroup.setClipChildren(false);
-                parentGroup.setClipToPadding(false);
+            ViewParent cursor = tabBar.getParent();
+            for (int depth = 0; depth < 3 && cursor instanceof ViewGroup; depth++) {
+                ViewGroup vg = (ViewGroup) cursor;
+                vg.setClipChildren(false);
+                vg.setClipToPadding(false);
+                vg.setClipToOutline(false);
+                cursor = vg.getParent();
             }
         }
 
@@ -536,6 +699,8 @@ public final class LiquidGlassDock {
                 captureBaselineIfNeeded(tabBar);
             }
             disableClippingForPop(tabBar);
+            attachOverlayHost(tabBar);
+            hideShadowAndGradient(tabBar);
             drawable.setConfig(config);
 
             int parentWidth = resolveContainerWidth(tabBar);
@@ -551,17 +716,12 @@ public final class LiquidGlassDock {
             lastAppliedParentWidth = parentWidth;
             lastSpacingChildCount = childCount;
 
-            int baseCapH = Math.max(1, baseTabBarHeight - baseInsets.top - baseInsets.bottom);
             int scaledCapH = Math.max(
                     Math.round(40f * density),
                     Math.round(baseCapH * (config.heightPercent / 100f))
             );
             int deltaH = scaledCapH - baseCapH;
-            int newBarH = scaledCapH + baseInsets.top + baseInsets.bottom;
-
-            int baseCapW = Math.max(1, parentWidth - baseInsets.left - baseInsets.right);
-            int targetCapW = Math.round(baseCapW * (config.maxWidthPercent / 100f));
-            int extraMarginX = Math.max(0, (baseCapW - targetCapW) / 2);
+            int newPadB = Math.max(baseBottomSystemInset, basePadB + Math.round(deltaH * 0.5f));
 
             int spacingDeltaDp = config.buttonSpacingDp - 5;
             int tightenPadX = spacingDeltaDp < 0
@@ -571,21 +731,39 @@ public final class LiquidGlassDock {
                     ? Math.round(spacingDeltaDp * 0.5f * density)
                     : 0;
 
-            InsetDrawable wrapped = new InsetDrawable(
-                    drawable,
-                    baseInsets.left + extraMarginX,
-                    baseInsets.top,
-                    baseInsets.right + extraMarginX,
-                    baseInsets.bottom
-            );
+            int targetCapW;
+            int newBarH;
+            int newPadL;
+            int newPadR;
+
+            if (config.capsuleShape) {
+                int baseCapW = Math.max(1, parentWidth - floatingInsets.left - floatingInsets.right);
+                targetCapW = Math.round(baseCapW * (config.maxWidthPercent / 100f));
+                int extraMarginX = Math.max(0, (baseCapW - targetCapW) / 2);
+                newBarH = scaledCapH + floatingInsets.top + floatingInsets.bottom;
+
+                InsetDrawable wrapped = new InsetDrawable(
+                        drawable,
+                        floatingInsets.left + extraMarginX,
+                        floatingInsets.top,
+                        floatingInsets.right + extraMarginX,
+                        floatingInsets.bottom
+                );
+                tabBar.setBackground(wrapped);
+                newPadL = basePadL + extraMarginX + tightenPadX;
+                newPadR = basePadR + extraMarginX + tightenPadX;
+            } else {
+                targetCapW = parentWidth;
+                newBarH = scaledCapH + baseBottomSystemInset;
+                tabBar.setBackground(drawable);
+                newPadL = basePadL + tightenPadX;
+                newPadR = basePadR + tightenPadX;
+            }
 
             // setBackground resets View padding to the Drawable's padding, so restore Instagram's
-            // vertical centering padding immediately afterward.
-            tabBar.setBackground(wrapped);
-            int newPadL = basePadL + extraMarginX + tightenPadX;
-            int newPadR = basePadR + extraMarginX + tightenPadX;
-            int newPadB = Math.max(baseInsets.bottom, basePadB + Math.round(deltaH * 0.5f));
+            // icon centering padding immediately afterward.
             tabBar.setPadding(newPadL, basePadT, newPadR, newPadB);
+            drawable.setContentAreaMetrics(scaledCapH, baseBottomSystemInset);
 
             ViewGroup.LayoutParams lp = tabBar.getLayoutParams();
             if (lp != null && lp.height != newBarH) {
@@ -595,6 +773,7 @@ public final class LiquidGlassDock {
 
             if (tabBar instanceof ViewGroup) {
                 applyChildSpacing((ViewGroup) tabBar, halfGapPx, targetCapW);
+                stripExistingTabItemPills(tabBar, this);
             }
         }
 
@@ -632,9 +811,31 @@ public final class LiquidGlassDock {
             drawable.setDarkMode(isDarkColor(color));
         }
 
-        void onSelectionPulse() {
-            pressLatchUntilMs = SystemClock.uptimeMillis() + 135L;
+        void onTabPressed() {
+            pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 180L);
             scheduleAnim();
+            invalidateVisuals();
+        }
+
+        void onTabSelected(View selectedChild) {
+            View tabBar = tabBarRef.get();
+            if (tabBar instanceof ViewGroup) {
+                collectVisibleChildren((ViewGroup) tabBar);
+                int idx = visibleChildren.indexOf(selectedChild);
+                if (idx < 0) idx = findSelectedVisibleIndex();
+                if (idx >= 0) {
+                    selectedIndex = idx;
+                    if (!initialized) {
+                        animatedIndex = idx;
+                        initialized = true;
+                    } else {
+                        pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 180L);
+                    }
+                    updateSlotGeometry();
+                }
+            }
+            scheduleAnim();
+            invalidateVisuals();
         }
 
         void syncSelectionImmediate(ViewGroup group) {
@@ -651,10 +852,24 @@ public final class LiquidGlassDock {
             }
         }
 
+        private void invalidateVisuals() {
+            drawable.invalidateSelf();
+            View tabBar = tabBarRef.get();
+            if (tabBar != null) {
+                tabBar.invalidate();
+            }
+            overlayDrawable.invalidateSelf();
+            ViewGroup host = overlayHostRef.get();
+            if (host != null) {
+                host.invalidate();
+            }
+        }
+
         @Override
         public void onViewAttachedToWindow(@NonNull View v) {
             attached = true;
             disableClippingForPop(v);
+            attachOverlayHost(v);
             registerPreDraw(v);
             scheduleAnim();
         }
@@ -664,12 +879,16 @@ public final class LiquidGlassDock {
             attached = false;
             detachPreDraw();
             cancelAnim();
+            ViewGroup oldHost = overlayHostRef.get();
+            if (oldHost != null) {
+                oldHost.getOverlay().remove(overlayDrawable);
+            }
         }
 
         @Override
         public boolean onPreDraw() {
             View tabBar = tabBarRef.get();
-            if (tabBar == null || isRecordingBackdrop) return true;
+            if (tabBar == null || isRecording) return true;
             if (tabBar.getVisibility() != View.VISIBLE || tabBar.getAlpha() <= 0.01f) {
                 return true;
             }
@@ -685,32 +904,23 @@ public final class LiquidGlassDock {
                         animatedIndex = newSelected;
                         initialized = true;
                     } else {
-                        pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 135L);
+                        pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 180L);
                     }
                     scheduleAnim();
                 } else if (anyChildPressed()) {
-                    pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 135L);
+                    pressLatchUntilMs = Math.max(pressLatchUntilMs, SystemClock.uptimeMillis() + 180L);
                     scheduleAnim();
                 }
                 updateSlotGeometry();
             }
 
-            boolean detectedReels = false;
-            if (selectedIndex >= 0 && selectedIndex < visibleChildren.size()) {
-                detectedReels = isReelsChildView(visibleChildren.get(selectedIndex));
-            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                isRecordingBackdrop = true;
+                isRecording = true;
                 try {
-                    boolean surfaceBehind = drawable.recordBackdrop(activityRef.get(), tabBar);
-                    detectedReels = detectedReels || surfaceBehind;
+                    drawable.prepareFrameNodes(activityRef.get(), tabBar, popProgress);
                 } finally {
-                    isRecordingBackdrop = false;
+                    isRecording = false;
                 }
-            }
-            if (detectedReels != reelsActive) {
-                reelsActive = detectedReels;
-                scheduleAnim();
             }
             return true;
         }
@@ -763,17 +973,12 @@ public final class LiquidGlassDock {
             expandVelocity += expAccel * dt;
             expandProgress += expandVelocity * dt;
 
-            float targetReels = reelsActive ? 1f : 0f;
-            float reelsRate = 1f - (float) Math.exp(-10f * dt);
-            reelsFrostBlend += (targetReels - reelsFrostBlend) * reelsRate;
-
             boolean settled = Math.abs(targetIdx - animatedIndex) < 0.002f
                     && Math.abs(indexVelocity) < 0.01f
                     && Math.abs(targetPop - popProgress) < 0.003f
                     && Math.abs(popVelocity) < 0.01f
                     && Math.abs(targetPop - expandProgress) < 0.003f
-                    && Math.abs(expandVelocity) < 0.01f
-                    && Math.abs(targetReels - reelsFrostBlend) < 0.005f;
+                    && Math.abs(expandVelocity) < 0.01f;
             if (settled) {
                 animatedIndex = targetIdx;
                 indexVelocity = 0f;
@@ -782,14 +987,41 @@ public final class LiquidGlassDock {
                 popVelocity = 0f;
                 expandProgress = targetPop;
                 expandVelocity = 0f;
-                reelsFrostBlend = targetReels;
                 lastFrameNanos = 0L;
             } else {
                 scheduleAnim();
             }
 
             updateSlotGeometry();
-            tabBar.invalidate();
+            invalidateVisuals();
+        }
+
+        void drawOverlayDroplet(@NonNull Canvas canvas) {
+            if (popProgress <= 0.015f) return;
+            View tabBar = tabBarRef.get();
+            ViewGroup host = overlayHostRef.get();
+            if (tabBar == null || host == null || tabBar.getVisibility() != View.VISIBLE || tabBar.getAlpha() <= 0.01f) {
+                return;
+            }
+            float dx = 0f;
+            float dy = 0f;
+            View cursor = tabBar;
+            while (cursor != null && cursor != host) {
+                dx += cursor.getLeft() + cursor.getTranslationX();
+                dy += cursor.getTop() + cursor.getTranslationY();
+                ViewParent p = cursor.getParent();
+                if (p instanceof ViewGroup) {
+                    dx -= ((ViewGroup) p).getScrollX();
+                    dy -= ((ViewGroup) p).getScrollY();
+                    cursor = (ViewGroup) p;
+                } else {
+                    cursor = null;
+                }
+            }
+            int save = canvas.save();
+            canvas.translate(dx, dy);
+            drawable.drawSelectionDroplet(canvas);
+            canvas.restoreToCount(save);
         }
 
         private void registerPreDraw(View view) {
@@ -858,7 +1090,7 @@ public final class LiquidGlassDock {
 
         private void updateSlotGeometry() {
             if (visibleChildren.isEmpty()) {
-                drawable.setSelectionState(false, 0f, 0f, 0f, 0f, 0f, 0f, reelsFrostBlend);
+                drawable.setSelectionState(false, 0f, -1f, 0f, 0f, 0f, 0f, 0f);
                 return;
             }
             int maxIdx = visibleChildren.size() - 1;
@@ -872,6 +1104,11 @@ public final class LiquidGlassDock {
             float centerX = lerp(
                     leftChild.getLeft() + leftChild.getWidth() * 0.5f,
                     rightChild.getLeft() + rightChild.getWidth() * 0.5f,
+                    frac
+            );
+            float centerY = lerp(
+                    leftChild.getTop() + leftChild.getHeight() * 0.5f,
+                    rightChild.getTop() + rightChild.getHeight() * 0.5f,
                     frac
             );
             float slotWidth = lerp(leftChild.getWidth(), rightChild.getWidth(), frac);
@@ -892,12 +1129,12 @@ public final class LiquidGlassDock {
             drawable.setSelectionState(
                     true,
                     centerX,
+                    centerY > 1f ? centerY : -1f,
                     slotWidth,
                     popProgress,
                     expandProgress,
                     jelly[0],
-                    jelly[1],
-                    reelsFrostBlend
+                    jelly[1]
             );
         }
 
@@ -906,29 +1143,59 @@ public final class LiquidGlassDock {
         }
     }
 
+    private static final class DropletOverlayDrawable extends Drawable {
+        private final DockController controller;
+
+        DropletOverlayDrawable(DockController controller) {
+            this.controller = controller;
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            controller.drawOverlayDroplet(canvas);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+        }
+
+        @Override
+        public void setColorFilter(@Nullable ColorFilter colorFilter) {
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
     static final class LiquidGlassCapsuleDrawable extends Drawable {
         private final float density;
         private boolean darkMode;
-        private GlassConfig config = new GlassConfig(100, 100, 5, 50, 0);
+        private GlassConfig config = new GlassConfig(false, 100, 100, 5, 20, 0);
+
+        private int contentAreaHeightPx;
+        private int bottomSystemInsetPx;
 
         private boolean hasSelection;
         private float selectionCenterX;
+        private float selectionCenterY = -1f;
         private float selectionSlotWidth;
         private float popProgress;
         private float expandProgress;
         private float jellyWidthDelta;
         private float jellyHeightDelta;
-        private float reelsFrostBlend;
 
         private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bodyFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint reelsFrostSheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint rimStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint pillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        private final RectF capsuleRect = new RectF();
-        private final RectF pillRect = new RectF();
-        private final Path capsulePath = new Path();
+        private final RectF dockRect = new RectF();
+        private final RectF restingPillRect = new RectF();
+        private final RectF dropletRect = new RectF();
+        private final Path dockPath = new Path();
 
         private int cachedRimWidth = -1;
         private int cachedRimHeight = -1;
@@ -943,7 +1210,7 @@ public final class LiquidGlassDock {
             this.darkMode = initialDarkMode;
             this.rimStrokePaint.setStyle(Paint.Style.STROKE);
             this.renderBridge = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                    ? new Api29RenderBridge()
+                    ? new Api29RenderBridge(density)
                     : null;
             updateStaticPaints();
         }
@@ -972,34 +1239,59 @@ public final class LiquidGlassDock {
             }
         }
 
+        void setContentAreaMetrics(int contentHeightPx, int bottomInsetPx) {
+            this.contentAreaHeightPx = Math.max(Math.round(36f * density), contentHeightPx);
+            this.bottomSystemInsetPx = Math.max(0, bottomInsetPx);
+        }
+
         void setSelectionState(
                 boolean hasSelection,
                 float centerX,
+                float centerY,
                 float slotWidth,
                 float popProgress,
                 float expandProgress,
                 float jellyWidthDelta,
-                float jellyHeightDelta,
-                float reelsFrostBlend
+                float jellyHeightDelta
         ) {
             this.hasSelection = hasSelection;
             this.selectionCenterX = centerX;
+            this.selectionCenterY = centerY;
             this.selectionSlotWidth = slotWidth;
             this.popProgress = popProgress;
             this.expandProgress = expandProgress;
             this.jellyWidthDelta = jellyWidthDelta;
             this.jellyHeightDelta = jellyHeightDelta;
-            this.reelsFrostBlend = clamp(reelsFrostBlend, 0f, 1f);
         }
 
         @RequiresApi(Build.VERSION_CODES.Q)
-        boolean recordBackdrop(@Nullable Activity activity, View tabBar) {
-            if (renderBridge instanceof Api29RenderBridge) {
-                Rect bounds = getBounds();
-                if (bounds.isEmpty()) return false;
-                return ((Api29RenderBridge) renderBridge).recordBackdrop(activity, tabBar, bounds);
+        void prepareFrameNodes(@Nullable Activity activity, View tabBar, float pop) {
+            if (!(renderBridge instanceof Api29RenderBridge)) return;
+            Rect bounds = getBounds();
+            if (bounds.isEmpty()) return;
+
+            Api29RenderBridge bridge = (Api29RenderBridge) renderBridge;
+            if (!bridge.recordBackdrop(activity, tabBar, bounds)) return;
+
+            boolean capsule = config.capsuleShape;
+            float radius = capsule ? bounds.height() * 0.5f : 0f;
+            bridge.recordDockGlass(bounds, radius, config.frost(), config.rim(), darkMode);
+
+            if (pop > 0.015f) {
+                computeRestingPillRect(bounds);
+                ensureDynamicGradients(bounds);
+                int washColor = computeWashColor();
+                bridge.recordUnderlay(
+                        tabBar,
+                        bounds,
+                        radius,
+                        capsule,
+                        washColor,
+                        hasSelection && selectionSlotWidth > 1f ? restingPillRect : null,
+                        pillFillPaint.getColor(),
+                        config.rim() > 0.005f ? rimStrokePaint : null
+                );
             }
-            return false;
         }
 
         @Override
@@ -1007,116 +1299,93 @@ public final class LiquidGlassDock {
             Rect bounds = getBounds();
             if (bounds.isEmpty()) return;
 
-            float radius = bounds.height() * 0.5f;
-            float capsuleScale = 1f + 0.03f * clamp(expandProgress, 0f, 1.15f);
+            boolean capsule = config.capsuleShape;
+            float radius = capsule ? bounds.height() * 0.5f : 0f;
+            float capsuleScale = capsule
+                    ? (1f + 0.03f * clamp(expandProgress, 0f, 1.15f))
+                    : 1f;
             float cx = bounds.exactCenterX();
             float cy = bounds.exactCenterY();
 
-            capsuleRect.set(bounds);
-            capsulePath.reset();
-            capsulePath.addRoundRect(capsuleRect, radius, radius, Path.Direction.CW);
+            dockRect.set(bounds);
+            dockPath.reset();
+            if (radius > 0.5f) {
+                dockPath.addRoundRect(dockRect, radius, radius, Path.Direction.CW);
+            } else {
+                dockPath.addRect(dockRect, Path.Direction.CW);
+            }
 
             ensureDynamicGradients(bounds);
-
-            float baseFrost = config.frost();
-            float effectiveFrost = lerp(baseFrost, Math.max(baseFrost, 0.86f), reelsFrostBlend);
-            float rimBrightness = config.rim();
 
             int popSave = canvas.save();
             if (Math.abs(capsuleScale - 1f) > 0.0005f) {
                 canvas.scale(capsuleScale, capsuleScale, cx, cy);
             }
 
-            // 1. Soft ambient shadow behind capsule
-            shadowPaint.setShadowLayer(10f * density, 0f, 3f * density,
-                    darkMode ? 0x55000000 : 0x22000000);
-            canvas.drawRoundRect(capsuleRect, radius, radius, shadowPaint);
+            // 1. Soft ambient shadow behind floating capsule only
+            if (capsule) {
+                shadowPaint.setShadowLayer(10f * density, 0f, 3f * density,
+                        darkMode ? 0x55000000 : 0x22000000);
+                canvas.drawRoundRect(dockRect, radius, radius, shadowPaint);
+            }
 
-            // 2. Refracted / blurred capsule body + resting selection pill inside glassNode
+            // 2. Refracted / blurred dock backdrop ONLY (never blur the resting pill inside the shader!)
             boolean drewHardwareGlass = false;
-            computeRestingPillRect(bounds);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
                     && canvas.isHardwareAccelerated()
                     && renderBridge instanceof Api29RenderBridge) {
-                drewHardwareGlass = ((Api29RenderBridge) renderBridge).drawCapsuleGlass(
-                        canvas,
-                        bounds,
-                        radius,
-                        effectiveFrost,
-                        rimBrightness,
-                        darkMode,
-                        hasSelection && selectionSlotWidth > 1f ? pillRect : null,
-                        pillFillPaint.getColor()
-                );
+                drewHardwareGlass = ((Api29RenderBridge) renderBridge).drawDockGlass(canvas, bounds);
             }
 
             int clipSave = canvas.save();
-            canvas.clipPath(capsulePath);
+            canvas.clipPath(dockPath);
             if (!drewHardwareGlass) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     bodyFillPaint.setShader(null);
-                    int alpha = Math.round((0.52f + 0.34f * effectiveFrost) * 215f);
-                    int fallbackColor = darkMode
-                            ? Color.argb(alpha, 22, 26, 33)
-                            : Color.argb(alpha, 244, 247, 251);
-                    bodyFillPaint.setColor(fallbackColor);
+                    int alpha = Math.round((0.52f + 0.34f * config.frost()) * 215f);
+                    bodyFillPaint.setColor(darkMode
+                            ? Color.argb(alpha, 18, 21, 26)
+                            : Color.argb(alpha, 244, 247, 251));
                 }
-                canvas.drawRect(capsuleRect, bodyFillPaint);
-                if (hasSelection && selectionSlotWidth > 1f) {
-                    float restRadius = Math.min(pillRect.height() * 0.5f, radius);
-                    canvas.drawRoundRect(pillRect, restRadius, restRadius, pillFillPaint);
-                }
+                canvas.drawRect(dockRect, bodyFillPaint);
             } else {
-                // Subtle glass readability wash + automatic frosted dark glass in Reels (over SurfaceView)
-                float normalWash = darkMode ? (0.08f + 0.14f * effectiveFrost) : (0.08f + 0.16f * effectiveFrost);
-                float reelsWash = darkMode ? 0.68f : 0.72f;
-                float wash = lerp(normalWash, Math.max(normalWash, reelsWash), reelsFrostBlend);
-                int washAlpha = Math.round(clamp(wash, 0f, 0.85f) * 255f);
-                int washColor = darkMode
-                        ? Color.argb(washAlpha, 34, 39, 48)
-                        : Color.argb(washAlpha, 244, 247, 252);
+                // Consistent translucent dark/light glass wash across ALL tabs (including Reels)
                 bodyFillPaint.setShader(null);
-                bodyFillPaint.setColor(washColor);
-                canvas.drawRect(capsuleRect, bodyFillPaint);
+                bodyFillPaint.setColor(computeWashColor());
+                canvas.drawRect(dockRect, bodyFillPaint);
+            }
 
-                if (reelsFrostBlend > 0.02f) {
-                    reelsFrostSheenPaint.setAlpha(Math.round(reelsFrostBlend * 255f));
-                    canvas.drawRect(capsuleRect, reelsFrostSheenPaint);
-                }
+            // 3. Crisp resting selection pill drawn ON TOP of the blurred dock glass
+            if (hasSelection && selectionSlotWidth > 1f) {
+                computeRestingPillRect(bounds);
+                float restRadius = Math.min(restingPillRect.height() * 0.5f,
+                        radius > 0.5f ? radius : restingPillRect.height() * 0.5f);
+                canvas.drawRoundRect(restingPillRect, restRadius, restRadius, pillFillPaint);
             }
             canvas.restoreToCount(clipSave);
 
-            // 3. Specular outer capsule rim ONLY when rimBrightness > 0 (default is 0)
-            if (rimBrightness > 0.005f) {
-                canvas.drawRoundRect(capsuleRect, radius, radius, rimStrokePaint);
+            // 4. Specular outer rim ONLY when rimBrightness > 0 (default is 0)
+            if (config.rim() > 0.005f) {
+                if (capsule) {
+                    canvas.drawRoundRect(dockRect, radius, radius, rimStrokePaint);
+                } else {
+                    float y = dockRect.top + rimStrokePaint.getStrokeWidth() * 0.5f;
+                    canvas.drawLine(dockRect.left, y, dockRect.right, y, rimStrokePaint);
+                }
             }
 
             canvas.restoreToCount(popSave);
+        }
 
-            // 4. Popping rectangular-oval switch glass slab (overflows above & below capsule, NO rim!)
+        void drawSelectionDroplet(@NonNull Canvas canvas) {
+            Rect bounds = getBounds();
+            if (bounds.isEmpty() || !hasSelection || selectionSlotWidth <= 1f) return;
             float pop = clamp(popProgress, 0f, 1.5f);
-            if (hasSelection && selectionSlotWidth > 1f && pop > 0.02f) {
-                drawSelectionDroplet(canvas, bounds, baseFrost, pop);
-            }
-        }
+            if (pop <= 0.015f) return;
 
-        private void computeRestingPillRect(Rect bounds) {
-            float padY = 4f * density;
-            float w = Math.max(selectionSlotWidth - 6f * density, 28f * density);
-            float h = Math.max(bounds.height() - padY * 2f, 20f * density);
-            float minCenter = bounds.left + w * 0.5f + 2f * density;
-            float maxCenter = bounds.right - w * 0.5f - 2f * density;
-            float cx = minCenter <= maxCenter
-                    ? clamp(selectionCenterX, minCenter, maxCenter)
-                    : bounds.exactCenterX();
-            float cy = bounds.exactCenterY();
-            pillRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
-        }
-
-        private void drawSelectionDroplet(Canvas canvas, Rect bounds, float baseFrost, float pop) {
+            float areaH = resolveContentAreaHeight(bounds);
             float dropletW = selectionSlotWidth * (0.96f + Math.min(jellyWidthDelta, 0.12f) + 0.04f * pop);
-            float dropletH = bounds.height() * (0.94f + 0.30f * pop)
-                    * Math.max(0.95f, 1f + jellyHeightDelta * 0.25f);
+            float dropletH = areaH * (0.94f + 0.30f * pop) * Math.max(0.95f, 1f + jellyHeightDelta * 0.25f);
             float dropletCornerDp = clamp((dropletH / density) * 0.38f, 22f, 28f);
             float dropletRadius = dropletCornerDp * density;
 
@@ -1125,9 +1394,9 @@ public final class LiquidGlassDock {
             float cx = minCenter <= maxCenter
                     ? clamp(selectionCenterX, minCenter, maxCenter)
                     : bounds.exactCenterX();
-            float cy = bounds.exactCenterY();
+            float cy = resolveIconCenterY(bounds, areaH);
 
-            pillRect.set(
+            dropletRect.set(
                     cx - dropletW * 0.5f,
                     cy - dropletH * 0.5f,
                     cx + dropletW * 0.5f,
@@ -1141,27 +1410,70 @@ public final class LiquidGlassDock {
                     && renderBridge instanceof Api29RenderBridge) {
                 drewDroplet = ((Api29RenderBridge) renderBridge).drawDropletGlass(
                         canvas,
-                        bounds,
-                        pillRect,
+                        dropletRect,
                         dropletRadius,
                         pop,
                         slabAlpha,
-                        baseFrost,
+                        config.frost(),
                         darkMode
                 );
             }
             if (!drewDroplet) {
-                int fillAlpha = Math.round(slabAlpha * (darkMode ? 44f : 56f));
+                int fillAlpha = Math.round(slabAlpha * (darkMode ? 48f : 60f));
                 pillFillPaint.setColor(Color.argb(fillAlpha, 255, 255, 255));
-                canvas.drawRoundRect(pillRect, dropletRadius, dropletRadius, pillFillPaint);
-                pillFillPaint.setColor(darkMode ? 0x1FFFFFFF : 0x160F172A);
+                canvas.drawRoundRect(dropletRect, dropletRadius, dropletRadius, pillFillPaint);
+                updateRestingPillColor();
             }
+        }
+
+        private float resolveContentAreaHeight(Rect bounds) {
+            if (config.capsuleShape) {
+                return Math.max(36f * density, bounds.height());
+            }
+            if (contentAreaHeightPx > 0) {
+                return Math.min(bounds.height(), contentAreaHeightPx);
+            }
+            return Math.max(36f * density, bounds.height() - bottomSystemInsetPx);
+        }
+
+        private float resolveIconCenterY(Rect bounds, float areaH) {
+            if (selectionCenterY > 1f) {
+                return selectionCenterY;
+            }
+            return bounds.top + areaH * 0.5f;
+        }
+
+        private void computeRestingPillRect(Rect bounds) {
+            float areaH = resolveContentAreaHeight(bounds);
+            float padY = 4f * density;
+            float w = Math.max(selectionSlotWidth - 6f * density, 28f * density);
+            float h = Math.max(areaH - padY * 2f, 20f * density);
+            float minCenter = bounds.left + w * 0.5f + 2f * density;
+            float maxCenter = bounds.right - w * 0.5f - 2f * density;
+            float cx = minCenter <= maxCenter
+                    ? clamp(selectionCenterX, minCenter, maxCenter)
+                    : bounds.exactCenterX();
+            float cy = resolveIconCenterY(bounds, areaH);
+            restingPillRect.set(cx - w * 0.5f, cy - h * 0.5f, cx + w * 0.5f, cy + h * 0.5f);
+        }
+
+        private int computeWashColor() {
+            float frost = config.frost();
+            float wash = darkMode ? (0.06f + 0.16f * frost) : (0.08f + 0.18f * frost);
+            int washAlpha = Math.round(clamp(wash, 0f, 0.85f) * 255f);
+            return darkMode
+                    ? Color.argb(washAlpha, 16, 19, 24)
+                    : Color.argb(washAlpha, 244, 247, 252);
         }
 
         private void updateStaticPaints() {
             shadowPaint.setColor(Color.TRANSPARENT);
             rimStrokePaint.setStrokeWidth(1f * density);
-            pillFillPaint.setColor(darkMode ? 0x1FFFFFFF : 0x160F172A);
+            updateRestingPillColor();
+        }
+
+        private void updateRestingPillColor() {
+            pillFillPaint.setColor(darkMode ? 0x22FFFFFF : 0x160F172A);
         }
 
         private void ensureDynamicGradients(Rect bounds) {
@@ -1192,20 +1504,13 @@ public final class LiquidGlassDock {
                     Shader.TileMode.CLAMP
             ));
 
-            reelsFrostSheenPaint.setShader(new LinearGradient(
-                    0f, top, 0f, bottom,
-                    new int[]{darkMode ? 0x16FFFFFF : 0x26FFFFFF, darkMode ? 0x04FFFFFF : 0x0CFFFFFF},
-                    null,
-                    Shader.TileMode.CLAMP
-            ));
-
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 float frost = config.frost();
                 int fillTop = darkMode
-                        ? Color.argb(Math.round((0.55f + 0.30f * frost) * 200f), 28, 32, 38)
+                        ? Color.argb(Math.round((0.55f + 0.30f * frost) * 200f), 22, 25, 30)
                         : Color.argb(Math.round((0.55f + 0.30f * frost) * 215f), 248, 250, 252);
                 int fillBot = darkMode
-                        ? Color.argb(Math.round((0.68f + 0.25f * frost) * 210f), 16, 18, 22)
+                        ? Color.argb(Math.round((0.68f + 0.25f * frost) * 210f), 12, 14, 18)
                         : Color.argb(Math.round((0.68f + 0.25f * frost) * 225f), 236, 240, 245);
                 bodyFillPaint.setShader(new LinearGradient(
                         0f, top, 0f, bottom,
@@ -1218,7 +1523,8 @@ public final class LiquidGlassDock {
         public void getOutline(@NonNull Outline outline) {
             Rect bounds = getBounds();
             if (!bounds.isEmpty()) {
-                outline.setRoundRect(bounds, bounds.height() * 0.5f);
+                float r = config.capsuleShape ? bounds.height() * 0.5f : 0f;
+                outline.setRoundRect(bounds, r);
                 outline.setAlpha(0f);
             }
         }
@@ -1241,39 +1547,48 @@ public final class LiquidGlassDock {
         public int getOpacity() {
             return PixelFormat.TRANSLUCENT;
         }
-
-        private static float lerp(float a, float b, float t) {
-            return a + (b - a) * t;
-        }
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private static final class Api29RenderBridge {
+        private final float density;
         private final RenderNode backdropNode = new RenderNode("PikoLiquidGlassBackdrop");
-        private final RenderNode glassNode = new RenderNode("PikoLiquidGlassCapsule");
+        private final RenderNode glassNode = new RenderNode("PikoLiquidGlassDock");
+        private final RenderNode underlayNode = new RenderNode("PikoLiquidGlassUnderlay");
         private final RenderNode dropletInputNode = new RenderNode("PikoLiquidGlassDropletIn");
         private final RenderNode dropletNode = new RenderNode("PikoLiquidGlassDroplet");
 
-        private final int[] capWindowLoc = new int[2];
+        private final int[] tabBarWindowLoc = new int[2];
         private final int[] parentWindowLoc = new int[2];
-        private final int[] scanWindowLoc = new int[2];
         private final List<View> ancestorChain = new ArrayList<>(12);
         private final Matrix matrixCache = new Matrix();
-        private final Paint restingPillNodePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint underlayWashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint underlayPillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path underlayClipPath = new Path();
 
         private boolean hasBackdrop;
+        private boolean hasGlass;
+        private boolean hasUnderlay;
+        private int backdropOriginX;
+        private int backdropOriginY;
         private int backdropW;
         private int backdropH;
+        private int dockW;
+        private int dockH;
 
         @Nullable
         private final Object shaderBridge = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 ? new Api33ShaderBridge()
                 : null;
 
-        boolean recordBackdrop(@Nullable Activity activity, View tabBar, Rect capsuleBounds) {
-            int w = capsuleBounds.width();
-            int h = capsuleBounds.height();
-            if (w <= 1 || h <= 1) {
+        Api29RenderBridge(float density) {
+            this.density = density;
+        }
+
+        boolean recordBackdrop(@Nullable Activity activity, View tabBar, Rect dockBounds) {
+            int dw = dockBounds.width();
+            int dh = dockBounds.height();
+            if (dw <= 1 || dh <= 1) {
                 hasBackdrop = false;
                 return false;
             }
@@ -1297,18 +1612,23 @@ public final class LiquidGlassDock {
                 return false;
             }
 
-            tabBar.getLocationInWindow(capWindowLoc);
-            int capWinX = capWindowLoc[0] + capsuleBounds.left;
-            int capWinY = capWindowLoc[1] + capsuleBounds.top;
-            int capWinRight = capWinX + w;
-            int capWinBottom = capWinY + h;
+            int padX = Math.round(8f * density);
+            int padTop = Math.round(24f * density);
+            int padBot = Math.round(12f * density);
 
-            boolean videoSurfaceBehind = false;
+            backdropOriginX = dockBounds.left - padX;
+            backdropOriginY = dockBounds.top - padTop;
+            backdropW = dw + padX * 2;
+            backdropH = dh + padTop + padBot;
+            dockW = dw;
+            dockH = dh;
 
-            backdropW = w;
-            backdropH = h;
-            backdropNode.setPosition(0, 0, w, h);
-            Canvas rc = backdropNode.beginRecording(w, h);
+            tabBar.getLocationInWindow(tabBarWindowLoc);
+            int capWinX = tabBarWindowLoc[0] + backdropOriginX;
+            int capWinY = tabBarWindowLoc[1] + backdropOriginY;
+
+            backdropNode.setPosition(0, 0, backdropW, backdropH);
+            Canvas rc = backdropNode.beginRecording(backdropW, backdropH);
             try {
                 int gradientId = resolveGradientId();
                 int shadowId = resolveShadowId();
@@ -1342,11 +1662,6 @@ public final class LiquidGlassDock {
                             continue;
                         }
 
-                        if (!videoSurfaceBehind && containsOverlappingVideoSurface(
-                                sibling, capWinX, capWinY, capWinRight, capWinBottom, 0)) {
-                            videoSurfaceBehind = true;
-                        }
-
                         rc.save();
                         rc.translate(
                                 baseDx + sibling.getLeft() - parent.getScrollX(),
@@ -1368,75 +1683,34 @@ public final class LiquidGlassDock {
             } finally {
                 backdropNode.endRecording();
             }
-            return videoSurfaceBehind;
+            return hasBackdrop;
         }
 
-        private boolean containsOverlappingVideoSurface(
-                View view,
-                int capLeft,
-                int capTop,
-                int capRight,
-                int capBottom,
-                int depth
-        ) {
-            if (depth > 14 || view.getVisibility() != View.VISIBLE || view.getAlpha() <= 0.01f) {
-                return false;
-            }
-            if (view instanceof SurfaceView || view instanceof TextureView) {
-                view.getLocationInWindow(scanWindowLoc);
-                int vl = scanWindowLoc[0];
-                int vt = scanWindowLoc[1];
-                int vr = vl + view.getWidth();
-                int vb = vt + view.getHeight();
-                return vr > capLeft && vl < capRight && vb > capTop && vt < capBottom;
-            }
-            if (view instanceof ViewGroup) {
-                ViewGroup vg = (ViewGroup) view;
-                int count = Math.min(vg.getChildCount(), 16);
-                for (int i = 0; i < count; i++) {
-                    View child = vg.getChildAt(i);
-                    if (child != null && containsOverlappingVideoSurface(
-                            child, capLeft, capTop, capRight, capBottom, depth + 1)) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        boolean drawCapsuleGlass(
-                Canvas canvas,
-                Rect bounds,
+        void recordDockGlass(
+                Rect dockBounds,
                 float radiusPx,
                 float frost,
                 float rim,
-                boolean darkMode,
-                @Nullable RectF restingPillRect,
-                int restingPillColor
+                boolean darkMode
         ) {
-            if (!hasBackdrop || backdropW != bounds.width() || backdropH != bounds.height()) {
-                return false;
+            if (!hasBackdrop) {
+                hasGlass = false;
+                return;
             }
-            glassNode.setPosition(0, 0, backdropW, backdropH);
-            Canvas gc = glassNode.beginRecording(backdropW, backdropH);
+            int w = dockBounds.width();
+            int h = dockBounds.height();
+            glassNode.setPosition(0, 0, w, h);
+            Canvas gc = glassNode.beginRecording(w, h);
             try {
+                gc.translate(backdropOriginX - dockBounds.left, backdropOriginY - dockBounds.top);
                 gc.drawRenderNode(backdropNode);
-                if (restingPillRect != null && !restingPillRect.isEmpty()) {
-                    restingPillNodePaint.setColor(restingPillColor);
-                    float localLeft = restingPillRect.left - bounds.left;
-                    float localTop = restingPillRect.top - bounds.top;
-                    float localRight = restingPillRect.right - bounds.left;
-                    float localBottom = restingPillRect.bottom - bounds.top;
-                    float r = Math.min(restingPillRect.height() * 0.5f, radiusPx);
-                    gc.drawRoundRect(localLeft, localTop, localRight, localBottom, r, r, restingPillNodePaint);
-                }
             } finally {
                 glassNode.endRecording();
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderBridge instanceof Api33ShaderBridge) {
                 RenderEffect effect = ((Api33ShaderBridge) shaderBridge).createCapsuleEffect(
-                        backdropW, backdropH, radiusPx, frost, rim, darkMode
+                        w, h, radiusPx, frost, rim, darkMode
                 );
                 if (effect != null) {
                     glassNode.setRenderEffect(effect);
@@ -1445,7 +1719,98 @@ public final class LiquidGlassDock {
                 float blurPx = 4f + 22f * frost;
                 glassNode.setRenderEffect(Api31BlurBridge.createBlur(blurPx));
             }
+            hasGlass = true;
+        }
 
+        void recordUnderlay(
+                View tabBar,
+                Rect dockBounds,
+                float radiusPx,
+                boolean capsule,
+                int washColor,
+                @Nullable RectF restingPillRect,
+                int restingPillColor,
+                @Nullable Paint rimPaint
+        ) {
+            if (!hasGlass) {
+                hasUnderlay = false;
+                return;
+            }
+            underlayNode.setPosition(0, 0, backdropW, backdropH);
+            Canvas uc = underlayNode.beginRecording(backdropW, backdropH);
+            try {
+                float dockOffX = dockBounds.left - backdropOriginX;
+                float dockOffY = dockBounds.top - backdropOriginY;
+
+                int dockSave = uc.save();
+                uc.translate(dockOffX, dockOffY);
+                uc.drawRenderNode(glassNode);
+
+                underlayClipPath.reset();
+                if (radiusPx > 0.5f) {
+                    underlayClipPath.addRoundRect(0f, 0f, dockW, dockH, radiusPx, radiusPx, Path.Direction.CW);
+                } else {
+                    underlayClipPath.addRect(0f, 0f, dockW, dockH, Path.Direction.CW);
+                }
+                int clipSave = uc.save();
+                uc.clipPath(underlayClipPath);
+                underlayWashPaint.setColor(washColor);
+                uc.drawRect(0f, 0f, dockW, dockH, underlayWashPaint);
+
+                if (restingPillRect != null && !restingPillRect.isEmpty()) {
+                    underlayPillPaint.setColor(restingPillColor);
+                    float pl = restingPillRect.left - dockBounds.left;
+                    float pt = restingPillRect.top - dockBounds.top;
+                    float pr = restingPillRect.right - dockBounds.left;
+                    float pb = restingPillRect.bottom - dockBounds.top;
+                    float r = restingPillRect.height() * 0.5f;
+                    uc.drawRoundRect(pl, pt, pr, pb, r, r, underlayPillPaint);
+                }
+                uc.restoreToCount(clipSave);
+
+                if (rimPaint != null) {
+                    if (capsule) {
+                        uc.drawRoundRect(0f, 0f, dockW, dockH, radiusPx, radiusPx, rimPaint);
+                    } else {
+                        float y = rimPaint.getStrokeWidth() * 0.5f;
+                        uc.drawLine(0f, y, dockW, y, rimPaint);
+                    }
+                }
+                uc.restoreToCount(dockSave);
+
+                // Record visible tab icons/children into underlayNode so the foreground droplet
+                // bends and magnifies them as it slides across the dock.
+                if (tabBar instanceof ViewGroup) {
+                    ViewGroup group = (ViewGroup) tabBar;
+                    int count = group.getChildCount();
+                    for (int i = 0; i < count; i++) {
+                        View child = group.getChildAt(i);
+                        if (child == null || child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0.01f) {
+                            continue;
+                        }
+                        int childSave = uc.save();
+                        uc.translate(child.getLeft() - backdropOriginX, child.getTop() - backdropOriginY);
+                        Matrix m = child.getMatrix();
+                        if (!m.isIdentity()) {
+                            matrixCache.set(m);
+                            uc.concat(matrixCache);
+                        }
+                        child.draw(uc);
+                        uc.restoreToCount(childSave);
+                    }
+                }
+                hasUnderlay = true;
+            } catch (Throwable ignored) {
+                hasUnderlay = false;
+            } finally {
+                underlayNode.endRecording();
+            }
+        }
+
+        boolean drawDockGlass(Canvas canvas, Rect bounds) {
+            if (!hasGlass || dockW != bounds.width() || dockH != bounds.height()) {
+                return false;
+            }
             int save = canvas.save();
             canvas.translate(bounds.left, bounds.top);
             canvas.drawRenderNode(glassNode);
@@ -1455,7 +1820,6 @@ public final class LiquidGlassDock {
 
         boolean drawDropletGlass(
                 Canvas canvas,
-                Rect capsuleBounds,
                 RectF pillRect,
                 float pillRadius,
                 float popProgress,
@@ -1465,14 +1829,15 @@ public final class LiquidGlassDock {
         ) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
                     || !(shaderBridge instanceof Api33ShaderBridge)
-                    || !hasBackdrop) {
+                    || !hasBackdrop
+                    || !hasUnderlay) {
                 return false;
             }
             int dw = Math.max(2, Math.round(pillRect.width()));
             int dh = Math.max(2, Math.round(pillRect.height()));
             float expandP = clamp(0.35f + 0.65f * popProgress, 0f, 1f);
-            float offsetX = capsuleBounds.left - pillRect.left;
-            float offsetY = capsuleBounds.top - pillRect.top;
+            float offsetX = backdropOriginX - pillRect.left;
+            float offsetY = backdropOriginY - pillRect.top;
 
             dropletInputNode.setPosition(0, 0, dw, dh);
             Canvas dc = dropletInputNode.beginRecording(dw, dh);
@@ -1480,10 +1845,10 @@ public final class LiquidGlassDock {
                 dc.save();
                 dc.translate(offsetX, offsetY);
                 dc.drawRenderNode(backdropNode);
-                // Demagnify the capsule glass + resting pill behind the popped 3D switch slab
+                // Demagnify the dock glass + resting pill + icons behind the popped 3D switch slab
                 float scaleY = 1f - 0.22f * expandP;
                 dc.scale(1f, scaleY, dw * 0.5f - offsetX, dh * 0.5f - offsetY);
-                dc.drawRenderNode(glassNode);
+                dc.drawRenderNode(underlayNode);
                 dc.restore();
             } finally {
                 dropletInputNode.endRecording();

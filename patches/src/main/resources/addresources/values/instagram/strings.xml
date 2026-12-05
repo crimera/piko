@@ -323,12 +323,14 @@
     <string name="piko_navigation_settings_lockout_title">No Piko settings button</string>
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
     <string name="piko_liquid_glass_dock">Liquid glass navigation dock</string>
-    <string name="piko_liquid_glass_dock_desc">Replaces the solid floating bottom capsule with translucent liquid glass and an animated selection droplet</string>
+    <string name="piko_liquid_glass_dock_desc">Replaces the bottom navigation bar across all tabs with translucent liquid glass and an animated selection droplet</string>
+    <string name="piko_liquid_glass_dock_capsule">Capsule dock shape</string>
+    <string name="piko_liquid_glass_dock_capsule_desc">Use Instagram\'s floating capsule pill shape instead of an edge-to-edge dock</string>
     <string name="piko_liquid_glass_dock_height">Height</string>
     <string name="piko_liquid_glass_dock_max_width">Maximum width</string>
     <string name="piko_liquid_glass_dock_button_spacing">Button spacing</string>
     <string name="piko_liquid_glass_dock_frost">Frost</string>
-    <string name="piko_liquid_glass_dock_frost_desc">0% = Crystal clear refraction, 50% = Frosted glass, 100% = Heavy frost</string>
+    <string name="piko_liquid_glass_dock_frost_desc">0% = Crystal clear refraction, 20% = Subtle frosted glass, 100% = Heavy frost</string>
     <string name="piko_liquid_glass_dock_rim">Rim brightness</string>
     <string name="piko_liquid_glass_dock_rim_desc">Outer glass edge highlight (0% = off)</string>
     <string name="piko_liquid_glass_dock_reset">Reset glass dock settings</string>
