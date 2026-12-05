@@ -99,7 +99,7 @@ public final class MaterialYouTheme {
             if (applicationContext == null) {
                 applicationContext = context;
             }
-            MaterialYouThemeAPI31.initialize(applicationContext);
+            MaterialYouThemeAPI31.initialize(applicationContext, null);
             ThemeMode mode = currentMode();
             // The first activity must refresh colors after attaching its overlay.
             lastComposePrismOverrideArgb = Integer.MIN_VALUE;
