@@ -12,6 +12,7 @@ import static org.junit.Assert.assertTrue;
 import app.morphe.extension.instagram.theme.SeedPalette.Family;
 import app.morphe.extension.instagram.theme.mcu.ColorUtils;
 import app.morphe.extension.instagram.theme.mcu.Hct;
+import app.morphe.extension.instagram.theme.mcu.TonalPalette;
 
 import org.junit.Test;
 
@@ -60,6 +61,32 @@ public class SeedPaletteTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void matchesMaterialTonalPalettes() {
+        // TonalSpot chroma per family, in Family order.
+        double[] chroma = {36, 16, 24, 6, 8};
+        boolean yellowToneCovered = false;
+        // 0xffcddc39 has a yellow hue; 0xffff9800 has a yellow ACCENT3 hue.
+        int[] seeds = {0xff4285f4, 0xffe91e63, 0xff4caf50, 0xffffeb3b, 0xff00bcd4, 0xffcddc39,
+                0xffff9800};
+        for (int seed : seeds) {
+            for (Family f : Family.values()) {
+                double hue = Hct.fromInt(seed).getHue();
+                if (f == Family.ACCENT3) hue = (hue + 60) % 360;
+                yellowToneCovered |= Hct.isYellow(hue);
+                TonalPalette palette = TonalPalette.fromHueAndChroma(hue, chroma[f.ordinal()]);
+                for (int i = 0; i < SeedPalette.SHADES.length; i++) {
+                    assertEquals("seed=" + Integer.toHexString(seed) + " " + f + " "
+                                    + SeedPalette.SHADES[i],
+                            0xff000000 | palette.tone(TONES[i]),
+                            SeedPalette.color(seed, f, SeedPalette.SHADES[i]));
+                }
+            }
+        }
+        // Tone 99 of a yellow hue is a special case in TonalPalette.
+        assertTrue(yellowToneCovered);
     }
 
     @Test

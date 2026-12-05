@@ -6,7 +6,6 @@
 package app.morphe.extension.instagram.theme;
 
 import app.morphe.extension.instagram.theme.mcu.Hct;
-import app.morphe.extension.instagram.theme.mcu.TonalPalette;
 
 /**
  * Generates the Android 12 Material You tonal palettes (TonalSpot style) from a seed color.
@@ -31,8 +30,32 @@ public final class SeedPalette {
         int index = shadeIndex(shade);
         double hue = Hct.fromInt(seedArgb).getHue();
         if (family == Family.ACCENT3) hue = (hue + 60) % 360;
-        int argb = TonalPalette.fromHueAndChroma(hue, CHROMA[family.ordinal()]).tone(TONES[index]);
-        return 0xff000000 | argb;
+        return 0xff000000 | tone(hue, CHROMA[family.ordinal()], TONES[index]);
+    }
+
+    /**
+     * Same color as {@code TonalPalette.fromHueAndChroma(hue, chroma).tone(tone)}, without the
+     * key color search that {@code fromHueAndChroma} runs and that is not needed here.
+     */
+    private static int tone(double hue, double chroma, int tone) {
+        if (tone == 99 && Hct.isYellow(hue)) {
+            return averageArgb(tone(hue, chroma, 98), tone(hue, chroma, 100));
+        }
+        return Hct.from(hue, chroma, tone).toInt();
+    }
+
+    /** Copy of {@code TonalPalette.averageArgb}, which is private. */
+    private static int averageArgb(int argb1, int argb2) {
+        int red1 = (argb1 >>> 16) & 0xff;
+        int green1 = (argb1 >>> 8) & 0xff;
+        int blue1 = argb1 & 0xff;
+        int red2 = (argb2 >>> 16) & 0xff;
+        int green2 = (argb2 >>> 8) & 0xff;
+        int blue2 = argb2 & 0xff;
+        int red = Math.round((red1 + red2) / 2f);
+        int green = Math.round((green1 + green2) / 2f);
+        int blue = Math.round((blue1 + blue2) / 2f);
+        return (255 << 24 | (red & 255) << 16 | (green & 255) << 8 | (blue & 255)) >>> 0;
     }
 
     public static int sentinel(Family family, int shade) {
