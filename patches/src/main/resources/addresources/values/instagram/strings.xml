@@ -134,6 +134,9 @@
     <string name="piko_app_icon_throwback">Throwback</string>
     <string name="piko_category_posts">Posts</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Material You color</string>
+    <string name="piko_material_you_seed_summary_system">System</string>
+    <string name="piko_material_you_seed_invalid">Enter a color as #RRGGBB</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Enable friendship status indicator</string>
     <string name="piko_follow_back_indicator_desc">Adds a follows you back status label on the profile page and shows a detailed friendship status breakdown on click</string>

@@ -99,7 +99,10 @@ public final class MaterialYouTheme {
             if (applicationContext == null) {
                 applicationContext = context;
             }
-            MaterialYouThemeAPI31.initialize(applicationContext, null);
+            MaterialYouThemeAPI31.initialize(
+                    applicationContext,
+                    MaterialYouState.parseSeedColor(currentSeedColor())
+            );
             ThemeMode mode = currentMode();
             // The first activity must refresh colors after attaching its overlay.
             lastComposePrismOverrideArgb = Integer.MIN_VALUE;
@@ -280,6 +283,81 @@ public final class MaterialYouTheme {
 
     public static boolean requestAmoledChange(Context context, boolean enabled) {
         return requestAmoledChange(getActivity(context), enabled);
+    }
+
+    /**
+     * Stores the Material You seed color typed by the user and applies it. Call it only when
+     * the user confirms a value: every applied change rebuilds the overlays.
+     */
+    public static boolean requestSeedColorChange(Context context, String input) {
+        return requestSeedColorChange(getActivity(context), input);
+    }
+
+    /**
+     * Returns the stored form of a seed color input (six lowercase hex digits, or "" for the
+     * system palette), or null when the input is not a color.
+     */
+    public static String normalizeSeedColor(String input) {
+        return MaterialYouState.storedSeedColor(input);
+    }
+
+    private static boolean requestSeedColorChange(Activity activity, String input) {
+        String seedColor = MaterialYouState.storedSeedColor(input);
+        if (Build.VERSION.SDK_INT < 31
+                || activity == null
+                || seedColor == null
+                || Looper.myLooper() != Looper.getMainLooper()) {
+            return false;
+        }
+
+        String previousSeedColor = currentSeedColor();
+        if (seedColor.equals(previousSeedColor)) {
+            return true;
+        }
+        boolean applied = false;
+        try {
+            applied = persistSeedColor(seedColor)
+                    && applySeedColor(activity, seedColor, previousSeedColor);
+        } finally {
+            if (!applied) {
+                persistSeedColor(previousSeedColor);
+            }
+        }
+        return applied;
+    }
+
+    private static boolean applySeedColor(
+            Activity activity,
+            String seedColor,
+            String previousSeedColor
+    ) {
+        // Parsed values are opaque, which the overlay seed comparison relies on.
+        if (!MaterialYouThemeAPI31.setSeedColor(MaterialYouState.parseSeedColor(seedColor))) {
+            return false;
+        }
+
+        boolean instagramDark = resolveInstagramDark(activity);
+        ThemeMode effectiveMode = MaterialYouState.modeForEffectiveTheme(
+                availableRequestedModeOrFallback(currentMode(), instagramDark),
+                instagramDark
+        );
+        // Without Material You the new overlays stay unused until it is turned on.
+        if (!MaterialYouState.seedAffectsMode(effectiveMode)) {
+            return true;
+        }
+        if (!MaterialYouThemeAPI31.setResourcesMode(activity, effectiveMode, instagramDark)) {
+            // Its rollback re-attaches the new loaders, so put the previous colors back.
+            if (MaterialYouThemeAPI31.setSeedColor(
+                    MaterialYouState.parseSeedColor(previousSeedColor)
+            )) {
+                MaterialYouThemeAPI31.setResourcesMode(activity, effectiveMode, instagramDark);
+            }
+            return false;
+        }
+        applyComposePrismMode(activity, effectiveMode);
+        // The previous loaders are retired, so activities in the back stack must refresh too.
+        runThemeTransition(activity, null, true, true);
+        return true;
     }
 
     private static boolean requestAmoledChange(Activity activity, boolean enabled) {
@@ -573,6 +651,16 @@ public final class MaterialYouTheme {
                 SharedPref.setBooleanPref(Settings.AMOLED_THEME.key, amoledEnabled)
         );
         return materialYouWritten && amoledWritten;
+    }
+
+    private static String currentSeedColor() {
+        return SharedPref.getStringPref(Settings.MATERIAL_YOU_SEED_COLOR);
+    }
+
+    private static boolean persistSeedColor(String seedColor) {
+        return Boolean.TRUE.equals(
+                SharedPref.setStringPref(Settings.MATERIAL_YOU_SEED_COLOR.key, seedColor)
+        );
     }
 
     private static int currentInstagramThemeMode() {
