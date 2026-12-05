@@ -48,8 +48,8 @@ import java.util.WeakHashMap;
 
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
-import app.morphe.extension.shared.ResourceUtils.ResourceType;
 
 @SuppressWarnings("unused")
 public final class LiquidGlassDock {
