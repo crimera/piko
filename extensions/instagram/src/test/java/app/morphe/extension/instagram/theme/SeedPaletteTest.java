@@ -17,6 +17,8 @@ import org.junit.Test;
 
 public class SeedPaletteTest {
     private static final int SEED = 0xff4285f4;
+    // HCT tone expected for each entry of SeedPalette.SHADES.
+    private static final int[] TONES = {100, 99, 95, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0};
 
     @Test
     public void shadeMapsToHctTone() {
@@ -48,10 +50,13 @@ public class SeedPaletteTest {
     public void lowChromaSeedsProduceValidPalettes() {
         for (int seed : new int[]{0xff808080, 0xff000000, 0xffffffff}) {
             for (Family f : Family.values()) {
-                for (int s : SeedPalette.SHADES) {
-                    int c = SeedPalette.color(seed, f, s);
+                for (int i = 0; i < SeedPalette.SHADES.length; i++) {
+                    int c = SeedPalette.color(seed, f, SeedPalette.SHADES[i]);
                     assertEquals(0xff, c >>> 24);
-                    assertFalse(Double.isNaN(ColorUtils.lstarFromArgb(c)));
+                    double lstar = ColorUtils.lstarFromArgb(c);
+                    assertFalse(Double.isNaN(lstar));
+                    assertEquals("seed=" + Integer.toHexString(seed) + " " + f + " "
+                            + SeedPalette.SHADES[i], TONES[i], lstar, 1.0);
                 }
             }
         }
