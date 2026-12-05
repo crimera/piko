@@ -30,17 +30,43 @@ class ThemeSeedOverlayTest {
     }
 
     @Test
-    fun seededValuesHaveNoSystemShadeRefs() {
-        for (night in listOf(false, true)) {
-            val original = materialYouOverlayValues(night)
+    fun seededValuesHaveNoSystemColorRefs() {
+        val overlays =
+            listOf(
+                materialYouOverlayValues(night = false),
+                materialYouOverlayValues(night = true),
+                amoledMaterialYouOverlayValues(),
+            )
+        for (original in overlays) {
             val v = seededOverlayValues(original)
-            val shadeRef = Regex("""@android:color/system_(accent[123]|neutral[12])_\d+""")
             val all = v.day.values + v.night.values + v.dayDrawables.values + v.nightDrawables.values
-            assertTrue(all.none { shadeRef.containsMatchIn(it) })
+            assertTrue(all.none { it.contains("@android:color/system_") })
             assertNull(v.dayApi34)
             assertNull(v.nightApi34)
             assertEquals(original.day.keys, v.day.keys)
             assertEquals(original.dayDrawables.keys, v.dayDrawables.keys)
+        }
+    }
+
+    @Test
+    fun unmappedSystemColorFailsLoudly() {
+        val literal = mapOf("a" to "#ff000000")
+        val unmapped = mapOf("a" to "@android:color/system_primary_light")
+        assertFailsWith<IllegalStateException> {
+            seededOverlayValues(OverlayValues(day = unmapped, night = literal))
+        }
+        assertFailsWith<IllegalStateException> {
+            seededOverlayValues(OverlayValues(day = literal, night = unmapped))
+        }
+        assertFailsWith<IllegalStateException> {
+            seededOverlayValues(
+                OverlayValues(
+                    day = literal,
+                    night = literal,
+                    dayDrawables = literal,
+                    nightDrawables = unmapped,
+                ),
+            )
         }
     }
 

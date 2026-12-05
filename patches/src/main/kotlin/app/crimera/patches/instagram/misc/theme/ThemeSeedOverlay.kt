@@ -31,15 +31,24 @@ internal fun seedSentinelHex(value: String): String? {
 private fun Map<String, String>.toSentinels(): Map<String, String> =
     mapValues { (_, value) -> seedSentinelHex(value) ?: value }
 
-internal fun seededOverlayValues(values: OverlayValues): OverlayValues =
-    OverlayValues(
-        day = values.day.toSentinels(),
-        night = values.night.toSentinels(),
-        dayApi34 = null,
-        nightApi34 = null,
-        dayDrawables = values.dayDrawables.toSentinels(),
-        nightDrawables = values.nightDrawables.toSentinels(),
-    )
+internal fun seededOverlayValues(values: OverlayValues): OverlayValues {
+    val seeded =
+        OverlayValues(
+            day = values.day.toSentinels(),
+            night = values.night.toSentinels(),
+            dayApi34 = null,
+            nightApi34 = null,
+            dayDrawables = values.dayDrawables.toSentinels(),
+            nightDrawables = values.nightDrawables.toSentinels(),
+        )
+    // A system color left in place would ignore the seed, so fail instead of shipping it.
+    listOf(seeded.day, seeded.night, seeded.dayDrawables, seeded.nightDrawables).forEach { map ->
+        map.forEach { (name, value) ->
+            check("@android:color/system_" !in value) { "No seed sentinel for $name: $value" }
+        }
+    }
+    return seeded
+}
 
 private fun writeSeedOverlay(
     assetName: String,
