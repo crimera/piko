@@ -6,6 +6,8 @@
 package app.morphe.extension.instagram.settings.preference.widgets;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
@@ -52,6 +54,12 @@ public class SeedColorPreferenceTest {
     private static void confirm(SeedColorPreference preference, String input) {
         preference.getEditText().setText(input);
         preference.onDialogClosed(true);
+    }
+
+    private static CharSequence errorWhileTyping(SeedColorPreference preference, String input) {
+        preference.getEditText().setText(input);
+        preference.afterTextChanged(preference.getEditText().getText());
+        return preference.getEditText().getError();
     }
 
     @Test
@@ -120,5 +128,23 @@ public class SeedColorPreferenceTest {
         preference = preference("");
         preference.onBindDialogView(new FrameLayout(context));
         assertEquals("", preference.getEditText().getText().toString());
+    }
+
+    @Test
+    public void partialColorShowsNoError() {
+        SeedColorPreference preference = preference("");
+        for (String input : new String[]{"", "#", "#42", "4285f", " #4285F4 ", "#4285f4"}) {
+            assertNull(input, errorWhileTyping(preference, input));
+        }
+    }
+
+    @Test
+    public void textThatCannotBecomeColorShowsError() {
+        SeedColorPreference preference = preference("");
+        for (String input : new String[]{"red", "#12345g", "#4285f4a", "##42", "0x42", "42 85"}) {
+            CharSequence error = errorWhileTyping(preference, input);
+            assertNotNull(input, error);
+            assertEquals(input, str("piko_material_you_seed_invalid"), error.toString());
+        }
     }
 }

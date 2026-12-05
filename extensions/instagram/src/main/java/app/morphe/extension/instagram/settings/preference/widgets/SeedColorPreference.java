@@ -67,7 +67,11 @@ public final class SeedColorPreference extends EditTextPref implements TextWatch
     @Override
     public void afterTextChanged(Editable text) {
         boolean valid = MaterialYouTheme.normalizeSeedColor(text.toString()) != null;
-        getEditText().setError(valid ? null : str("piko_material_you_seed_invalid"));
+        // OK stays disabled until the color is complete, but the error only shows up once
+        // typing more cannot fix the text.
+        getEditText().setError(
+                canBecomeColor(text.toString()) ? null : str("piko_material_you_seed_invalid")
+        );
         Dialog dialog = getDialog();
         if (dialog instanceof AlertDialog) {
             Button positiveButton = ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE);
@@ -92,6 +96,15 @@ public final class SeedColorPreference extends EditTextPref implements TextWatch
         // Only the stored form reaches the change listener and gets persisted.
         editText.setText(color);
         super.onDialogClosed(true);
+    }
+
+    /** True when typing more characters could still turn {@code text} into a valid color. */
+    private static boolean canBecomeColor(String text) {
+        String value = text.trim();
+        if (value.startsWith("#")) {
+            value = value.substring(1);
+        }
+        return value.matches("[0-9a-fA-F]{0,6}");
     }
 
     /** The stored color as {@code #rrggbb}, or "" when the system colors are used. */
