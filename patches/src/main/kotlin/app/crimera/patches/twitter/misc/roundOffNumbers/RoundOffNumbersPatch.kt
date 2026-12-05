@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -39,6 +39,7 @@ val roundOffNumbersPatch =
         description = "Enable or disable rounding off numbers",
     ) {
         compatibleWith(COMPATIBILITY_X)
+        category("Old patches")
         dependsOn(settingsPatch)
 
         execute {
@@ -47,7 +48,7 @@ val roundOffNumbersPatch =
                 val inv_vir = instructions.last { it.opcode == Opcode.INVOKE_VIRTUAL }
                 val sget_obj = instructions.first { it.opcode == Opcode.SGET_OBJECT }
 
-                addInstructionsWithLabels(
+                addInstructions(
                     move_res_obj + 1,
                     """
                     sget-boolean v1, $PREF_DESCRIPTOR;->ROUND_OFF_NUMBERS:Z

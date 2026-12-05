@@ -256,17 +256,21 @@ public final class SettingsSearchMatcher {
     private static boolean containsWeakWordBoundaryScript(String normalizedQuery) {
         for (int index = 0; index < normalizedQuery.length(); ) {
             int codePoint = normalizedQuery.codePointAt(index);
-            Character.UnicodeScript script = Character.UnicodeScript.of(codePoint);
-            if (script == Character.UnicodeScript.HAN
-                    || script == Character.UnicodeScript.HIRAGANA
-                    || script == Character.UnicodeScript.KATAKANA
-                    || script == Character.UnicodeScript.HANGUL
-                    || script == Character.UnicodeScript.THAI) {
+            if (isWeakWordBoundaryScript(codePoint)) {
                 return true;
             }
             index += Character.charCount(codePoint);
         }
         return false;
+    }
+
+    private static boolean isWeakWordBoundaryScript(int codePoint) {
+        Character.UnicodeScript script = Character.UnicodeScript.of(codePoint);
+        return script == Character.UnicodeScript.HAN
+                || script == Character.UnicodeScript.HIRAGANA
+                || script == Character.UnicodeScript.KATAKANA
+                || script == Character.UnicodeScript.HANGUL
+                || script == Character.UnicodeScript.THAI;
     }
 
     private static boolean isWordPrefixQuery(String normalizedQuery) {
@@ -290,13 +294,20 @@ public final class SettingsSearchMatcher {
     private static List<String> words(String normalizedText) {
         List<String> words = new ArrayList<>();
         int start = -1;
+        boolean afterWeakBoundaryScript = false;
         for (int index = 0; index < normalizedText.length(); ) {
             int codePoint = normalizedText.codePointAt(index);
             if (isWordCharacter(codePoint)) {
                 if (start < 0) {
                     start = index;
+                } else if (afterWeakBoundaryScript && codePoint <= 0x7F) {
+                    words.add(normalizedText.substring(start, index));
+                    start = index;
                 }
-                index += Character.charCount(codePoint);
+                // The full-width and half-width kana length marks have Unicode script COMMON.
+                afterWeakBoundaryScript = codePoint == 'ー' || codePoint == 'ｰ'
+                        || isWeakWordBoundaryScript(codePoint);
+                index = normalizedSegmentEnd(normalizedText, index);
                 continue;
             }
 
@@ -345,10 +356,10 @@ public final class SettingsSearchMatcher {
         private final SearchText summary;
         private final SearchText parentTitle;
 
-        SearchDocument(SettingsSearchIndex.Result result) {
-            title = new SearchText(result.title);
-            summary = new SearchText(result.summary);
-            parentTitle = new SearchText(result.parentTitle);
+        SearchDocument(String title, String summary, String parentTitle) {
+            this.title = new SearchText(title);
+            this.summary = new SearchText(summary);
+            this.parentTitle = new SearchText(parentTitle);
         }
     }
 
