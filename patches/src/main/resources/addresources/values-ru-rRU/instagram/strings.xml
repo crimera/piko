@@ -125,9 +125,6 @@
     <string name="piko_download_file_name_token_username">Имя пользователя</string>
     <string name="piko_download_file_name_token_media_id">ID медиафайла</string>
     <string name="piko_download_file_name_token_shortcode">Короткий код (Shortcode)</string>
-    <string name="piko_download_file_name_token_upload_date">Дата</string>
-    <string name="piko_download_file_name_token_upload_time">Время</string>
-    <string name="piko_download_file_name_token_type">Тип</string>
     <string name="piko_download_file_name_token_carousel_index">Карусель</string>
     <string name="piko_download_file_name_token_variant_suffix">Вариант</string>
     <string name="piko_download_current_media">Скачать текущее медиа</string>

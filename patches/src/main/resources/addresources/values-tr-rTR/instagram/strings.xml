@@ -27,6 +27,7 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Görünmez mod</string>
     <string name="piko_view_stories_anonymously">Hikayeleri anonim olarak görüntüle</string>
+    <string name="piko_pause_reels_watch_history">Reels izleme geçmişini duraklat</string>
     <string name="piko_view_live_anonymously">Canlı yayınları anonim olarak görüntüle</string>
     <string name="piko_disable_typing_status">Yazıyor durumunu devre dışı bırak</string>
     <string name="piko_disable_screenshot_detection">Ekran görüntüsü tespitini devre dışı bırak</string>
@@ -110,6 +111,22 @@
     <string name="piko_disable_double_tap_to_like">Çift dokunarak beğenmeyi devre dışı bırak</string>
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">Görünüm</string>
+    <string name="piko_app_icon">Uygulama simgesi</string>
+    <string name="piko_app_icon_original">Orijinal</string>
+    <string name="piko_app_icon_custom">Özel simge</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">Çiçekli</string>
+    <string name="piko_app_icon_flame">Ateş</string>
+    <string name="piko_app_icon_slime">Balçık</string>
+    <string name="piko_app_icon_neon">Neon</string>
+    <string name="piko_app_icon_metal">Metal</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">Geçmişe Bir Bakış</string>
     <string name="piko_category_posts">Gönderiler</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
@@ -124,6 +141,8 @@
     <string name="piko_follow_list_non_follower_badge_desc">Kendi “Takip Edilenler” listenizdeki, sizi geri takip etmeyen hesapların satırlarına bir rozet ekler</string>
     <string name="piko_resume_reels_after_scrolling">Reels\'ta oynatma konumunu hatırla</string>
     <string name="piko_resume_reels_after_scrolling_desc">Başka bir Reel’e kaydırdığınızda oynatma konumunuzu hatırlar</string>
+    <string name="piko_hide_reels_comment_bar">Reels yorum çubuğunu gizle</string>
+    <string name="piko_hide_reels_comment_bar_desc">Reels\'in alt kısmındaki yorum çubuğunu gizler</string>
     <string name="piko_improve_image_viewing">Görsel kalitesini artır</string>
     <string name="piko_improve_image_viewing_desc">Sunucudan en yüksek çözünürlüklü görselleri çeker. Performansı düşürebilir, uygulama veri boyutunu artırabilir veya uygulamanın eski bir düzene geçmesine neden olabilir</string>
     <string name="piko_copy_comment">Yorumu kopyala</string>
@@ -153,12 +172,10 @@
     <string name="piko_hidden_chats_desc">Sohbet menüsüne, sohbeti her hesap için ayrı bir özel gelen kutusuna taşıyan bir gizle seçeneği ekler.</string>
     <string name="piko_hidden_chats_hidden">Sohbet gizlendi</string>
     <string name="piko_hidden_chats_unhidden">Sohbet görünür</string>
-    <string name="piko_hidden_chats_opened">Gizli sohbetler</string>
-    <string name="piko_hidden_chats_closed">Gelen kutunuza geri döndünüz</string>
+    <string name="piko_hidden_chats_unavailable">Gizli sohbetler açılamadı</string>
+    <string name="piko_view_hidden_chats">Gizli sohbetleri görüntüle</string>
     <string name="piko_hidden_chats_mute">Gizli sohbetleri sessize al</string>
     <string name="piko_hidden_chats_mute_desc">Gizlediğiniz sohbetlerden gelen mesajlar için bildirimleri gösterme</string>
-    <string name="piko_hidden_chats_taps">Gizli sohbetleri açmak için dokun</string>
-    <string name="piko_hidden_chats_taps_desc">Gelen kutusu ile gizli sohbetler arasında geçiş yapmak için mesajlar düğmesine arka arkaya bu kadar kez dokunun</string>
     <!-- DM Section -->
     <string name="piko_category_dm">Mesajlar</string>
     <string name="piko_disable_disappearing_messages_gesture">Kaybolan mesajlar için kaydırma hareketini devre dışı bırak</string>
@@ -191,6 +208,7 @@
     <string name="piko_customise_story_ring_size_desc">Hikaye halkasının boyutunu yüzde olarak değiştirin</string>
     <string name="piko_disable_story_flipping">Hikaye geçişini kapat</string>
     <string name="piko_disable_story_flipping_desc">Sonraki hikayeye otomatik geçişi devre dışı bırakır</string>
+    <string name="piko_disable_story_swipe_up_reply">Yukarı kaydırma ile hızlı tepkileri devre dışı bırak</string>
     <string name="piko_loop_story">Hikayeyi döngüye al</string>
     <string name="piko_loop_story_desc">Mevcut hikaye bittiğinde yeniden oynatır</string>
     <string name="piko_hide_story_follow_button">Hikayede takip et düğmesini gizle</string>
@@ -235,10 +253,15 @@
     <string name="piko_download_file_name_token_username">Kullanıcı adı</string>
     <string name="piko_download_file_name_token_media_id">Medya Kimliği (ID)</string>
     <string name="piko_download_file_name_token_shortcode">Kısa kod (Shortcode)</string>
-    <string name="piko_download_file_name_token_upload_date">Tarih</string>
-    <string name="piko_download_file_name_token_upload_time">Saat</string>
-    <string name="piko_download_file_name_token_upload_timestamp">Zaman damgası</string>
-    <string name="piko_download_file_name_token_type">Tür</string>
+    <string name="piko_download_file_name_token_upload_date">Gönderim tarihi</string>
+    <string name="piko_download_file_name_token_upload_time">Gönderi zamanı</string>
+    <string name="piko_download_file_name_token_upload_timestamp">Gönderinin zaman damgası</string>
+    <string name="piko_download_file_name_token_download_date">İndirme tarihi</string>
+    <string name="piko_download_file_name_token_download_time">İndirme zamanı</string>
+    <string name="piko_download_file_name_token_download_timestamp">İndirme zaman damgası</string>
+    <string name="piko_download_file_name_token_type">Medya türü</string>
+    <string name="piko_download_file_name_token_post_type">Gönderi türü</string>
+    <string name="piko_download_file_name_token_caption">Altyazı</string>
     <string name="piko_download_file_name_token_carousel_index">Kaydırmalı gönderi</string>
     <string name="piko_download_file_name_token_variant_suffix">Varyant</string>
     <string name="piko_download_current_media">Mevcut medyayı indir</string>
@@ -279,6 +302,8 @@
     <string name="piko_navigation_startup_tab">Uygulama başlangıç sekmesi</string>
     <string name="piko_navigation_startup_tab_summary">Uygulama açıldığında hangi sekmenin açılacağını seçin</string>
     <string name="piko_navigation_tab_home">Ana Sayfa</string>
+    <string name="piko_navigation_tab_following">Takip Edilen</string>
+    <string name="piko_navigation_tab_favorites">Favoriler</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">Mesajlar</string>
     <string name="piko_navigation_tab_search">Ara</string>
@@ -353,9 +378,6 @@
     <string name="piko_action_bar_button_settings_icon">Ayarlar simgesi</string>
     <string name="piko_action_bar_button_ghost_mode_icon">Görünmez mod simgesi</string>
     <string name="piko_action_bar_button_jump_oldest_icon">En eski mesaja atlama simgesi</string>
-    <string name="piko_jump_oldest_started">En eski mesaja atlanıyor, iptal etmek için tekrar dokunun</string>
-    <string name="piko_jump_oldest_cancelled">İptal edildi</string>
-    <string name="piko_jump_oldest_stopped">Eski mesajları bekleme işlemi durduruldu. Tekrar denemek için tekrar dokunun.</string>
     <string name="piko_action_bar_button_profile_info_icon">Profil bilgisi simgesi</string>
     <string name="piko_action_bar_button_create_icon">Oluştur simgesi</string>
     <string name="piko_action_bar_button_notifications_icon">Bildirimler simgesi</string>
@@ -387,13 +409,13 @@
     <string name="piko_rec_flags_modified">Değiştirilmiş bayraklar</string>
     <string name="piko_rec_flags_category_stories">Hikayeler ve öne çıkanlar</string>
     <string name="piko_rec_flags_category_reels">Reels ve videolar</string>
-    <string name="piko_rec_flags_category_feed">Akış ve Keşfet</string>
     <string name="piko_rec_flags_category_messages">DM\'ler ve notlar</string>
-    <string name="piko_rec_flags_category_profile">Profil ve navigasyon</string>
     <string name="piko_rec_flags_category_quality">Kalite ve yüklemeler</string>
     <string name="piko_rec_flags_category_other">Diğer</string>
     <string name="piko_rec_flags_download_hint">Önerilen bayrakları indirerek bunları inceleyin ve yapılandırın. Başlamak için “Bayrakları yenile” seçeneğine dokunun.</string>
     <string name="piko_rec_flags_invalid_number">-9223372036854775808 ile 9223372036854775807 arasında bir tam sayı girin</string>
+    <string name="piko_rec_flags_invalid_decimal">Sonlu bir ondalık sayı girin</string>
+    <string name="piko_rec_flags_empty_list">Boş liste</string>
     <string name="piko_rec_flags_no_file">Önerilen bayraklar dosyası bulunamadı</string>
     <string name="piko_rec_flags_refresh_file">Bayrakları yenile</string>
     <string name="piko_rec_flags_last_modified_at">Son değiştirilme tarihi: %s</string>
@@ -509,6 +531,7 @@
     <string name="piko_rec_flag_85030_name" formatted="false">"Hikayeler için yeni yazı tipleri ve animasyonlar"</string>
     <string name="piko_rec_flag_125004_name" formatted="false">"Hikayeler için yeni Instagram Plus yazı tipleri"</string>
     <string name="piko_rec_flag_125004_desc" formatted="false">"Instagram Plus özelliklerine erişmek için ilgili seçeneği etkinleştirdiğinizden emin olun."</string>
+    <string name="piko_rec_flag_117613_0_name" formatted="false">"Seçenekler menüsü için çizgili bir simge kullan"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_name" formatted="false">"Instagram Plus ek satışlarını göster"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_desc" formatted="false">"Instagram Plus yükseltme uyarılarını ve tanıtım ipuçlarını gizlemek için devre dışı bırakın"</string>
     <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_name" formatted="false">"Seçilmiş Instagram Plus özellikleri ve erişim noktaları"</string>
@@ -516,6 +539,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"Yayınlanan Hikayelerdeki zaman damgası için yeni stil"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"Hikayeleri doğrudan Öne Çıkanlar'a paylaş"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"ve seçilen vurguya yönlendiren bir etiket ekleyin"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"Öne Çıkanlara hikaye eklemeyi devre dışı bırak"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Yayınladığınız uygun hikayelerde Vurgu düğmesinin kullanılmasını sağlamak için bu seçeneği devre dışı bırakın"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Birinin Hikayeler’deki Yakın Arkadaşlar listesinden kendini çıkar"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Yakın Arkadaşlar simgesine tıkladığınızda, ayrılmak için bir düğme göreceksiniz."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Hikayelerdeki uçak simgesine basılı tutarak hikayeler gönderin"</string>
@@ -530,16 +555,24 @@
     <string name="piko_rec_flag_82799_16_desc" formatted="false">"Tüm Reel'lerde arama çubuğunu görüntülemek için bu seçeneği devre dışı bırakın ve “Arama çubuğu için minimum Reel süresi” ayarını 1 olarak belirleyin"</string>
     <string name="piko_rec_flag_82799_41_name" formatted="false">"Arama çubuğu için minimum Reel süresi"</string>
     <string name="piko_rec_flag_82799_41_desc" formatted="false">"Tüm Reels videolarında arama çubuğunu görüntülemek için değeri 1 olarak ayarlayın ve “Kısa Reels videolarında arama çubuğunu gizle” seçeneğini devre dışı bırakın"</string>
+    <string name="piko_rec_flag_102504_0_name" formatted="false">"Reels yorumlarında emoji çubuğunu gizle"</string>
+    <string name="piko_rec_flag_102504_0_desc" formatted="false">"Bu durum, Reel’in yorumların üzerinde görünür kaldığı zamanlarda geçerlidir"</string>
     <string name="piko_rec_flag_98405_name" formatted="false">"Mesaj kutusunda geçici fotoğraf/videonun bir spoilerını göster"</string>
     <string name="piko_rec_flag_46551_name" formatted="false">"Profil fotoğrafının genişletilmesine izin ver"</string>
     <string name="piko_rec_flag_46551_desc" formatted="false">"\"Hesap Gizliliği\" ayarları bölümünde, kullanıcıların profil resimlerinde yakınlaştırma özelliğini etkinleştirmelerine veya devre dışı bırakmalarına olanak tanıyan yeni bir düğme göster."</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"Keşfet'te yakınlaştırma animasyonu"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"Keşfet'teki Kaydet düğmesi"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Gönderileri veya Reels’ları kaydederken koleksiyon istemini göster"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Koleksiyonunuz olmadığında istem penceresini gizlemek için bu seçeneği devre dışı bırakın ve varsa koleksiyon istem sınırını 0 olarak ayarlayın"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"Koleksiyonunuz yoksa koleksiyon uyarı sınırı"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"0 olarak ayarlayın ve bir gönderi veya Reel kaydettiğinizde görüntülenmesini engellemek için toplama uyarısını devre dışı bırakın"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Keşfet sekmesinin yeniden tasarımı"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Takma ad yerine kullanıcının kullanıcı adını göster"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"bildirimler ve direkt için"</string>
     <string name="piko_rec_flag_91066_name" formatted="false">"Bildirim ayarlarının yeniden tasarımı"</string>
     <string name="piko_rec_flag_127260_name" formatted="false">"Hikayede Beğen düğmesine uzun basarak hızlı emoji tepkileri gönderin"</string>
+    <string name="piko_rec_flag_107892_3_name" formatted="false">"Hikaye menüsünde ses kartını göster"</string>
+    <string name="piko_rec_flag_107892_3_desc" formatted="false">"Bu seçeneği devre dışı bırakarak hikaye menüsünde şarkı adını, sanatçıyı ve albüm kapağını gizleyin"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"Meta AI giriş noktalarını ve komutlarını göster"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_desc" formatted="false">"Meta AI giriş noktalarını ve komut istemlerini gizlemek için devre dışı bırakın"</string>
     <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_name" formatted="false">"Ek Meta AI komutlarını ve giriş noktalarını gizle"</string>
@@ -548,14 +581,15 @@
     <string name="piko_rec_flag_136724_7_desc" formatted="false">"Muse uygulamasının desteklenen bir sürümü yüklendiğinde kısayolu gizlemez"</string>
     <string name="piko_rec_flag_66222_6_name" formatted="false">"Reels’ın altındaki ilgi düğmelerini gizle"</string>
     <string name="piko_rec_flag_66222_6_desc" formatted="false">"Reklam olmayan videoların altındaki İlgileniyorum ve İlgilenmiyorum düğmelerine uygulanır; taşma menüsünü etkilemez"</string>
+    <string name="piko_rec_flag_101583_3_name" formatted="false">"Reels'da kullanıcı adının üstünde ürün arama önerilerini göster"</string>
+    <string name="piko_rec_flag_101583_6_name" formatted="false">"Yorumların en üstünde ürün arama önerilerini göster"</string>
     <string name="piko_rec_flag_55922_2_name" formatted="false">"Reels menüsündeki ilgili seçenek"</string>
     <string name="piko_rec_flag_55922_2_desc" formatted="false">"Yeniden tasarlanan taşma menüsünde hem İlgileniyorum hem de İlgilenmiyorum seçeneklerini gizlemek için Reels ilgi seçeneği düzenini devre dışı bırakın ve 1 olarak ayarlayın"</string>
     <string name="piko_rec_flag_84236_0_name" formatted="false">"Reels ilgi seçeneği düzeni"</string>
     <string name="piko_rec_flag_84236_0_desc" formatted="false">"Yeniden tasarlanan taşma menüsündeki her iki geri bildirim seçeneğini de gizlemek için, “Reels” menüsünde değeri 1 olarak ayarlayın ve İlgilenme seçeneğini devre dışı bırakın"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR kodu paylaşımı"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Ayrıca, gönderi menüsündeki QR kodu seçeneğini de kontrol eder"</string>
-    <string name="piko_rec_flag_97046_1_name" formatted="false">"Tüm remiksleri göster seçeneğini gizle"</string>
-    <string name="piko_rec_flag_97046_1_desc" formatted="false">"Ayrıca, uygun orijinal gönderilerdeki gruplandırılmış remiks seçeneklerini gizleyebilir"</string>
+    <string name="piko_rec_flag_97046_0_name" formatted="false">"Reels menüsünde Remix ve Sıra seçeneklerini gizle"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Gönderi menüsündeki Takibi bırak seçeneğini gizle"</string>
     <string name="piko_rec_flag_40597_31_name" formatted="false">"Gönderi menüsündeki Favoriler seçeneği"</string>
     <string name="piko_rec_flag_72006_9_name" formatted="false">"Yeniden tasarlanmış reels menüsünde tam ekran seçeneği"</string>
@@ -563,12 +597,13 @@
     <string name="piko_rec_flag_83371_0_desc" formatted="false">"Bunu devre dışı bırakmak, ig_android_long_press'teki clips_tab 'auto_scroll' olarak ayarlanmamışsa aynı zamanda menü seçeneğini de gizler"</string>
     <string name="piko_rec_flag_94528_0_name" formatted="false">"Basitleştirilmiş DM kutusu navigasyonu"</string>
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"Arama çubuğunu bir başlık arama simgesi ile değiştirir"</string>
-    <string name="piko_rec_flag_75196_8_name" formatted="false">"DM kutusu önerileri"</string>
-    <string name="piko_rec_flag_75196_8_desc" formatted="false">"DM gelen kutusundaki önerileri gizlemek için değeri 9000000000 olarak ayarlayın"</string>
+    <string name="piko_rec_flag_79665_16_name" formatted="false">"Kaydırılabilir sekme düzeni"</string>
+    <string name="piko_rec_flag_79665_16_desc" formatted="false">"Ana sekmeler arasında sola veya sağa kaydırmak için Etkinleştir seçeneğini seçin. Ana akışın sağ üst köşesindeki mesajlar düğmesinin bulunduğu klasik düzeni kullanmak için Devre Dışı Bırak seçeneğini seçin"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Yüzen sekme çubuğu"</string>
-    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Homecoming navigasyon düzeniyle kullanılamaz"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Reels ana akışınız olduğunda bu özellik kullanılamaz"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Seçili sekme için kapsül arka planı"</string>
-    <string name="piko_rec_flag_33903_2_name" formatted="false">"Profilinizde önerilen hesaplar"</string>
+    <string name="piko_rec_flag_155747_0_name" formatted="false">"Tall Reels sekme simgesi"</string>
+    <string name="piko_rec_flag_155747_0_desc" formatted="false">"Kullanılabilirlik, gezinme düzenine bağlıdır"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"Profil reels'lerinde sıralama okunu gizle"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"Uçtan uca düzen"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"Android 15 ve üstünde ana ekranı, durum çubuğu ve sistem navigasyon çubuğu bölgelerine genişletir"</string>
@@ -582,16 +617,21 @@
     <string name="piko_rec_flag_111509_21_desc" formatted="false">"Son aramaları dikey listede göstermek için devre dışı bırakın."</string>
     <string name="piko_rec_flag_111509_25_name" formatted="false">"Arama çubuğu ipucu döngüsü"</string>
     <string name="piko_rec_flag_111509_26_name" formatted="false">"Arama çubuğu ipucu döngüsü (dinamik)"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_name" formatted="false">"Arama boş durumunda önerilen kullanıcılar"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_desc" formatted="false">"Arama ekranındaki önerilen hesapları gizlemek için devre dışı bırakın."</string>
     <string name="piko_rec_flag_111509_17_name" formatted="false">"Maksimum gösterilen son arama sayısı (Android)"</string>
     <string name="piko_rec_flag_111509_17_desc" formatted="false">"Arama geçmişinde tutulan son profillerin sayısı. Klasik değer 25'tir."</string>
     <string name="piko_rec_flag_111509_1_name" formatted="false">"Maksimum gösterilen son arama sayısı"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"Arama geçmişinde tutulan son profillerin sayısı. Klasik değer 25'tir."</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR her zaman açık"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"Ultra HDR ekran ayar aralığı"</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"Ultra HDR fotoğrafların tam parlaklıkta görünmesini önlemek için devre dışı bırakın."</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"HDR içerikte SDR süper beyaz"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"HDR uyumlu ekranlarda Reels ve videolardaki parlaklık artışını kaldırmak için devre dışı bırakın."</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision video oynatma"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"MCR oynatma ayarını, Dolby kodek geçersiz kılma ayarını ve Dolby Vision yapılandırması 18’i uygular."</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"AV1 için HDR tuval işlemeyi devre dışı bırak"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video kaydı"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR çekim özelliğinin kullanılabilirliğini, kamera önizlemesini, renk aralığı desteğini ve MediaTek HDR kodlayıcısını kontrol eder."</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR fotoğraf çekimi"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Haritalar notları"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Notlar haritalar özelliğini kaldırmak için devre dışı bırakın (Arkadaşların haritalarını da kaldırır)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF notları"</string>
@@ -599,17 +639,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Anket notları"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Notlar için Anket özelliğini etkinleştirin (Çalışacağı garanti edilmez)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Karışımlar"</string>
-    <string name="piko_rec_flag_76757_0_desc" formatted="false">"Bu seçeneği devre dışı bırakarak, uygun sohbetlerin üst kısmındaki Blends düğmesini gizleyebilirsiniz."</string>
-    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse profil düğmesi"</string>
-    <string name="piko_rec_flag_140592_0_desc" formatted="false">"Profil gezinme çubuğundaki Muse düğmesini gizlemek için bu seçeneği devre dışı bırakın"</string>
-    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads profili düğmesi"</string>
-    <string name="piko_rec_flag_58467_20_desc" formatted="false">"Profil sayfasındaki threads'i sil düğmesini devre dışı bırak."</string>
+    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse düğmesi"</string>
+    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads düğmesi"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Oturum başına otomatik kaydırma"</string>
     <string name="piko_rec_flag_83371_10_desc" formatted="false">"Instagram her kapatıldığında bu özelliğin kapalı konuma sıfırlanmaması ve otomatik kaydırma özelliğinin bıraktığınız durumda kalması için bu seçeneği devre dışı bırakın."</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"Yüksek kaliteli yüklemeler"</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_desc" formatted="false">"Yüklemelerin kalitesini artırmaya olanak sağlar."</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_name" formatted="false">"Süper çözünürlüklü video (Makine öğrenimi) yüklemeleri"</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_desc" formatted="false">"Cihaz üzerinde çalışan makine öğrenimi teknolojisini kullanarak tüm videoları 1080p'ye yükseltme özelliğini etkinleştirin (çözünürlük 1080p'nin altındaysa)."</string>
     <string name="piko_rec_flag_80122_1_name" formatted="false">"WebP galeri sıkıştırması"</string>
     <string name="piko_rec_flag_80122_1_desc" formatted="false">"Instagram, bir galeri fotoğrafının geçici bir kopyasını doğrudan mesaj için oluştururken en yüksek webp kalitesini elde etmek için bu değeri 100 olarak ayarlayın. Bu ayar, yalnızca igd_webp_device_gallery etkinleştirildiğinde geçerlidir."</string>
     <string name="piko_rec_flag_55416_1_name" formatted="false">"Heic formatında dosya yükleme sıkıştırması"</string>

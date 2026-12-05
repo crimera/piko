@@ -135,8 +135,6 @@
     <string name="piko_download_username_folder_desc">Membuat subfolder berdasarkan nama pengguna</string>
     <string name="piko_embed_download_metadata">Sematkan metadata video</string>
     <string name="piko_embed_download_metadata_desc">Menambahkan keterangan, tautan postingan, pembuat, dan tanggal unggah ke berkas MP4 yang diunduh</string>
-    <string name="piko_download_file_name_token_upload_timestamp">Stempel waktu</string>
-    <string name="piko_download_file_name_token_type">Jenis</string>
     <string name="piko_download_file_name_token_variant_suffix">Varian</string>
     <string name="piko_download_current_media">Unduh media saat ini</string>
     <string name="piko_download_as_image">Unduh sebagai gambar</string>
@@ -247,7 +245,6 @@
     <string name="piko_action_bar_button_video_call_icon">Ikon panggilan video</string>
     <string name="piko_action_bar_button_settings_icon">Ikon pengaturan</string>
     <string name="piko_action_bar_button_ghost_mode_icon">Ikon mode hantu</string>
-    <string name="piko_jump_oldest_cancelled">Dibatalkan</string>
     <string name="piko_action_bar_button_profile_info_icon">Ikon info profil</string>
     <string name="piko_action_bar_button_create_icon">Ikon buat</string>
     <string name="piko_action_bar_button_notifications_icon">Ikon pemberitahuan</string>
