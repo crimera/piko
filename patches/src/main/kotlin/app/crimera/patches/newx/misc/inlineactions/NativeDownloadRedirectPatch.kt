@@ -63,6 +63,11 @@ private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val CONTINUATION_DESCRIPTOR = "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
 private const val WATERMARKED_DOWNLOAD_FLAG = "subscriptions_watermarked_video_download_enabled"
+private const val COROUTINE_CONTINUATION = "Lkotlin/coroutines/Continuation;"
+private const val IMMUTABLE_COLLECTION = "Lkotlinx/collections/immutable/c;"
+private const val VIEWER_DOWNLOAD_FALLBACK = "offline_videos_download_fallback"
+/** The viewer post accessor returns a model in this package, not the timeline post. */
+private const val VIEWER_POST_MODEL_PACKAGE = "Lcom/x/models/"
 private val KOTLIN_UNIT_FIELD = fieldReference("Lkotlin/Unit;->a:Lkotlin/Unit;")
 
 /**
@@ -136,8 +141,9 @@ val newXNativeDownloadRedirectPatch =
     patch(
         name = "NewX: Redirect downloads to chosen folder",
         description =
-            "Saves media downloaded with NewX's own download buttons into the folders chosen " +
-                "for the download feature, using the configured filename template.",
+            "Saves media downloaded with NewX's own download buttons and the gallery-viewer " +
+                "Save button into the folders chosen for the download feature, using the " +
+                "configured filename template.",
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
@@ -173,6 +179,9 @@ val newXNativeDownloadRedirectPatch =
             // Installs mutate the instruction list; later hooks in the same method must land
             // first so earlier insertion indexes stay valid.
             hooks.sortedByDescending(NativeDownloadHook::insertionIndex).forEach(NativeDownloadHook::install)
+            // The viewer hook lives in its own method, so it installs independently of the
+            // timeline hooks above.
+            resolveViewerDownloadHook().install()
         }
     }
 
@@ -430,6 +439,480 @@ private fun resolveVideoTabHooks(
                 returnsObject = false,
             ),
         )
+    }
+}
+
+/**
+ * The gallery-viewer download entry point: the only void method that navigates to the
+ * offline-videos download fallback. It is the single funnel for the viewer "Save" action (and
+ * the viewer's other download event); the timeline-sheet coroutines the Redirect patch already
+ * hooks never see it, which is why viewer Save kept landing in Downloads/X.
+ *
+ * The post accessor is named by its shape (no arguments, returns a model), not by its
+ * obfuscated name or its return type: the viewer state's accessor returns the viewer's own
+ * post model (`Lcom/x/models/r1;`, the post-result model), which is NOT the timeline
+ * `UrtTimelinePost` (`Lcom/x/models/timelines/items/k1;`) that `postDescriptor` holds, so
+ * matching on the timeline-post type finds nothing. The fingerprint holds across the
+ * compatible versions because the accessor's shape is stable.
+ */
+private fun viewerDownloadFingerprint() =
+    Fingerprint(
+        isStatic = false,
+        returnType = "V",
+        strings = listOf(VIEWER_DOWNLOAD_FALLBACK),
+        custom = { method, _ ->
+            method.parameterTypes.size == 1 &&
+                method.implementation?.instructions?.any { instruction ->
+                    val reference = instruction.getReference<MethodReference>() ?: return@any false
+                    (instruction.opcode == Opcode.INVOKE_VIRTUAL ||
+                        instruction.opcode == Opcode.INVOKE_INTERFACE) &&
+                        reference.parameterTypes.isEmpty() &&
+                        reference.returnType.toString().startsWith(VIEWER_POST_MODEL_PACKAGE)
+                } == true
+        },
+    )
+
+private data class ResolvedViewerDownload(
+    val method: MutableMethod,
+    val thisRegister: Int,
+    val mediaRegister: Int,
+    val postField: FieldReference,
+    val postAccessor: MethodReference,
+    val photoType: String,
+    val photoCheck: MethodReference,
+    val photoUrl4k: MethodReference,
+    val photoUrlStandard: MethodReference,
+    val mimeFromUrl: MethodReference,
+    val videoType: String,
+    val unsupportedVideoType: String,
+    val variantType: String,
+    val variantList: MethodReference,
+    val bestVariant: MethodReference,
+    val variantClass: String,
+    val variantUrlField: FieldReference,
+    val variantMimeField: FieldReference,
+)
+
+/**
+ * Resolves the viewer download entry point and every stock helper its hook has to mirror.
+ * The URL/MIME resolution is duplicated from the viewer's download coroutine (see the
+ * [ResolvedViewerDownload.install] block): stock has no single method that resolves a media
+ * model's URL and MIME type, so the hook replays the coroutine's own branches with the
+ * coroutine's own helpers. Each helper is found by its shape in that coroutine, and every
+ * step fails closed when the shape is not exactly as expected.
+ */
+private fun resolveViewerDownloadHook(): ResolvedViewerDownload {
+    val method =
+        requireExactlyOne(
+            "NewX viewer download method",
+            viewerDownloadFingerprint().scopedMatchAll(),
+        ).method
+    if (AccessFlags.STATIC.isSet(method.accessFlags) || method.parameterTypes.size != 1) {
+        throw PatchException("NewX viewer download method has an unexpected shape: $method")
+    }
+    val instructions = method.instructions
+    val thisRegister = method.p0Register
+    val mediaRegister = thisRegister + 1
+
+    // The post is read through the viewer state's post accessor; the field feeding that call
+    // is the viewer-state holder on the ViewModel. The accessor returns the viewer's own post
+    // model, not the timeline post, so it is matched by shape (see viewerDownloadFingerprint).
+    val postCallIndex =
+        requireExactlyOne(
+            "NewX viewer post accessor call in $method",
+            instructions.mapIndexedNotNull { index, instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                index.takeIf {
+                    (instruction.opcode == Opcode.INVOKE_VIRTUAL ||
+                        instruction.opcode == Opcode.INVOKE_INTERFACE) &&
+                        reference.parameterTypes.isEmpty() &&
+                        reference.returnType.toString().startsWith(VIEWER_POST_MODEL_PACKAGE)
+                }
+            },
+        )
+    val postCall = instructions[postCallIndex]
+    val postAccessor = postCall.getReference<MethodReference>()
+        ?: throw PatchException("NewX viewer post accessor call has no reference: $postCall")
+    val postReceiver =
+        postCall.registersUsed.singleOrNull()
+            ?: throw PatchException(
+                "NewX viewer post accessor call has an unexpected receiver: $postCall",
+            )
+    val postField =
+        producingFieldRead(
+            instructions = instructions,
+            beforeIndex = postCallIndex,
+            register = postReceiver,
+            ownerType = method.definingClass,
+        ) ?: throw PatchException(
+            "NewX viewer post holder is not a field read in $method: $postCall",
+        )
+    if (postField.type != postAccessor.definingClass) {
+        throw PatchException(
+            "NewX viewer post holder type ${postField.type} does not match the post accessor " +
+                "receiver ${postAccessor.definingClass}",
+        )
+    }
+
+    // The download suspend lambda is the (Object, Object, Continuation, B) constructor built
+    // here; the offline-video lambda takes an extra post argument, so the shapes do not collide.
+    val lambdaClass =
+        requireExactlyOne(
+            "NewX viewer download suspend lambda in $method",
+            instructions.mapIndexedNotNull { index, instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                reference.definingClass.takeIf {
+                    instruction.opcode == Opcode.INVOKE_DIRECT &&
+                        reference.name == "<init>" &&
+                        reference.parameterTypes.map(CharSequence::toString) == listOf(
+                            OBJECT_DESCRIPTOR,
+                            OBJECT_DESCRIPTOR,
+                            COROUTINE_CONTINUATION,
+                            "B",
+                        )
+                }
+            },
+        )
+    val suspendImplementation =
+        requireExactlyOne(
+            "NewX viewer download suspend implementation in $lambdaClass",
+            mutableClassDefBy(lambdaClass).methods.filter { candidate ->
+                candidate.name == "invokeSuspend" &&
+                    candidate.returnType == OBJECT_DESCRIPTOR &&
+                    candidate.parameterTypes.size == 1
+            },
+        )
+    val suspendInstructions = suspendImplementation.instructions
+
+    // Photo check: the only one-argument static call in the coroutine that takes a media model
+    // and returns a boolean. Its parameter type is the photo model.
+    val photoCheckIndex =
+        requireExactlyOne(
+            "NewX viewer photo check in $suspendImplementation",
+            suspendInstructions.mapIndexedNotNull { index, instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                index.takeIf {
+                    instruction.opcode == Opcode.INVOKE_STATIC &&
+                        reference.parameterTypes.size == 1 &&
+                        reference.returnType == "Z" &&
+                        reference.parameterTypes[0].toString().startsWith("Lcom/x/models/")
+                }
+            },
+        )
+    val photoCheck = suspendInstructions[photoCheckIndex].getReference<MethodReference>()
+        ?: throw PatchException(
+            "NewX viewer photo check has no reference in $suspendImplementation",
+        )
+    val photoType = photoCheck.parameterTypes[0].toString()
+
+    // The check's move-result feeds an if-eqz whose target is the standard-URL call; the 4K
+    // call is the one between the check and that target.
+    val checkResult = suspendInstructions.getOrNull(photoCheckIndex + 1)
+        ?: throw PatchException("NewX viewer photo check has no result in $suspendImplementation")
+    if (checkResult.opcode != Opcode.MOVE_RESULT) {
+        throw PatchException(
+            "NewX viewer photo check is not followed by a move-result in " +
+                "$suspendImplementation: $checkResult",
+        )
+    }
+    val checkRegister = (checkResult as OneRegisterInstruction).registerA
+    val checkBranch = suspendInstructions.getOrNull(photoCheckIndex + 2)
+        ?: throw PatchException("NewX viewer photo check has no branch in $suspendImplementation")
+    if (checkBranch.opcode != Opcode.IF_EQZ ||
+        (checkBranch as? OneRegisterInstruction)?.registerA != checkRegister
+    ) {
+        throw PatchException(
+            "NewX viewer photo check is not followed by its branch in " +
+                "$suspendImplementation: $checkBranch",
+        )
+    }
+    val standardUrlIndex =
+        suspendInstructions.branchTargetIndices()[photoCheckIndex + 2]
+            ?: throw PatchException(
+                "NewX viewer photo check branch has no target in $suspendImplementation",
+            )
+    val photoUrl4kIndex =
+        requireExactlyOne(
+            "NewX viewer 4K URL call in $suspendImplementation",
+            suspendInstructions.mapIndexedNotNull { index, instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                index.takeIf {
+                    index > photoCheckIndex && index < standardUrlIndex &&
+                        instruction.opcode == Opcode.INVOKE_STATIC &&
+                        reference.parameterTypes.map(CharSequence::toString) == listOf(photoType) &&
+                        reference.returnType == STRING_DESCRIPTOR
+                }
+            },
+        )
+    val photoUrl4k = suspendInstructions[photoUrl4kIndex].getReference<MethodReference>()
+        ?: throw PatchException(
+            "NewX viewer 4K URL call has no reference in $suspendImplementation",
+        )
+    val standardUrlInstruction = suspendInstructions.getOrNull(standardUrlIndex)
+        ?: throw PatchException(
+            "NewX viewer standard URL call is missing in $suspendImplementation",
+        )
+    val photoUrlStandard =
+        standardUrlInstruction.getReference<MethodReference>()?.takeIf {
+            standardUrlInstruction.opcode == Opcode.INVOKE_STATIC &&
+                it.parameterTypes.map(CharSequence::toString) == listOf(photoType) &&
+                it.returnType == STRING_DESCRIPTOR
+        } ?: throw PatchException(
+            "NewX viewer standard URL call is not at the photo-check branch target in " +
+                "$suspendImplementation: $standardUrlInstruction",
+        )
+    val mimeIndex =
+        suspendInstructions.mapIndexedNotNull { index, instruction ->
+            val reference = instruction.getReference<MethodReference>()
+                ?: return@mapIndexedNotNull null
+            index.takeIf {
+                index > standardUrlIndex &&
+                    instruction.opcode == Opcode.INVOKE_STATIC &&
+                    reference.parameterTypes.map(CharSequence::toString) ==
+                        listOf(STRING_DESCRIPTOR) &&
+                    reference.returnType == STRING_DESCRIPTOR
+            }
+        }.firstOrNull()
+            ?: throw PatchException(
+                "NewX viewer MIME resolution was not found in $suspendImplementation",
+            )
+    val mimeFromUrl = suspendInstructions[mimeIndex].getReference<MethodReference>()
+        ?: throw PatchException(
+            "NewX viewer MIME resolution has no reference in $suspendImplementation",
+        )
+
+    // Variant list: the only interface call returning the immutable collection, reached right
+    // after a check-cast to a media variant type. That cast's type is the variant model.
+    val variantListIndex =
+        requireExactlyOne(
+            "NewX viewer variant list call in $suspendImplementation",
+            suspendInstructions.mapIndexedNotNull { index, instruction ->
+                if (index == 0) return@mapIndexedNotNull null
+                val cast = suspendInstructions[index - 1]
+                if (cast.opcode != Opcode.CHECK_CAST) return@mapIndexedNotNull null
+                val castType = cast.getReference<TypeReference>()?.type
+                    ?: return@mapIndexedNotNull null
+                if (!castType.startsWith("Lcom/x/models/media/")) return@mapIndexedNotNull null
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                index.takeIf {
+                    instruction.opcode == Opcode.INVOKE_INTERFACE &&
+                        reference.parameterTypes.isEmpty() &&
+                        reference.returnType.toString() == IMMUTABLE_COLLECTION
+                }
+            },
+        )
+    val variantList = suspendInstructions[variantListIndex].getReference<MethodReference>()
+        ?: throw PatchException(
+            "NewX viewer variant list call has no reference in $suspendImplementation",
+        )
+    val variantCastType =
+        suspendInstructions[variantListIndex - 1].getReference<TypeReference>()?.type
+            ?: throw PatchException(
+                "NewX viewer variant cast has no type in $suspendImplementation",
+            )
+    if (variantList.definingClass != variantCastType) {
+        throw PatchException(
+            "NewX viewer variant list receiver ${variantList.definingClass} does not match " +
+                "its cast $variantCastType",
+        )
+    }
+    val variantType = variantList.definingClass
+
+    // The video guards sit between the MIME resolution and the variant list: two instance-of
+    // checks, video first, unsupported-video second. Stock throws for the unsupported kind,
+    // so the hook must leave that media to the stock flow.
+    val videoGuards =
+        suspendInstructions.mapIndexedNotNull { index, instruction ->
+            if (index <= mimeIndex || index >= variantListIndex) return@mapIndexedNotNull null
+            if (instruction.opcode != Opcode.INSTANCE_OF) return@mapIndexedNotNull null
+            instruction.getReference<TypeReference>()?.type
+        }
+    if (videoGuards.size != 2) {
+        throw PatchException(
+            "NewX viewer video guards were not found in $suspendImplementation: $videoGuards",
+        )
+    }
+
+    // Best variant: the only static call from the immutable collection to a media variant.
+    val bestVariantIndex =
+        requireExactlyOne(
+            "NewX viewer best variant call in $suspendImplementation",
+            suspendInstructions.mapIndexedNotNull { index, instruction ->
+                val reference = instruction.getReference<MethodReference>()
+                    ?: return@mapIndexedNotNull null
+                index.takeIf {
+                    instruction.opcode == Opcode.INVOKE_STATIC &&
+                        reference.parameterTypes.map(CharSequence::toString) ==
+                            listOf(IMMUTABLE_COLLECTION) &&
+                        reference.returnType.toString().startsWith("Lcom/x/models/media/")
+                }
+            },
+        )
+    val bestVariant = suspendInstructions[bestVariantIndex].getReference<MethodReference>()
+        ?: throw PatchException(
+            "NewX viewer best variant call has no reference in $suspendImplementation",
+        )
+    val variantClass = bestVariant.returnType.toString()
+
+    // The variant's URL and MIME are the two String fields the Pair after the best-variant
+    // call is built from, URL first. A null variant builds a null Pair instead, which the
+    // field trace rejects, so only the real construction counts.
+    var variantUrlField: FieldReference? = null
+    var variantMimeField: FieldReference? = null
+    val pairCandidates =
+        suspendInstructions.mapIndexedNotNull { index, instruction ->
+            val reference = instruction.getReference<MethodReference>()
+                ?: return@mapIndexedNotNull null
+            index.takeIf {
+                index > bestVariantIndex &&
+                    instruction.opcode == Opcode.INVOKE_DIRECT &&
+                    reference.definingClass == "Lkotlin/Pair;" &&
+                    reference.name == "<init>" &&
+                    reference.parameterTypes.map(CharSequence::toString) ==
+                        listOf(OBJECT_DESCRIPTOR, OBJECT_DESCRIPTOR)
+            }
+        }
+    for (pairIndex in pairCandidates) {
+        val args = suspendInstructions[pairIndex].registersUsed.drop(1)
+        if (args.size != 2) continue
+        val urlField = producingFieldRead(
+            instructions = suspendInstructions,
+            beforeIndex = pairIndex,
+            register = args[0],
+            ownerType = variantClass,
+        )?.takeIf { it.type == STRING_DESCRIPTOR } ?: continue
+        val mimeField = producingFieldRead(
+            instructions = suspendInstructions,
+            beforeIndex = pairIndex,
+            register = args[1],
+            ownerType = variantClass,
+        )?.takeIf { it.type == STRING_DESCRIPTOR } ?: continue
+        variantUrlField = urlField
+        variantMimeField = mimeField
+        break
+    }
+    return ResolvedViewerDownload(
+        method = method,
+        thisRegister = thisRegister,
+        mediaRegister = mediaRegister,
+        postField = postField,
+        postAccessor = postAccessor,
+        photoType = photoType,
+        photoCheck = photoCheck,
+        photoUrl4k = photoUrl4k,
+        photoUrlStandard = photoUrlStandard,
+        mimeFromUrl = mimeFromUrl,
+        videoType = videoGuards[0],
+        unsupportedVideoType = videoGuards[1],
+        variantType = variantType,
+        variantList = variantList,
+        bestVariant = bestVariant,
+        variantClass = variantClass,
+        variantUrlField = variantUrlField
+            ?: throw PatchException(
+                "NewX viewer variant URL field was not found in $suspendImplementation",
+            ),
+        variantMimeField = variantMimeField
+            ?: throw PatchException(
+                "NewX viewer variant MIME field was not found in $suspendImplementation",
+            ),
+    )
+}
+
+/**
+ * Walks backward from [beforeIndex] following object moves to the instruction that produced
+ * the value in [register]. Returns the field it read when that producer is an `iget-object`
+ * on [ownerType], null otherwise. A move-result or any other producer means the value did not
+ * come from a field, so the caller fails closed instead of guessing.
+ */
+private fun producingFieldRead(
+    instructions: List<Instruction>,
+    beforeIndex: Int,
+    register: Int,
+    ownerType: String,
+): FieldReference? {
+    var tracked = register
+    for (index in beforeIndex - 1 downTo 0) {
+        val instruction = instructions[index]
+        if (instruction.opcode in OBJECT_MOVE_OPCODES) {
+            val move = instruction as? TwoRegisterInstruction ?: continue
+            if (move.registerA == tracked) tracked = move.registerB
+            continue
+        }
+        if (instruction.destinationRegisterOrNull() == tracked) {
+            if (instruction.opcode != Opcode.IGET_OBJECT) return null
+            val field = instruction.getReference<FieldReference>() ?: return null
+            return field.takeIf { it.definingClass == ownerType }
+        }
+    }
+    return null
+}
+
+private fun ResolvedViewerDownload.install() {
+    method.insertHook(0, relocateBranchTargets = true) {
+        val postRegister = scratchRegister()
+        val urlRegister = scratchRegister()
+        val mimeRegister = scratchRegister()
+        val workRegister = scratchRegister()
+        val flagRegister = scratchRegister()
+        val variantsRegister = scratchRegister()
+        val variantRegister = scratchRegister()
+
+        // The post is optional: the router only uses it for the filename template, so a null
+        // viewer state leaves the post null and routing still applies to the folder.
+        iget(postRegister, thisRegister, postField)
+        ifEqz(postRegister, Target.Local("resolve"))
+        invokeVirtual(postAccessor, postRegister)
+        moveResult(postRegister, OBJECT_DESCRIPTOR)
+        label("resolve")
+        // Photo: the 4K URL when the viewer loaded the original, the standard URL otherwise.
+        instanceOf(flagRegister, mediaRegister, photoType)
+        ifEqz(flagRegister, Target.Local("variant"))
+        checkCast(mediaRegister, photoType)
+        invokeStatic(photoCheck, mediaRegister)
+        moveResult(flagRegister, "Z")
+        ifEqz(flagRegister, Target.Local("standardUrl"))
+        invokeStatic(photoUrl4k, mediaRegister)
+        moveResult(urlRegister, STRING_DESCRIPTOR)
+        goto(Target.Local("mime"))
+        label("standardUrl")
+        invokeStatic(photoUrlStandard, mediaRegister)
+        moveResult(urlRegister, STRING_DESCRIPTOR)
+        label("mime")
+        invokeStatic(mimeFromUrl, urlRegister)
+        moveResult(mimeRegister, STRING_DESCRIPTOR)
+        goto(Target.Local("route"))
+        // GIF / video variant: the unsupported video kind keeps the stock flow, everything
+        // else takes the best variant's URL and MIME.
+        label("variant")
+        instanceOf(flagRegister, mediaRegister, videoType)
+        ifEqz(flagRegister, Target.Local("variantList"))
+        instanceOf(flagRegister, mediaRegister, unsupportedVideoType)
+        ifNez(flagRegister, Target.Original)
+        label("variantList")
+        checkCast(mediaRegister, variantType)
+        invokeInterface(variantList, mediaRegister)
+        moveResult(variantsRegister, IMMUTABLE_COLLECTION)
+        invokeStatic(bestVariant, variantsRegister)
+        moveResult(variantRegister, variantClass)
+        ifEqz(variantRegister, Target.Original)
+        iget(urlRegister, variantRegister, variantUrlField)
+        iget(mimeRegister, variantRegister, variantMimeField)
+        label("route")
+        invokeStatic(
+            methodReference(NATIVE_DOWNLOAD_ROUTE),
+            postRegister,
+            urlRegister,
+            mimeRegister,
+        )
+        moveResult(workRegister, "Z")
+        ifEqz(workRegister, Target.Original)
+        returnVoid()
     }
 }
 
