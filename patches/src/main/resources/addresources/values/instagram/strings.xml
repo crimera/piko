@@ -322,6 +322,13 @@
     <string name="piko_navigation_tab_create">Create</string>
     <string name="piko_navigation_settings_lockout_title">No Piko settings button</string>
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
+    <string name="piko_liquid_glass_dock">Liquid glass navigation dock</string>
+    <string name="piko_liquid_glass_dock_desc">Replaces the solid floating bottom capsule with translucent liquid glass and an animated selection droplet</string>
+    <string name="piko_liquid_glass_dock_style">Liquid glass style</string>
+    <string name="piko_liquid_glass_dock_style_desc">Choose glass frost intensity for the floating navigation dock</string>
+    <string name="piko_liquid_glass_style_clear">Clear</string>
+    <string name="piko_liquid_glass_style_frosted">Frosted</string>
+    <string name="piko_liquid_glass_style_smoked">Smoked</string>
 
     <!-- Information Section -->
     <string name="piko_category_about">About</string>

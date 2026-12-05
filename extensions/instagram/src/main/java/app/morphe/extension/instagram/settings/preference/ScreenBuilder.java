@@ -1089,21 +1089,43 @@ public class ScreenBuilder {
     }
 
     public void buildNavigationSection() {
-        if (!(SettingsStatus.hideNavigationButtons)) return;
+        if (!SettingsStatus.navigationSection()) return;
 
-        addPreference(
-                helper.navigationBarPreference(
-                        str("piko_navigation_tabs_title"),
-                        str("piko_navigation_tabs_summary")
-                )
-        );
+        if (SettingsStatus.hideNavigationButtons) {
+            addPreference(
+                    helper.navigationBarPreference(
+                            str("piko_navigation_tabs_title"),
+                            str("piko_navigation_tabs_summary")
+                    )
+            );
 
-        addPreference(
-                helper.navigationStartupPreference(
-                        str("piko_navigation_startup_tab"),
-                        str("piko_navigation_startup_tab_summary")
-                )
-        );
+            addPreference(
+                    helper.navigationStartupPreference(
+                            str("piko_navigation_startup_tab"),
+                            str("piko_navigation_startup_tab_summary")
+                    )
+            );
+        }
+
+        if (SettingsStatus.liquidGlassDock) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_liquid_glass_dock"),
+                            str("piko_liquid_glass_dock_desc"),
+                            Settings.LIQUID_GLASS_DOCK
+                    )
+            );
+            addPreference(
+                    helper.availableWhen(
+                            helper.listPreference(
+                                    str("piko_liquid_glass_dock_style"),
+                                    str("piko_liquid_glass_dock_style_desc"),
+                                    Settings.LIQUID_GLASS_DOCK_STYLE
+                            ),
+                            () -> Pref.liquidGlassDock()
+                    )
+            );
+        }
     }
 
     public void aboutSection(TreeMap<String, Boolean> flags) {
@@ -1306,7 +1328,7 @@ public class ScreenBuilder {
 
         addHomeCategory(Constants.PIKO_FRAGMENT_ACTION_BAR);
 
-        if (SettingsStatus.hideNavigationButtons){
+        if (SettingsStatus.navigationSection()){
             addHomeCategory(Constants.PIKO_FRAGMENT_NAV_BTNS);
         }
 

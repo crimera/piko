@@ -308,6 +308,13 @@ public class SettingsStatus {
         if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
         hideNavigationButtons = true;
     }
+    public static boolean liquidGlassDock = false;
+    public static void liquidGlassDock() {
+        liquidGlassDock = true;
+    }
+    public static boolean navigationSection() {
+        return hideNavigationButtons || liquidGlassDock;
+    }
 
     // Developer section.
     public static boolean enableDeveloperOptions = false;
@@ -330,6 +337,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_hide_suggested_content"),SettingsStatus.hideSuggestedContent);
 
         FLAGS.put(str("piko_category_hide_navigation_buttons"),SettingsStatus.hideNavigationButtons);
+        FLAGS.put(str("piko_liquid_glass_dock"), SettingsStatus.liquidGlassDock);
 
         FLAGS.put(str("piko_category_downloads"),SettingsStatus.downloadMedia);
         FLAGS.put(str("piko_download_voice_media"),SettingsStatus.downloadVoiceMessage);

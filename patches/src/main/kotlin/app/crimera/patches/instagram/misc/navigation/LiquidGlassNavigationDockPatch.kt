@@ -1,0 +1,210 @@
+/*
+ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
+ *
+ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
+ */
+
+package app.crimera.patches.instagram.misc.navigation
+
+import app.crimera.patches.common.declaredParameterRegister
+import app.crimera.patches.instagram.misc.settings.settingsPatch
+import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.crimera.patches.instagram.utils.enableSettings
+import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.literal
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.patch
+import app.morphe.patcher.resource.ResourceType
+import app.morphe.patcher.resourceLiteral
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+
+private const val EXTENSION = "$PATCHES_DESCRIPTOR/navigation/LiquidGlassDock;"
+private const val VIEW = "Landroid/view/View;"
+private const val DRAWABLE = "Landroid/graphics/drawable/Drawable;"
+private const val ACTIVITY = "Landroid/app/Activity;"
+private const val OUTLINE_PROVIDER = "Landroid/view/ViewOutlineProvider;"
+
+private object ApplyTabBarStyleFingerprint : Fingerprint(
+    strings = listOf("MainTabUtil.applyTabBarStyle"),
+)
+
+private object ApplyFloatingTabBarStyleFingerprint : Fingerprint(
+    classFingerprint = ApplyTabBarStyleFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf(ACTIVITY, VIEW, "Ljava/lang/Integer;", "I"),
+    returnType = "V",
+    filters = listOf(
+        resourceLiteral(ResourceType.COLOR, "floating_tab_bar_shadow"),
+        methodCall(definingClass = "Landroid/graphics/drawable/InsetDrawable;", name = "<init>"),
+        fieldAccess(
+            definingClass = OUTLINE_PROVIDER,
+            name = "BACKGROUND",
+            opcode = Opcode.SGET_OBJECT,
+        ),
+        methodCall(
+            parameters = listOf(VIEW, OUTLINE_PROVIDER, "I"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_STATIC,
+            location = MatchAfterWithin(4),
+        ),
+    ),
+)
+
+private object UpdateTabBarBackgroundColorFingerprint : Fingerprint(
+    classFingerprint = ApplyTabBarStyleFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf(VIEW, "I"),
+    returnType = "V",
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/drawable/InsetDrawable;", name = "getDrawable"),
+    ),
+)
+
+private object UpdateFloatingGradientFingerprint : Fingerprint(
+    classFingerprint = ApplyTabBarStyleFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf(ACTIVITY, VIEW, "I"),
+    returnType = "V",
+    filters = listOf(
+        methodCall(definingClass = "Landroid/graphics/drawable/GradientDrawable;", name = "setOrientation"),
+    ),
+)
+
+private object DefaultMainTabClassFingerprint : Fingerprint(
+    strings = listOf("notification_type_count"),
+    parameters = listOf("L"),
+    returnType = "V",
+)
+
+private object DefaultMainTabSelectedPillFingerprint : Fingerprint(
+    classFingerprint = DefaultMainTabClassFingerprint,
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf("L"),
+    returnType = "V",
+    filters = listOf(
+        literal(0x42900000L),
+        literal(0x010100a1L),
+        methodCall(
+            definingClass = "Landroid/graphics/drawable/StateListDrawable;",
+            name = "addState",
+        ),
+    ),
+)
+
+internal fun installFloatingTabBarHook(
+    method: MutableMethod,
+    outlineCallIndex: Int,
+) {
+    val viewRegister = method.getInstruction(outlineCallIndex).registersUsed.firstOrNull()
+        ?: throw PatchException("Floating tab bar outline call missing view register")
+
+    method.addInstructionsAtControlFlowLabel(
+        outlineCallIndex + 1,
+        """
+        move-object/from16 t0, v$viewRegister
+        invoke-static {t0}, $EXTENSION->onFloatingTabBarStyled($VIEW)V
+        """.trimIndent(),
+    )
+}
+
+internal fun installColorUpdateHook(method: MutableMethod) {
+    val viewRegister = declaredParameterRegister(method, 0)
+    val colorRegister = declaredParameterRegister(method, 1)
+
+    method.addInstructions(
+        0,
+        """
+        move-object/from16 t0, v$viewRegister
+        move/from16 t1, v$colorRegister
+        invoke-static {t0, t1}, $EXTENSION->onTabBarColorUpdated(${VIEW}I)Z
+        move-result t0
+        if-eqz t0, :piko_continue
+        return-void
+        """.trimIndent(),
+        ExternalLabel("piko_continue", method.getInstruction(0)),
+    )
+}
+
+internal fun installGradientSuppressionHook(method: MutableMethod) {
+    val heightRegister = declaredParameterRegister(method, 2)
+
+    method.addInstructions(
+        0,
+        """
+        invoke-static {}, $EXTENSION->shouldSuppressFloatingGradient()Z
+        move-result t0
+        if-eqz t0, :piko_continue
+        const/4 t0, 0x0
+        move/from16 v$heightRegister, t0
+        """.trimIndent(),
+        ExternalLabel("piko_continue", method.getInstruction(0)),
+    )
+}
+
+internal fun installSelectedTabPillFilter(
+    method: MutableMethod,
+    addStateIndex: Int,
+) {
+    val setBgIndex = (addStateIndex + 1 until method.instructions.size).firstOrNull { index ->
+        val instr = method.getInstruction(index)
+        val ref = instr.getReference<MethodReference>()
+        instr.opcode == Opcode.INVOKE_STATIC &&
+            ref?.returnType == "V" &&
+            ref.parameterTypes.map(CharSequence::toString) == listOf(DRAWABLE, VIEW, "I")
+    } ?: throw PatchException("Expected tab pill background setter after StateListDrawable.addState")
+
+    val registers = method.getInstruction(setBgIndex).registersUsed
+    if (registers.size < 2) {
+        throw PatchException("Tab pill background setter expected at least 2 registers")
+    }
+    val drawableRegister = registers[0]
+    val viewRegister = registers[1]
+
+    method.addInstructionsAtControlFlowLabel(
+        setBgIndex,
+        """
+        move-object/from16 t0, v$viewRegister
+        move-object/from16 t1, v$drawableRegister
+        invoke-static {t0, t1}, $EXTENSION->filterTabItemBackground($VIEW$DRAWABLE)$DRAWABLE
+        move-result-object t0
+        move-object/from16 v$drawableRegister, t0
+        """.trimIndent(),
+    )
+}
+
+@Suppress("unused")
+val liquidGlassNavigationDockPatch =
+    patch(
+        name = "Liquid glass navigation dock",
+        description = "Replaces Instagram's solid floating bottom capsule with translucent liquid glass and an animated selection droplet",
+        default = false,
+    ) {
+        compatibleWith(COMPATIBILITY_INSTAGRAM)
+        dependsOn(settingsPatch)
+
+        execute {
+            ApplyFloatingTabBarStyleFingerprint.let {
+                installFloatingTabBarHook(it.method, it.instructionMatches.last().index)
+            }
+            installColorUpdateHook(UpdateTabBarBackgroundColorFingerprint.method)
+            installGradientSuppressionHook(UpdateFloatingGradientFingerprint.method)
+            DefaultMainTabSelectedPillFingerprint.matchOrNull()?.let {
+                installSelectedTabPillFilter(it.method, it.instructionMatches.last().index)
+            }
+            enableSettings("liquidGlassDock")
+        }
+    }

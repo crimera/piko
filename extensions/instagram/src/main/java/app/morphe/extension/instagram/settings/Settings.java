@@ -122,6 +122,8 @@ public class Settings {
     public static final BooleanSetting HIDE_NAVIGATION_SEARCH = new BooleanSetting("hide_navigation_search", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_NAVIGATION_CREATE = new BooleanSetting("hide_navigation_create", false, NOT_REQUIRED);
     public static final StringSetting NAVIGATION_TABS = new StringSetting("navigation_tabs", "", REQUIRED);
+    public static final BooleanSetting LIQUID_GLASS_DOCK = new BooleanSetting("liquid_glass_dock", true, REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_STYLE = new StringSetting("liquid_glass_dock_style", "frosted", REQUIRED);
     public static final BooleanSetting HIDE_HOME_CREATE_BUTTON = new BooleanSetting("hide_home_create_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_NOTIFICATIONS_BUTTON = new BooleanSetting("hide_home_notifications_button", false, NOT_REQUIRED);
 

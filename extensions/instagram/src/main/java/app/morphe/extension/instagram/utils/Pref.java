@@ -662,4 +662,12 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDDEN_CHATS_MUTE);
     }
 
+    public static boolean liquidGlassDock() {
+        return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK);
+    }
+
+    public static String liquidGlassDockStyle() {
+        return SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_STYLE);
+    }
+
 }
