@@ -72,6 +72,13 @@ public class SeedPaletteTest {
                 SeedPalette.resolveSentinel(SEED, s));
     }
 
+    @Test
+    public void sentinelEncodesFamilyAndShadeIndex() {
+        // Must match the sentinels the patch writes into the overlay tables.
+        assertEquals(0x015A040B, SeedPalette.sentinel(Family.NEUTRAL2, 900));
+        assertEquals(0x015A0200, SeedPalette.sentinel(Family.ACCENT3, 0));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void unknownShadeRejected() {
         SeedPalette.color(SEED, Family.ACCENT1, 650);
