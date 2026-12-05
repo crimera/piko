@@ -65,13 +65,28 @@ public class SeedOverlayTableTest {
         // Second value is a real sentinel, so apply succeeds; the first must be untouched.
         byte[] out = SeedOverlayTable.apply(in, SEED);
         assertEquals(SENTINEL, read(out, 4));
-        assertEquals(1, SeedOverlayTable.countSentinels(in));
+        assertEquals(SeedPalette.color(SEED, Family.ACCENT1, 600), read(out, 4 + 8 + 3));
     }
 
     @Test
     public void noSentinelsThrows() {
+        assertNoSentinels(table(0x1c, BLACK, BLACK));
+    }
+
+    @Test
+    public void untypedSentinelOnlyThrows() {
+        assertNoSentinels(table(0x10, SENTINEL, BLACK));
+    }
+
+    @Test
+    public void shortInputDoesNotOverrun() {
+        assertNoSentinels(new byte[5]);
+        assertNoSentinels(new byte[0]);
+    }
+
+    private static void assertNoSentinels(byte[] table) {
         try {
-            SeedOverlayTable.apply(table(0x1c, BLACK, BLACK), SEED);
+            SeedOverlayTable.apply(table, SEED);
             fail("expected IOException");
         } catch (IOException expected) {
             // ok
@@ -86,17 +101,5 @@ public class SeedOverlayTableTest {
         } catch (IOException expected) {
             // ok
         }
-    }
-
-    @Test
-    public void countsOnlyTypedSentinels() {
-        assertEquals(1, SeedOverlayTable.countSentinels(table(0x1c, SENTINEL, BLACK)));
-        assertEquals(0, SeedOverlayTable.countSentinels(table(0x10, SENTINEL, BLACK)));
-    }
-
-    @Test
-    public void shortInputDoesNotOverrun() {
-        assertEquals(0, SeedOverlayTable.countSentinels(new byte[5]));
-        assertEquals(0, SeedOverlayTable.countSentinels(new byte[0]));
     }
 }

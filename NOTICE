@@ -16,6 +16,7 @@ Third-party code: material-color-utilities
 -------------------------------------------
 
 The files under extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/
+and extensions/instagram/src/test/java/app/morphe/extension/instagram/theme/mcu/
 are derived from material-color-utilities (https://github.com/material-foundation/material-color-utilities,
 java/, commit fac5217ed82f8e9674d4b23e590afd33862fcd2b).
 They were modified by piko: their package and imports were changed. Each modified file

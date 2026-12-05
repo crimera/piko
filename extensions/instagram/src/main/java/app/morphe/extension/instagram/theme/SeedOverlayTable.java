@@ -42,14 +42,6 @@ final class SeedOverlayTable {
         return out;
     }
 
-    static int countSentinels(byte[] table) {
-        int count = 0;
-        for (int i = 0; i + RES_VALUE_SIZE <= table.length; i++) {
-            if (isColorValue(table, i) && SeedPalette.isSentinel(readInt(table, i + 4))) count++;
-        }
-        return count;
-    }
-
     private static boolean isColorValue(byte[] t, int i) {
         return t[i] == RES_VALUE_SIZE && t[i + 1] == 0 && t[i + 2] == 0
                 && (t[i + 3] & 0xff) == TYPE_INT_COLOR_ARGB8;
