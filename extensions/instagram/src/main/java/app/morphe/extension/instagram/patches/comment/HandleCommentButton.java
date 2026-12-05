@@ -26,6 +26,8 @@ import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
+import app.morphe.extension.instagram.patches.comment.copyMediaButton.CopyMediaButton;
+import app.morphe.extension.instagram.patches.comment.copyMediaButton.CopyMediaImage;
 import app.morphe.extension.instagram.patches.comment.copyTextButton.CopyTextButton;
 import app.morphe.extension.instagram.patches.comment.copyTextButton.CopyUsernameButton;
 import app.morphe.extension.instagram.patches.comment.debugButton.DebugButton;
@@ -34,6 +36,19 @@ import app.morphe.extension.instagram.patches.comment.saveMediaButton.SaveMediaB
 // Thanks to MyInsta.
 @SuppressWarnings("unused")
 public class HandleCommentButton {
+
+    public static String getLabel(Context context, int resourceId) {
+        // Instagram's downloaded translations can reuse IDs assigned to added Piko strings.
+        if (resourceId != 0) {
+            if (resourceId == CopyUsernameButton.getLabelResourceId()) {
+                return str("piko_copy_username");
+            }
+            if (resourceId == CopyMediaButton.getLabelResourceId()) {
+                return str("piko_copy_media");
+            }
+        }
+        return context.getString(resourceId);
+    }
 
     public static void addButtons(List list, Object commentObject) {
         try {
@@ -47,6 +62,9 @@ public class HandleCommentButton {
             }
             if(commentData.hasMedia() && Pref.commentSaveMediaButton()){
                 list.add(SaveMediaButton.A00);
+            }
+            if(commentData.hasMedia() && Pref.commentCopyMediaButton()){
+                list.add(CopyMediaButton.A00);
             }
             if (Pref.commentCopyButton()) {
                 UserData userData = commentData.getCommentUserData();
@@ -117,6 +135,30 @@ public class HandleCommentButton {
                         DownloadUtils.downloadCommentMedia(context, imageData, subFolder, fileName);
                     }
                 
+                return true;
+            } else if (button.equals(CopyMediaButton.A00)) {
+                    CommentData commentData = new CommentData(commentObject);
+
+                    Context context = Utils.getContext();
+                    if (commentData.hasGifMedia()) {
+                        String gifUrl = commentData.getGifUrl();
+                        CopyMediaImage.copyFromUrl(
+                                context,
+                                gifUrl,
+                                commentData.getGifDownloadName(),
+                                CopyMediaImage.mimeTypeForUrl(gifUrl));
+                    } else if (commentData.hasImageMedia()) {
+                        MediaData imageData = commentData.getImageMedia();
+                        String imageUrl = imageData.getImageLink();
+                        CopyMediaImage.copyFromUrl(
+                                context,
+                                imageUrl,
+                                imageData.getDownloadFilename(MediaType.IMAGE),
+                                CopyMediaImage.mimeTypeForUrl(imageUrl));
+                    } else {
+                        PikoUtils.toast(str("piko_media_copy_failed"));
+                    }
+
                 return true;
             }
 

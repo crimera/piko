@@ -10,7 +10,9 @@ import app.crimera.patches.instagram.entity.decoder.COMMENT_BUTTON_CLASS
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.indexOfFirstInstructionReversedOrThrow
@@ -108,8 +110,33 @@ fun addButtonAttribute(
 
         // Dynamically inject super class to  our extension class
         buttonInstanceFingerprint.classDef.setSuperClass(bundleClass)
-        stringInitClass.toString()
+        val stringClass = stringInitClass.toString()
+        if (stringIdMethod != null) {
+            hookCommentButtonLabel(stringClass)
+        }
+        stringClass
     }
+}
+
+private fun hookCommentButtonLabel(stringClass: String) {
+    val unhooked = commentButtonLabelFingerprint(stringClass).matchOrNull()
+    if (unhooked != null) {
+        val getString = unhooked.instructionMatches.last()
+        val registers = getString.instruction.registersUsed
+        val invoke = if (registers.all { it <= 15 }) {
+            "invoke-static {v${registers[0]}, v${registers[1]}}"
+        } else {
+            "invoke-static/range {v${registers[0]} .. v${registers[1]}}"
+        }
+        unhooked.method.replaceInstruction(
+            getString.index,
+            "$invoke, $HANDLE_COMMENT_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
+        )
+        return
+    }
+
+    // Subsequent buttons with custom labels reuse the shared HandleCommentButton.getLabel hook.
+    commentButtonHookedLabelFingerprint(stringClass).method
 }
 
 fun addButtonInterface(buttonInstanceFingerprint: Fingerprint) {

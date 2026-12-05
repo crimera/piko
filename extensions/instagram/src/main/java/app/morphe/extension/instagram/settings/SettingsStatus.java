@@ -281,6 +281,10 @@ public class SettingsStatus {
     public static void saveMediaCommentButton() {
         saveMediaCommentButton = true;
     }
+    public static boolean copyMediaCommentButton = false;
+    public static void copyMediaCommentButton() {
+        copyMediaCommentButton = true;
+    }
     public static boolean feedDownloadButton = false;
     public static void feedDownloadButton() {feedDownloadButton = true;}
     public static boolean reelDownloadButton = false;
@@ -292,7 +296,7 @@ public class SettingsStatus {
     public static boolean downloadWithExternalDownloader = false;
     public static void downloadWithExternalDownloader() { downloadWithExternalDownloader = true; }
     public static boolean downloadSection() {
-        return downloadMedia || saveMediaCommentButton || downloadVoiceMessage || downloadWithExternalDownloader;
+        return downloadMedia || saveMediaCommentButton || copyMediaCommentButton || downloadVoiceMessage || downloadWithExternalDownloader;
     }
 
     //Instants Section
@@ -339,6 +343,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_disable_video_autoplay"),SettingsStatus.disableVideoAutoplay);
         FLAGS.put(str("piko_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
         FLAGS.put(str("piko_save_media_comment"),SettingsStatus.saveMediaCommentButton);
+        FLAGS.put(str("piko_copy_media_comment"),SettingsStatus.copyMediaCommentButton);
         FLAGS.put(str("piko_copy_comment"),SettingsStatus.copyCommentButton);
         FLAGS.put(str("piko_hide_reshare_button"),SettingsStatus.hideReshareButton);
         FLAGS.put(str("piko_hide_save_buttons"), SettingsStatus.hideSaveButtons);
