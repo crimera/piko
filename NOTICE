@@ -9,3 +9,16 @@ https://github.com/crimera/piko
 
 This NOTICE file must be preserved and retained in all distributions
 of the Source Code and any Derivative Works.
+
+=============
+
+Third-party code: material-color-utilities
+-------------------------------------------
+
+The files under extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/
+are derived from material-color-utilities (https://github.com/material-foundation/material-color-utilities,
+java/, commit fac5217ed82f8e9674d4b23e590afd33862fcd2b).
+
+Copyright Google LLC
+Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+These files are not covered by the GPLv3 terms of the rest of this project.

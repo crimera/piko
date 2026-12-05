@@ -1,0 +1,74 @@
+/*
+ * Copyright (C) 2026 piko <https://github.com/crimera/piko>
+ *
+ * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
+ */
+package app.morphe.extension.instagram.theme;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import app.morphe.extension.instagram.theme.SeedPalette.Family;
+import app.morphe.extension.instagram.theme.mcu.ColorUtils;
+import app.morphe.extension.instagram.theme.mcu.Hct;
+
+import org.junit.Test;
+
+public class SeedPaletteTest {
+    private static final int SEED = 0xff4285f4;
+
+    @Test
+    public void shadeMapsToHctTone() {
+        int c = SeedPalette.color(SEED, Family.ACCENT1, 600);
+        assertEquals(40.0, ColorUtils.lstarFromArgb(c), 1.0);
+    }
+
+    @Test
+    public void accentKeepsSeedHue() {
+        assertEquals(Hct.fromInt(SEED).getHue(),
+                Hct.fromInt(SeedPalette.color(SEED, Family.ACCENT1, 600)).getHue(), 3.0);
+    }
+
+    @Test
+    public void accent3RotatesHue60() {
+        double seedHue = Hct.fromInt(SEED).getHue();
+        double hue = Hct.fromInt(SeedPalette.color(SEED, Family.ACCENT3, 600)).getHue();
+        double delta = ((hue - seedHue) % 360 + 360) % 360;
+        assertEquals(60.0, delta, 3.0);
+    }
+
+    @Test
+    public void extremesAreOpaqueWhiteAndBlack() {
+        assertEquals(0xffffffff, SeedPalette.color(SEED, Family.NEUTRAL1, 0));
+        assertEquals(0xff000000, SeedPalette.color(SEED, Family.NEUTRAL1, 1000));
+    }
+
+    @Test
+    public void lowChromaSeedsProduceValidPalettes() {
+        for (int seed : new int[]{0xff808080, 0xff000000, 0xffffffff}) {
+            for (Family f : Family.values()) {
+                for (int s : SeedPalette.SHADES) {
+                    int c = SeedPalette.color(seed, f, s);
+                    assertEquals(0xff, c >>> 24);
+                    assertFalse(Double.isNaN(ColorUtils.lstarFromArgb(c)));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void sentinelRoundTrip() {
+        int s = SeedPalette.sentinel(Family.ACCENT1, 600);
+        assertEquals(0x015A0008, s);
+        assertTrue(SeedPalette.isSentinel(s));
+        assertFalse(SeedPalette.isSentinel(0xff000000));
+        assertEquals(SeedPalette.color(SEED, Family.ACCENT1, 600),
+                SeedPalette.resolveSentinel(SEED, s));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void unknownShadeRejected() {
+        SeedPalette.color(SEED, Family.ACCENT1, 650);
+    }
+}
