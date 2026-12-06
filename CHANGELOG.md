@@ -1,3 +1,20 @@
+## [3.12.0-dev.9](https://github.com/crimera/piko/compare/v3.12.0-dev.8...v3.12.0-dev.9) (2026-12-06)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** Gate NewX bookmark folders drawer shortcut on Profile item ([03956f8](https://github.com/crimera/piko/commit/03956f86bb61899f6cfb5eec783f68df7dc21d23))
+* **Twitter:** Harden NewX patches for 12.48 bytecode and model changes ([e5f7a1d](https://github.com/crimera/piko/commit/e5f7a1db854f60cb8e844b6c95dcf292271eac64))
+* **Twitter:** Match outlined item-event consumers in NewX profile photos gallery ([6b54be9](https://github.com/crimera/piko/commit/6b54be9187d4217b35032b4d6060417133071a59))
+
+### ✨ New Features
+
+* **Twitter:** Add bookmark folder sorting, popup menus, and drawer/navbar shortcuts for NewX ([42afaa8](https://github.com/crimera/piko/commit/42afaa8e0d84a7945cee206471c4e655a897bae2))
+* **Twitter:** Add client-side bookmark folders for NewX ([67408b6](https://github.com/crimera/piko/commit/67408b602134fe7baa633baada302190285fde80))
+* **Twitter:** Add Hide Videos for you patch for NewX ([f8822b3](https://github.com/crimera/piko/commit/f8822b3eba19ea540f7914ccf6c24048fa40a4c1))
+* **Twitter:** Add NewX 12.47 and 12.48.1 to compatibility list ([7f48a95](https://github.com/crimera/piko/commit/7f48a956cf3f3a85df2b7cad322d77c7c2f40272))
+* **Twitter:** Add timeline post previews and full media viewer for NewX bookmark folders ([1675337](https://github.com/crimera/piko/commit/16753375f39644df3fc69d7744a9a304a4c7e56d))
+* **Twitter:** Move sheet UI to shared crimera library and rework client-side bookmark folders ([bdb1561](https://github.com/crimera/piko/commit/bdb15612f2b0885e47a6b61e317bc85e48bf7fad))
+
 ## [3.12.0-dev.8](https://github.com/crimera/piko/compare/v3.12.0-dev.7...v3.12.0-dev.8) (2026-12-05)
 
 ### 🐛 Bug Fixes
