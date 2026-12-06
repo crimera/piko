@@ -30,6 +30,7 @@ import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val EXTENSION = "$PATCHES_DESCRIPTOR/navigation/LiquidGlassDock;"
@@ -119,6 +120,75 @@ private object DefaultMainTabSelectedPillFingerprint : Fingerprint(
         ),
     ),
 )
+
+internal fun installFloatingContentInsetHook(method: MutableMethod) {
+    val valueOfIndex = method.instructions.indexOfFirst { instr ->
+        val ref = instr.getReference<MethodReference>()
+        instr.opcode == Opcode.INVOKE_STATIC &&
+            ref?.definingClass == "Ljava/lang/Integer;" &&
+            ref.name == "valueOf" &&
+            ref.parameterTypes.map(CharSequence::toString) == listOf("I")
+    }
+    if (valueOfIndex < 0) {
+        throw PatchException("Floating tab bar missing Integer.valueOf(I) for content inset")
+    }
+
+    val insetRegister = method.getInstruction(valueOfIndex).registersUsed.firstOrNull()
+        ?: throw PatchException("Floating tab bar content inset missing register")
+    val activityRegister = parameterRegisterStart(method)
+
+    method.addInstructionsAtControlFlowLabel(
+        valueOfIndex,
+        """
+        move-object/from16 t0, v$activityRegister
+        move/from16 t1, v$insetRegister
+        invoke-static {t0, t1}, $EXTENSION->adjustFloatingContentInset(${ACTIVITY}I)I
+        move-result t0
+        move/from16 v$insetRegister, t0
+        """.trimIndent(),
+    )
+}
+
+internal fun installForceFloatingStyleHook(method: MutableMethod) {
+    if (method.parameterTypes.size < 3) {
+        throw PatchException("MainTabUtil.applyTabBarStyle unexpected parameter count: ${method.parameterTypes.size}")
+    }
+    val styleType = method.parameterTypes[2].toString()
+    val checkTagIndex = method.instructions.indexOfFirst { instr ->
+        val ref = instr.getReference<MethodReference>()
+        instr.opcode == Opcode.INVOKE_STATIC &&
+            ref?.definingClass == method.definingClass &&
+            ref.parameterTypes.map(CharSequence::toString) == listOf(VIEW) &&
+            ref.returnType == styleType
+    }
+    if (checkTagIndex < 0) {
+        throw PatchException("MainTabUtil.applyTabBarStyle missing tag lookup before switch")
+    }
+
+    val floatingField = (0 until checkTagIndex)
+        .mapNotNull { idx ->
+            val instr = method.getInstruction(idx)
+            if (instr.opcode != Opcode.SGET_OBJECT) return@mapNotNull null
+            val ref = instr.getReference<FieldReference>() ?: return@mapNotNull null
+            if (ref.definingClass == styleType && ref.type == styleType) ref else null
+        }
+        .getOrNull(1)
+        ?: throw PatchException("MainTabUtil.applyTabBarStyle missing FLOATING enum reference")
+
+    val styleRegister = parameterRegisterStart(method) + 2
+
+    method.addInstructionsAtControlFlowLabel(
+        checkTagIndex,
+        """
+        invoke-static {}, $EXTENSION->shouldForceFloatingTabBarStyle()Z
+        move-result t0
+        if-eqz t0, :piko_keep_style
+        sget-object t0, ${floatingField.definingClass}->${floatingField.name}:${floatingField.type}
+        move-object/from16 v$styleRegister, t0
+        """.trimIndent(),
+        ExternalLabel("piko_keep_style", method.getInstruction(checkTagIndex)),
+    )
+}
 
 internal fun installFloatingTabBarHook(
     method: MutableMethod,
@@ -232,7 +302,9 @@ val liquidGlassNavigationDockPatch =
         execute {
             ApplyFloatingTabBarStyleFingerprint.let {
                 installFloatingTabBarHook(it.method, it.instructionMatches.last().index)
+                installFloatingContentInsetHook(it.method)
             }
+            installForceFloatingStyleHook(ApplyTabBarStyleFingerprint.method)
             ApplyStandardTabBarStyleFingerprint.matchOrNull()?.let {
                 installStandardTabBarHook(it.method)
             }

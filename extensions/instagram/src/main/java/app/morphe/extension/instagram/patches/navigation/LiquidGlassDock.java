@@ -57,11 +57,15 @@ public final class LiquidGlassDock {
     private static final String GRADIENT_VIEW_ID_NAME = "floating_tab_bar_nav_bar_gradient";
     private static final String SHADOW_VIEW_ID_NAME = "tab_bar_shadow";
     private static final String TAB_BAR_ID_NAME = "tab_bar";
+    private static final String CONTAINER_MAIN_ID_NAME = "layout_container_main";
+    private static final String SWIPE_PAGER_ID_NAME = "swipeable_tab_view_pager";
 
     private static final WeakHashMap<View, DockController> CONTROLLERS = new WeakHashMap<>();
     private static int cachedGradientId = -1;
     private static int cachedShadowId = -1;
     private static int cachedTabBarId = -1;
+    private static int cachedContainerMainId = -1;
+    private static int cachedSwipePagerId = -1;
 
     /**
      * Ported from NexText's PitchBlackChrome.kt (`LIQUID_GLASS_REFRACTION_AGSL`).
@@ -219,6 +223,7 @@ public final class LiquidGlassDock {
             controller.captureBaselineIfNeeded(tabBar);
             controller.attach(activity, tabBar);
             controller.applyConfigAndLayout(tabBar, readConfig());
+            ensureFullBleedContainers(activity, tabBar);
             stripExistingTabItemPills(tabBar, controller);
         } catch (Throwable t) {
             Logger.printException(() -> "LiquidGlassDock: onFloatingTabBarStyled failed", t);
@@ -233,11 +238,33 @@ public final class LiquidGlassDock {
                 view.post(() -> {
                     if (view.isAttachedToWindow()) {
                         controller.applyConfigAndLayout(view, config);
+                        ensureFullBleedContainers(unwrapActivity(view.getContext()), view);
                         view.invalidate();
                     }
                 });
             }
         }
+    }
+
+    public static boolean shouldForceFloatingTabBarStyle() {
+        return Pref.liquidGlassDock();
+    }
+
+    public static int adjustFloatingContentInset(@Nullable Activity activity, int stockInsetPx) {
+        if (!Pref.liquidGlassDock()) {
+            return stockInsetPx;
+        }
+        GlassConfig config = readConfig();
+        float density = activity != null
+                ? activity.getResources().getDisplayMetrics().density
+                : 3f;
+        int approxBaseCapH = Math.round(56f * density);
+        int scaleDeltaPx = Math.round(approxBaseCapH * ((config.heightPercent - 100) / 100f));
+        // Match the 12dp bottom lift in capsule mode + 8dp clearance so Reels seekbar/UI sit above the capsule
+        int capsuleExtraPx = config.capsuleShape
+                ? Math.round(12f * density) + Math.round(8f * density)
+                : 0;
+        return Math.max(0, stockInsetPx + scaleDeltaPx + capsuleExtraPx);
     }
 
     public static boolean shouldSuppressFloatingGradient() {
@@ -421,6 +448,51 @@ public final class LiquidGlassDock {
         return cachedTabBarId;
     }
 
+    private static int resolveContainerMainId() {
+        if (cachedContainerMainId == -1) {
+            cachedContainerMainId = ResourceUtils.getIdentifier(ResourceType.ID, CONTAINER_MAIN_ID_NAME);
+        }
+        return cachedContainerMainId;
+    }
+
+    private static int resolveSwipePagerId() {
+        if (cachedSwipePagerId == -1) {
+            cachedSwipePagerId = ResourceUtils.getIdentifier(ResourceType.ID, SWIPE_PAGER_ID_NAME);
+        }
+        return cachedSwipePagerId;
+    }
+
+    private static void ensureFullBleedContainers(@Nullable Activity activity, View tabBar) {
+        if (tabBar.isClickable()) {
+            tabBar.setClickable(false);
+        }
+        if (activity == null) return;
+        if (activity.getResources().getConfiguration().screenWidthDp >= 600) {
+            return;
+        }
+        clearBottomMargin(activity.findViewById(resolveContainerMainId()));
+        clearBottomMargin(activity.findViewById(resolveSwipePagerId()));
+        int shadowId = resolveShadowId();
+        if (shadowId != 0) {
+            View shadow = activity.findViewById(shadowId);
+            if (shadow != null && shadow.getVisibility() != View.GONE) {
+                shadow.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private static void clearBottomMargin(@Nullable View view) {
+        if (view == null) return;
+        ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+            if (mlp.bottomMargin != 0) {
+                mlp.bottomMargin = 0;
+                view.setLayoutParams(mlp);
+            }
+        }
+    }
+
     private static boolean isNightMode(Context context) {
         int mask = context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return mask == Configuration.UI_MODE_NIGHT_YES;
@@ -573,11 +645,11 @@ public final class LiquidGlassDock {
         }
 
         void captureBaselineIfNeeded(View tabBar) {
-            if (hasBaseline && isLiquidGlassBackground(tabBar)) {
-                return;
-            }
             Drawable bg = tabBar.getBackground();
             boolean cameFromFloating = bg instanceof InsetDrawable;
+            if (hasBaseline && (isLiquidGlassBackground(tabBar) || (hasFloatingInsets && !cameFromFloating))) {
+                return;
+            }
             Rect ext = extractInsets(bg);
 
             basePadL = tabBar.getPaddingLeft();

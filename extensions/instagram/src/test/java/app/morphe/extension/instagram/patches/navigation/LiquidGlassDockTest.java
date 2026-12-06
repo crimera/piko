@@ -193,6 +193,22 @@ public class LiquidGlassDockTest {
         tabBar.addView(child);
         assertSame(originalPill, LiquidGlassDock.filterTabItemBackground(child, originalPill));
         assertFalse(LiquidGlassDock.shouldSuppressFloatingGradient());
+        assertFalse(LiquidGlassDock.shouldForceFloatingTabBarStyle());
+        assertEquals(180, LiquidGlassDock.adjustFloatingContentInset(null, 180));
+    }
+
+    @Test
+    public void adjustsFloatingContentInsetAboveLiftedCapsule() {
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK.key, true);
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key, false);
+        assertTrue(LiquidGlassDock.shouldForceFloatingTabBarStyle());
+
+        // Without Activity density falls back to 3f: + (12dp + 8dp) * 3 = +60px above stock inset
+        assertEquals(240, LiquidGlassDock.adjustFloatingContentInset(null, 180));
+
+        // Edge-to-edge dock mode uses 0 bottom lift
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key, true);
+        assertEquals(180, LiquidGlassDock.adjustFloatingContentInset(null, 180));
     }
 
     @Test
