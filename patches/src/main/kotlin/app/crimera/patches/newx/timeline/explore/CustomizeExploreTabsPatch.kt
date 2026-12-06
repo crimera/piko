@@ -280,7 +280,7 @@ private fun patchUrpPagesUpdate(model: UrpModel, urpComponentType: String, pages
 
     val (pagesCtorIndex, pagesCtorInsn) =
         requireExactlyOne(
-            "Decompose Pages.<init>(int, List) in $method",
+            "Decompose Pages.<init> in $method",
             (compCastIndex until armEnd).mapNotNull { idx ->
                 val insn = insns[idx]
                 val ref = insn.getReference<MethodReference>()
@@ -293,7 +293,15 @@ private fun patchUrpPagesUpdate(model: UrpModel, urpComponentType: String, pages
         ) { (idx, _) -> "$method @ $idx" }
     val ctorArgs = pagesCtorInsn.registersUsed
     if (ctorArgs.size != 3) throw PatchException("Unexpected Pages.<init> args $ctorArgs in $method")
-    val (pagesReceiverReg, selectedIndexReg, itemsReg) = Triple(ctorArgs[0], ctorArgs[1], ctorArgs[2])
+    val pagesReceiverReg = ctorArgs[0]
+    // The Pages constructor's parameter order flipped between Decompose
+    // generations, so map the argument registers from the actual signature
+    // instead of assuming (int, List).
+    val indexPosition =
+        pagesCtorInsn.getReference<MethodReference>()?.pagesCtorIndexPosition()
+            ?: throw PatchException("Unexpected Pages.<init> signature in $method")
+    val selectedIndexReg = ctorArgs[1 + indexPosition]
+    val itemsReg = ctorArgs[2 - indexPosition]
 
     val pagesNewIndex =
         (pagesCtorIndex - 1 downTo compCastIndex).firstOrNull { idx ->
@@ -341,12 +349,28 @@ private fun patchUrpPagesUpdate(model: UrpModel, urpComponentType: String, pages
 }
 
 private fun Method.isPagesCtor(): Boolean =
-    name == "<init>" && parameterTypes.size == 2 &&
-        parameterTypes[0].toString() == "I" && isAssignableTo(parameterTypes[1].toString(), LIST_DESCRIPTOR)
+    name == "<init>" && pagesCtorIndexPosition(parameterTypes) != null
 
 private fun MethodReference.isPagesCtorRef(): Boolean =
-    name == "<init>" && parameterTypes.size == 2 &&
-        parameterTypes[0].toString() == "I" && isAssignableTo(parameterTypes[1].toString(), LIST_DESCRIPTOR)
+    name == "<init>" && pagesCtorIndexPosition(parameterTypes) != null
+
+private fun MethodReference.pagesCtorIndexPosition(): Int? = pagesCtorIndexPosition(parameterTypes)
+
+/**
+ * Position of the selected-index parameter of the Decompose Pages constructor,
+ * or null when the signature is not a Pages constructor. Both parameter orders
+ * ship in supported NewX targets: (int, List) in older Decompose generations
+ * and (List, int) in newer ones.
+ */
+private fun pagesCtorIndexPosition(parameterTypes: List<CharSequence>): Int? =
+    when {
+        parameterTypes.size != 2 -> null
+        parameterTypes[0].toString() == "I" &&
+            isAssignableTo(parameterTypes[1].toString(), LIST_DESCRIPTOR) -> 0
+        parameterTypes[1].toString() == "I" &&
+            isAssignableTo(parameterTypes[0].toString(), LIST_DESCRIPTOR) -> 1
+        else -> null
+    }
 
 private fun Method.hasString(literal: String): Boolean =
     implementation?.instructions?.any { insn ->
