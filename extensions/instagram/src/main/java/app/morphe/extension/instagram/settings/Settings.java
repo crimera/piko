@@ -123,12 +123,12 @@ public class Settings {
     public static final BooleanSetting HIDE_NAVIGATION_CREATE = new BooleanSetting("hide_navigation_create", false, NOT_REQUIRED);
     public static final StringSetting NAVIGATION_TABS = new StringSetting("navigation_tabs", "", REQUIRED);
     public static final BooleanSetting LIQUID_GLASS_DOCK = new BooleanSetting("liquid_glass_dock", true, REQUIRED);
-    public static final BooleanSetting LIQUID_GLASS_DOCK_CAPSULE = new BooleanSetting("liquid_glass_dock_capsule", false, NOT_REQUIRED);
-    public static final StringSetting LIQUID_GLASS_DOCK_HEIGHT = new StringSetting("liquid_glass_dock_height", "100", NOT_REQUIRED);
-    public static final StringSetting LIQUID_GLASS_DOCK_MAX_WIDTH = new StringSetting("liquid_glass_dock_max_width", "100", NOT_REQUIRED);
-    public static final StringSetting LIQUID_GLASS_DOCK_BUTTON_SPACING = new StringSetting("liquid_glass_dock_button_spacing", "5", NOT_REQUIRED);
-    public static final StringSetting LIQUID_GLASS_DOCK_FROST = new StringSetting("liquid_glass_dock_frost", "20", NOT_REQUIRED);
-    public static final StringSetting LIQUID_GLASS_DOCK_RIM = new StringSetting("liquid_glass_dock_rim", "0", NOT_REQUIRED);
+    public static final BooleanSetting LIQUID_GLASS_DOCK_EDGE_TO_EDGE = new BooleanSetting("liquid_glass_dock_edge_to_edge", false, REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_HEIGHT = new StringSetting("liquid_glass_dock_height", "100", REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_MAX_WIDTH = new StringSetting("liquid_glass_dock_max_width", "100", REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_BUTTON_SPACING = new StringSetting("liquid_glass_dock_button_spacing", "20", REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_FROST = new StringSetting("liquid_glass_dock_frost", "20", REQUIRED);
+    public static final StringSetting LIQUID_GLASS_DOCK_RIM = new StringSetting("liquid_glass_dock_rim", "0", REQUIRED);
     public static final BooleanSetting HIDE_HOME_CREATE_BUTTON = new BooleanSetting("hide_home_create_button", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_HOME_NOTIFICATIONS_BUTTON = new BooleanSetting("hide_home_notifications_button", false, NOT_REQUIRED);
 

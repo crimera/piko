@@ -324,8 +324,8 @@
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
     <string name="piko_liquid_glass_dock">Liquid glass navigation dock</string>
     <string name="piko_liquid_glass_dock_desc">Replaces the bottom navigation bar across all tabs with translucent liquid glass and an animated selection droplet</string>
-    <string name="piko_liquid_glass_dock_capsule">Capsule dock shape</string>
-    <string name="piko_liquid_glass_dock_capsule_desc">Use Instagram\'s floating capsule pill shape instead of an edge-to-edge dock</string>
+    <string name="piko_liquid_glass_dock_edge_to_edge">Edge-to-edge dock</string>
+    <string name="piko_liquid_glass_dock_edge_to_edge_desc">Use a full-width edge-to-edge dock instead of the floating lower capsule</string>
     <string name="piko_liquid_glass_dock_height">Height</string>
     <string name="piko_liquid_glass_dock_max_width">Maximum width</string>
     <string name="piko_liquid_glass_dock_button_spacing">Button spacing</string>

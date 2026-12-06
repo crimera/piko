@@ -21,6 +21,7 @@ import androidx.annotation.Nullable;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.patches.navigation.LiquidGlassDock;
+import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.utils.Pref;
 
@@ -215,7 +216,10 @@ public final class GlassSliderPreference extends Preference {
     }
 
     private void persistValue(int val) {
-        SharedPref.setStringPref(setting.key, String.valueOf(val));
+        String previous = SharedPref.getStringPref(setting);
+        String next = String.valueOf(val);
+        SharedPref.setStringPref(setting.key, next);
+        SettingsRestart.markChanged(setting.key, previous, next);
         LiquidGlassDock.refreshAllControllers();
     }
 

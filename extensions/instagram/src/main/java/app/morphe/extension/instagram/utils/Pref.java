@@ -667,7 +667,7 @@ public class Pref {
     }
 
     public static boolean liquidGlassDockCapsule() {
-        return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE);
+        return !SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE);
     }
 
     public static int parseClampedInt(String raw, int fallback, int min, int max) {
@@ -689,7 +689,7 @@ public class Pref {
     }
 
     public static int liquidGlassDockButtonSpacingDp() {
-        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING), 5, 0, 24);
+        return parseClampedInt(SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING), 20, 0, 24);
     }
 
     public static int liquidGlassDockFrostPercent() {

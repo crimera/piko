@@ -540,6 +540,8 @@ public final class LiquidGlassDock {
         private int lastAppliedConfigSig = Integer.MIN_VALUE;
         private int lastAppliedParentWidth = -1;
         private int lastSpacingChildCount = -1;
+        private int lastAppliedBarHeight = -1;
+        private int lastAppliedPadBottom = -1;
 
         private final List<View> visibleChildren = new ArrayList<>(6);
         private int selectedIndex = 0;
@@ -706,10 +708,14 @@ public final class LiquidGlassDock {
             int parentWidth = resolveContainerWidth(tabBar);
             int childCount = tabBar instanceof ViewGroup ? ((ViewGroup) tabBar).getChildCount() : 0;
             int sig = config.signature();
+            ViewGroup.LayoutParams currentLp = tabBar.getLayoutParams();
+            int currentBarH = currentLp != null ? currentLp.height : -1;
             if (isLiquidGlassBackground(tabBar)
                     && sig == lastAppliedConfigSig
                     && parentWidth == lastAppliedParentWidth
-                    && childCount == lastSpacingChildCount) {
+                    && childCount == lastSpacingChildCount
+                    && currentBarH == lastAppliedBarHeight
+                    && tabBar.getPaddingBottom() == lastAppliedPadBottom) {
                 return;
             }
             lastAppliedConfigSig = sig;
@@ -721,7 +727,7 @@ public final class LiquidGlassDock {
                     Math.round(baseCapH * (config.heightPercent / 100f))
             );
             int deltaH = scaledCapH - baseCapH;
-            int newPadB = Math.max(baseBottomSystemInset, basePadB + Math.round(deltaH * 0.5f));
+            int baseDockPadB = Math.max(baseBottomSystemInset, basePadB + Math.round(deltaH * 0.5f));
 
             int spacingDeltaDp = config.buttonSpacingDp - 5;
             int tightenPadX = spacingDeltaDp < 0
@@ -735,29 +741,34 @@ public final class LiquidGlassDock {
             int newBarH;
             int newPadL;
             int newPadR;
+            int newPadB;
 
             if (config.capsuleShape) {
+                int floatLiftPx = Math.round(12f * density);
+                int capsuleBottomInset = floatingInsets.bottom + floatLiftPx;
                 int baseCapW = Math.max(1, parentWidth - floatingInsets.left - floatingInsets.right);
                 targetCapW = Math.round(baseCapW * (config.maxWidthPercent / 100f));
                 int extraMarginX = Math.max(0, (baseCapW - targetCapW) / 2);
-                newBarH = scaledCapH + floatingInsets.top + floatingInsets.bottom;
+                newBarH = scaledCapH + floatingInsets.top + capsuleBottomInset;
 
                 InsetDrawable wrapped = new InsetDrawable(
                         drawable,
                         floatingInsets.left + extraMarginX,
                         floatingInsets.top,
                         floatingInsets.right + extraMarginX,
-                        floatingInsets.bottom
+                        capsuleBottomInset
                 );
                 tabBar.setBackground(wrapped);
                 newPadL = basePadL + extraMarginX + tightenPadX;
                 newPadR = basePadR + extraMarginX + tightenPadX;
+                newPadB = baseDockPadB + floatLiftPx;
             } else {
                 targetCapW = parentWidth;
                 newBarH = scaledCapH + baseBottomSystemInset;
                 tabBar.setBackground(drawable);
                 newPadL = basePadL + tightenPadX;
                 newPadR = basePadR + tightenPadX;
+                newPadB = baseDockPadB;
             }
 
             // setBackground resets View padding to the Drawable's padding, so restore Instagram's
@@ -770,6 +781,8 @@ public final class LiquidGlassDock {
                 lp.height = newBarH;
                 tabBar.setLayoutParams(lp);
             }
+            lastAppliedBarHeight = newBarH;
+            lastAppliedPadBottom = newPadB;
 
             if (tabBar instanceof ViewGroup) {
                 applyChildSpacing((ViewGroup) tabBar, halfGapPx, targetCapW);
@@ -1173,7 +1186,7 @@ public final class LiquidGlassDock {
     static final class LiquidGlassCapsuleDrawable extends Drawable {
         private final float density;
         private boolean darkMode;
-        private GlassConfig config = new GlassConfig(false, 100, 100, 5, 20, 0);
+        private GlassConfig config = new GlassConfig(true, 100, 100, 20, 20, 0);
 
         private int contentAreaHeightPx;
         private int bottomSystemInsetPx;

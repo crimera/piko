@@ -32,6 +32,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLockTargets;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.*;
 import app.morphe.extension.shared.Utils;
@@ -1118,12 +1119,12 @@ public class ScreenBuilder {
                             Settings.LIQUID_GLASS_DOCK
                     )
             );
-            SwitchPref capsuleToggle = (SwitchPref) helper.switchPreference(
-                    str("piko_liquid_glass_dock_capsule"),
-                    str("piko_liquid_glass_dock_capsule_desc"),
-                    Settings.LIQUID_GLASS_DOCK_CAPSULE
+            SwitchPref edgeToEdgeToggle = (SwitchPref) helper.switchPreference(
+                    str("piko_liquid_glass_dock_edge_to_edge"),
+                    str("piko_liquid_glass_dock_edge_to_edge_desc"),
+                    Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE
             );
-            addPreference(helper.availableWhen(capsuleToggle, () -> Pref.liquidGlassDock()));
+            addPreference(helper.availableWhen(edgeToEdgeToggle, () -> Pref.liquidGlassDock()));
             GlassSliderPreference heightSlider = new GlassSliderPreference(
                     context,
                     Settings.LIQUID_GLASS_DOCK_HEIGHT,
@@ -1196,8 +1197,15 @@ public class ScreenBuilder {
             resetPref.setPersistent(false);
             resetPref.setTitle(str("piko_liquid_glass_dock_reset"));
             resetPref.setOnPreferenceClickListener(pref -> {
-                SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_CAPSULE.key,
-                        Settings.LIQUID_GLASS_DOCK_CAPSULE.defaultValue);
+                boolean prevEdgeToEdge = SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE);
+                String prevHeight = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT);
+                String prevMaxWidth = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH);
+                String prevSpacing = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING);
+                String prevFrost = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_FROST);
+                String prevRim = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_RIM);
+
+                SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key,
+                        Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
                         Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
@@ -1208,7 +1216,21 @@ public class ScreenBuilder {
                         Settings.LIQUID_GLASS_DOCK_FROST.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_RIM.key,
                         Settings.LIQUID_GLASS_DOCK_RIM.defaultValue);
-                capsuleToggle.setChecked(Settings.LIQUID_GLASS_DOCK_CAPSULE.defaultValue);
+
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key,
+                        prevEdgeToEdge, Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
+                        prevHeight, Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
+                        prevMaxWidth, Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.key,
+                        prevSpacing, Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_FROST.key,
+                        prevFrost, Settings.LIQUID_GLASS_DOCK_FROST.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_RIM.key,
+                        prevRim, Settings.LIQUID_GLASS_DOCK_RIM.defaultValue);
+
+                edgeToEdgeToggle.setChecked(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
                 heightSlider.syncFromPrefs();
                 maxWidthSlider.syncFromPrefs();
                 spacingSlider.syncFromPrefs();

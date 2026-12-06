@@ -236,7 +236,7 @@ public class Helper {
                 if (saved) {
                     if (Settings.RESUME_REELS_AFTER_SCROLLING.key.equals(key)) {
                         ReelsPlayback.onSettingChanged();
-                    } else if (Settings.LIQUID_GLASS_DOCK_CAPSULE.key.equals(key)) {
+                    } else if (Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key.equals(key)) {
                         LiquidGlassDock.refreshAllControllers();
                     }
                     SettingsRestart.markChanged(key, previousValue, newValue);
