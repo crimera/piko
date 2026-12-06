@@ -6,7 +6,6 @@
 
 package app.crimera.patches.instagram.links.distractionFree
 
-import app.crimera.patches.instagram.links.interceptUriPatch
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
@@ -28,13 +27,10 @@ private const val HIDE_COMMENT_BUTTONS = "$PREF_CALL_DESCRIPTOR->hideCommentButt
 private object ReelsCommentStateFingerprint : Fingerprint(
     returnType = "L",
     filters = listOf(
-        string("android_purge_26_q3_UfiUseCase_getCommentButtonAndCount"),
         string("ReelsCommentButton"),
         methodCall(location = MatchAfterImmediately()),
         // Hidden comment state, a static instance of its own class.
         fieldAccess(opcode = Opcode.SGET_OBJECT, location = MatchAfterImmediately()),
-        // Button, button-with-count and hidden paths all join here.
-        opcode(Opcode.CONST_4, location = MatchAfterImmediately()),
     ),
 )
 
@@ -44,7 +40,7 @@ val disableCommentsPatch =
         name = "Disable comments",
         description = "Disables comments and hides comment buttons on posts, reels and stories",
     ) {
-        dependsOn(settingsPatch, interceptUriPatch)
+        dependsOn(settingsPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
@@ -56,18 +52,17 @@ val disableCommentsPatch =
 
             val reelsMatch = ReelsCommentStateFingerprint.match()
             val reelsMethod = reelsMatch.method
-            val hiddenField = reelsMatch.instructionMatches[3].fieldReference
-            val stateRegister = reelsMatch.instructionMatches[3].getInstruction<OneRegisterInstruction>().registerA
-            val mergeIndex = reelsMatch.instructionMatches[4].index
-            val scratch = reelsMatch.instructionMatches[4].getInstruction<OneRegisterInstruction>().registerA
-            // Button, button-with-count and hidden paths all join here. Retarget their
-            // branches to the hook, then let Instagram initialize the scratch register.
+            val hidden = reelsMatch.instructionMatches.last()
+            val hiddenField = hidden.fieldReference
+            val stateRegister = hidden.getInstruction<OneRegisterInstruction>().registerA
+            val mergeIndex = hidden.index + 1
+            // The button, button-with-count and hidden branches converge after the hidden state read.
             reelsMethod.addInstructionsAtControlFlowLabel(
                 mergeIndex,
                 """
                 $HIDE_COMMENT_BUTTONS
-                move-result v$scratch
-                if-eqz v$scratch, :piko_comments_original
+                move-result t0
+                if-eqz t0, :piko_comments_original
                 sget-object v$stateRegister, $hiddenField
                 :piko_comments_original
                 nop
@@ -75,6 +70,7 @@ val disableCommentsPatch =
             )
 
             hideStoryComments(HIDE_COMMENT_BUTTONS)
+            disableCommentReads(HIDE_COMMENT_BUTTONS)
             enableSettings("disableComments")
         }
     }

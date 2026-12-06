@@ -64,18 +64,13 @@ internal fun installLegacyNativeThemeModeSync() {
             listenerRegister,
             selectedIdRegister,
         )
-    val selectionTempRegister = method.findFreeRegister(selectedIdIndex + 1, selectedIdRegister)
     val injectedRegisters =
         listOf(
             listenerRegister,
             packedIdsRegister,
             selectedIdRegister,
-            selectionTempRegister,
         )
-    if (
-        injectedRegisters.any { it !in 0..0xf || it >= method.p0Register } ||
-        selectionTempRegister == selectedIdRegister
-    ) {
+    if (injectedRegisters.any { it !in 0..0xf || it >= method.p0Register }) {
         throw PatchException("Legacy theme RadioGroup sync requires local 4-bit registers")
     }
 
@@ -90,8 +85,8 @@ internal fun installLegacyNativeThemeModeSync() {
     method.addInstructions(
         selectedIdIndex + 1,
         """
-        const v$selectionTempRegister, $packedIds
-        invoke-static {v$selectedIdRegister, v$selectionTempRegister}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->getLegacySelectedRadioId(Ljava/lang/String;I)Ljava/lang/String;
+        const t0, $packedIds
+        invoke-static {v$selectedIdRegister, t0}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->getLegacySelectedRadioId(Ljava/lang/String;I)Ljava/lang/String;
         move-result-object v$selectedIdRegister
         """.trimIndent(),
     )

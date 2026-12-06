@@ -19,6 +19,9 @@ public final class DownloadFileNameFormatter {
     public static final String DEFAULT_TEMPLATE = "{username}_{media_id}_{variant_suffix}";
 
     private static final int MAX_FILENAME_BYTES = 255;
+    private static final int MAX_CAPTION_CHARACTERS = 40;
+    private static final Pattern CAPTION_WHITESPACE = Pattern.compile("[\\s\\p{Z}\\u0085]+");
+    private static final Pattern LEADING_DOTS_OR_SPACES = Pattern.compile("^[. ]+");
     private static final String ELLIPSIS = "...";
     private static final Pattern TOKEN_PATTERN = Pattern.compile("\\{([^{}]*)\\}");
     private static final Pattern INVALID_TEMPLATE_CHARACTER =
@@ -137,7 +140,12 @@ public final class DownloadFileNameFormatter {
         UPLOAD_DATE("upload_date"),
         UPLOAD_TIME("upload_time"),
         UPLOAD_TIMESTAMP("upload_timestamp"),
+        DOWNLOAD_DATE("download_date"),
+        DOWNLOAD_TIME("download_time"),
+        DOWNLOAD_TIMESTAMP("download_timestamp"),
         TYPE("type"),
+        POST_TYPE("post_type"),
+        CAPTION("caption"),
         CAROUSEL_INDEX("carousel_index"),
         VARIANT_SUFFIX("variant_suffix");
 
@@ -164,19 +172,23 @@ public final class DownloadFileNameFormatter {
                 case SHORTCODE:
                     return values.shortcode;
                 case UPLOAD_DATE:
-                    return values.uploadTimestampMillis == null ? "" : DATE_FORMATTER.format(
-                            Instant.ofEpochMilli(values.uploadTimestampMillis).atZone(zoneId)
-                    );
+                    return formatTimestamp(values.uploadTimestampMillis, DATE_FORMATTER, zoneId);
                 case UPLOAD_TIME:
-                    return values.uploadTimestampMillis == null ? "" : TIME_FORMATTER.format(
-                            Instant.ofEpochMilli(values.uploadTimestampMillis).atZone(zoneId)
-                    );
+                    return formatTimestamp(values.uploadTimestampMillis, TIME_FORMATTER, zoneId);
                 case UPLOAD_TIMESTAMP:
-                    return values.uploadTimestampMillis == null ? "" : TIMESTAMP_FORMATTER.format(
-                            Instant.ofEpochMilli(values.uploadTimestampMillis).atZone(zoneId)
-                    );
+                    return formatTimestamp(values.uploadTimestampMillis, TIMESTAMP_FORMATTER, zoneId);
+                case DOWNLOAD_DATE:
+                    return formatTimestamp(values.downloadTimestampMillis, DATE_FORMATTER, zoneId);
+                case DOWNLOAD_TIME:
+                    return formatTimestamp(values.downloadTimestampMillis, TIME_FORMATTER, zoneId);
+                case DOWNLOAD_TIMESTAMP:
+                    return formatTimestamp(values.downloadTimestampMillis, TIMESTAMP_FORMATTER, zoneId);
                 case TYPE:
                     return values.type;
+                case POST_TYPE:
+                    return values.postType;
+                case CAPTION:
+                    return captionExcerpt(values.caption);
                 case CAROUSEL_INDEX:
                     return String.valueOf(values.carouselIndex + 1);
                 case VARIANT_SUFFIX:
@@ -196,8 +208,26 @@ public final class DownloadFileNameFormatter {
         }
     }
 
+    private static String formatTimestamp(Long millis, DateTimeFormatter formatter, ZoneId zoneId) {
+        return millis == null ? "" : formatter.format(Instant.ofEpochMilli(millis).atZone(zoneId));
+    }
+
+    private static String captionExcerpt(String caption) {
+        if (caption == null || caption.isEmpty()) return "";
+        String singleLine = CAPTION_WHITESPACE.matcher(caption).replaceAll(" ").trim();
+        // A caption at the start of a filename must not turn the download into a hidden file.
+        singleLine = LEADING_DOTS_OR_SPACES.matcher(singleLine).replaceFirst("");
+        BreakIterator characters = characterIterator(singleLine);
+        int end = characters.next(MAX_CAPTION_CHARACTERS);
+        return end == BreakIterator.DONE ? singleLine : singleLine.substring(0, end).trim();
+    }
+
     private static boolean isSeparator(char character) {
         return character == '_' || character == '-' || character == '.' || character == ' ';
+    }
+
+    static String safeFilename(String name, String extension) {
+        return limitFilenameLength(sanitize(name), extension);
     }
 
     private static String sanitize(String filename) {
@@ -293,13 +323,16 @@ public final class DownloadFileNameFormatter {
     }
 
     public static final class Values {
-        private static final Values EMPTY = new Values("", "", "", null, "", 0, "");
+        private static final Values EMPTY = new Values("", "", "", null, null, "", "", "", 0, "");
 
         public final String username;
         public final String mediaId;
         public final String shortcode;
         public final Long uploadTimestampMillis;
+        public final Long downloadTimestampMillis;
         public final String type;
+        public final String postType;
+        public final String caption;
         public final int carouselIndex;
         public final String variantSuffix;
 
@@ -308,7 +341,10 @@ public final class DownloadFileNameFormatter {
                 String mediaId,
                 String shortcode,
                 Long uploadTimestampMillis,
+                Long downloadTimestampMillis,
                 String type,
+                String postType,
+                String caption,
                 int carouselIndex,
                 String variantSuffix
         ) {
@@ -316,7 +352,10 @@ public final class DownloadFileNameFormatter {
             this.mediaId = mediaId == null ? "" : mediaId;
             this.shortcode = shortcode == null ? "" : shortcode;
             this.uploadTimestampMillis = uploadTimestampMillis;
+            this.downloadTimestampMillis = downloadTimestampMillis;
             this.type = type == null ? "" : type;
+            this.postType = postType == null ? "" : postType;
+            this.caption = caption;
             this.carouselIndex = carouselIndex;
             this.variantSuffix = variantSuffix == null ? "" : variantSuffix;
         }

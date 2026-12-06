@@ -1,12 +1,12 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.11.1",
+  "version": "3.12.0-dev.9",
   "patches": [
     {
       "name": "Add ability to copy media link",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -21,7 +21,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -45,12 +45,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -62,7 +62,7 @@
       "name": "Block redirecting to X Lite",
       "description": "Blocks redirecting to the new X Android UI on launch",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -77,7 +77,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -89,7 +89,7 @@
       "name": "Block update screen",
       "description": "Blocks the 'This app is out of date' update screen from being shown on launch",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -104,7 +104,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -116,7 +116,7 @@
       "name": "Bring back twitter",
       "description": "Bring back old twitter logo and name",
       "default": false,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -131,7 +131,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -141,9 +141,74 @@
     },
     {
       "name": "Change app icon",
-      "description": null,
+      "description": "Adds an option in Piko settings to change the home screen icon.\nTo use your own image, select it when patching",
       "default": true,
       "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "appIcon",
+          "title": "App icon",
+          "description": "The icon shown on the APK, in Android settings, and initially on your home screen.\nAutomatic uses your custom image if provided, or the original Instagram icon.\nOnly the home screen icon can be changed later in Piko settings",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "automatic",
+          "values": {
+            "Automatic": "automatic",
+            "Original": "original",
+            "Felipe": "felipe",
+            "Fire": "flame",
+            "Floral": "floral",
+            "Haruko": "haruko",
+            "Humberto": "humberto",
+            "K-pop": "kpop",
+            "Metal": "metal",
+            "Neon": "neon",
+            "Ricky": "ricky",
+            "Slime": "slime",
+            "Throwback": "throwback",
+            "Uzo": "uzo",
+            "Zipeng": "zipeng",
+            "Custom": "custom"
+          }
+        },
+        {
+          "key": "customIcon",
+          "title": "Custom icon",
+          "description": "Select a PNG, JPEG, or WebP image to add to the icon choices in Piko settings",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": null,
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Change app icon",
+      "description": null,
+      "default": true,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -158,7 +223,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -182,12 +247,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -199,7 +264,7 @@
       "name": "Clear tracking params",
       "description": "Removes tracking parameters when sharing links",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -214,7 +279,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -238,12 +303,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -255,7 +320,7 @@
           "title": "Package name",
           "description": "A new package name for the patched app.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "com.instagram.android.piko",
           "values": null
         },
@@ -264,7 +329,7 @@
           "title": "App name",
           "description": "A new app name (label). Entering \"Instagram\" will skip changing the app name.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "Piko Instagram",
           "values": null
         }
@@ -274,7 +339,7 @@
       "name": "Control video auto scroll",
       "description": "Control video auto scroll in immersive view",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -289,7 +354,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -313,12 +378,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -330,7 +395,7 @@
       "name": "Custom download folder",
       "description": "Change the download directory for video downloads",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -345,7 +410,36 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Custom emoji font",
+      "description": "Adds options to import or delete a custom emoji font.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -357,7 +451,7 @@
       "name": "Custom emoji font",
       "description": "Customise emoji font style",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -372,7 +466,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -396,12 +490,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -413,7 +507,7 @@
       "name": "Custom font",
       "description": "Customise font style",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -428,7 +522,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -440,7 +534,7 @@
       "name": "Custom share menu",
       "description": "Overrides existing share menu and adds a new one",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -455,7 +549,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -479,12 +573,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -496,7 +590,7 @@
       "name": "Custom sharing domain",
       "description": "Allows for using domains like fxtwitter when sharing tweets/posts.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -511,7 +605,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -523,7 +617,7 @@
       "name": "Customise post font size",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -538,7 +632,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -562,12 +656,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -591,12 +685,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -608,7 +702,7 @@
       "name": "Customize Inline action Bar items",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -623,7 +717,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -635,7 +729,7 @@
       "name": "Customize Navigation Bar items",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -650,7 +744,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -662,7 +756,7 @@
       "name": "Customize default reply sorting",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -677,7 +771,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -689,7 +783,7 @@
       "name": "Customize explore tabs",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -704,7 +798,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -728,12 +822,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -745,7 +839,7 @@
       "name": "Customize notification tabs",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -760,7 +854,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -772,7 +866,7 @@
       "name": "Customize profile tabs",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -787,7 +881,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -799,7 +893,7 @@
       "name": "Customize search suggestions",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -814,7 +908,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -826,7 +920,7 @@
       "name": "Customize search tab items",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -841,7 +935,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -853,7 +947,7 @@
       "name": "Customize side bar items",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -868,7 +962,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -880,7 +974,7 @@
       "name": "Customize timeline top bar",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -895,7 +989,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -907,7 +1001,7 @@
       "name": "Delete from database",
       "description": "Delete entries from database(cache)",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -922,7 +1016,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -932,7 +1026,7 @@
     },
     {
       "name": "Disable Play Store updates",
-      "description": "Disables Play Store updates by setting the version code to the maximum allowed. This patch may cause unexpected issues with some apps and does not work if the app is installed by root mounting",
+      "description": "Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -949,7 +1043,46 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        },
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -964,12 +1097,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -993,12 +1126,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1022,12 +1155,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1039,7 +1172,7 @@
       "name": "Disable auto timeline scroll on launch",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1054,7 +1187,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1066,7 +1199,7 @@
       "name": "Disable chirp font",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1081,7 +1214,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1105,12 +1238,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1134,12 +1267,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1163,12 +1296,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1192,12 +1325,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1221,12 +1354,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1250,12 +1383,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1279,12 +1412,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1308,12 +1441,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1337,12 +1470,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1366,12 +1499,41 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable swipe-up quick reactions",
+      "description": "Adds a setting to prevent swiping up on a story from opening quick reactions",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1395,12 +1557,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1424,12 +1586,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1453,12 +1615,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1470,7 +1632,7 @@
       "name": "Download patch",
       "description": "Unlocks the ability to download videos and gifs from Twitter/X",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1485,7 +1647,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1509,12 +1671,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1526,7 +1688,7 @@
       "name": "Dynamic color",
       "description": "Replaces the default Twitter Blue with the user's Material You palette.",
       "default": false,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1541,7 +1703,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1553,7 +1715,7 @@
       "name": "Enable PiP mode automatically",
       "description": "Enables PiP mode when you close the app",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1568,7 +1730,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1580,7 +1742,7 @@
       "name": "Enable Undo Posts",
       "description": "Enables ability to undo posts before posting",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1595,7 +1757,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1607,7 +1769,7 @@
       "name": "Enable debug menu for posts",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1622,7 +1784,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1634,7 +1796,7 @@
       "name": "Enable force HD videos",
       "description": "Videos will be played in highest quality always",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1649,7 +1811,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1661,7 +1823,7 @@
       "name": "Export all activities",
       "description": "Makes all app activities exportable.",
       "default": false,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1676,7 +1838,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1700,12 +1862,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1729,12 +1891,39 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Fix 20 photos support",
+      "description": "Fix the issue where photos turn black in gallery for posts containing more than 4 images. This patch does not increase the limit for posting.",
+      "default": true,
+      "category": "Old patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "Twitter",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.19.1-release.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1758,12 +1947,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1775,7 +1964,7 @@
       "name": "Force enable translate",
       "description": "Get translate option for all posts",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1790,7 +1979,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1814,12 +2003,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1831,7 +2020,7 @@
       "name": "Handle custom twitter links",
       "description": "Adds support for opening custom twitter links such as vxtwitter, fxtwitter, and fixupx within the app. These will have to be manually enabled under the \"Open by default\" section in the app info!",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1846,7 +2035,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1858,7 +2047,7 @@
           "title": "Custom sharing domains",
           "description": "The custom sharing domains to register to be opened in Twitter",
           "required": true,
-          "type": "kotlin.collections.List<kotlin.String>",
+          "type": "java.util.List<java.lang.String> (Kotlin reflection is not available)",
           "default": [
             "vxtwitter.com",
             "fixvx.com",
@@ -1874,7 +2063,7 @@
           "title": "Include unofficial vxtwitter/fxtwitter instance links",
           "description": "Links might look unhinged/NSFW",
           "required": false,
-          "type": "kotlin.Boolean",
+          "type": "boolean (Kotlin reflection is not available)",
           "default": false,
           "values": null
         }
@@ -1882,7 +2071,7 @@
     },
     {
       "name": "Hidden chats",
-      "description": "Adds an option to the chat menu that moves the chat to a private inbox, opened by tapping the messages button several times.",
+      "description": "Adds an option to the chat menu that moves the chat to a private inbox, opened from Piko settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1896,12 +2085,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1913,7 +2102,7 @@
       "name": "Hide Banner",
       "description": "Hide new post banner",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1928,7 +2117,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1940,7 +2129,7 @@
       "name": "Hide Community Notes",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1955,7 +2144,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1967,7 +2156,7 @@
       "name": "Hide FAB",
       "description": "Adds an option to hide Floating action button",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -1982,7 +2171,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1994,7 +2183,7 @@
       "name": "Hide FAB Menu Buttons",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2009,7 +2198,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2021,7 +2210,7 @@
       "name": "Hide Live Threads",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2036,7 +2225,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2048,7 +2237,7 @@
       "name": "Hide Recommended Users",
       "description": "Hide recommended users that pops up when you follow someone",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2063,7 +2252,36 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Reels comment bar",
+      "description": "Hides the comment bar at the bottom of Reels",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2087,12 +2305,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2104,7 +2322,7 @@
       "name": "Hide badges from navigation bar icons",
       "description": "Hides notification nudges & counts from navigation bar icons",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2119,7 +2337,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2131,7 +2349,7 @@
       "name": "Hide bookmark icon in timeline",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2146,7 +2364,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2158,7 +2376,7 @@
       "name": "Hide community badges",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2173,7 +2391,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2197,12 +2415,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2214,7 +2432,7 @@
       "name": "Hide followed by context",
       "description": "Hides followed by context under profile",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2229,7 +2447,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2253,12 +2471,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2270,7 +2488,7 @@
       "name": "Hide hidden replies",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2285,7 +2503,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2309,12 +2527,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2326,7 +2544,7 @@
       "name": "Hide immersive player",
       "description": "Removes swipe up for more videos in video player",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2341,7 +2559,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2365,12 +2583,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2394,12 +2612,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2411,7 +2629,7 @@
       "name": "Hide nudge button",
       "description": "Hides follow/subscribe/follow back buttons on posts",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2426,7 +2644,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2438,7 +2656,7 @@
       "name": "Hide post metrics",
       "description": "Hides like, reposts etc counts.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2453,7 +2671,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2465,7 +2683,7 @@
       "name": "Hide promote button",
       "description": "Hides promote button under self posts",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2480,7 +2698,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2492,7 +2710,7 @@
       "name": "Hide recommendation items",
       "description": "Adds options to hide recommendation items such as \"Who to follow\" and \"Today's news\" in timeline, search, and replies.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2507,7 +2725,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2517,7 +2735,7 @@
     },
     {
       "name": "Hide reshare button",
-      "description": "Hides the reshare button from both posts and reels.",
+      "description": "Hides the reshare button on posts and reels",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2531,12 +2749,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2560,12 +2778,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2589,12 +2807,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2618,12 +2836,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2647,12 +2865,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2676,12 +2894,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2693,7 +2911,7 @@
       "name": "Hook feature flag",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2708,7 +2926,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2720,7 +2938,7 @@
       "name": "Import/Export login token",
       "description": "Adds an feature to export and import the token of accounts. This is useful when logging in on your second device or when re-installing piko.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2735,7 +2953,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2759,12 +2977,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2788,12 +3006,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2805,7 +3023,7 @@
       "name": "Legacy share links",
       "description": "Brings back username on post share links. Works post 11.4x.xx",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2820,7 +3038,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2844,12 +3062,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2861,7 +3079,7 @@
       "name": "Log server response",
       "description": "Log json responses received from server",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -2876,7 +3094,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2900,12 +3118,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2929,12 +3147,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2958,12 +3176,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2987,12 +3205,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3004,7 +3222,7 @@
       "name": "More information on profile",
       "description": "Adds more details on the profile page",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3019,7 +3237,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3043,12 +3261,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3072,12 +3290,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3089,7 +3307,7 @@
       "name": "Native downloader",
       "description": "Requires X 11.0.0-release.0 or higher.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3104,7 +3322,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3116,7 +3334,7 @@
       "name": "Native reader mode",
       "description": "Requires X 11.0.0-release.0 or higher.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3131,7 +3349,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3143,7 +3361,7 @@
       "name": "Native translator",
       "description": "Requires X 11.0.0-release.0 or higher.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3158,7 +3376,2570 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Browse tweet object",
+      "description": "Adds a debug option to browse the tweet object in NewX post menus.",
+      "default": false,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Client-side bookmark folders",
+      "description": "Organize posts into local bookmark folders by long-pressing the bookmark icon, without X Premium.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Clone",
+      "description": "Changes the package name and the app name. This allows you to install the patched X alongside the original X or other patched X.",
+      "default": false,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "packageName",
+          "title": "Package name",
+          "description": "A new package name for the patched app.",
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "com.twitter.android.piko",
+          "values": null
+        },
+        {
+          "key": "appName",
+          "title": "App name",
+          "description": "A new app name (label). Entering \"X\" will skip changing the app name.",
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "X Piko",
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "NewX: Crash logs",
+      "description": "Saves crash logs and shows a notification with share and copy actions.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Custom font",
+      "description": "Customise font style",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Custom sharing domain",
+      "description": "Allows for using domains like fxtwitter when sharing tweets/posts.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize drawer items",
+      "description": "Lets you hide selected items from the NewX navigation drawer, and optionally add Messages and Grok shortcuts.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize inline actions",
+      "description": "Lets you hide selected actions from NewX post action bars.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize media menu items",
+      "description": "Lets you hide selected items from the NewX photo and video long-press menu.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize navigation bar",
+      "description": "Reorder, hide, and replace NewX bottom navigation bar items.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize post menu items",
+      "description": "Lets you hide selected items from the NewX post menu.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize profile tabs",
+      "description": "Reorder and hide the tabs shown on profile screens.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Customize timeline tabs",
+      "description": "Lets you hide the For You or Following tab from the NewX home timeline.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Disable automatic timeline refresh",
+      "description": "Prevents automatic timeline jumps on startup and foregrounding.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Disable blur effects",
+      "description": "Disables Haze blur in NewX Compose UI while preserving configured fallback tint and scrim effects.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Disable video player scrolling",
+      "description": "Disables vertical swipes in the NewX video player while keeping playback controls and other gestures available.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Enable quality-of-life feature flags",
+      "description": "Enables profile Photos and Videos tabs and sharing post screenshots.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Feature switch overrides",
+      "description": "Adds searchable, typed NewX feature switch overrides.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Filter For You by topic",
+      "description": "Restricts the NewX For You timeline to selected topics.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Filter posts by keyword",
+      "description": "Filters NewX posts using user-defined words and phrases.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Gallery profile Photos tab",
+      "description": "Replaces the profile Photos timeline with a three-column media gallery.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide AI-generated posts",
+      "description": "Hides selected AI-generated posts from NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide Discover more",
+      "description": "Removes the Discover more module from post-detail timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide Spaces bar",
+      "description": "Hides the Spaces bar above NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide Videos for you",
+      "description": "Removes the Videos for you carousel from NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide compose button",
+      "description": "Hides the floating compose button on NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide new posts pill",
+      "description": "Hides the new posts pill in NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide post author actions",
+      "description": "Hides the Follow and Message buttons for post authors on post details.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide post dividers",
+      "description": "Removes post and reply dividers shown in NewX timelines.",
+      "default": false,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide post reply bar",
+      "description": "Hides the persistent post-detail reply bar while keeping the compose button available.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide posts by verified account type",
+      "description": "Hides posts and replies authored by selected timeline-reported verification types.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide premium upsell",
+      "description": "Hides the premium upsell chip from the NewX home top bar.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide timeline tabs bar",
+      "description": "Removes the For You and Following tabs bar from NewX home timelines, with an option to hide the add-tab (+) button.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide who to follow",
+      "description": "Hides recommended-user sections (\"Who to follow\") from NewX timelines and profile pages.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Inline download button",
+      "description": "Adds a Download button below NewX posts and saves media to a folder you choose, with a customizable filename template.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Open canonical URLs",
+      "description": "Opens the expanded (canonical) URL directly when clicking links instead of the shortened t.co link.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Permanent share links",
+      "description": "Uses stable account and post IDs in shared links when enabled.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Redirect downloads to chosen folder",
+      "description": "Saves media downloaded with NewX's own download buttons into the folders chosen for the download feature, using the configured filename template.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Remove ads",
+      "description": "Filters promoted posts and modules from NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Remove share tracking parameters",
+      "description": "Adds a Links setting to remove the a= and s= attribution parameters from shared X URLs.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Restore Twitter branding",
+      "description": "Bring back old Twitter icons and name",
+      "default": false,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Restore pinned home tab",
+      "description": "Reopens the pinned list, topic or community tab you last viewed when the app starts.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Restore timeline position",
+      "description": "Persists supported timeline positions, then restores them after the app process restarts.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Server error logging",
+      "description": "Captures parsed NewX server errors in memory and exports them on demand.",
+      "default": false,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Set default media tab",
+      "description": "Lets you choose the default sub-tab (Photos or Videos) for the NewX profile media tab.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Set default profile post sorting",
+      "description": "Lets you choose whether profile posts open sorted by the most recent or popular posts.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Set default reply sorting",
+      "description": "Lets you choose the default reply sorting order for NewX post detail.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Show poll results",
+      "description": "Adds an option to show NewX poll results without voting.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Show sensitive media",
+      "description": "Shows sensitive and age-restricted media without confirmation in NewX.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Theme",
+      "description": "Chooses between the original NewX colors and the Material You, high-contrast, and Dim themes.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Translator",
+      "description": "Adds a Translate post-menu option and optional inline translation with free or custom translators (Google, FxTwitter, OpenAI-compatible, DeepL, LibreTranslate).",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Unlock color customization",
+      "description": "Unlocks the built-in app color selector for non-Premium users.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Unlock downloads",
+      "description": "Unlocks media downloads and offline video saving in NewX.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3170,7 +5951,7 @@
       "name": "No shortened URL",
       "description": "Get rid of t.co short urls.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3185,7 +5966,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3209,12 +5990,41 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Pause Reels watch history",
+      "description": null,
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3226,7 +6036,7 @@
       "name": "Pause search suggestions",
       "description": "Search suggestions will not be saved locally",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3241,7 +6051,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3265,12 +6075,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3282,7 +6092,7 @@
       "name": "Remove Ads",
       "description": "Removed promoted posts, trends and google ads",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3297,7 +6107,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3321,12 +6131,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3338,7 +6148,7 @@
       "name": "Remove premium upsell",
       "description": "Removes premium upsells",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3353,7 +6163,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3365,7 +6175,7 @@
       "name": "Remove search suggestions",
       "description": "Hide/Remove search suggestion in explore section",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3380,7 +6190,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3392,7 +6202,7 @@
       "name": "Remove view count",
       "description": "Removes the view count from the bottom of tweets",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3407,7 +6217,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3419,7 +6229,7 @@
       "name": "Restore legacy follower lists",
       "description": "Restores the legacy follower and following list screen.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3434,7 +6244,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3458,12 +6268,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3475,7 +6285,7 @@
       "name": "Round off numbers",
       "description": "Enable or disable rounding off numbers",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3490,7 +6300,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3514,12 +6324,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3543,12 +6353,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3572,12 +6382,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3601,12 +6411,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3618,7 +6428,7 @@
       "name": "Selectable Text",
       "description": "Makes bio and username selectable",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3633,7 +6443,36 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Send keyboard GIFs",
+      "description": "Sends GIFs picked in the keyboard's GIF picker as animated images in DMs",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3645,7 +6484,7 @@
       "name": "Share Tweet as Image",
       "description": "Share tweets as rendered image. Requires X 11.0.0-release.0 or higher.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3660,7 +6499,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3672,7 +6511,7 @@
       "name": "Show changelogs",
       "description": "Shows changelogs when new a patch is installed.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3687,7 +6526,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3699,7 +6538,7 @@
       "name": "Show poll results",
       "description": "Adds an option to show poll results without voting",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3714,7 +6553,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3726,7 +6565,7 @@
       "name": "Show post source label",
       "description": "Source label will be shown only on public posts",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3741,7 +6580,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3753,7 +6592,7 @@
       "name": "Show sensitive media",
       "description": null,
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3768,7 +6607,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3777,10 +6616,10 @@
       "options": []
     },
     {
-      "name": "Support external downloader",
-      "description": null,
+      "name": "Spoof client version",
+      "description": "Reports a newer app version to XChat's servers, which refuse old versions with \"Update Required\" (ClientRequiresUpdate). The rest of the app keeps reporting its real version.",
       "default": true,
-      "category": null,
+      "category": "Old patches",
       "compatiblePackages": [
         {
           "packageName": "com.twitter.android",
@@ -3795,7 +6634,53 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "spoofedVersion",
+          "title": "Reported version name",
+          "description": "Version name XChat sees instead of the app's own.",
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "12.44.0-prod.01",
+          "values": null
+        },
+        {
+          "key": "spoofedVersionCode",
+          "title": "Reported version code",
+          "description": "Version code XChat sees. It must belong to the reported version name.",
+          "required": true,
+          "type": "int (Kotlin reflection is not available)",
+          "default": 312440001,
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Support external downloader",
+      "description": null,
+      "default": true,
+      "category": "Old patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "Twitter",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.19.1-release.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3819,12 +6704,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3836,7 +6721,7 @@
           "title": "Pure-black AMOLED theme for Android 8–11",
           "description": "Use a fixed pure-black AMOLED theme instead of the fixed Material You-style theme on Android 8–11. On Android 12 and later, use the AMOLED control in Piko settings.",
           "required": false,
-          "type": "kotlin.Boolean",
+          "type": "boolean (Kotlin reflection is not available)",
           "default": false,
           "values": null
         }
@@ -3858,12 +6743,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3887,12 +6772,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3916,12 +6801,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3945,12 +6830,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3974,12 +6859,12 @@
           "formFactor": "MOBILE",
           "targets": [
             {
-              "version": "452.1.0.53.64",
+              "version": "456.0.0.53.78",
               "versionCodes": {
-                "ARM64_V8A": 385811006
+                "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]

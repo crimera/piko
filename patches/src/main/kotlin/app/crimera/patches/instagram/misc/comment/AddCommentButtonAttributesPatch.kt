@@ -8,7 +8,7 @@ package app.crimera.patches.instagram.misc.comment
 
 import app.crimera.patches.instagram.entity.decoder.COMMENT_BUTTON_CLASS
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.util.registersUsed
@@ -78,7 +78,7 @@ fun addButtonAttribute(
             ),
         )
 
-        addInstructionsWithLabels(
+        addInstructions(
             existingButtonIndex + 1,
             """
             sget-object v$ourButtonRegister, ${button2CheckFingerprint.classDef.fields.first()}

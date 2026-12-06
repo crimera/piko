@@ -20,17 +20,20 @@ import android.app.Fragment;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.shared.Logger;
 
 public class BackupPrefFragment extends Fragment {
 
     private File sourceFile;
+    private boolean isSettingsExport;
     private Context context;
 
     @Override
@@ -52,13 +55,13 @@ public class BackupPrefFragment extends Fragment {
             } else if (args.containsKey("piko_export_pref")) {
                 filename = Constants.PIKO_SETTINGS;
                 ext = ".xml";
-                sourceFile = new File(context.getApplicationInfo().dataDir + "/shared_prefs", filename + ext);
+                isSettingsExport = true;
             }
         }
 
         if (savedInstanceState == null) {
-            if (filename != null && ext != null && sourceFile != null) {
-                if (sourceFile.exists()) {
+            if (filename != null) {
+                if (isSettingsExport || sourceFile.exists()) {
                     startIntent(filename, ext);
                 } else {
                     toast(str("piko_fail_no_file"));
@@ -90,23 +93,24 @@ public class BackupPrefFragment extends Fragment {
     }
 
     private void copyFile(Uri uri) {
-        try (FileInputStream in = new FileInputStream(sourceFile);
-             OutputStream out = context.getContentResolver().openOutputStream(uri)) {
+        try (InputStream in = isSettingsExport ? null : new FileInputStream(sourceFile);
+             OutputStream out = context.getContentResolver().openOutputStream(uri, isSettingsExport ? "wt" : "w")) {
             if (out == null) {
                 throw new IOException("Could not open destination output stream: " + uri);
             }
-            byte[] buffer = new byte[8192];
-
-            int read;
-            while ((read = in.read(buffer)) > 0) {
-                out.write(buffer, 0, read);
+            if (in == null) {
+                SettingsBackup.write(context, out);
+            } else {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
             }
-
-            toast(str("piko_export_success"));
         } catch (Exception e) {
             toast(str("piko_export_fail"));
             Logger.printException(() -> "export failure", e);
+            return;
         }
+        toast(str("piko_export_success"));
     }
 
     @Override

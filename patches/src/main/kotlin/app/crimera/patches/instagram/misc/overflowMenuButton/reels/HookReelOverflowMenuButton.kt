@@ -16,13 +16,11 @@ import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -73,28 +71,22 @@ val hookReelOverflowMenuButton =
                 val mediaParameter = p0Register + REEL_MENU_MEDIA_PARAMETER
                 val stateParameter = p0Register + REEL_MENU_STATE_PARAMETER
 
-                val parameterRegisters = (p0Register until implementation!!.registerCount).toList()
-                val freeRegisters = getFreeRegisterProvider(insertionIndex, 3, parameterRegisters + builderRegister)
-                val contextRegister = freeRegisters.getFreeRegister4Bit()
-                val mediaRegister = freeRegisters.getFreeRegister4Bit()
-                val indexRegister = freeRegisters.getFreeRegister4Bit()
-
                 // Native overflow menus use index 0 when no carousel state is attached.
-                addInstructionsWithLabels(
+                addInstructions(
                     insertionIndex,
                     """
-                    move-object/from16 v$contextRegister, v$controllerParameter
-                    iget-object v$contextRegister, v$contextRegister, $appActivityField
-                    move-object/from16 v$mediaRegister, v$mediaParameter
-                    move-object/from16 v$indexRegister, v$stateParameter
-                    iget-object v$indexRegister, v$indexRegister, $mediaExtraDataField
-                    if-eqz v$indexRegister, :piko_no_carousel_state
-                    iget v$indexRegister, v$indexRegister, $CURRENT_MEDIA_FIELD
+                    move-object/from16 t0, v$controllerParameter
+                    iget-object t0, t0, $appActivityField
+                    move-object/from16 t1, v$mediaParameter
+                    move-object/from16 t2, v$stateParameter
+                    iget-object t2, t2, $mediaExtraDataField
+                    if-eqz t2, :piko_no_carousel_state
+                    iget t2, t2, $CURRENT_MEDIA_FIELD
                     goto :piko_carousel_index_ready
                     :piko_no_carousel_state
-                    const/4 v$indexRegister, 0x0
+                    const/4 t2, 0x0
                     :piko_carousel_index_ready
-                    invoke-static {v$contextRegister,v$builderRegister,v$mediaRegister,v$indexRegister},$ADD_REEL_BTN_OVERFLOW_MENU_BUTTON_CLASS->includeCustomReelOverflowButtons(Landroid/content/Context;Ljava/lang/Object;Ljava/lang/Object;I)V
+                    invoke-static {t0,v$builderRegister,t1,t2},$ADD_REEL_BTN_OVERFLOW_MENU_BUTTON_CLASS->includeCustomReelOverflowButtons(Landroid/content/Context;Ljava/lang/Object;Ljava/lang/Object;I)V
                     """.trimIndent(),
                 )
             }
