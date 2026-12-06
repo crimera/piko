@@ -1125,6 +1125,12 @@ public class ScreenBuilder {
                     Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE
             );
             addPreference(helper.availableWhen(edgeToEdgeToggle, () -> Pref.liquidGlassDock()));
+            SwitchPref reelsLiftToggle = (SwitchPref) helper.switchPreference(
+                    str("piko_liquid_glass_dock_reels_lift"),
+                    str("piko_liquid_glass_dock_reels_lift_desc"),
+                    Settings.LIQUID_GLASS_DOCK_REELS_LIFT
+            );
+            addPreference(helper.availableWhen(reelsLiftToggle, () -> Pref.liquidGlassDock()));
             GlassSliderPreference heightSlider = new GlassSliderPreference(
                     context,
                     Settings.LIQUID_GLASS_DOCK_HEIGHT,
@@ -1198,6 +1204,7 @@ public class ScreenBuilder {
             resetPref.setTitle(str("piko_liquid_glass_dock_reset"));
             resetPref.setOnPreferenceClickListener(pref -> {
                 boolean prevEdgeToEdge = SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE);
+                boolean prevReelsLift = SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT);
                 String prevHeight = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT);
                 String prevMaxWidth = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH);
                 String prevSpacing = SharedPref.getStringPref(Settings.LIQUID_GLASS_DOCK_BUTTON_SPACING);
@@ -1206,6 +1213,8 @@ public class ScreenBuilder {
 
                 SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key,
                         Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
+                SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.key,
+                        Settings.LIQUID_GLASS_DOCK_REELS_LIFT.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
                         Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
                 SharedPref.setStringPref(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
@@ -1219,6 +1228,8 @@ public class ScreenBuilder {
 
                 SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key,
                         prevEdgeToEdge, Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
+                SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.key,
+                        prevReelsLift, Settings.LIQUID_GLASS_DOCK_REELS_LIFT.defaultValue);
                 SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_HEIGHT.key,
                         prevHeight, Settings.LIQUID_GLASS_DOCK_HEIGHT.defaultValue);
                 SettingsRestart.markChanged(Settings.LIQUID_GLASS_DOCK_MAX_WIDTH.key,
@@ -1231,6 +1242,7 @@ public class ScreenBuilder {
                         prevRim, Settings.LIQUID_GLASS_DOCK_RIM.defaultValue);
 
                 edgeToEdgeToggle.setChecked(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.defaultValue);
+                reelsLiftToggle.setChecked(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.defaultValue);
                 heightSlider.syncFromPrefs();
                 maxWidthSlider.syncFromPrefs();
                 spacingSlider.syncFromPrefs();

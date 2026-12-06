@@ -212,6 +212,40 @@ public class LiquidGlassDockTest {
     }
 
     @Test
+    public void adjustsReelsOverlayAndScrubberAboveCapsuleWhenDockVisible() {
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK.key, true);
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE.key, false);
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.key, true);
+
+        FrameLayout parent = new FrameLayout(context);
+        LinearLayout tabBar = new LinearLayout(context);
+        tabBar.setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 196));
+        parent.addView(tabBar);
+        tabBar.setBackground(new InsetDrawable(new ColorDrawable(0xFF191C1F), 16, 12, 16, 24));
+        tabBar.setPadding(24, 0, 24, 40);
+
+        LiquidGlassDock.onFloatingTabBarStyled(null, tabBar);
+
+        // Capsule dockTopFromBottom = 160 + 24 + 12 = 196, plus 8dp (8px at density=1) = 204px -> 204dp
+        long adjustedDp = LiquidGlassDock.adjustReelsOverlayBottomDimen(Double.doubleToRawLongBits(0.0d));
+        assertEquals(204.0d, Double.longBitsToDouble(adjustedDp), 0.01d);
+
+        long pxTag = 0x7ff9000000000000L;
+        long adjustedPx = LiquidGlassDock.adjustReelsOverlayBottomDimen(pxTag);
+        assertEquals(pxTag | 204L, adjustedPx);
+
+        // Turning off the Reels lift setting restores stock dims
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.key, false);
+        assertEquals(0L, LiquidGlassDock.adjustReelsOverlayBottomDimen(0L));
+        assertEquals(pxTag, LiquidGlassDock.adjustReelsOverlayBottomDimen(pxTag));
+
+        // Hiding the dock restores stock dims even with setting enabled
+        SharedPref.setBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT.key, true);
+        tabBar.setVisibility(View.GONE);
+        assertEquals(pxTag, LiquidGlassDock.adjustReelsOverlayBottomDimen(pxTag));
+    }
+
+    @Test
     public void shaderContainsExpectedUniforms() {
         assertNotNull(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL);
         assertTrue(LiquidGlassDock.LIQUID_GLASS_REFRACTION_AGSL.contains("uniform shader contents;"));

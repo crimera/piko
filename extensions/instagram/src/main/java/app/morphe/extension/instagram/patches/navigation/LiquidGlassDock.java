@@ -7,6 +7,7 @@
 package app.morphe.extension.instagram.patches.navigation;
 
 import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.Configuration;
@@ -30,6 +31,7 @@ import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.View;
@@ -46,6 +48,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -59,13 +62,25 @@ public final class LiquidGlassDock {
     private static final String TAB_BAR_ID_NAME = "tab_bar";
     private static final String CONTAINER_MAIN_ID_NAME = "layout_container_main";
     private static final String SWIPE_PAGER_ID_NAME = "swipeable_tab_view_pager";
+    private static final String ROOT_CLIPS_LAYOUT_ID_NAME = "root_clips_layout";
+
+    private static final long LITHO_DIMEN_MASK = 0x7ff8000000000000L;
+    private static final long LITHO_DIMEN_PX_TAG = 0x7ff9000000000000L;
 
     private static final WeakHashMap<View, DockController> CONTROLLERS = new WeakHashMap<>();
+    private static final AtomicBoolean ACTIVITY_TRACKER_REGISTERED = new AtomicBoolean(false);
+    private static volatile WeakReference<View> lastTabBarRef;
+    private static volatile WeakReference<Activity> lastDockActivityRef;
+    private static volatile WeakReference<Activity> resumedActivityRef;
+    private static volatile int lastDockLiftFromBottomPx = 0;
+    private static volatile float lastDensity = 3f;
+
     private static int cachedGradientId = -1;
     private static int cachedShadowId = -1;
     private static int cachedTabBarId = -1;
     private static int cachedContainerMainId = -1;
     private static int cachedSwipePagerId = -1;
+    private static int cachedRootClipsLayoutId = -1;
 
     /**
      * Ported from NexText's PitchBlackChrome.kt (`LIQUID_GLASS_REFRACTION_AGSL`).
@@ -267,6 +282,58 @@ public final class LiquidGlassDock {
         return Math.max(0, stockInsetPx + scaleDeltaPx + capsuleExtraPx);
     }
 
+    public static long adjustReelsOverlayBottomDimen(long stockDimen) {
+        if (!Pref.liquidGlassDock() || !Pref.liquidGlassDockReelsLift()) {
+            return stockDimen;
+        }
+        View tabBar = lastTabBarRef != null ? lastTabBarRef.get() : null;
+        if (tabBar == null || (!tabBar.isAttachedToWindow() && tabBar.getParent() == null)) {
+            return stockDimen;
+        }
+        if (tabBar.getVisibility() != View.VISIBLE || tabBar.getAlpha() <= 0.05f) {
+            return stockDimen;
+        }
+        Activity dockActivity = lastDockActivityRef != null ? lastDockActivityRef.get() : null;
+        Activity resumed = resumedActivityRef != null ? resumedActivityRef.get() : null;
+        if (resumed != null && dockActivity != null && resumed != dockActivity) {
+            return stockDimen;
+        }
+        float density = lastDensity > 0f ? lastDensity : tabBar.getResources().getDisplayMetrics().density;
+        int dockTopPx = lastDockLiftFromBottomPx;
+        if (dockTopPx <= 0) {
+            int barH = tabBar.getHeight();
+            if (barH <= 0) {
+                ViewGroup.LayoutParams lp = tabBar.getLayoutParams();
+                barH = lp != null ? lp.height : 0;
+            }
+            if (barH <= 0) {
+                return stockDimen;
+            }
+            dockTopPx = barH;
+        }
+        int gapPx = Math.round(8f * density);
+        int existingPadB = resolveRootClipsPaddingBottom(dockActivity);
+        int extraPx = Math.max(0, dockTopPx + gapPx - existingPadB);
+        if (extraPx == 0) {
+            return stockDimen;
+        }
+        return addPxToLithoDimen(stockDimen, extraPx, density);
+    }
+
+    private static long addPxToLithoDimen(long stockDimen, int extraPx, float density) {
+        if ((stockDimen & LITHO_DIMEN_MASK) != LITHO_DIMEN_MASK) {
+            double baseDp = Double.longBitsToDouble(stockDimen);
+            double addedDp = extraPx / (double) Math.max(1f, density);
+            return Double.doubleToRawLongBits(baseDp + addedDp);
+        }
+        if ((stockDimen & LITHO_DIMEN_PX_TAG) == LITHO_DIMEN_PX_TAG) {
+            int basePx = (int) (stockDimen & 0xFFFFFFFFL);
+            int newPx = Math.max(0, basePx + extraPx);
+            return LITHO_DIMEN_PX_TAG | (newPx & 0xFFFFFFFFL);
+        }
+        return LITHO_DIMEN_PX_TAG | (extraPx & 0xFFFFFFFFL);
+    }
+
     public static boolean shouldSuppressFloatingGradient() {
         return Pref.liquidGlassDock();
     }
@@ -460,6 +527,79 @@ public final class LiquidGlassDock {
             cachedSwipePagerId = ResourceUtils.getIdentifier(ResourceType.ID, SWIPE_PAGER_ID_NAME);
         }
         return cachedSwipePagerId;
+    }
+
+    private static int resolveRootClipsLayoutId() {
+        if (cachedRootClipsLayoutId == -1) {
+            cachedRootClipsLayoutId = ResourceUtils.getIdentifier(ResourceType.ID, ROOT_CLIPS_LAYOUT_ID_NAME);
+        }
+        return cachedRootClipsLayoutId;
+    }
+
+    private static int resolveRootClipsPaddingBottom(@Nullable Activity activity) {
+        if (activity == null) return 0;
+        int rootClipsId = resolveRootClipsLayoutId();
+        if (rootClipsId == 0) return 0;
+        View rootClips = activity.findViewById(rootClipsId);
+        if (rootClips == null || !rootClips.isShown() || rootClips.getWidth() <= 0) {
+            return 0;
+        }
+        Rect rect = new Rect();
+        if (!rootClips.getGlobalVisibleRect(rect) || rect.height() <= 0) {
+            return 0;
+        }
+        return Math.max(0, rootClips.getPaddingBottom());
+    }
+
+    private static void ensureActivityTracker(@Nullable Context context) {
+        if (context == null || ACTIVITY_TRACKER_REGISTERED.get()) return;
+        Context appContext = context.getApplicationContext();
+        if (!(appContext instanceof Application)) return;
+        if (!ACTIVITY_TRACKER_REGISTERED.compareAndSet(false, true)) return;
+        ((Application) appContext).registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityCreated(@NonNull Activity activity, @Nullable Bundle savedInstanceState) {}
+
+            @Override
+            public void onActivityStarted(@NonNull Activity activity) {}
+
+            @Override
+            public void onActivityResumed(@NonNull Activity activity) {
+                resumedActivityRef = new WeakReference<>(activity);
+            }
+
+            @Override
+            public void onActivityPaused(@NonNull Activity activity) {}
+
+            @Override
+            public void onActivityStopped(@NonNull Activity activity) {}
+
+            @Override
+            public void onActivitySaveInstanceState(@NonNull Activity activity, @NonNull Bundle outState) {}
+
+            @Override
+            public void onActivityDestroyed(@NonNull Activity activity) {}
+        });
+    }
+
+    private static void updateReelsDockMetrics(
+            @Nullable View tabBar,
+            @Nullable Activity activity,
+            int dockLiftFromBottomPx,
+            float density
+    ) {
+        if (tabBar != null) {
+            lastTabBarRef = new WeakReference<>(tabBar);
+        }
+        if (activity != null) {
+            lastDockActivityRef = new WeakReference<>(activity);
+        }
+        if (dockLiftFromBottomPx > 0) {
+            lastDockLiftFromBottomPx = dockLiftFromBottomPx;
+        }
+        if (density > 0f) {
+            lastDensity = density;
+        }
     }
 
     private static void ensureFullBleedContainers(@Nullable Activity activity, View tabBar) {
@@ -686,9 +826,13 @@ public final class LiquidGlassDock {
         }
 
         void attach(@Nullable Activity activity, View tabBar) {
+            ensureActivityTracker(tabBar.getContext());
             if (activity != null) {
                 activityRef = new WeakReference<>(activity);
+                lastDockActivityRef = new WeakReference<>(activity);
             }
+            lastTabBarRef = new WeakReference<>(tabBar);
+            lastDensity = density;
             disableClippingForPop(tabBar);
             attachOverlayHost(tabBar);
             View previous = tabBarRef.get();
@@ -855,6 +999,10 @@ public final class LiquidGlassDock {
             }
             lastAppliedBarHeight = newBarH;
             lastAppliedPadBottom = newPadB;
+            int dockLiftFromBottomPx = config.capsuleShape
+                    ? scaledCapH + floatingInsets.bottom + Math.round(12f * density)
+                    : newBarH;
+            updateReelsDockMetrics(tabBar, activityRef.get(), dockLiftFromBottomPx, density);
 
             if (tabBar instanceof ViewGroup) {
                 applyChildSpacing((ViewGroup) tabBar, halfGapPx, targetCapW);

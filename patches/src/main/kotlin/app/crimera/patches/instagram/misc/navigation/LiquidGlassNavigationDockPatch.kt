@@ -23,6 +23,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
+import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -120,6 +121,66 @@ private object DefaultMainTabSelectedPillFingerprint : Fingerprint(
         ),
     ),
 )
+
+private object ReelsOverlayComponentFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    parameters = listOf("L"),
+    strings = listOf(
+        "clips_info_overlay_component",
+        "trans_key_scrubber",
+        "clips_ufi_component",
+    ),
+    filters = listOf(
+        string("clips_info_overlay_component"),
+    ),
+)
+
+private object ReelsAttachedScrubberFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    strings = listOf("trans_key_scrubber"),
+    filters = listOf(
+        methodCall(
+            name = "<init>",
+            parameters = listOf("L", "J"),
+            opcode = Opcode.INVOKE_DIRECT,
+        ),
+        string("trans_key_scrubber"),
+    ),
+)
+
+internal fun installReelsBottomDimenHook(
+    method: MutableMethod,
+    initIndex: Int,
+) {
+    val regs = method.getInstruction(initIndex).registersUsed
+    if (regs.size < 4 || regs[3] != regs[2] + 1) {
+        throw PatchException("Reels style prop constructor expected wide register pair, got $regs")
+    }
+    val longReg = regs[2]
+
+    method.addInstructionsAtControlFlowLabel(
+        initIndex,
+        """
+        invoke-static/range {v$longReg .. v${longReg + 1}}, $EXTENSION->adjustReelsOverlayBottomDimen(J)J
+        move-result-wide v$longReg
+        """.trimIndent(),
+    )
+}
+
+internal fun findPrecedingWideStylePropInit(
+    method: MutableMethod,
+    beforeIndex: Int,
+): Int {
+    val start = (beforeIndex - 15).coerceAtLeast(0)
+    return (beforeIndex - 1 downTo start).firstOrNull { index ->
+        val instr = method.getInstruction(index)
+        val ref = instr.getReference<MethodReference>()
+        instr.opcode == Opcode.INVOKE_DIRECT &&
+            ref?.name == "<init>" &&
+            ref.parameterTypes.size == 2 &&
+            ref.parameterTypes[1].toString() == "J"
+    } ?: throw PatchException("Reels overlay missing preceding bottom padding style prop <init>")
+}
 
 internal fun installFloatingContentInsetHook(method: MutableMethod) {
     val valueOfIndex = method.instructions.indexOfFirst { instr ->
@@ -312,6 +373,13 @@ val liquidGlassNavigationDockPatch =
             installGradientSuppressionHook(UpdateFloatingGradientFingerprint.method)
             DefaultMainTabSelectedPillFingerprint.matchOrNull()?.let {
                 installSelectedTabPillFilter(it.method, it.instructionMatches.last().index)
+            }
+            ReelsOverlayComponentFingerprint.matchOrNull()?.let {
+                val initIndex = findPrecedingWideStylePropInit(it.method, it.instructionMatches.last().index)
+                installReelsBottomDimenHook(it.method, initIndex)
+            }
+            ReelsAttachedScrubberFingerprint.matchOrNull()?.let {
+                installReelsBottomDimenHook(it.method, it.instructionMatches.first().index)
             }
             enableSettings("liquidGlassDock")
         }

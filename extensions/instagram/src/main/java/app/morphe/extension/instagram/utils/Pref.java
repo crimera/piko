@@ -670,6 +670,10 @@ public class Pref {
         return !SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_EDGE_TO_EDGE);
     }
 
+    public static boolean liquidGlassDockReelsLift() {
+        return SharedPref.getBooleanPref(Settings.LIQUID_GLASS_DOCK_REELS_LIFT);
+    }
+
     public static int parseClampedInt(String raw, int fallback, int min, int max) {
         if (raw == null || raw.isEmpty()) return fallback;
         try {

@@ -326,6 +326,8 @@
     <string name="piko_liquid_glass_dock_desc">Replaces the bottom navigation bar across all tabs with translucent liquid glass and an animated selection droplet</string>
     <string name="piko_liquid_glass_dock_edge_to_edge">Edge-to-edge dock</string>
     <string name="piko_liquid_glass_dock_edge_to_edge_desc">Use a full-width edge-to-edge dock instead of the floating lower capsule</string>
+    <string name="piko_liquid_glass_dock_reels_lift">Lift Reels UI above dock</string>
+    <string name="piko_liquid_glass_dock_reels_lift_desc">Lift Reels captions, buttons, and seekbar cleanly above the dock while video plays behind it</string>
     <string name="piko_liquid_glass_dock_height">Height</string>
     <string name="piko_liquid_glass_dock_max_width">Maximum width</string>
     <string name="piko_liquid_glass_dock_button_spacing">Button spacing</string>
