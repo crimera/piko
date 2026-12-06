@@ -2,6 +2,10 @@ package app.crimera.tools.newx
 
 import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
 import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
+import app.crimera.patches.newx.misc.textselection.resolveBooleanReturnIndex
+import app.crimera.patches.newx.misc.textselection.resolveMenuSizeCallIndex
+import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagField
+import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagWriteIndex
 import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
@@ -4024,6 +4028,133 @@ class NewXResolverLinterTest {
                 requiredDispatcherOwners = requiredOwners,
             )
         }
+    }
+
+    @Test
+    fun `native text selection menu resolves ComposeFoundationFlags field and MainActivity write uniquely`() {
+        val flagType = "Landroidx/compose/foundation/p;"
+        val selectionManagerType = "Landroidx/compose/foundation/text/selection/k1;"
+        val mainActivityType = "Lcom/x/android/main/MainActivity;"
+
+        fun toolbarMethod(vararg instructions: String): Method =
+            ImmutableMethod(
+                selectionManagerType,
+                "w",
+                emptyList(),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    instructions.forEach { addInstruction(it.toInstruction()) }
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+
+        val validToolbar =
+            toolbarMethod(
+                "sget-boolean v0, Lother/pkg/Unrelated;->enabled:Z",
+                "sget-boolean v0, $flagType->c:Z",
+                "const-string v1, \"toolbarCopy\"",
+                "const-string v2, \"toolbarCopy()V\"",
+                "const-string v3, \"selectAll\"",
+            )
+        val resolvedField = resolveNewContextMenuFlagField(validToolbar)
+        assertEquals("$flagType->c:Z", resolvedField.toString())
+
+        // Missing or ambiguous Compose foundation flag reads must fail closed.
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagField(toolbarMethod("const-string v1, \"toolbarCopy\""))
+        }
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagField(
+                toolbarMethod(
+                    "sget-boolean v0, $flagType->c:Z",
+                    "sget-boolean v1, $flagType->d:Z",
+                ),
+            )
+        }
+
+        fun onCreateMethod(vararg instructions: String): Method =
+            ImmutableMethod(
+                mainActivityType,
+                "onCreate",
+                listOf(ImmutableMethodParameter("Landroid/os/Bundle;", emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(5).apply {
+                    instructions.forEach { addInstruction(it.toInstruction()) }
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+
+        val validOnCreate =
+            onCreateMethod(
+                "const/4 v3, 0x0",
+                "sput-boolean v3, $flagType->c:Z",
+                "sput-boolean v3, $flagType->d:Z",
+            )
+        assertEquals(1, resolveNewContextMenuFlagWriteIndex(validOnCreate, resolvedField))
+
+        // Missing or duplicate writes to the resolved flag must fail closed.
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagWriteIndex(
+                onCreateMethod("const/4 v3, 0x0", "sput-boolean v3, $flagType->d:Z"),
+                resolvedField,
+            )
+        }
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagWriteIndex(
+                onCreateMethod(
+                    "const/4 v3, 0x0",
+                    "sput-boolean v3, $flagType->c:Z",
+                    "sput-boolean v3, $flagType->c:Z",
+                ),
+                resolvedField,
+            )
+        }
+
+        val actionModeCallbackType = "Landroidx/compose/foundation/text/contextmenu/internal/l;"
+        val onCreateActionMode =
+            ImmutableMethod(
+                actionModeCallbackType,
+                "onCreateActionMode",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/ActionMode;", emptySet(), null),
+                    ImmutableMethodParameter("Landroid/view/Menu;", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(3).apply {
+                    addInstruction("invoke-interface {v2}, Landroid/view/Menu;->size()I".toInstruction())
+                    addInstruction("move-result v0".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(0, resolveMenuSizeCallIndex(onCreateActionMode))
+
+        val onPrepareActionMode =
+            ImmutableMethod(
+                actionModeCallbackType,
+                "onPrepareActionMode",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/ActionMode;", emptySet(), null),
+                    ImmutableMethodParameter("Landroid/view/Menu;", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(3).apply {
+                    addInstruction("const/4 v0, 0x1".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(1, resolveBooleanReturnIndex(onPrepareActionMode))
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =
