@@ -308,6 +308,13 @@ public class SettingsStatus {
         if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
         hideNavigationButtons = true;
     }
+    public static boolean navigationSavedShortcut = false;
+    public static void navigationSavedShortcut() {
+        navigationSavedShortcut = true;
+    }
+    public static boolean navigationSection() {
+        return hideNavigationButtons || navigationSavedShortcut;
+    }
 
     // Developer section.
     public static boolean enableDeveloperOptions = false;

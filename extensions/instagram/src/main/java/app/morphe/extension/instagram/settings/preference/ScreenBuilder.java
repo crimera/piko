@@ -1089,29 +1089,31 @@ public class ScreenBuilder {
     }
 
     public void buildNavigationSection() {
-        if (!(SettingsStatus.hideNavigationButtons)) return;
+        if (SettingsStatus.hideNavigationButtons) {
+            addPreference(
+                    helper.navigationBarPreference(
+                            str("piko_navigation_tabs_title"),
+                            str("piko_navigation_tabs_summary")
+                    )
+            );
 
-        addPreference(
-                helper.navigationBarPreference(
-                        str("piko_navigation_tabs_title"),
-                        str("piko_navigation_tabs_summary")
-                )
-        );
+            addPreference(
+                    helper.navigationStartupPreference(
+                            str("piko_navigation_startup_tab"),
+                            str("piko_navigation_startup_tab_summary")
+                    )
+            );
+        }
 
-        addPreference(
-                helper.navigationStartupPreference(
-                        str("piko_navigation_startup_tab"),
-                        str("piko_navigation_startup_tab_summary")
-                )
-        );
-
-        addPreference(
-                helper.switchPreference(
-                        str("piko_navigation_saved_shortcut"),
-                        str("piko_navigation_saved_shortcut_summary"),
-                        Settings.NAVIGATION_SAVED_SHORTCUT
-                )
-        );
+        if (SettingsStatus.navigationSavedShortcut) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_navigation_saved_shortcut"),
+                            str("piko_navigation_saved_shortcut_summary"),
+                            Settings.NAVIGATION_SAVED_SHORTCUT
+                    )
+            );
+        }
     }
 
     public void aboutSection(TreeMap<String, Boolean> flags) {
@@ -1314,7 +1316,7 @@ public class ScreenBuilder {
 
         addHomeCategory(Constants.PIKO_FRAGMENT_ACTION_BAR);
 
-        if (SettingsStatus.hideNavigationButtons){
+        if (SettingsStatus.navigationSection()){
             addHomeCategory(Constants.PIKO_FRAGMENT_NAV_BTNS);
         }
 

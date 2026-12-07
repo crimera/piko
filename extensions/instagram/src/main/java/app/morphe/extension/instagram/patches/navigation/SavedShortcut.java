@@ -57,14 +57,13 @@ public final class SavedShortcut {
         }
     }
 
-    /** Called after the bottom bar has been laid out. */
+    /** Called when the bottom bar is about to be laid out, after its tab buttons were added. */
     public static void onTabBarLaidOut(Activity activity, ViewGroup bar) {
         try {
             if (activity == null || bar == null) return;
 
             boolean enabled = Pref.navigationSavedShortcut();
             View existing = bar.findViewWithTag(TAG);
-            if (existing != null && existing.getParent() != bar) existing = null;
             if (!enabled) {
                 if (existing != null) bar.removeView(existing);
                 return;
@@ -157,21 +156,27 @@ public final class SavedShortcut {
         view.setFocusable(true);
 
         // Copies the tab icon tint, which Instagram sets through setImageTintList (never a color filter).
-        ViewTreeObserver.OnPreDrawListener tintSync = () -> {
-            try {
-                if (view.getParent() instanceof ViewGroup) {
-                    ImageView icon = tintSourceOf((ViewGroup) view.getParent());
-                    if (icon != null) {
-                        ColorStateList tint = icon.getImageTintList();
+        // Runs before every frame of the window, so the source icon is searched again only after a rebuild detaches it.
+        ViewTreeObserver.OnPreDrawListener tintSync = new ViewTreeObserver.OnPreDrawListener() {
+            private ImageView source;
+
+            @Override
+            public boolean onPreDraw() {
+                try {
+                    if (source == null || !source.isAttachedToWindow()) {
+                        source = view.getParent() instanceof ViewGroup ? tintSourceOf((ViewGroup) view.getParent()) : null;
+                    }
+                    if (source != null) {
+                        ColorStateList tint = source.getImageTintList();
                         if (tint != view.getImageTintList()) view.setImageTintList(tint);
-                        PorterDuff.Mode mode = icon.getImageTintMode();
+                        PorterDuff.Mode mode = source.getImageTintMode();
                         if (mode != view.getImageTintMode()) view.setImageTintMode(mode);
                     }
+                } catch (Throwable t) {
+                    Logger.printException(() -> "SavedShortcut tint failed", t);
                 }
-            } catch (Throwable t) {
-                Logger.printException(() -> "SavedShortcut tint failed", t);
+                return true;
             }
-            return true;
         };
         view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
@@ -211,9 +216,12 @@ public final class SavedShortcut {
         return view;
     }
 
-    /** Implemented by the patch: returns the user session of the activity. */
-    private static native Object activitySession(Object activity);
+    private static Object activitySession(Object activity) {
+        // Replaced by the patch: returns the user session of the activity.
+        return null;
+    }
 
-    /** Implemented by the patch: opens the Saved screen. */
-    private static native void openSavedBridge(Object activity, Object session);
+    private static void openSavedBridge(Object activity, Object session) {
+        // Replaced by the patch: opens the Saved screen.
+    }
 }
