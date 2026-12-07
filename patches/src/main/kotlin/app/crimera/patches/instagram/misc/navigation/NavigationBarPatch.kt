@@ -269,16 +269,17 @@ private fun installFragmentNameBridge(fragmentField: FieldReference) {
 
 /**
  * Replaces the private static native [name] stub of [extension] with a method running [instructions].
- * Parameters occupy the last registers of [registerCount], so the locals are v0 until the first parameter.
+ * Parameters occupy the last registers after [locals] local registers (v0 until the first parameter).
  */
 private fun installNativeBridge(
     extension: String,
     name: String,
     parameters: List<String>,
     returnType: String,
-    registerCount: Int,
+    locals: Int,
     instructions: List<String>,
 ) {
+    val registerCount = locals + parameters.sumOf { if (it == "J" || it == "D") 2 else 1 }
     val extensionClass = mutableClassDefBy(extension)
     val bridgeCandidates =
         extensionClass.methods.filter { method ->
@@ -367,9 +368,6 @@ private fun installSavedShortcut() {
         parameters = emptyList(),
         returnType = "V",
     ).originalMethod
-    if (openerConstructor.parameterTypes.isNotEmpty()) {
-        throw PatchException("Saved opener has no no-argument constructor")
-    }
     requirePublic("Saved opener constructor", openerConstructor.accessFlags)
 
     // p0 = activity.
@@ -378,7 +376,7 @@ private fun installSavedShortcut() {
         "activitySession",
         listOf(OBJECT),
         OBJECT,
-        registerCount = 1,
+        locals = 0,
         instructions = listOf(
             "check-cast v0, ${mainActivity.type}",
             "iget-object v0, v0, ${sessionField.definingClass}->${sessionField.name}:${sessionField.type}",
@@ -391,7 +389,7 @@ private fun installSavedShortcut() {
         "openSavedBridge",
         listOf(OBJECT, OBJECT),
         "V",
-        registerCount = 4,
+        locals = 2,
         instructions = listOf(
             "new-instance v0, ${openSaved.definingClass}",
             "invoke-direct {v0}, ${openSaved.definingClass}-><init>()V",

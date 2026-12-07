@@ -9,11 +9,15 @@ package app.morphe.extension.instagram.patches.navigation;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
-import android.graphics.ColorFilter;
+import android.content.res.ColorStateList;
+import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 
@@ -32,21 +36,43 @@ public final class SavedShortcut {
     private static final String TAG = "piko_saved_shortcut";
     private static final String ICON = "tab_dynamic_saved_drawable";
     private static final String ICON_FALLBACK = "instagram_save_pano_outline_24";
+    private static final long TAP_DEBOUNCE_MS = 800;
+
+    // Resolved once; 0 means unresolved.
+    private static int tabBarId;
+    private static int tabIconId;
+    private static int iconDrawableId;
+    private static long lastTapTime;
 
     private SavedShortcut() { }
+
+    private static void resolveIds() {
+        if (tabBarId == 0) tabBarId = ResourceUtils.getIdentifier(ResourceType.ID, "tab_bar");
+        if (tabIconId == 0) tabIconId = ResourceUtils.getIdentifier(ResourceType.ID, "tab_icon");
+        if (iconDrawableId == 0) {
+            iconDrawableId = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, ICON);
+            if (iconDrawableId == 0) {
+                iconDrawableId = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, ICON_FALLBACK);
+            }
+        }
+    }
 
     /** Called after the bottom bar has been laid out. */
     public static void onTabBarLaidOut(Activity activity, ViewGroup bar) {
         try {
             if (activity == null || bar == null) return;
-            if (bar.getId() != ResourceUtils.getIdentifier(ResourceType.ID, "tab_bar")) return;
 
+            boolean enabled = Pref.navigationSavedShortcut();
             View existing = bar.findViewWithTag(TAG);
             if (existing != null && existing.getParent() != bar) existing = null;
-            if (!Pref.navigationSavedShortcut()) {
+            if (!enabled) {
                 if (existing != null) bar.removeView(existing);
                 return;
             }
+
+            resolveIds();
+            if (bar.getId() != tabBarId) return;
+
             if (existing != null) {
                 int last = bar.getChildCount() - 1;
                 if (bar.indexOfChild(existing) != last) {
@@ -64,10 +90,36 @@ public final class SavedShortcut {
         }
     }
 
+    /** The first tab button: layout and background template. */
     private static ViewGroup templateOf(ViewGroup bar) {
         for (int i = 0; i < bar.getChildCount(); i++) {
             View child = bar.getChildAt(i);
             if (child instanceof ViewGroup) return (ViewGroup) child;
+        }
+        return null;
+    }
+
+    /** The first tab button that has a tab_icon image (the profile button has an avatar instead). */
+    private static ImageView tintSourceOf(ViewGroup bar) {
+        if (tabIconId == 0) return null;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View child = bar.getChildAt(i);
+            if (!(child instanceof ViewGroup)) continue;
+            View icon = child.findViewById(tabIconId);
+            if (icon instanceof ImageView) return (ImageView) icon;
+        }
+        return null;
+    }
+
+    private static Drawable backgroundOf(Activity activity, ViewGroup template) {
+        Drawable background = template.getBackground();
+        Drawable.ConstantState state = background == null ? null : background.getConstantState();
+        if (state != null) return state.newDrawable(activity.getResources()).mutate();
+
+        TypedValue value = new TypedValue();
+        if (activity.getTheme().resolveAttribute(
+                android.R.attr.selectableItemBackgroundBorderless, value, true) && value.resourceId != 0) {
+            return activity.getResources().getDrawable(value.resourceId, activity.getTheme());
         }
         return null;
     }
@@ -78,51 +130,79 @@ public final class SavedShortcut {
 
         ViewGroup.LayoutParams source = template.getLayoutParams();
         if (source instanceof LinearLayout.LayoutParams) {
-            LinearLayout.LayoutParams from = (LinearLayout.LayoutParams) source;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(from.width, from.height);
-            params.weight = from.weight;
-            view.setLayoutParams(params);
+            view.setLayoutParams(new LinearLayout.LayoutParams((LinearLayout.LayoutParams) source));
         } else if (source != null) {
-            view.setLayoutParams(new ViewGroup.LayoutParams(source.width, source.height));
+            int width = source.width == 0 ? ViewGroup.LayoutParams.WRAP_CONTENT : source.width;
+            view.setLayoutParams(new ViewGroup.LayoutParams(width, source.height));
         }
+        view.setPadding(template.getPaddingLeft(), template.getPaddingTop(),
+                template.getPaddingRight(), template.getPaddingBottom());
 
-        Drawable.ConstantState state = template.getBackground() == null
-                ? null : template.getBackground().getConstantState();
-        if (state != null) view.setBackground(state.newDrawable(activity.getResources()).mutate());
+        Drawable background = backgroundOf(activity, template);
+        if (background != null) view.setBackground(background);
 
         view.setScaleType(ImageView.ScaleType.CENTER);
-        int iconId = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, ICON);
-        if (iconId == 0) iconId = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, ICON_FALLBACK);
-        if (iconId != 0) view.setImageResource(iconId);
-        view.setContentDescription(str("piko_navigation_saved_shortcut_label"));
+        if (iconDrawableId != 0) view.setImageResource(iconDrawableId);
+        String label = str("piko_navigation_saved_shortcut_label");
+        view.setContentDescription(label);
+        view.setTooltipText(label);
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName("android.widget.Button");
+            }
+        });
         view.setClickable(true);
         view.setFocusable(true);
 
-        view.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                try {
-                    if (view.getParent() instanceof ViewGroup) {
-                        ViewGroup current = templateOf((ViewGroup) view.getParent());
-                        View icon = current == null ? null
-                                : current.findViewById(ResourceUtils.getIdentifier(ResourceType.ID, "tab_icon"));
-                        if (icon instanceof ImageView) {
-                            ColorFilter filter = ((ImageView) icon).getColorFilter();
-                            if (filter != view.getColorFilter()) view.setColorFilter(filter);
-                        }
+        // Copies the tab icon tint, which Instagram sets through setImageTintList (never a color filter).
+        ViewTreeObserver.OnPreDrawListener tintSync = () -> {
+            try {
+                if (view.getParent() instanceof ViewGroup) {
+                    ImageView icon = tintSourceOf((ViewGroup) view.getParent());
+                    if (icon != null) {
+                        ColorStateList tint = icon.getImageTintList();
+                        if (tint != view.getImageTintList()) view.setImageTintList(tint);
+                        PorterDuff.Mode mode = icon.getImageTintMode();
+                        if (mode != view.getImageTintMode()) view.setImageTintMode(mode);
                     }
-                } catch (Throwable t) {
-                    Logger.printException(() -> "SavedShortcut tint failed", t);
                 }
-                return true;
+            } catch (Throwable t) {
+                Logger.printException(() -> "SavedShortcut tint failed", t);
+            }
+            return true;
+        };
+        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+                try {
+                    ViewTreeObserver observer = v.getViewTreeObserver();
+                    if (observer.isAlive()) observer.addOnPreDrawListener(tintSync);
+                } catch (Throwable t) {
+                    Logger.printException(() -> "SavedShortcut attach failed", t);
+                }
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                try {
+                    ViewTreeObserver observer = v.getViewTreeObserver();
+                    if (observer.isAlive()) observer.removeOnPreDrawListener(tintSync);
+                } catch (Throwable t) {
+                    Logger.printException(() -> "SavedShortcut detach failed", t);
+                }
             }
         });
 
         view.setOnClickListener(v -> {
             try {
+                long now = SystemClock.elapsedRealtime();
+                if (now - lastTapTime < TAP_DEBOUNCE_MS) return;
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 Object session = activitySession(activity);
                 if (session == null) return;
+                lastTapTime = now;
                 openSavedBridge(activity, session);
             } catch (Throwable t) {
                 Logger.printException(() -> "SavedShortcut click failed", t);
