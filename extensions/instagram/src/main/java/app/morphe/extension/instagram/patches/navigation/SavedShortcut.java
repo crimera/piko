@@ -131,12 +131,9 @@ public final class SavedShortcut {
         return view;
     }
 
-    /** Replaced by the patch: returns the user session of the activity. */
-    private static Object activitySession(Object activity) {
-        return null;
-    }
+    /** Implemented by the patch: returns the user session of the activity. */
+    private static native Object activitySession(Object activity);
 
-    /** Replaced by the patch: opens the Saved screen. */
-    private static void openSavedBridge(Object activity, Object session) {
-    }
+    /** Implemented by the patch: opens the Saved screen. */
+    private static native void openSavedBridge(Object activity, Object session);
 }

@@ -8,6 +8,7 @@ package app.crimera.patches.instagram.misc.navigation
 
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
@@ -21,6 +22,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
@@ -33,6 +36,7 @@ import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -40,6 +44,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val LIST = "Ljava/util/List;"
 private const val OBJECT = "Ljava/lang/Object;"
@@ -51,6 +57,8 @@ private const val BUNDLE = "Landroid/os/Bundle;"
 private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val STARTUP_TAB_EXTRA = "MainActivityAccountHelper.STARTUP_TAB"
 private const val FRAGMENT_NAME_BRIDGE = "navigationFragmentName"
+private const val SAVED_EXTENSION = "$PATCHES_DESCRIPTOR/navigation/SavedShortcut;"
+private const val VIEW_GROUP = "Landroid/view/ViewGroup;"
 
 private object NavigationBarFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
@@ -78,6 +86,34 @@ private object NavigationEnumFingerprint : Fingerprint(
         string("FEED"),
         string("fragment_feed", MatchAfterWithin(2)),
         methodCall(definingClass = "this", name = "<init>", location = MatchAfterWithin(2)),
+    ),
+)
+
+private object CreateTabButtonsFingerprint : Fingerprint(
+    strings = listOf("InstagramMainActivity.createTabButtons"),
+    filters = listOf(
+        // Lays out the bar after the tab buttons are added; also called after the bar is rebuilt.
+        methodCall(
+            definingClass = "this",
+            parameters = listOf(VIEW_GROUP),
+            returnType = "V",
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+    ),
+)
+
+private object SavedOpenerFingerprint : Fingerprint(
+    definingClass = "Lcom/instagram/urlhandlers/settings/SettingsUrlHandlerActivity;",
+    strings = listOf("settings_saved"),
+    filters = listOf(
+        string("settings_saved"),
+        // The opener the settings menu uses for Saved.
+        methodCall(
+            parameters = listOf(FRAGMENT_ACTIVITY, USER_SESSION_CLASS, "Z"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_VIRTUAL,
+            location = MatchAfterWithin(16),
+        ),
     ),
 )
 
@@ -231,6 +267,148 @@ private fun installFragmentNameBridge(fragmentField: FieldReference) {
     )
 }
 
+/**
+ * Replaces the private static native [name] stub of [extension] with a method running [instructions].
+ * Parameters occupy the last registers of [registerCount], so the locals are v0 until the first parameter.
+ */
+private fun installNativeBridge(
+    extension: String,
+    name: String,
+    parameters: List<String>,
+    returnType: String,
+    registerCount: Int,
+    instructions: List<String>,
+) {
+    val extensionClass = mutableClassDefBy(extension)
+    val bridgeCandidates =
+        extensionClass.methods.filter { method ->
+            method.name == name &&
+                method.parameterTypes.map(CharSequence::toString) == parameters &&
+                method.returnType == returnType
+        }
+    if (bridgeCandidates.size != 1) {
+        throw PatchException("Expected one $name bridge, found ${bridgeCandidates.size}")
+    }
+    val bridgeStub = bridgeCandidates.single()
+    if (!AccessFlags.PRIVATE.isSet(bridgeStub.accessFlags) ||
+        !AccessFlags.STATIC.isSet(bridgeStub.accessFlags) ||
+        !AccessFlags.NATIVE.isSet(bridgeStub.accessFlags)
+    ) {
+        throw PatchException("The $name bridge has an invalid signature")
+    }
+
+    val implementation =
+        MethodImplementationBuilder(registerCount).apply {
+            instructions.forEach { addInstruction(it.toInstruction()) }
+        }.methodImplementation
+    extensionClass.methods.remove(bridgeStub)
+    extensionClass.methods.add(
+        MutableMethod(
+            ImmutableMethod(
+                extension,
+                name,
+                parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+                returnType,
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                implementation,
+            ),
+        ),
+    )
+}
+
+private fun requirePublic(member: String, accessFlags: Int) {
+    if (!AccessFlags.PUBLIC.isSet(accessFlags)) throw PatchException("$member is not public")
+}
+
+/**
+ * Adds the Saved shortcut: a hook after the tab bar is laid out, and bridges that read the activity's
+ * user session and open Saved like the settings menu does.
+ */
+private fun installSavedShortcut() {
+    val layoutCall = CreateTabButtonsFingerprint.match().instructionMatches.single().methodReference
+    val layoutTabBar = Fingerprint(
+        definingClass = layoutCall.definingClass,
+        name = layoutCall.name,
+        parameters = listOf(VIEW_GROUP),
+        returnType = "V",
+    ).method
+    if (AccessFlags.STATIC.isSet(layoutTabBar.accessFlags)) {
+        throw PatchException("Tab bar layout method is static")
+    }
+
+    // Main activity: the class that lays out the bar.
+    val mainActivity = classDefBy(layoutCall.definingClass)
+    requirePublic(mainActivity.type, mainActivity.accessFlags)
+    val sessionFields = mainActivity.fields.filter {
+        it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
+    }
+    if (sessionFields.size != 1) {
+        throw PatchException("Expected one user session field in ${mainActivity.type}, found ${sessionFields.size}")
+    }
+    val sessionField = sessionFields.single()
+    requirePublic("User session field", sessionField.accessFlags)
+
+    val openSaved = SavedOpenerFingerprint.match().instructionMatches.last().methodReference
+    val opener = classDefBy(openSaved.definingClass)
+    requirePublic(opener.type, opener.accessFlags)
+    val openerMethod = Fingerprint(
+        definingClass = openSaved.definingClass,
+        name = openSaved.name,
+        parameters = listOf(FRAGMENT_ACTIVITY, USER_SESSION_CLASS, "Z"),
+        returnType = "V",
+    ).originalMethod
+    if (AccessFlags.STATIC.isSet(openerMethod.accessFlags)) throw PatchException("Saved opener is static")
+    requirePublic("Saved opener", openerMethod.accessFlags)
+    val openerConstructor = Fingerprint(
+        definingClass = openSaved.definingClass,
+        name = "<init>",
+        parameters = emptyList(),
+        returnType = "V",
+    ).originalMethod
+    if (openerConstructor.parameterTypes.isNotEmpty()) {
+        throw PatchException("Saved opener has no no-argument constructor")
+    }
+    requirePublic("Saved opener constructor", openerConstructor.accessFlags)
+
+    // p0 = activity.
+    installNativeBridge(
+        SAVED_EXTENSION,
+        "activitySession",
+        listOf(OBJECT),
+        OBJECT,
+        registerCount = 1,
+        instructions = listOf(
+            "check-cast v0, ${mainActivity.type}",
+            "iget-object v0, v0, ${sessionField.definingClass}->${sessionField.name}:${sessionField.type}",
+            "return-object v0",
+        ),
+    )
+    // v0 = opener, v1 = false, p0 (v2) = activity, p1 (v3) = session.
+    installNativeBridge(
+        SAVED_EXTENSION,
+        "openSavedBridge",
+        listOf(OBJECT, OBJECT),
+        "V",
+        registerCount = 4,
+        instructions = listOf(
+            "new-instance v0, ${openSaved.definingClass}",
+            "invoke-direct {v0}, ${openSaved.definingClass}-><init>()V",
+            "check-cast v2, $FRAGMENT_ACTIVITY",
+            "check-cast v3, $USER_SESSION_CLASS",
+            "const/4 v1, 0x0",
+            "invoke-virtual {v0, v2, v3, v1}, $openSaved",
+            "return-void",
+        ),
+    )
+
+    layoutTabBar.addInstructions(
+        0,
+        "invoke-static {p0, p1}, $SAVED_EXTENSION->onTabBarLaidOut(Landroid/app/Activity;$VIEW_GROUP)V",
+    )
+}
+
 private fun installTransform(navigationMatch: Match) {
     val method = navigationMatch.method
     val allCandidates = navigationMatch.instructionMatches[1].methodReference
@@ -302,7 +480,7 @@ private fun installStartup(
 val navigationBarPatch =
     patch(
         name = "Customize navigation bar",
-        description = "Choose which tabs appear in the bottom navigation bar and reorder them",
+        description = "Choose which tabs appear in the bottom navigation bar, reorder them and add a Saved shortcut",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(settingsPatch)
@@ -325,6 +503,7 @@ val navigationBarPatch =
             installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
+            installSavedShortcut()
             enableSettings("hideNavigationButtons")
         }
     }
