@@ -1104,6 +1104,14 @@ public class ScreenBuilder {
                         str("piko_navigation_startup_tab_summary")
                 )
         );
+
+        addPreference(
+                helper.switchPreference(
+                        str("piko_navigation_saved_shortcut"),
+                        str("piko_navigation_saved_shortcut_summary"),
+                        Settings.NAVIGATION_SAVED_SHORTCUT
+                )
+        );
     }
 
     public void aboutSection(TreeMap<String, Boolean> flags) {
