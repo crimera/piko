@@ -306,6 +306,64 @@ private fun Method.hasTimelineOfflinePolicy(
     return requireAtMostOne("NewX timeline host offline policy in $this", policies) != null
 }
 
+private fun resolveExtractedVideoOfflineHelper(
+    downloadHelper: Method,
+    classByType: (String) -> ClassDef?,
+): Method {
+    val owner = classByType(downloadHelper.definingClass)
+        ?: throw PatchException("Missing NewX video-tab handler class ${downloadHelper.definingClass}")
+    val eventDispatchers = owner.methods.filter { candidate ->
+        val code = candidate.implementation?.instructions?.toList().orEmpty()
+        val hasOffline = code.any { it.getReference<StringReference>()?.string == "download_video_to_offline" }
+        val hasOrdinary = code.any { it.getReference<StringReference>()?.string == "download_video" }
+        val callsDownload = code.any {
+            it.getReference<MethodReference>()?.toString() == downloadHelper.toString()
+        }
+        hasOffline && hasOrdinary && callsDownload
+    }
+    val dispatcher = requireExactlyOne(
+        "NewX video-tab event dispatcher calling $downloadHelper",
+        eventDispatchers,
+    )
+    val dispatcherFlow = DownloadFlow(dispatcher)
+    val code = dispatcherFlow.instructions
+    val offlineEvent = requireExactlyOne("NewX offline save event in $dispatcher", code.indices.filter {
+        code[it].getReference<StringReference>()?.string == "download_video_to_offline"
+    })
+    val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $dispatcher", code.indices.filter {
+        code[it].getReference<StringReference>()?.string == "download_video"
+    })
+    if (ordinaryEvent <= offlineEvent) {
+        throw PatchException("Unexpected NewX download event layout in $dispatcher")
+    }
+    val helperCandidates = (offlineEvent until ordinaryEvent).mapNotNull { index ->
+        val instruction = code[index]
+        if (instruction.opcode !in setOf(
+                Opcode.INVOKE_VIRTUAL,
+                Opcode.INVOKE_VIRTUAL_RANGE,
+                Opcode.INVOKE_DIRECT,
+                Opcode.INVOKE_DIRECT_RANGE,
+            )
+        ) return@mapNotNull null
+        val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+        if (reference.definingClass != owner.type || reference.returnType != "V") return@mapNotNull null
+        val receiver = instruction.registersUsed.firstOrNull() ?: return@mapNotNull null
+        if (dispatcherFlow.origin(index, receiver) != -dispatcherFlow.receiver - 1) return@mapNotNull null
+        val target = downloadMethod(reference, classByType)
+        val targetCode = target.implementation?.instructions?.toList().orEmpty()
+        val launchesSuspendLambda = targetCode.any { targetInsn ->
+            val ctor = targetInsn.getReference<MethodReference>() ?: return@any false
+            ctor.name == "<init>" &&
+                classByType(ctor.definingClass)?.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;"
+        }
+        target.takeIf { launchesSuspendLambda }
+    }.distinctBy { it.toString() }
+    return requireExactlyOne(
+        "NewX extracted video-tab offline download helper in $dispatcher",
+        helperCandidates,
+    )
+}
+
 private fun proveDownstreamOfflinePremium(
     handler: MutableMethod,
     offlinePremium: MethodReference,
@@ -313,15 +371,29 @@ private fun proveDownstreamOfflinePremium(
     timelineConstructor: Int? = null,
     hostField: FieldReference? = null,
 ) {
-    val flow = DownloadFlow(handler)
+    val handlerFlow = DownloadFlow(handler)
+    val handlerInstructions = handlerFlow.instructions
+    val hasOfflineEventInHandler = handlerInstructions.any {
+        it.getReference<StringReference>()?.string == "download_video_to_offline"
+    }
+    val (flow, launchRange) =
+        if (hasOfflineEventInHandler || hostField != null) {
+            val offlineEvent = requireExactlyOne("NewX offline save event in $handler", handlerInstructions.indices.filter {
+                handlerInstructions[it].getReference<StringReference>()?.string == "download_video_to_offline"
+            })
+            val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $handler", handlerInstructions.indices.filter {
+                handlerInstructions[it].getReference<StringReference>()?.string == if (hostField == null) "download_video" else "remove_video_from_offline"
+            })
+            if (ordinaryEvent <= offlineEvent) throw PatchException("Unexpected NewX download event layout in $handler")
+            handlerFlow to (offlineEvent until ordinaryEvent)
+        } else {
+            // 12.49+ extracts the video-tab download and offline-save paths into separate helpers on
+            // the same controller class, invoked from the event dispatcher's respective event arms.
+            val offlineHelper = resolveExtractedVideoOfflineHelper(handler, classByType)
+            val helperFlow = DownloadFlow(offlineHelper)
+            helperFlow to helperFlow.instructions.indices
+        }
     val instructions = flow.instructions
-    val offlineEvent = requireExactlyOne("NewX offline save event in $handler", instructions.indices.filter {
-        instructions[it].getReference<StringReference>()?.string == "download_video_to_offline"
-    })
-    val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $handler", instructions.indices.filter {
-        instructions[it].getReference<StringReference>()?.string == if (hostField == null) "download_video" else "remove_video_from_offline"
-    })
-    if (ordinaryEvent <= offlineEvent) throw PatchException("Unexpected NewX download event layout in $handler")
 
     fun capturesHost(index: Int, register: Int): Boolean {
         if (hostField == null) return flow.origin(index, register) == -flow.receiver - 1
@@ -329,24 +401,24 @@ private fun proveDownstreamOfflinePremium(
         return source.second.toString() == hostField.toString() && flow.readsReceiver(source.first)
     }
     val hostType = hostField?.type ?: handler.definingClass
-    val constructors = (offlineEvent until ordinaryEvent).filter { index ->
+    val constructors = launchRange.filter { index ->
         if (timelineConstructor != null && index != timelineConstructor) return@filter false
         val reference = instructions[index].getReference<MethodReference>() ?: return@filter false
         reference.name == "<init>" &&
             classByType(reference.definingClass)?.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
             instructions[index].registersUsed.drop(1).any { capturesHost(index, it) }
     }
-    val constructorIndex = requireExactlyOne("NewX offline coroutine capturing $handler", constructors)
+    val constructorIndex = requireExactlyOne("NewX offline coroutine capturing ${flow.method}", constructors)
     val constructorCall = instructions[constructorIndex]
     val constructor = downloadMethod(constructorCall.getReference<MethodReference>()!!, classByType)
     val constructorFlow = DownloadFlow(constructor)
     val arguments = constructorCall.registersUsed
     val instance = flow.origin(constructorIndex, arguments[0])
-        ?: throw PatchException("Unproven NewX offline coroutine instance in $handler")
+        ?: throw PatchException("Unproven NewX offline coroutine instance in ${flow.method}")
     if (instance < 0 || instructions[instance].opcode != Opcode.NEW_INSTANCE ||
         instructions[instance].getReference<TypeReference>()?.type != constructor.definingClass
-    ) throw PatchException("NewX offline coroutine receiver is not its allocated instance in $handler")
-    requireExactlyOne("NewX offline coroutine launch in $handler", (constructorIndex + 1 until ordinaryEvent).filter { index ->
+    ) throw PatchException("NewX offline coroutine receiver is not its allocated instance in ${flow.method}")
+    requireExactlyOne("NewX offline coroutine launch in ${flow.method}", (constructorIndex + 1..launchRange.last).filter { index ->
         val reference = instructions[index].getReference<MethodReference>() ?: return@filter false
         if (instructions[index].opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) ||
             !reference.definingClass.startsWith("Lkotlinx/coroutines/")

@@ -20,7 +20,7 @@ internal object NewXDownloadEventHandlerFingerprint : Fingerprint(
     filters = listOf(string("download_video_to_offline")),
 )
 
-/** Video-tab click handler that runs the media download/save path. */
+/** Video-tab handler or extracted helper that runs the media download/save path. */
 internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
     definingClass = "Lcom/x/video/tab/",
     filters = listOf(
@@ -30,7 +30,6 @@ internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
         methodCall(definingClass = "Lcom/x/models/", parameters = emptyList(), returnType = "Z"),
         string("subscriptions_watermarked_video_download_enabled"),
     ),
-    parameters = listOf("L"),
     returnType = "V",
 )
 
