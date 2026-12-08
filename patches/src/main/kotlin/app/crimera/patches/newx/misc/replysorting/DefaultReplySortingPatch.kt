@@ -629,29 +629,14 @@ val newXDefaultReplySortingPatch =
                         },
                 )
             val repositoryMethod = match.method
-            val directSeeds =
-                repositoryMethod.instructions.withIndex().filter { (_, instruction) ->
-                    isRelevanceSget(instruction)
-                }
+            val defaultCalls = findDefaultRepositorySeedCalls(repositoryMethod)
             val enumClass: String
-            if (directSeeds.isNotEmpty()) {
-                val targetSget =
+            if (defaultCalls.isNotEmpty()) {
+                val defaultCall =
                     requireExactlyOne(
-                        label = "reply sorting initializer Relevance sget-object",
-                        candidates = directSeeds,
+                        label = "NewX reply sorting \$default repository seed call in $repositoryMethod",
+                        candidates = defaultCalls,
                     )
-                val targetSgetIndex = targetSget.index
-                val sgetInstruction = targetSget.value as? OneRegisterInstruction
-                    ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
-                val sortRegister = sgetInstruction.registerA
-                val fieldRef = targetSget.value.getReference<FieldReference>()
-                    ?: throw PatchException("Missing field reference in reply sorting sget-object")
-                enumClass = fieldRef.definingClass
-                hooks += PlannedReplySortingHook(targetSgetIndex) {
-                    repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
-                }
-            } else {
-                val defaultCall = resolveDefaultRepositorySeedCall(repositoryMethod)
                 enumClass = defaultCall.enumClass
                 hooks += PlannedReplySortingHook(defaultCall.callIndex) {
                     repositoryMethod.insertHook(
@@ -672,6 +657,26 @@ val newXDefaultReplySortingPatch =
                             defaultCall.maskValue and defaultCall.defaultBit.inv(),
                         )
                     }
+                }
+            } else {
+                val directSeeds =
+                    repositoryMethod.instructions.withIndex().filter { (_, instruction) ->
+                        isRelevanceSget(instruction)
+                    }
+                val targetSget =
+                    requireExactlyOne(
+                        label = "reply sorting initializer Relevance sget-object",
+                        candidates = directSeeds,
+                    )
+                val targetSgetIndex = targetSget.index
+                val sgetInstruction = targetSget.value as? OneRegisterInstruction
+                    ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
+                val sortRegister = sgetInstruction.registerA
+                val fieldRef = targetSget.value.getReference<FieldReference>()
+                    ?: throw PatchException("Missing field reference in reply sorting sget-object")
+                enumClass = fieldRef.definingClass
+                hooks += PlannedReplySortingHook(targetSgetIndex) {
+                    repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
                 }
             }
             val enumDefinition =
