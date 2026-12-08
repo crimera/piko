@@ -737,10 +737,22 @@ public final class WithheldBypass {
                 .build();
     }
 
+    static boolean isGraphQlPath(String path) {
+        return path != null && ("/graphql".equals(path) || path.contains("/graphql/"));
+    }
+
+    static boolean isJsonContentSubtype(String subtype) {
+        if (subtype == null) {
+            return false;
+        }
+        String normalized = subtype.toLowerCase(Locale.US);
+        return "json".equals(normalized) || normalized.endsWith("+json");
+    }
+
     private static boolean isPatchableGraphQlResponse(HttpUrl url, Response response) {
         String host = url.host().toLowerCase(Locale.US);
         if ((!"api.x.com".equals(host) && !"api.twitter.com".equals(host))
-                || !url.encodedPath().contains("/graphql/")
+                || !isGraphQlPath(url.encodedPath())
                 || !response.isSuccessful()) {
             return false;
         }
@@ -753,7 +765,7 @@ public final class WithheldBypass {
             return false;
         }
         MediaType contentType = body.contentType();
-        if (contentType == null || !"json".equalsIgnoreCase(contentType.subtype())) {
+        if (contentType == null || !isJsonContentSubtype(contentType.subtype())) {
             return false;
         }
         long length = body.contentLength();

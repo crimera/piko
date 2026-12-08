@@ -222,4 +222,18 @@ public final class WithheldBypassTest {
         assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"__typename\":\"TweetTombstone\",\"text\":\"This Post is withheld\"}", "/graphql/abc/TweetDetail"));
         assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"__typename\":\"UserUnavailable\"}", "/graphql/abc/AudioSpaceById"));
     }
+
+    @Test
+    public void matchesApolloGraphQlResponseContentTypesAndPaths() {
+        assertTrue(WithheldBypass.isJsonContentSubtype("json"));
+        assertTrue(WithheldBypass.isJsonContentSubtype("graphql-response+json"));
+        assertTrue(WithheldBypass.isJsonContentSubtype("problem+json"));
+        assertFalse(WithheldBypass.isJsonContentSubtype("html"));
+        assertFalse(WithheldBypass.isJsonContentSubtype(null));
+
+        assertTrue(WithheldBypass.isGraphQlPath("/graphql"));
+        assertTrue(WithheldBypass.isGraphQlPath("/graphql/xyz/GetUserByScreenNameQuery"));
+        assertFalse(WithheldBypass.isGraphQlPath("/1.1/statuses/show.json"));
+        assertFalse(WithheldBypass.isGraphQlPath(null));
+    }
 }
