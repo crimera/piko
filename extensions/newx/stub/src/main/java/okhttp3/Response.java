@@ -1,6 +1,7 @@
 package okhttp3;
 
 import java.io.Closeable;
+import java.io.IOException;
 
 public final class Response implements Closeable {
     public Request request() {
@@ -15,7 +16,15 @@ public final class Response implements Closeable {
         throw new UnsupportedOperationException("Stub!");
     }
 
+    public String header(String name) {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
     public ResponseBody body() {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
+    public ResponseBody peekBody(long byteCount) throws IOException {
         throw new UnsupportedOperationException("Stub!");
     }
 
@@ -30,6 +39,10 @@ public final class Response implements Closeable {
 
     public static class Builder {
         public Builder body(ResponseBody body) {
+            throw new UnsupportedOperationException("Stub!");
+        }
+
+        public Builder removeHeader(String name) {
             throw new UnsupportedOperationException("Stub!");
         }
 

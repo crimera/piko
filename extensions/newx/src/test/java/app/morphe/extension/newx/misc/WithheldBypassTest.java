@@ -209,9 +209,11 @@ public final class WithheldBypassTest {
         assertFalse(WithheldBypass.isHomeTimelinePath("/graphql/xyz/UserTweets"));
 
         assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("prod-fastly-ap-south-1.video.pscp.tv", "/live.m3u8", 403));
+        assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/1.1/live_video_stream/status/123.json", 404));
         assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/1.1/live_video_stream/status/123.json", 405));
         assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/graphql/abc/AudioSpaceById", 451));
         assertFalse(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/graphql/abc/HomeTimeline", 403));
+        assertFalse(WithheldBypass.shouldReplayBlockedSpaceHttp("api.x.com", "/graphql/abc/AudioSpaceById", 404));
 
         assertFalse(WithheldBypass.hasActiveWithheldSignal("{\"withheld_in_countries\":[],\"withheld_scope\":null}", "/graphql/abc/UserByScreenName"));
         assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"withheld_in_countries\":[\"SA\"]}", "/graphql/abc/UserByScreenName"));

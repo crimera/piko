@@ -72,6 +72,7 @@ public final class WithheldBypass {
     private static final int FALLBACK_TIMEOUT_MS = 6000;
     private static final int CACHE_LIMIT = 256;
     private static final long WITHHELD_SPACE_WINDOW_MS = 15L * 60L * 1000L;
+    private static final long RELAY_RETRY_BACKOFF_MS = 60L * 1000L;
 
     private static final Map<String, Long> WITHHELD_KEYS = Collections.synchronizedMap(
             new LinkedHashMap<String, Long>(64, 0.75f, true) {
@@ -104,6 +105,7 @@ public final class WithheldBypass {
     @Nullable
     private static volatile String lastMediaTargetHost;
     private static volatile long withheldSpaceUntilMs;
+    private static volatile long relayRetryAfterMs;
 
     private WithheldBypass() {
     }
@@ -288,7 +290,8 @@ public final class WithheldBypass {
         Proxy proxy = config != null
                 ? new Proxy(config.type, InetSocketAddress.createUnresolved(config.host, config.port))
                 : null;
-        boolean shouldUseRelay = !isSelectiveRelayEnabled() || isWithinWithheldSpaceWindow();
+        boolean shouldUseRelay = (!isSelectiveRelayEnabled() || isWithinWithheldSpaceWindow())
+                && isRelayUsable();
         String relayUrl = shouldUseRelay ? getRelayUrl() : "";
         if (!relayUrl.isEmpty()) {
             HttpUrl relayBase = HttpUrl.parse(relayUrl);
@@ -305,12 +308,16 @@ public final class WithheldBypass {
                                     || (port == 80 && "http".equalsIgnoreCase(relayBase.scheme())) ? -1 : port,
                             url.getFile()
                     );
-                    URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
-                    conn.setRequestProperty("X-Relay-Target-Host", targetHost);
-                    if (conn instanceof HttpURLConnection) {
-                        return new RelayedHttpURLConnection((HttpURLConnection) conn, url);
+                    try {
+                        URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
+                        conn.setRequestProperty("X-Relay-Target-Host", targetHost);
+                        if (conn instanceof HttpURLConnection) {
+                            return new RelayedHttpURLConnection((HttpURLConnection) conn, url);
+                        }
+                        return conn;
+                    } catch (IOException | RuntimeException ignored) {
+                        markRelayFailure();
                     }
-                    return conn;
                 }
             }
         }
@@ -409,7 +416,18 @@ public final class WithheldBypass {
                     iterator.remove();
                 }
             }
-            builder.addInterceptor(target);
+            // Place BypassInterceptor after X's OAuth signing interceptors and immediately before
+            // OkHttp CompressionInterceptor/BrotliInterceptor so direct & relayed responses are
+            // decompressed (Content-Encoding stripped) before BypassInterceptor inspects them.
+            int insertAt = interceptors.size();
+            for (int i = 0; i < interceptors.size(); i++) {
+                String name = interceptors.get(i).getClass().getName();
+                if (name.contains("BrotliInterceptor") || name.contains("CompressionInterceptor")) {
+                    insertAt = i;
+                    break;
+                }
+            }
+            interceptors.add(insertAt, target);
             return;
         }
 
@@ -529,25 +547,62 @@ public final class WithheldBypass {
                     return chain.proceed(request);
                 }
                 if (relayBase != null && shouldPreRelay(host, path, origUrl)) {
-                    Response relayedResp = chain.proceed(toRelayedRequest(request, relayBase));
-                    return maybePatchGraphQlResponse(origUrl, relayedResp);
+                    Response relayedResp = tryRelay(chain, request, relayBase);
+                    if (relayedResp != null && relayedResp.isSuccessful()) {
+                        return maybePatchGraphQlResponse(origUrl, relayedResp);
+                    }
+                    if (relayedResp != null) {
+                        relayedResp.close();
+                    }
                 }
                 Response directResp = chain.proceed(request);
                 if (relayBase != null
                         && shouldReplayBlockedSpaceHttp(host, path, directResp.code())
                         && isReplayable(request)) {
-                    markWithheldSpaceActive();
-                    directResp.close();
-                    return chain.proceed(toRelayedRequest(request, relayBase));
+                    Response relayedResp = tryRelay(chain, request, relayBase);
+                    if (relayedResp != null && relayedResp.isSuccessful()) {
+                        markWithheldSpaceActive();
+                        directResp.close();
+                        return relayedResp;
+                    }
+                    if (relayedResp != null) {
+                        relayedResp.close();
+                    }
                 }
                 return inspectAndMaybeReplayGraphQl(chain, request, origUrl, directResp, relayBase);
             }
 
-            Response response = relayBase != null
-                    ? chain.proceed(toRelayedRequest(request, relayBase))
-                    : chain.proceed(request);
+            Response relayed = tryRelay(chain, request, relayBase);
+            Response response = relayed != null ? relayed : chain.proceed(request);
             return maybePatchGraphQlResponse(origUrl, response);
         }
+    }
+
+    @Nullable
+    private static Response tryRelay(Interceptor.Chain chain, Request request, @Nullable HttpUrl relayBase) {
+        if (relayBase == null || System.currentTimeMillis() < relayRetryAfterMs) {
+            return null;
+        }
+        try {
+            Response relayed = chain.proceed(toRelayedRequest(request, relayBase));
+            if (relayed.code() >= 500) {
+                relayed.close();
+                markRelayFailure();
+                return null;
+            }
+            return relayed;
+        } catch (IOException ioe) {
+            markRelayFailure();
+            return null;
+        }
+    }
+
+    private static void markRelayFailure() {
+        relayRetryAfterMs = System.currentTimeMillis() + RELAY_RETRY_BACKOFF_MS;
+    }
+
+    private static boolean isRelayUsable() {
+        return System.currentTimeMillis() >= relayRetryAfterMs;
     }
 
     @Nullable
@@ -602,16 +657,29 @@ public final class WithheldBypass {
         if (!isPatchableGraphQlResponse(origUrl, response)) {
             return response;
         }
-        ResponseBody body = response.body();
-        MediaType contentType = body.contentType();
-        String rawJson = body.string();
+        String rawJson;
+        try {
+            rawJson = response.peekBody(MAX_JSON_BYTES).string();
+        } catch (IOException | RuntimeException ignored) {
+            return response;
+        }
         String outputJson = rewriteGraphQlJson(
                 rawJson,
                 extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId"),
                 extractStringVar(origUrl, "screen_name"),
                 DEFAULT_FETCHER
         );
-        return response.newBuilder().body(ResponseBody.create(outputJson, contentType)).build();
+        if (outputJson.equals(rawJson)) {
+            return response;
+        }
+        ResponseBody body = response.body();
+        MediaType contentType = body != null ? body.contentType() : null;
+        response.close();
+        return response.newBuilder()
+                .body(ResponseBody.create(outputJson, contentType))
+                .removeHeader("Content-Length")
+                .removeHeader("Content-Encoding")
+                .build();
     }
 
     private static Response inspectAndMaybeReplayGraphQl(
@@ -625,25 +693,48 @@ public final class WithheldBypass {
             return directResp;
         }
         ResponseBody body = directResp.body();
-        MediaType contentType = body.contentType();
-        String rawJson = body.string();
+        String rawJson;
+        try {
+            rawJson = directResp.peekBody(MAX_JSON_BYTES).string();
+        } catch (IOException | RuntimeException ignored) {
+            return directResp;
+        }
 
         String path = origUrl.encodedPath();
-        if (hasActiveWithheldSignal(rawJson, path)) {
-            recordWithheldUrlKeys(origUrl, path);
-            if (relayBase != null && !isHomeTimelinePath(path) && isReplayable(request)) {
+        if (!hasActiveWithheldSignal(rawJson, path)) {
+            return directResp;
+        }
+        recordWithheldUrlKeys(origUrl, path);
+
+        if (relayBase != null && !isHomeTimelinePath(path) && isReplayable(request)) {
+            Response relayedResp = tryRelay(chain, request, relayBase);
+            if (relayedResp != null && relayedResp.isSuccessful()) {
                 directResp.close();
-                Response relayedResp = chain.proceed(toRelayedRequest(request, relayBase));
                 return maybePatchGraphQlResponse(origUrl, relayedResp);
             }
-            rawJson = rewriteGraphQlJson(
-                    rawJson,
-                    extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId"),
-                    extractStringVar(origUrl, "screen_name"),
-                    DEFAULT_FETCHER
-            );
+            if (relayedResp != null) {
+                relayedResp.close();
+            }
         }
-        return directResp.newBuilder().body(ResponseBody.create(rawJson, contentType)).build();
+
+        String fullJson = body.string();
+        MediaType contentType = body.contentType();
+        directResp.close();
+        String outputJson = rewriteGraphQlJson(
+                fullJson,
+                extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId"),
+                extractStringVar(origUrl, "screen_name"),
+                DEFAULT_FETCHER
+        );
+        if (outputJson.equals(fullJson)) {
+            return directResp.newBuilder()
+                    .body(ResponseBody.create(fullJson, contentType))
+                    .build();
+        }
+        return directResp.newBuilder()
+                .body(ResponseBody.create(outputJson, contentType))
+                .removeHeader("Content-Length")
+                .build();
     }
 
     private static boolean isPatchableGraphQlResponse(HttpUrl url, Response response) {
@@ -657,11 +748,16 @@ public final class WithheldBypass {
         if (body == null) {
             return false;
         }
+        String contentEncoding = response.header("Content-Encoding");
+        if (contentEncoding != null && !"identity".equalsIgnoreCase(contentEncoding)) {
+            return false;
+        }
         MediaType contentType = body.contentType();
         if (contentType == null || !"json".equalsIgnoreCase(contentType.subtype())) {
             return false;
         }
-        return body.contentLength() <= MAX_JSON_BYTES;
+        long length = body.contentLength();
+        return length < 0 || length <= MAX_JSON_BYTES;
     }
 
     static String rewriteGraphQlJson(
@@ -1033,6 +1129,9 @@ public final class WithheldBypass {
     }
 
     static boolean shouldReplayBlockedSpaceHttp(String host, @Nullable String path, int code) {
+        if (code == 404 && path != null && path.startsWith("/1.1/live_video_stream/")) {
+            return true;
+        }
         if (code != 403 && code != 405 && code != 451) {
             return false;
         }
