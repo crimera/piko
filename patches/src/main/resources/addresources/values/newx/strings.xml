@@ -523,6 +523,9 @@
     <string name="piko_newx_group_withheld_bypass_summary">Unblock country-withheld posts and profiles without a system VPN</string>
     <string name="piko_newx_withheld_bypass_enabled_title">Bypass withheld restrictions</string>
     <string name="piko_newx_withheld_bypass_enabled_summary">Unblocks country-withheld posts and profiles via fallback lookups, an optional serverless relay, or a per-app proxy</string>
+    <string name="piko_newx_withheld_tutorial_title">Setup tutorial (Open guide)</string>
+    <string name="piko_newx_withheld_tutorial_summary">Beginner step-by-step guide to deploy a free US relay on Cloudflare Workers, Deno Deploy, or AWS Lambda</string>
+    <string name="piko_newx_withheld_tutorial_open_failed">Could not open browser. Visit https://github.com/crimera/piko/blob/dev/docs/withheld_bypass_relay.md</string>
     <string name="piko_newx_withheld_relay_url_title">API relay URL</string>
     <string name="piko_newx_withheld_relay_url_summary">Optional HTTPS serverless relay URL (for example AWS Lambda, Deno Deploy, or Cloudflare Workers) to route X API traffic without a VPN. Leave blank to disable. Restart app after changing.</string>
     <string name="piko_newx_withheld_selective_relay_title">Selective on-demand relay</string>

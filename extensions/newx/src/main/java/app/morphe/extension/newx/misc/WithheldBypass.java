@@ -148,16 +148,26 @@ public final class WithheldBypass {
         return SettingsRegistry.getBooleanOrDefault(SETTING_ENABLED, true);
     }
 
+    static String defaultRelayUrl() {
+        return "";
+    }
+
+    static boolean defaultSelectiveRelay() {
+        return true;
+    }
+
     static String getRelayUrl() {
         ensureSettingsLoaded();
-        if (!SettingsRegistry.isLoaded()) return "";
-        return safeTrim(SettingsRegistry.getStringOrDefault(SETTING_RELAY_URL, ""));
+        String fallback = safeTrim(defaultRelayUrl());
+        if (!SettingsRegistry.isLoaded()) return fallback;
+        String configured = safeTrim(SettingsRegistry.getStringOrDefault(SETTING_RELAY_URL, ""));
+        return configured.isEmpty() ? fallback : configured;
     }
 
     static boolean isSelectiveRelayEnabled() {
         ensureSettingsLoaded();
-        if (!SettingsRegistry.isLoaded()) return true;
-        return SettingsRegistry.getBooleanOrDefault(SETTING_SELECTIVE_RELAY, true);
+        if (!SettingsRegistry.isLoaded()) return defaultSelectiveRelay();
+        return SettingsRegistry.getBooleanOrDefault(SETTING_SELECTIVE_RELAY, defaultSelectiveRelay());
     }
 
     static String getProxyUrl() {
