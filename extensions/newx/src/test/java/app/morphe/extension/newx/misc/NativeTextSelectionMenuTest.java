@@ -56,6 +56,23 @@ public class NativeTextSelectionMenuTest {
     }
 
     @Test
+    public void matchesOnlyExactSamsungSettingEntries() {
+        String setting = "com.deepl.mobiletranslator.MiniTranslatorActivity#";
+        assertFalse(NativeTextSelectionMenu.isAllowedByProcessTextManager(
+                setting,
+                "com.deepl.mobiletranslator.MiniTranslator"
+        ));
+        assertFalse(NativeTextSelectionMenu.isAllowedByProcessTextManager(
+                setting,
+                "MiniTranslatorActivity"
+        ));
+        assertTrue(NativeTextSelectionMenu.isAllowedByProcessTextManager(
+                "#org.example.First##com.deepl.mobiletranslator.MiniTranslatorActivity",
+                "com.deepl.mobiletranslator.MiniTranslatorActivity"
+        ));
+    }
+
+    @Test
     public void identifiesSamsungPriorityTranslatorPackages() {
         assertTrue(NativeTextSelectionMenu.isSamsungPriorityTranslator("com.sec.android.app.translator"));
         assertTrue(NativeTextSelectionMenu.isSamsungPriorityTranslator("com.google.android.apps.translate"));

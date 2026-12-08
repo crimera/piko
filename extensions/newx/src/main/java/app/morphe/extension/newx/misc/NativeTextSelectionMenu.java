@@ -51,7 +51,7 @@ public final class NativeTextSelectionMenu {
     private static final int MENU_ITEM_ORDER_SHARE = 5;
     private static final int MENU_ITEM_ORDER_SAMSUNG_TRANSLATE = 16;
     private static final int MENU_ITEM_ORDER_PROCESS_TEXT_START = 100;
-    private static final int MENU_ITEM_ORDER_MANAGE_APPS = 101;
+    private static final int MENU_ITEM_ORDER_MANAGE_APPS = 1000;
     private static final String SAMSUNG_PROCESS_TEXT_MANAGER_SETTING = "process_text_manager_apps";
     private static final String SAMSUNG_INTERPRETER_PACKAGE = "com.samsung.android.app.interpreter";
     private static final String SAMSUNG_TRANSLATOR_PACKAGE = "com.sec.android.app.translator";
@@ -128,9 +128,6 @@ public final class NativeTextSelectionMenu {
             boolean samsungManageApps = pm != null && isSamsungManageAppsSupported(pm);
             addShareMenuItem(context, mode, menu, snapshot.selectedText);
             if (pm != null) {
-                if (samsungManageApps) {
-                    addManageAppsMenuItem(context, pm, mode, menu);
-                }
                 addProcessTextMenuItems(
                         context,
                         pm,
@@ -140,6 +137,9 @@ public final class NativeTextSelectionMenu {
                         snapshot.editable,
                         samsungManageApps
                 );
+                if (samsungManageApps) {
+                    addManageAppsMenuItem(context, pm, mode, menu);
+                }
             }
         } catch (Exception exception) {
             NewXLogger.printException(
@@ -162,7 +162,10 @@ public final class NativeTextSelectionMenu {
     static boolean isAllowedByProcessTextManager(String allowedApps, String activityName) {
         if (allowedApps == null) return true;
         if (activityName == null || activityName.isEmpty()) return false;
-        return allowedApps.contains(activityName);
+        for (String entry : allowedApps.split("#")) {
+            if (activityName.equals(entry.trim())) return true;
+        }
+        return false;
     }
 
     static boolean isSamsungPriorityTranslator(String packageName) {

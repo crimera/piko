@@ -6,6 +6,8 @@ import app.crimera.patches.newx.misc.textselection.resolveBooleanReturnIndex
 import app.crimera.patches.newx.misc.textselection.resolveMenuSizeCallIndex
 import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagField
 import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagWriteIndex
+import app.crimera.patches.newx.misc.textselection.resolveProcessTextParameterRegisters
+import app.crimera.patches.newx.misc.textselection.requireInvokeStaticEncodable
 import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
@@ -4155,6 +4157,71 @@ class NewXResolverLinterTest {
                 }.methodImplementation,
             )
         assertEquals(1, resolveBooleanReturnIndex(onPrepareActionMode))
+    }
+
+    @Test
+    fun `native text selection ProcessText builder resolves semantic parameter registers by presence`() {
+        val builderType = "Landroidx/compose/foundation/text/contextmenu/builder/a;"
+
+        fun processTextBuilder(
+            parameters: List<String>,
+            locals: Int = 14,
+            static: Boolean = true,
+        ): Method {
+            val words = parameters.sumOf { if (it == "J" || it == "D") 2L else 1L }.toInt() + if (static) 0 else 1
+            return ImmutableMethod(
+                "Landroidx/compose/foundation/text/contextmenu/a;",
+                "a",
+                parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+                "V",
+                if (static) AccessFlags.PUBLIC.value or AccessFlags.STATIC.value else AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(locals + words).apply {
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        }
+
+        // 12.48.1 shape: static a(builder, Context, Z, CharSequence, J) with p0 = v14.
+        val standard =
+            resolveProcessTextParameterRegisters(
+                processTextBuilder(listOf(builderType, "Landroid/content/Context;", "Z", "Ljava/lang/CharSequence;", "J")),
+            )
+        assertEquals(listOf(15, 16, 17, 18, 19), standard.invokeArguments)
+        requireInvokeStaticEncodable("standard", standard.invokeArguments)
+
+        // A leading wide auxiliary and reordered semantic parameters shift slots without breaking resolution.
+        val shifted =
+            resolveProcessTextParameterRegisters(
+                processTextBuilder(
+                    listOf("D", "Landroid/content/Context;", builderType, "Ljava/lang/CharSequence;", "Z", "J", "I"),
+                    locals = 2,
+                    static = false,
+                ),
+            )
+        // this = v2, D = v3..v4, Context = v5, builder = v6, CharSequence = v7, Z = v8, J = v9..v10, I = v11.
+        assertEquals(listOf(5, 8, 7, 9, 10), shifted.invokeArguments)
+        requireInvokeStaticEncodable("shifted", shifted.invokeArguments)
+
+        // Missing or duplicated semantic parameters fail closed.
+        assertFailsWith<PatchException> {
+            resolveProcessTextParameterRegisters(
+                processTextBuilder(listOf(builderType, "Landroid/content/Context;", "Z", "Ljava/lang/CharSequence;")),
+            )
+        }
+        assertFailsWith<PatchException> {
+            resolveProcessTextParameterRegisters(
+                processTextBuilder(
+                    listOf(builderType, "Landroid/content/Context;", "Z", "Z", "Ljava/lang/CharSequence;", "J"),
+                ),
+            )
+        }
+
+        // Scattered high registers cannot be encoded by invoke-static or invoke-static/range.
+        assertFailsWith<PatchException> {
+            requireInvokeStaticEncodable("scattered", listOf(16, 18, 17, 19, 20))
+        }
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =
