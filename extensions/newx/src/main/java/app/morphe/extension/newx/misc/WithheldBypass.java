@@ -279,20 +279,18 @@ public final class WithheldBypass {
         }
         String host = rawHost.toLowerCase(Locale.US);
         String path = url.getPath() != null ? url.getPath() : "";
-        boolean isSpaceHost = isXApiHost(host);
-        boolean isTwimgLive = "video.twimg.com".equals(host)
-                && (path.contains("broadcast") || path.contains("periscope") || path.contains("audiospace"));
-        if (!isSpaceHost && !isTwimgLive) {
+        boolean isApiHost = isXApiHost(host);
+        boolean isMediaHost = "video.twimg.com".equals(host);
+        if (!isApiHost && !isMediaHost) {
             return url.openConnection();
         }
+        boolean isSpaceMedia = isSpaceMediaHostOrPath(host, path);
 
         ProxyConfig config = parseProxyConfig(getProxyUrl());
         Proxy proxy = config != null
                 ? new Proxy(config.type, InetSocketAddress.createUnresolved(config.host, config.port))
                 : null;
-        boolean shouldUseRelay = (!isSelectiveRelayEnabled() || isWithinWithheldSpaceWindow())
-                && isRelayUsable();
-        String relayUrl = shouldUseRelay ? getRelayUrl() : "";
+        String relayUrl = isRelayUsable() ? getRelayUrl() : "";
         if (!relayUrl.isEmpty()) {
             HttpUrl relayBase = HttpUrl.parse(relayUrl);
             if (relayBase != null) {
@@ -308,15 +306,32 @@ public final class WithheldBypass {
                                     || (port == 80 && "http".equalsIgnoreCase(relayBase.scheme())) ? -1 : port,
                             url.getFile()
                     );
-                    try {
-                        URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
-                        conn.setRequestProperty("X-Relay-Target-Host", targetHost);
-                        if (conn instanceof HttpURLConnection) {
-                            return new RelayedHttpURLConnection((HttpURLConnection) conn, url);
+                    boolean eagerRelay = (!isSelectiveRelayEnabled() && isSpaceMedia)
+                            || (isSpaceMedia && isWithinWithheldSpaceWindow());
+                    if (eagerRelay) {
+                        try {
+                            URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
+                            conn.setRequestProperty("X-Relay-Target-Host", targetHost);
+                            if (conn instanceof HttpURLConnection) {
+                                return new RelayedHttpURLConnection((HttpURLConnection) conn, url);
+                            }
+                            return conn;
+                        } catch (IOException | RuntimeException ignored) {
+                            markRelayFailure();
                         }
-                        return conn;
-                    } catch (IOException | RuntimeException ignored) {
-                        markRelayFailure();
+                    } else if (isSelectiveRelayEnabled()) {
+                        URLConnection directConn = proxy != null ? url.openConnection(proxy) : url.openConnection();
+                        if (directConn instanceof HttpURLConnection) {
+                            return new SelectiveMediaHttpURLConnection(
+                                    (HttpURLConnection) directConn,
+                                    url,
+                                    relayedUrl,
+                                    targetHost,
+                                    proxy,
+                                    isSpaceMedia
+                            );
+                        }
+                        return directConn;
                     }
                 }
             }
@@ -324,9 +339,9 @@ public final class WithheldBypass {
         return proxy != null ? url.openConnection(proxy) : url.openConnection();
     }
 
-    private static final class RelayedHttpURLConnection extends HttpURLConnection {
-        private final HttpURLConnection delegate;
-        private final URL originalUrl;
+    private static class RelayedHttpURLConnection extends HttpURLConnection {
+        protected HttpURLConnection delegate;
+        protected final URL originalUrl;
 
         RelayedHttpURLConnection(HttpURLConnection delegate, URL originalUrl) {
             super(originalUrl);
@@ -334,28 +349,30 @@ public final class WithheldBypass {
             this.originalUrl = originalUrl;
         }
 
+        protected void ensureReadyForResponse() {}
+
         @Override public URL getURL() { return originalUrl; }
         @Override public void connect() throws IOException { delegate.connect(); }
         @Override public void disconnect() { delegate.disconnect(); }
         @Override public boolean usingProxy() { return delegate.usingProxy(); }
-        @Override public InputStream getInputStream() throws IOException { return delegate.getInputStream(); }
-        @Override public InputStream getErrorStream() { return delegate.getErrorStream(); }
+        @Override public InputStream getInputStream() throws IOException { ensureReadyForResponse(); return delegate.getInputStream(); }
+        @Override public InputStream getErrorStream() { ensureReadyForResponse(); return delegate.getErrorStream(); }
         @Override public OutputStream getOutputStream() throws IOException { return delegate.getOutputStream(); }
-        @Override public int getResponseCode() throws IOException { return delegate.getResponseCode(); }
-        @Override public String getResponseMessage() throws IOException { return delegate.getResponseMessage(); }
+        @Override public int getResponseCode() throws IOException { ensureReadyForResponse(); return delegate.getResponseCode(); }
+        @Override public String getResponseMessage() throws IOException { ensureReadyForResponse(); return delegate.getResponseMessage(); }
         @Override public void setRequestMethod(String method) throws ProtocolException { delegate.setRequestMethod(method); }
         @Override public String getRequestMethod() { return delegate.getRequestMethod(); }
         @Override public void setRequestProperty(String key, String value) { delegate.setRequestProperty(key, value); }
         @Override public void addRequestProperty(String key, String value) { delegate.addRequestProperty(key, value); }
         @Override public String getRequestProperty(String key) { return delegate.getRequestProperty(key); }
         @Override public Map<String, List<String>> getRequestProperties() { return delegate.getRequestProperties(); }
-        @Override public String getHeaderField(String name) { return delegate.getHeaderField(name); }
-        @Override public String getHeaderField(int n) { return delegate.getHeaderField(n); }
-        @Override public String getHeaderFieldKey(int n) { return delegate.getHeaderFieldKey(n); }
-        @Override public Map<String, List<String>> getHeaderFields() { return delegate.getHeaderFields(); }
-        @Override public int getHeaderFieldInt(String name, int Default) { return delegate.getHeaderFieldInt(name, Default); }
-        @Override public long getHeaderFieldLong(String name, long Default) { return delegate.getHeaderFieldLong(name, Default); }
-        @Override public long getHeaderFieldDate(String name, long Default) { return delegate.getHeaderFieldDate(name, Default); }
+        @Override public String getHeaderField(String name) { ensureReadyForResponse(); return delegate.getHeaderField(name); }
+        @Override public String getHeaderField(int n) { ensureReadyForResponse(); return delegate.getHeaderField(n); }
+        @Override public String getHeaderFieldKey(int n) { ensureReadyForResponse(); return delegate.getHeaderFieldKey(n); }
+        @Override public Map<String, List<String>> getHeaderFields() { ensureReadyForResponse(); return delegate.getHeaderFields(); }
+        @Override public int getHeaderFieldInt(String name, int Default) { ensureReadyForResponse(); return delegate.getHeaderFieldInt(name, Default); }
+        @Override public long getHeaderFieldLong(String name, long Default) { ensureReadyForResponse(); return delegate.getHeaderFieldLong(name, Default); }
+        @Override public long getHeaderFieldDate(String name, long Default) { ensureReadyForResponse(); return delegate.getHeaderFieldDate(name, Default); }
         @Override public void setConnectTimeout(int timeout) { delegate.setConnectTimeout(timeout); }
         @Override public int getConnectTimeout() { return delegate.getConnectTimeout(); }
         @Override public void setReadTimeout(int timeout) { delegate.setReadTimeout(timeout); }
@@ -373,10 +390,10 @@ public final class WithheldBypass {
         @Override public boolean getUseCaches() { return delegate.getUseCaches(); }
         @Override public void setDefaultUseCaches(boolean defaultusecaches) { delegate.setDefaultUseCaches(defaultusecaches); }
         @Override public boolean getDefaultUseCaches() { return delegate.getDefaultUseCaches(); }
-        @Override public String getContentType() { return delegate.getContentType(); }
-        @Override public String getContentEncoding() { return delegate.getContentEncoding(); }
-        @Override public int getContentLength() { return delegate.getContentLength(); }
-        @Override public long getContentLengthLong() { return delegate.getContentLengthLong(); }
+        @Override public String getContentType() { ensureReadyForResponse(); return delegate.getContentType(); }
+        @Override public String getContentEncoding() { ensureReadyForResponse(); return delegate.getContentEncoding(); }
+        @Override public int getContentLength() { ensureReadyForResponse(); return delegate.getContentLength(); }
+        @Override public long getContentLengthLong() { ensureReadyForResponse(); return delegate.getContentLengthLong(); }
         @Override public Permission getPermission() throws IOException { return delegate.getPermission(); }
         @Override public void setAllowUserInteraction(boolean allowuserinteraction) { delegate.setAllowUserInteraction(allowuserinteraction); }
         @Override public boolean getAllowUserInteraction() { return delegate.getAllowUserInteraction(); }
@@ -385,6 +402,124 @@ public final class WithheldBypass {
         @Override public long getExpiration() { return delegate.getExpiration(); }
         @Override public long getDate() { return delegate.getDate(); }
         @Override public long getLastModified() { return delegate.getLastModified(); }
+    }
+
+    private static final class SelectiveMediaHttpURLConnection extends RelayedHttpURLConnection {
+        private final URL relayedUrl;
+        private final String targetHost;
+        @Nullable private final Proxy proxy;
+        private final boolean spaceMedia;
+        private final LinkedHashMap<String, List<String>> requestProperties = new LinkedHashMap<>();
+        private String method = "GET";
+        private int connectTimeout = -1;
+        private int readTimeout = -1;
+        @Nullable private Boolean followRedirects;
+        @Nullable private Boolean useCachesOverride;
+        @Nullable private Boolean doInputOverride;
+        private boolean outputUsed = false;
+        private boolean failoverChecked = false;
+        private boolean usingRelay = false;
+
+        SelectiveMediaHttpURLConnection(
+                HttpURLConnection directDelegate,
+                URL originalUrl,
+                URL relayedUrl,
+                String targetHost,
+                @Nullable Proxy proxy,
+                boolean spaceMedia
+        ) {
+            super(directDelegate, originalUrl);
+            this.relayedUrl = relayedUrl;
+            this.targetHost = targetHost;
+            this.proxy = proxy;
+            this.spaceMedia = spaceMedia;
+        }
+
+        @Override
+        protected void ensureReadyForResponse() {
+            if (failoverChecked) {
+                return;
+            }
+            failoverChecked = true;
+            if (outputUsed || ("POST".equalsIgnoreCase(method) && getDoOutput()) || !isRelayUsable()) {
+                return;
+            }
+            try {
+                int code = delegate.getResponseCode();
+                if (!shouldReplayBlockedMediaHttp(targetHost.toLowerCase(Locale.US), originalUrl.getPath(), code, spaceMedia)) {
+                    return;
+                }
+                HttpURLConnection relayedConn = null;
+                try {
+                    URLConnection conn = proxy != null ? relayedUrl.openConnection(proxy) : relayedUrl.openConnection();
+                    if (!(conn instanceof HttpURLConnection)) {
+                        return;
+                    }
+                    relayedConn = (HttpURLConnection) conn;
+                    relayedConn.setRequestMethod(method);
+                    if (connectTimeout >= 0) relayedConn.setConnectTimeout(connectTimeout);
+                    if (readTimeout >= 0) relayedConn.setReadTimeout(readTimeout);
+                    if (followRedirects != null) relayedConn.setInstanceFollowRedirects(followRedirects);
+                    if (useCachesOverride != null) relayedConn.setUseCaches(useCachesOverride);
+                    if (doInputOverride != null) relayedConn.setDoInput(doInputOverride);
+                    if (ifModifiedSince > 0L) relayedConn.setIfModifiedSince(ifModifiedSince);
+                    for (Map.Entry<String, List<String>> entry : requestProperties.entrySet()) {
+                        for (String val : entry.getValue()) {
+                            relayedConn.addRequestProperty(entry.getKey(), val);
+                        }
+                    }
+                    relayedConn.setRequestProperty("X-Relay-Target-Host", targetHost);
+                    int relayCode = relayedConn.getResponseCode();
+                    if (relayCode >= 500) {
+                        markRelayFailure();
+                        relayedConn.disconnect();
+                        return;
+                    }
+                    if (relayCode < 400) {
+                        delegate.disconnect();
+                        delegate = relayedConn;
+                        usingRelay = true;
+                        lastMediaTargetHost = targetHost;
+                        if (spaceMedia) {
+                            markWithheldSpaceActive();
+                        }
+                    } else {
+                        relayedConn.disconnect();
+                    }
+                } catch (IOException | RuntimeException ignored) {
+                    markRelayFailure();
+                    if (relayedConn != null) {
+                        relayedConn.disconnect();
+                    }
+                }
+            } catch (IOException ignored) {
+            }
+        }
+
+        @Override public URL getURL() { return usingRelay ? originalUrl : delegate.getURL(); }
+        @Override public void connect() throws IOException { delegate.connect(); ensureReadyForResponse(); }
+        @Override public OutputStream getOutputStream() throws IOException { outputUsed = true; return delegate.getOutputStream(); }
+        @Override public void setRequestMethod(String m) throws ProtocolException { this.method = m; delegate.setRequestMethod(m); }
+        @Override public void setRequestProperty(String key, String value) {
+            if (key != null && value != null) {
+                List<String> list = new ArrayList<>(1);
+                list.add(value);
+                requestProperties.put(key, list);
+            }
+            delegate.setRequestProperty(key, value);
+        }
+        @Override public void addRequestProperty(String key, String value) {
+            if (key != null && value != null) {
+                requestProperties.computeIfAbsent(key, k -> new ArrayList<>(1)).add(value);
+            }
+            delegate.addRequestProperty(key, value);
+        }
+        @Override public void setConnectTimeout(int timeout) { this.connectTimeout = timeout; delegate.setConnectTimeout(timeout); }
+        @Override public void setReadTimeout(int timeout) { this.readTimeout = timeout; delegate.setReadTimeout(timeout); }
+        @Override public void setInstanceFollowRedirects(boolean follow) { this.followRedirects = follow; delegate.setInstanceFollowRedirects(follow); }
+        @Override public void setDoInput(boolean doinput) { this.doInputOverride = doinput; delegate.setDoInput(doinput); }
+        @Override public void setUseCaches(boolean usecaches) { this.useCachesOverride = usecaches; delegate.setUseCaches(usecaches); }
+        @Override public void setIfModifiedSince(long ifmodifiedsince) { super.setIfModifiedSince(ifmodifiedsince); delegate.setIfModifiedSince(ifmodifiedsince); }
     }
 
     /**
@@ -537,16 +672,21 @@ public final class WithheldBypass {
             HttpUrl origUrl = request.url();
             String host = origUrl.host().toLowerCase(Locale.US);
             String path = origUrl.encodedPath();
-            if (isWebSocketUpgrade(request, origUrl) || isStreamingRequest(request, origUrl) || !isXApiHost(host)) {
+            if (isWebSocketUpgrade(request, origUrl) || isStreamingRequest(request, origUrl)) {
+                return chain.proceed(request);
+            }
+            boolean apiHost = isXApiHost(host);
+            boolean blockedMediaHost = !apiHost && "video.twimg.com".equals(host);
+            if (!apiHost && !blockedMediaHost) {
                 return chain.proceed(request);
             }
 
             HttpUrl relayBase = parseValidRelayBase(host);
-            if (isSelectiveRelayEnabled()) {
+            if (isSelectiveRelayEnabled() || blockedMediaHost) {
                 if (isTelemetryOrRoutinePath(path)) {
                     return chain.proceed(request);
                 }
-                if (relayBase != null && shouldPreRelay(host, path, origUrl)) {
+                if (apiHost && relayBase != null && shouldPreRelay(host, path, origUrl)) {
                     Response relayedResp = tryRelay(chain, request, relayBase);
                     if (relayedResp != null && relayedResp.isSuccessful()) {
                         return maybePatchGraphQlResponse(origUrl, relayedResp);
@@ -557,17 +697,22 @@ public final class WithheldBypass {
                 }
                 Response directResp = chain.proceed(request);
                 if (relayBase != null
-                        && shouldReplayBlockedSpaceHttp(host, path, directResp.code())
+                        && shouldReplayBlockedMediaHttp(host, path, directResp.code(), isSpaceMediaHostOrPath(host, path))
                         && isReplayable(request)) {
                     Response relayedResp = tryRelay(chain, request, relayBase);
                     if (relayedResp != null && relayedResp.isSuccessful()) {
-                        markWithheldSpaceActive();
+                        if (isSpaceMediaHostOrPath(host, path)) {
+                            markWithheldSpaceActive();
+                        }
                         directResp.close();
                         return relayedResp;
                     }
                     if (relayedResp != null) {
                         relayedResp.close();
                     }
+                }
+                if (!apiHost) {
+                    return directResp;
                 }
                 return inspectAndMaybeReplayGraphQl(chain, request, origUrl, directResp, relayBase);
             }
@@ -638,7 +783,8 @@ public final class WithheldBypass {
 
     private static boolean shouldPreRelay(String host, String path, HttpUrl url) {
         if ((host.endsWith(".pscp.tv") || host.endsWith(".periscope.tv")
-                || path.startsWith("/1.1/live_video_stream/status/"))
+                || path.startsWith("/1.1/live_video_stream/status/")
+                || path.startsWith("/1.1/broadcasts/"))
                 && isWithinWithheldSpaceWindow()) {
             return true;
         }
@@ -665,8 +811,8 @@ public final class WithheldBypass {
         }
         String outputJson = rewriteGraphQlJson(
                 rawJson,
-                extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId"),
-                extractStringVar(origUrl, "screen_name"),
+                extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId", "tweet_id"),
+                extractStringVar(origUrl, "screen_name", "screenName"),
                 DEFAULT_FETCHER
         );
         if (outputJson.equals(rawJson)) {
@@ -706,7 +852,7 @@ public final class WithheldBypass {
         }
         recordWithheldUrlKeys(origUrl, path);
 
-        if (relayBase != null && !isHomeTimelinePath(path) && isReplayable(request)) {
+        if (relayBase != null && isReplayable(request)) {
             Response relayedResp = tryRelay(chain, request, relayBase);
             if (relayedResp != null && relayedResp.isSuccessful()) {
                 directResp.close();
@@ -722,8 +868,8 @@ public final class WithheldBypass {
         directResp.close();
         String outputJson = rewriteGraphQlJson(
                 fullJson,
-                extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId"),
-                extractStringVar(origUrl, "screen_name"),
+                extractVar(origUrl, "rest_id", "postId", "focalTweetId", "tweetId", "tweet_id"),
+                extractStringVar(origUrl, "screen_name", "screenName"),
                 DEFAULT_FETCHER
         );
         if (outputJson.equals(fullJson)) {
@@ -734,11 +880,18 @@ public final class WithheldBypass {
         return directResp.newBuilder()
                 .body(ResponseBody.create(outputJson, contentType))
                 .removeHeader("Content-Length")
+                .removeHeader("Content-Encoding")
                 .build();
     }
 
     static boolean isGraphQlPath(String path) {
         return path != null && ("/graphql".equals(path) || path.contains("/graphql/"));
+    }
+
+    static boolean isRestApiJsonPath(@Nullable String path) {
+        return path != null
+                && (path.startsWith("/1.1/") || path.startsWith("/2/"))
+                && !isTelemetryOrRoutinePath(path);
     }
 
     static boolean isJsonContentSubtype(String subtype) {
@@ -751,8 +904,9 @@ public final class WithheldBypass {
 
     private static boolean isPatchableGraphQlResponse(HttpUrl url, Response response) {
         String host = url.host().toLowerCase(Locale.US);
+        String path = url.encodedPath();
         if ((!"api.x.com".equals(host) && !"api.twitter.com".equals(host))
-                || !isGraphQlPath(url.encodedPath())
+                || (!isGraphQlPath(path) && !isRestApiJsonPath(path))
                 || !response.isSuccessful()) {
             return false;
         }
@@ -800,8 +954,14 @@ public final class WithheldBypass {
         boolean changed = false;
         if (node instanceof JSONObject) {
             JSONObject obj = (JSONObject) node;
-            String restId = obj.optString("rest_id", "");
-            String nextTweetId = isDigits(restId) ? restId : contextTweetId;
+            String restId = firstDigitId(
+                    obj.optString("rest_id", ""),
+                    obj.optString("tweet_id", ""),
+                    obj.optString("post_id", ""),
+                    obj.optString("id_str", ""),
+                    extractEntryTweetId(obj.optString("entryId", ""))
+            );
+            String nextTweetId = restId != null ? restId : contextTweetId;
 
             String typeName = obj.optString("__typename", "");
             if ("TweetTombstone".equals(typeName)) {
@@ -830,7 +990,12 @@ public final class WithheldBypass {
                         }
                     }
                 }
-            } else if ("User".equals(typeName) && patchWithheldUserObject(obj, contextScreenName, fetcher)) {
+            } else if ("User".equals(typeName)) {
+                if (patchWithheldUserObject(obj, contextScreenName, fetcher)) {
+                    changed = true;
+                }
+            }
+            if (!"User".equals(typeName) && patchRestWithheldFields(obj)) {
                 changed = true;
             }
 
@@ -978,32 +1143,88 @@ public final class WithheldBypass {
         return lower.contains("withheld") || lower.contains("legal demand");
     }
 
+    private static String extractEntryTweetId(String entryId) {
+        if (entryId == null || entryId.isEmpty()) {
+            return "";
+        }
+        String candidate = null;
+        if (entryId.startsWith("tweet-")) {
+            candidate = entryId.substring("tweet-".length());
+        } else if (entryId.startsWith("post-")) {
+            candidate = entryId.substring("post-".length());
+        }
+        return isDigits(candidate) ? candidate : "";
+    }
+
+    @Nullable
+    private static String firstDigitId(String... values) {
+        for (String v : values) {
+            if (isDigits(v)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    private static boolean patchRestWithheldFields(JSONObject obj) {
+        boolean modified = false;
+        try {
+            JSONArray withheldCountries = obj.optJSONArray("withheld_in_countries");
+            if (withheldCountries != null && withheldCountries.length() > 0) {
+                obj.put("withheld_in_countries", new JSONArray());
+                modified = true;
+            }
+            if (!obj.optString("withheld_scope", "").isEmpty()) {
+                obj.remove("withheld_scope");
+                modified = true;
+            }
+            if (obj.optBoolean("is_withheld_for_profile_policy", false)) {
+                obj.put("is_withheld_for_profile_policy", false);
+                modified = true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return modified;
+    }
+
     @Nullable
     private static String extractVar(HttpUrl url, String... keys) {
         try {
             String varsStr = url.queryParameter("variables");
-            if (varsStr == null || varsStr.isEmpty()) return null;
-            JSONObject vars = new JSONObject(varsStr);
-            for (String key : keys) {
-                String val = vars.optString(key, "");
-                if (isDigits(val)) return val;
+            if (varsStr != null && !varsStr.isEmpty()) {
+                JSONObject vars = new JSONObject(varsStr);
+                for (String key : keys) {
+                    String val = vars.optString(key, "");
+                    if (isDigits(val)) return val;
+                }
             }
         } catch (Throwable ignored) {
+        }
+        for (String key : keys) {
+            String qp = url.queryParameter(key);
+            if (isDigits(qp)) return qp;
         }
         return null;
     }
 
     @Nullable
-    private static String extractStringVar(HttpUrl url, String key) {
+    private static String extractStringVar(HttpUrl url, String... keys) {
         try {
             String varsStr = url.queryParameter("variables");
-            if (varsStr == null || varsStr.isEmpty()) return null;
-            JSONObject vars = new JSONObject(varsStr);
-            String val = vars.optString(key, "");
-            return val.isEmpty() ? null : val;
+            if (varsStr != null && !varsStr.isEmpty()) {
+                JSONObject vars = new JSONObject(varsStr);
+                for (String key : keys) {
+                    String val = vars.optString(key, "");
+                    if (!val.isEmpty()) return val;
+                }
+            }
         } catch (Throwable ignored) {
-            return null;
         }
+        for (String key : keys) {
+            String qp = url.queryParameter(key);
+            if (qp != null && !qp.isEmpty()) return qp;
+        }
+        return null;
     }
 
     @Nullable
@@ -1137,20 +1358,37 @@ public final class WithheldBypass {
     }
 
     static boolean isAudioSpacePath(@Nullable String path) {
-        return path != null && (path.contains("Audiospace") || path.contains("AudioSpace"));
+        return path != null && (path.contains("Audiospace")
+                || path.contains("AudioSpace")
+                || path.contains("SpacesTab")
+                || path.contains("Broadcast")
+                || path.startsWith("/1.1/live_video_stream/")
+                || path.startsWith("/1.1/broadcasts/"));
+    }
+
+    static boolean isSpaceMediaHostOrPath(String host, @Nullable String path) {
+        return host.endsWith(".pscp.tv")
+                || host.endsWith(".periscope.tv")
+                || isAudioSpacePath(path)
+                || ("video.twimg.com".equals(host)
+                        && path != null
+                        && (path.contains("broadcast") || path.contains("periscope") || path.contains("audiospace")));
     }
 
     static boolean shouldReplayBlockedSpaceHttp(String host, @Nullable String path, int code) {
-        if (code == 404 && path != null && path.startsWith("/1.1/live_video_stream/")) {
+        return shouldReplayBlockedMediaHttp(host, path, code, isSpaceMediaHostOrPath(host, path));
+    }
+
+    static boolean shouldReplayBlockedMediaHttp(String host, @Nullable String path, int code, boolean spaceMedia) {
+        if (code == 404 && path != null && (path.startsWith("/1.1/live_video_stream/")
+                || path.startsWith("/1.1/broadcasts/")
+                || (spaceMedia && path.endsWith(".m3u8")))) {
             return true;
         }
         if (code != 403 && code != 405 && code != 451) {
             return false;
         }
-        return host.endsWith(".pscp.tv")
-                || host.endsWith(".periscope.tv")
-                || isAudioSpacePath(path)
-                || (path != null && path.startsWith("/1.1/live_video_stream/"));
+        return spaceMedia || "video.twimg.com".equals(host);
     }
 
     private static void markWithheldSpaceActive() {
@@ -1162,20 +1400,52 @@ public final class WithheldBypass {
     }
 
     private static List<String> extractLookupKeys(HttpUrl url) {
-        List<String> keys = new ArrayList<>(4);
-        String restId = extractVar(url, "rest_id", "userId", "postId", "focalTweetId", "tweetId");
+        List<String> keys = new ArrayList<>(5);
+        String restId = extractVar(url, "rest_id", "userId", "user_id", "postId", "focalTweetId", "tweetId", "tweet_id");
         if (restId != null) {
             keys.add("id:" + restId);
         }
-        String screenName = extractStringVar(url, "screen_name");
+        String screenName = extractStringVar(url, "screen_name", "screenName");
         if (screenName != null) {
-            keys.add("sn:" + screenName.toLowerCase(Locale.US));
+            String normalized = normalizeHandle(screenName);
+            if (normalized != null) {
+                keys.add("sn:" + normalized);
+            }
         }
-        String spaceId = extractStringVar(url, "audio_space_id");
+        String spaceId = extractStringVar(url, "audio_space_id", "audioSpaceId", "broadcast_id", "broadcastId");
+        if (spaceId == null && isAudioSpacePath(url.encodedPath())) {
+            spaceId = extractStringVar(url, "id");
+        }
         if (spaceId != null) {
             keys.add("sp:" + spaceId);
         }
+        String searchQuery = extractStringVar(url, "rawQuery", "query", "q");
+        if (searchQuery != null) {
+            String normalized = normalizeHandle(searchQuery);
+            if (normalized != null && WITHHELD_KEYS.containsKey("sn:" + normalized)) {
+                keys.add("sn:" + normalized);
+            }
+        }
         return keys;
+    }
+
+    @Nullable
+    static String normalizeHandle(@Nullable String raw) {
+        String s = safeTrim(raw);
+        if (s.startsWith("@")) {
+            s = s.substring(1).trim();
+        }
+        if (s.isEmpty() || s.length() > 30) {
+            return null;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            boolean ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+            if (!ok) {
+                return null;
+            }
+        }
+        return s.toLowerCase(Locale.US);
     }
 
     private static void recordWithheldUrlKeys(HttpUrl url, @Nullable String path) {
@@ -1183,7 +1453,7 @@ public final class WithheldBypass {
         for (String key : extractLookupKeys(url)) {
             WITHHELD_KEYS.put(key, now);
         }
-        if (isAudioSpacePath(path) || (path != null && path.startsWith("/1.1/live_video_stream/"))) {
+        if (isAudioSpacePath(path)) {
             markWithheldSpaceActive();
         }
     }
@@ -1199,10 +1469,11 @@ public final class WithheldBypass {
         }
         String lower = rawJson.toLowerCase(Locale.US);
         boolean mentionsWithheld = lower.contains("withheld");
-        if ((rawJson.contains("TweetTombstone") || rawJson.contains("TweetUnavailable")) && mentionsWithheld) {
+        boolean mentionsNotice = mentionsWithheld || lower.contains("legal demand");
+        if ((rawJson.contains("TweetTombstone") || rawJson.contains("TweetUnavailable")) && mentionsNotice) {
             return true;
         }
-        if (rawJson.contains("\"UserUnavailable\"") && (mentionsWithheld || isAudioSpacePath(path))) {
+        if (rawJson.contains("\"UserUnavailable\"") && (mentionsNotice || isAudioSpacePath(path))) {
             return true;
         }
         return mentionsWithheld && lower.contains("withheld in ");

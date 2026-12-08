@@ -235,5 +235,44 @@ public final class WithheldBypassTest {
         assertTrue(WithheldBypass.isGraphQlPath("/graphql/xyz/GetUserByScreenNameQuery"));
         assertFalse(WithheldBypass.isGraphQlPath("/1.1/statuses/show.json"));
         assertFalse(WithheldBypass.isGraphQlPath(null));
+
+        assertTrue(WithheldBypass.isRestApiJsonPath("/1.1/search/typeahead.json"));
+        assertTrue(WithheldBypass.isRestApiJsonPath("/2/search/adaptive.json"));
+        assertFalse(WithheldBypass.isRestApiJsonPath("/1.1/jot/client_event.json"));
+        assertFalse(WithheldBypass.isRestApiJsonPath("/2/badge_count/badge_count.json"));
+    }
+
+    @Test
+    public void coversSpacesMediaSearchHandlesAndTimelineReplyTombstones() throws Exception {
+        assertTrue(WithheldBypass.isAudioSpacePath("/graphql/xyz/SpacesTabFeedQuery"));
+        assertTrue(WithheldBypass.isAudioSpacePath("/1.1/broadcasts/show.json"));
+        assertTrue(WithheldBypass.shouldReplayBlockedSpaceHttp("prod-fastly-ap-south-1.video.pscp.tv", "/live.m3u8", 404));
+        assertTrue(WithheldBypass.shouldReplayBlockedMediaHttp("video.twimg.com", "/ext_tw_video/123/pu/pl/master.m3u8", 403, false));
+        assertTrue(WithheldBypass.shouldReplayBlockedMediaHttp("video.twimg.com", "/amplify_video/123/vid/720x1280/clip.mp4", 451, false));
+        assertFalse(WithheldBypass.shouldReplayBlockedMediaHttp("video.twimg.com", "/ext_tw_video/123/clip.mp4", 404, false));
+
+        assertEquals("aalodah", WithheldBypass.normalizeHandle("@Aalodah"));
+        assertEquals("user_123", WithheldBypass.normalizeHandle("  user_123 "));
+        assertNull(WithheldBypass.normalizeHandle("search multiple words"));
+
+        assertTrue(WithheldBypass.hasActiveWithheldSignal("{\"__typename\":\"UserUnavailable\",\"message\":\"legal demand\"}", "/graphql/abc/GetUserByScreenNameQuery"));
+
+        String timelineItem = new JSONObject()
+                .put("entryId", "tweet-9876543210")
+                .put("tweet_results", new JSONObject()
+                        .put("result", new JSONObject()
+                                .put("__typename", "TweetTombstone")
+                                .put("withheld_in_countries", new JSONArray().put("SA"))
+                                .put("tombstone", new JSONObject()
+                                        .put("text", new JSONObject()
+                                                .put("text", "This Post was withheld in response to a legal demand.")))))
+                .toString();
+
+        String rewritten = WithheldBypass.rewriteGraphQlJson(timelineItem, null, null, path ->
+                "/i/status/9876543210".equals(path) ? "{\"tweet\":{\"text\":\"Restored reply text\"}}" : null);
+
+        JSONObject parsed = new JSONObject(rewritten).getJSONObject("tweet_results").getJSONObject("result");
+        assertEquals(0, parsed.getJSONArray("withheld_in_countries").length());
+        assertEquals("[Unblocked]:\nRestored reply text", parsed.getJSONObject("tombstone").getJSONObject("text").getString("text"));
     }
 }
