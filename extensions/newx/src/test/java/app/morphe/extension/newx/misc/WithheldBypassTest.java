@@ -274,7 +274,7 @@ public final class WithheldBypassTest {
         JSONObject parsed = new JSONObject(rewritten).getJSONObject("tweet_results").getJSONObject("result");
         assertEquals(0, parsed.getJSONArray("withheld_in_countries").length());
         assertEquals("[Unblocked]:\nRestored reply text", parsed.getJSONObject("tombstone").getJSONObject("text").getString("text"));
-        assertEquals("", WithheldBypass.defaultRelayUrl());
+        assertEquals(WithheldBypass.DEFAULT_RELAY_URL, WithheldBypass.defaultRelayUrl());
         assertTrue(WithheldBypass.defaultSelectiveRelay());
         assertEquals("https://github.com/crimera/piko/blob/dev/docs/withheld_bypass_relay.md", WithheldTutorialAction.TUTORIAL_URL);
     }

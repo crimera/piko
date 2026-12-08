@@ -4,9 +4,9 @@
 
 ## What works out of the box (No setup)
 
-When you enable `NewX: Bypass withheld restrictions`, it automatically uses a free fallback API (`https://api.fxtwitter.com`) to reveal withheld post text and profile info without any account or server setup.
+When you enable `NewX: Bypass withheld restrictions`, it comes **pre-configured with a US-pinned Cloudflare Worker relay** (`https://x-relay-withheld.mr-ahmad-96.workers.dev`) plus the fallback API (`https://api.fxtwitter.com`), so timelines, profiles, replies, searches, media, and X Spaces work right away without needing a VPN.
 
-However, a fallback API cannot load full timelines, search results, protected/media embeds, or live **X Spaces** audio. For those (and for 100% reliability on withheld profiles), set up your own private **API Relay** (~2 minutes, completely free) using one of the options below.
+If you prefer your own dedicated free quota (~2 minutes, completely private), follow Step 1 below to deploy your own **API Relay** and replace the URL in **Piko Settings** or the Morphe patching menu.
 
 > 💡 **Don't worry about hitting free limits:** **Selective on-demand relay** is enabled by default. Normal browsing goes directly to X (`0` relay requests). Only withheld posts, withheld profiles, blocked searches, blocked media, and blocked Spaces are sent through your relay — saving ~95% of your free quota.
 

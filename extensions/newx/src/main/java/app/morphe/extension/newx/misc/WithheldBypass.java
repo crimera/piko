@@ -66,6 +66,7 @@ public final class WithheldBypass {
     static final String SETTING_SELECTIVE_RELAY = "newx.content.withheld_bypass.selective_relay";
     static final String SETTING_PROXY_URL = "newx.content.withheld_bypass.proxy_url";
     static final String SETTING_FALLBACK_URL = "newx.content.withheld_bypass.fallback_url";
+    static final String DEFAULT_RELAY_URL = "https://x-relay-withheld.mr-ahmad-96.workers.dev";
     static final String DEFAULT_FALLBACK_URL = "https://api.fxtwitter.com";
 
     private static final int MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -149,7 +150,7 @@ public final class WithheldBypass {
     }
 
     static String defaultRelayUrl() {
-        return "";
+        return DEFAULT_RELAY_URL;
     }
 
     static boolean defaultSelectiveRelay() {
@@ -160,8 +161,7 @@ public final class WithheldBypass {
         ensureSettingsLoaded();
         String fallback = safeTrim(defaultRelayUrl());
         if (!SettingsRegistry.isLoaded()) return fallback;
-        String configured = safeTrim(SettingsRegistry.getStringOrDefault(SETTING_RELAY_URL, ""));
-        return configured.isEmpty() ? fallback : configured;
+        return safeTrim(SettingsRegistry.getStringOrDefault(SETTING_RELAY_URL, fallback));
     }
 
     static boolean isSelectiveRelayEnabled() {

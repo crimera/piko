@@ -43,6 +43,7 @@ private const val WITHHELD_BYPASS_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/Withheld
 private const val RELAY_URL_VALIDATOR_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/WithheldRelayUrlValidator;"
 private const val PROXY_URL_VALIDATOR_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/WithheldProxyUrlValidator;"
 private const val TUTORIAL_ACTION_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/WithheldTutorialAction;"
+private const val DEFAULT_RELAY_URL = "https://x-relay-withheld.mr-ahmad-96.workers.dev"
 
 private const val URL_DESCRIPTOR = "Ljava/net/URL;"
 private const val URL_CONNECTION_DESCRIPTOR = "Ljava/net/URLConnection;"
@@ -111,11 +112,11 @@ val newXBypassWithheldPatch =
 
         val relayUrl by stringOption(
             key = "relayUrl",
-            default = "",
-            title = "API relay URL (optional)",
+            default = DEFAULT_RELAY_URL,
+            title = "API relay URL (default: US Cloudflare Worker)",
             description =
-                "Optional Cloudflare Workers, Deno Deploy, or AWS Lambda URL (leave blank to set later in " +
-                    "Piko Settings -> Content -> Withheld bypass). Setup guide: " +
+                "Pre-configured US-pinned Cloudflare Worker URL, or replace with your own Cloudflare Workers, " +
+                    "Deno Deploy, or AWS Lambda URL (clear to disable). Setup guide: " +
                     "https://github.com/crimera/piko/blob/dev/docs/withheld_bypass_relay.md",
         ) {
             val trimmed = it?.trim().orEmpty()
@@ -150,7 +151,7 @@ val newXBypassWithheldPatch =
                         id = "newx.content.withheld_bypass.relay_url",
                         strings = settingStrings("piko_newx_withheld_relay_url"),
                         order = 200,
-                        defaultValue = "",
+                        defaultValue = DEFAULT_RELAY_URL,
                         rebootApp = true,
                         validatorClassDescriptor = RELAY_URL_VALIDATOR_DESCRIPTOR,
                     )
@@ -181,7 +182,7 @@ val newXBypassWithheldPatch =
 
         execute {
             val configuredRelayUrl = relayUrl?.trim().orEmpty()
-            if (configuredRelayUrl.isNotEmpty()) {
+            if (configuredRelayUrl != DEFAULT_RELAY_URL) {
                 Fingerprint(
                     definingClass = WITHHELD_BYPASS_DESCRIPTOR,
                     name = "defaultRelayUrl",
