@@ -13,6 +13,9 @@ import app.crimera.patches.newx.settings.newXSettings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.Constants.EXTENSION_PACKAGE
 import app.crimera.patches.common.requireAtMostOne
+import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
+import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructions
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -28,6 +31,7 @@ import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -174,26 +178,19 @@ val featureFlagPatch =
         }
 
         execute {
-            val matches = NewXFeatureSwitchRepositoryFingerprint.scopedMatchAllOrNull().orEmpty()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX feature-switch repository in $FEATURE_SWITCHES_SCOPE, found ${matches.size}: " +
-                        matches.joinToString { it.originalClassDef.type },
-                )
-            }
-            val repositoryClass = matches.single().originalClassDef
-            val lookupMethods = repositoryClass.methods.privateServerLookupMethods()
-            if (lookupMethods.size != 1) {
-                throw PatchException(
-                    "Expected one private NewX server-backed feature-switch lookup in " +
-                        "${repositoryClass.type}, found ${lookupMethods.size}: " +
-                        lookupMethods.joinToString(),
-                )
-            }
+            val repositoryClass = requireExactlyOne(
+                label = "NewX feature-switch repository in $FEATURE_SWITCHES_SCOPE",
+                candidates = NewXFeatureSwitchRepositoryFingerprint.scopedMatchAllOrNull().orEmpty(),
+                describe = { it.originalClassDef.type },
+            ).originalClassDef
+            val lookupMethod = requireExactlyOne(
+                label = "private NewX server-backed feature-switch lookup in ${repositoryClass.type}",
+                candidates = repositoryClass.methods.privateServerLookupMethods(),
+            )
             val repositoryResolution = FeatureSwitchRepositoryResolution(
                 descriptor = repositoryClass.type,
                 accessors = FEATURE_SWITCH_ACCESSORS,
-                lookupMethod = lookupMethods.single(),
+                lookupMethod = lookupMethod,
             )
             val repository = mutableClassDefBy(repositoryResolution.descriptor)
             repositoryResolution.accessors.forEach { accessor ->
@@ -212,21 +209,15 @@ internal fun resolveAccessorMethods(
     accessor: FeatureSwitchAccessor,
     lookupMethod: Method?,
 ): List<MutableMethod> {
-    val serverMatches = methods.matching(
-        accessor = accessor,
-        expectedMode = true,
-        lookupMethod = lookupMethod,
+    val serverMatch = requireExactlyOne(
+        label = "NewX ${accessor.typeName.lowercase()} server-backed feature-switch accessor",
+        candidates = methods.matching(accessor = accessor, expectedMode = true, lookupMethod = lookupMethod),
     )
-    requireServerAccessorMatch(accessor, serverMatches)
-
-    val peekMatches = methods.matching(
-        accessor = accessor,
-        expectedMode = false,
-        lookupMethod = lookupMethod,
+    val peekMatch = requireAtMostOne(
+        label = "NewX ${accessor.typeName.lowercase()} local peek feature-switch accessor",
+        candidates = methods.matching(accessor = accessor, expectedMode = false, lookupMethod = lookupMethod),
     )
-    requirePeekAccessorMatch(accessor, peekMatches)
-
-    return serverMatches + peekMatches
+    return listOfNotNull(serverMatch, peekMatch)
 }
 
 private fun Collection<MutableMethod>.matching(
@@ -241,34 +232,11 @@ private fun Collection<MutableMethod>.matching(
         method.hasFeatureSwitchLookup(expectedMode = expectedMode, lookupMethod = lookupMethod)
 }
 
-private fun requireServerAccessorMatch(
-    accessor: FeatureSwitchAccessor,
-    methods: List<MutableMethod>,
-) {
-    if (methods.size == 1) return
-
-    throw PatchException(
-        "Expected NewX ${accessor.typeName.lowercase()} accessors " +
-            "one semantic server-backed accessor exactly once, found ${methods.joinToString()}",
-    )
-}
-
-private fun requirePeekAccessorMatch(
-    accessor: FeatureSwitchAccessor,
-    methods: List<MutableMethod>,
-) {
-    if (methods.size <= 1) return
-
-    throw PatchException(
-        "Expected at most one NewX ${accessor.typeName.lowercase()} local peek accessor, " +
-            "found ${methods.joinToString()}",
-    )
-}
-
 /**
  * Repository accessors have unstable names, but retain the typed call to the repository's private
- * feature-value lookup. The literal immediately before the call distinguishes the server-backed
- * path (`1`) from the local peek path (`0`).
+ * feature-value lookup on `(this, key)`. The narrow literal reaching the mode argument on every path
+ * distinguishes the server-backed path (`1`) from the local peek path (`0`); it need not be adjacent
+ * to the call.
  */
 private fun Method.hasFeatureSwitchLookup(
     expectedMode: Boolean?,
@@ -297,20 +265,14 @@ private fun Method.hasFeatureSwitchLookup(
 
         val arguments = instruction.registersUsed
         if (arguments.size != 3 ||
-            arguments[0] != p0Register ||
-            arguments[1] != p0Register + 1
+            !provesParameterValue(index, arguments[0], p0Register) ||
+            !provesParameterValue(index, arguments[1], p0Register + 1)
         ) {
             return@mapIndexedNotNull null
         }
-        val modeRegister = arguments[2]
-        val modeInstruction = methodInstructions.getOrNull(index - 1)
-            as? OneRegisterInstruction
+        val mode = modeLiteralReaching(methodInstructions, index, arguments[2])
             ?: return@mapIndexedNotNull null
-        if (modeInstruction.registerA != modeRegister || modeInstruction !is NarrowLiteralInstruction) {
-            return@mapIndexedNotNull null
-        }
-        val mode = modeInstruction.narrowLiteral
-        if (mode !in 0..1 || expectedMode != null && mode != if (expectedMode) 1 else 0) {
+        if (expectedMode != null && mode != if (expectedMode) 1 else 0) {
             return@mapIndexedNotNull null
         }
         if (methodInstructions.getOrNull(index + 1)?.opcode != Opcode.MOVE_RESULT_OBJECT) {
@@ -320,6 +282,39 @@ private fun Method.hasFeatureSwitchLookup(
     }
     return lookupCalls.size == 1
 }
+
+/**
+ * The `0`/`1` literal that every path delivers into [register] at [targetIndex], possibly through
+ * register moves, or null when no single literal value is proven. Writes of the same literal into
+ * the same register are one value, so a literal re-materialized on each branch still proves.
+ */
+private fun Method.modeLiteralReaching(
+    methodInstructions: List<Instruction>,
+    targetIndex: Int,
+    register: Int,
+): Int? {
+    val literalWrites = methodInstructions.withIndex()
+        .filter { (_, instruction) ->
+            instruction.opcode in MODE_LITERAL_OPCODES &&
+                (instruction as NarrowLiteralInstruction).narrowLiteral in 0..1
+        }
+        .groupBy(
+            { (_, instruction) ->
+                (instruction as OneRegisterInstruction).registerA to
+                    (instruction as NarrowLiteralInstruction).narrowLiteral
+            },
+            { it.index },
+        )
+    return literalWrites.entries
+        .filter { (source, sourceIndices) ->
+            provesValueFromInstructions(sourceIndices, source.first, targetIndex, register)
+        }
+        .map { (source, _) -> source.second }
+        .distinct()
+        .singleOrNull()
+}
+
+private val MODE_LITERAL_OPCODES = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST)
 
 private fun Iterable<Method>.privateServerLookupMethods(): List<Method> = filter { method ->
     AccessFlags.PRIVATE.isSet(method.accessFlags) &&

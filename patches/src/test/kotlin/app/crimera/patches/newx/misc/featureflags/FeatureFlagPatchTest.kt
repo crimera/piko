@@ -14,7 +14,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class FeatureFlagPatchTest {
-    private val repoClass = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;"
+    private companion object {
+        const val REPO_CLASS = "Lcom/x/featureswitches/FeatureSwitchesRepositoryImpl;"
+        const val LOOKUP_REFERENCE = "$REPO_CLASS->getFeatureSwitchValue(Ljava/lang/String;Z)Ljava/lang/Object;"
+    }
+
     private val booleanAccessor = FeatureSwitchAccessor(
         typeName = "Boolean",
         parameterTypes = listOf("Ljava/lang/String;", "Z"),
@@ -23,48 +27,47 @@ class FeatureFlagPatchTest {
     )
 
     @Test
-    fun `resolves both server-backed and local peek accessors`() {
+    fun `requires one server-backed accessor and at most one local peek accessor`() {
         val lookup = privateLookupFixture()
         val getBoolean = booleanAccessorFixture("getBoolean", mode = 1)
         val peekBoolean = booleanAccessorFixture("peekBoolean", mode = 0)
 
+        fun resolve(vararg methods: MutableMethod) =
+            resolveAccessorMethods(listOf(lookup, *methods), booleanAccessor, lookup).map { it.name }
+
+        assertEquals(listOf("getBoolean", "peekBoolean"), resolve(getBoolean, peekBoolean))
+        assertEquals(listOf("getBoolean"), resolve(getBoolean))
+        assertFailsWith<PatchException> {
+            resolve(getBoolean, peekBoolean, booleanAccessorFixture("peekBooleanB", mode = 0))
+        }
+    }
+
+    @Test
+    fun `proves the mode literal and receiver arguments by provenance, not adjacency`() {
+        val lookup = privateLookupFixture()
+        val getBoolean = booleanAccessorFixture("getBoolean", mode = 1)
+        // R8 may schedule an unrelated instruction or a hoisted parameter copy between the literal and the call.
+        val nonAdjacentPeek = booleanAccessorFixture(
+            "peekBoolean",
+            "const/4 v0, 0x0",
+            "move-object v1, v3",
+            "invoke-direct {v2, v1, v0}, $LOOKUP_REFERENCE",
+        )
+        // The literal is overwritten by the caller's default before the call, so the mode is unproven.
+        val clobberedPeek = booleanAccessorFixture(
+            "peekBooleanClobbered",
+            "const/4 v0, 0x0",
+            "move v0, v4",
+            "invoke-direct {v2, v3, v0}, $LOOKUP_REFERENCE",
+        )
+
         val resolved = resolveAccessorMethods(
-            methods = listOf(lookup, getBoolean, peekBoolean),
+            methods = listOf(lookup, getBoolean, nonAdjacentPeek, clobberedPeek),
             accessor = booleanAccessor,
             lookupMethod = lookup,
         )
 
         assertEquals(listOf("getBoolean", "peekBoolean"), resolved.map { it.name })
-    }
-
-    @Test
-    fun `still succeeds when no local peek accessor is present`() {
-        val lookup = privateLookupFixture()
-        val getBoolean = booleanAccessorFixture("getBoolean", mode = 1)
-
-        val resolved = resolveAccessorMethods(
-            methods = listOf(lookup, getBoolean),
-            accessor = booleanAccessor,
-            lookupMethod = lookup,
-        )
-
-        assertEquals(listOf("getBoolean"), resolved.map { it.name })
-    }
-
-    @Test
-    fun `fails when multiple local peek accessors match`() {
-        val lookup = privateLookupFixture()
-        val getBoolean = booleanAccessorFixture("getBoolean", mode = 1)
-        val peekA = booleanAccessorFixture("peekBooleanA", mode = 0)
-        val peekB = booleanAccessorFixture("peekBooleanB", mode = 0)
-
-        assertFailsWith<PatchException> {
-            resolveAccessorMethods(
-                methods = listOf(lookup, getBoolean, peekA, peekB),
-                accessor = booleanAccessor,
-                lookupMethod = lookup,
-            )
-        }
     }
 
     private fun privateLookupFixture(): MutableMethod {
@@ -73,7 +76,7 @@ class FeatureFlagPatchTest {
         impl.addInstruction("return-object v0".toInstruction())
         return MutableMethod(
             ImmutableMethod(
-                repoClass,
+                REPO_CLASS,
                 "getFeatureSwitchValue",
                 listOf(ImmutableMethodParameter("Ljava/lang/String;", emptySet(), null), ImmutableMethodParameter("Z", emptySet(), null)),
                 "Ljava/lang/Object;",
@@ -85,18 +88,17 @@ class FeatureFlagPatchTest {
         )
     }
 
-    private fun booleanAccessorFixture(name: String, mode: Int): MutableMethod {
+    private fun booleanAccessorFixture(name: String, mode: Int): MutableMethod =
+        booleanAccessorFixture(name, "const/4 v0, 0x$mode", "invoke-direct {v2, v3, v0}, $LOOKUP_REFERENCE")
+
+    private fun booleanAccessorFixture(name: String, vararg body: String): MutableMethod {
         val impl = MethodImplementationBuilder(5)
-        impl.addInstruction("const/4 v0, 0x$mode".toInstruction())
-        impl.addInstruction(
-            "invoke-direct {v2, v3, v0}, $repoClass->getFeatureSwitchValue(Ljava/lang/String;Z)Ljava/lang/Object;"
-                .toInstruction(),
-        )
+        body.forEach { impl.addInstruction(it.toInstruction()) }
         impl.addInstruction("move-result-object v0".toInstruction())
         impl.addInstruction("return v4".toInstruction())
         return MutableMethod(
             ImmutableMethod(
-                repoClass,
+                REPO_CLASS,
                 name,
                 listOf(ImmutableMethodParameter("Ljava/lang/String;", emptySet(), null), ImmutableMethodParameter("Z", emptySet(), null)),
                 "Z",
