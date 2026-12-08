@@ -111,6 +111,22 @@
     <string name="piko_disable_double_tap_to_like">두 번 탭하여 좋아요 비활성화</string>
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">디자인</string>
+    <string name="piko_app_icon">앱 아이콘</string>
+    <string name="piko_app_icon_original">원본</string>
+    <string name="piko_app_icon_custom">사용자 정의 아이콘</string>
+    <string name="piko_app_icon_kpop">K-Pop</string>
+    <string name="piko_app_icon_floral">플로럴</string>
+    <string name="piko_app_icon_flame">파이어</string>
+    <string name="piko_app_icon_slime">슬라임</string>
+    <string name="piko_app_icon_neon">네온</string>
+    <string name="piko_app_icon_metal">메탈</string>
+    <string name="piko_app_icon_haruko">하루코</string>
+    <string name="piko_app_icon_felipe">펠리페</string>
+    <string name="piko_app_icon_humberto">움베르토</string>
+    <string name="piko_app_icon_zipeng">지펭</string>
+    <string name="piko_app_icon_uzo">우조</string>
+    <string name="piko_app_icon_ricky">리키</string>
+    <string name="piko_app_icon_throwback">추억</string>
     <string name="piko_category_posts">게시물</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
@@ -286,6 +302,8 @@
     <string name="piko_navigation_startup_tab">앱 시작 탭 설정</string>
     <string name="piko_navigation_startup_tab_summary">앱 시작 시 열리는 탭을 설정할 수 있습니다</string>
     <string name="piko_navigation_tab_home">홈</string>
+    <string name="piko_navigation_tab_following">팔로잉</string>
+    <string name="piko_navigation_tab_favorites">즐겨찾기</string>
     <string name="piko_navigation_tab_reels">릴스</string>
     <string name="piko_navigation_tab_messages">메시지</string>
     <string name="piko_navigation_tab_search">검색</string>
@@ -391,11 +409,17 @@
     <string name="piko_rec_flags_modified">수정된 플래그</string>
     <string name="piko_rec_flags_category_stories">스토리 및 하이라이트</string>
     <string name="piko_rec_flags_category_reels">릴스 및 동영상</string>
+    <string name="piko_rec_flags_category_feed_posts">피드 및 게시물</string>
     <string name="piko_rec_flags_category_messages">DM 및 메모</string>
+    <string name="piko_rec_flags_category_search">검색 및 탐색</string>
+    <string name="piko_rec_flags_category_navigation">디스플레이 및 네비게이션</string>
     <string name="piko_rec_flags_category_quality">화질 및 업로드</string>
+    <string name="piko_rec_flags_category_video_calls">영상 통화</string>
     <string name="piko_rec_flags_category_other">기타</string>
     <string name="piko_rec_flags_download_hint">추천 플래그를 다운로드하여 찾아보고 구성하세요. 시작하려면 플래그 새로고침을 탭하세요</string>
     <string name="piko_rec_flags_invalid_number">-9223372036854775808 에서 9223372036854775807 사이의 정수를 입력하세요</string>
+    <string name="piko_rec_flags_invalid_decimal">유한 소수를 입력하세요</string>
+    <string name="piko_rec_flags_empty_list">빈 목록</string>
     <string name="piko_rec_flags_no_file">추천 플래그 파일을 찾을 수 없습니다</string>
     <string name="piko_rec_flags_refresh_file">플래그 새로고침</string>
     <string name="piko_rec_flags_last_modified_at">마지막 수정일: %s</string>
@@ -519,6 +543,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"게시된 스토리의 타임스탬프에 대한 새로운 스타일"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"하이라이트에 스토리를 바로 게시"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"선택한 하이라이트로 연결되는 스티커를 추가합니다"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"하이라이트에 스토리 추가 비활성화"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"이 플래그를 활성화하면 게시한 스토리 중 하이라이트 기능을 사용할 수 있는 스토리에서 하이라이트 버튼을 허용할 수 있습니다"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"다른 사람의 스토리 친한 친구 목록에서 자신을 제거"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"친한 친구 아이콘을 탭하면 나가는 버튼이 표시됩니다"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"스토리 비행기 버튼을 길게 탭하여 스토리 보내기"</string>
@@ -540,6 +566,10 @@
     <string name="piko_rec_flag_46551_desc" formatted="false">"'계정 개인 정보' 설정 섹션에 사용자가 프로필 사진 확대/축소를 활성화 또는 비활성화할 수 있는 새 버튼을 표시합니다."</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"탐색 줌 애니메이션"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"탐색에서 저장된 버튼"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"게시물 또는 릴스를 저장할 때 컬렉션 프롬프트 표시"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"컬렉션이 없을 경우에 표시되는 프롬프트를 숨기려면 이 기능을 비활성화하고, 사용할 수 있는 경우 컬렉션 프롬프트 횟수 제한을 0 으로 설정하세요"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"컬렉션이 없을 경우에 컬렉션 프롬프트 횟수 제한"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"게시물이나 릴을 저장할 경우 컬렉션 프롬프트가 표시되지 않도록 0 으로 설정하고 비활성화하세요"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"탐색 탭에서 재디자인"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"닉네임 대신 사용자 이름 표시"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"알림 및 다이렉트 메시지 전용입니다"</string>
@@ -574,7 +604,10 @@
     <string name="piko_rec_flag_79665_16_name" formatted="false">"스와이프 가능한 탭 레이아웃"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"메인 탭 사이를 왼쪽 또는 오른쪽으로 스와이프하려면 '활성화'를 선택하세요. 홈 피드 오른쪽 상단에 메시지 버튼이 있는 기존 레이아웃을 사용하려면 '비활성화'를 선택하세요"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"플로팅 탭 바"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"릴스가 내 홈 피드인 경우 사용할 수 없습니다"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"선택한 탭에 대한 알약 배경"</string>
+    <string name="piko_rec_flag_155747_0_name" formatted="false">"세로형 릴스 탭 아이콘"</string>
+    <string name="piko_rec_flag_155747_0_desc" formatted="false">"사용 가능 여부는 네비게이션 레이아웃에 따라 다릅니다"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"프로필 릴스에서 정렬 화살표 숨기기"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"엣지 투 엣지 레이아웃"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"Android 15 이상에서 메인 화면을 상태바 및 시스템 하단바 영역으로 확장합니다"</string>
@@ -593,9 +626,24 @@
     <string name="piko_rec_flag_111509_1_name" formatted="false">"표시되는 최근 검색 최대 개수"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"검색 기록에 보관되는 최근 프로필 수를 설정할 수 있습니다. 기본값은 25 입니다"</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"울트라 HDR 항상 켜기"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"울트라 HDR 디스플레이 여유 공간"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"1-10000 사이의 값을 입력하거나, Instagram 기본 대체 설정을 사용하려면 0을 입력하세요. 값이 1이면 해당 창의 추가 밝기 기능이 비활성화됩니다"</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"울트라 HDR 사진 표시 확률"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"울트라 HDR 더미 게인 맵 생성 확률"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"SDR로 강제로 녹화되는 기기 모델"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"Instagram 형식에 맞춰 모델 목록을 입력하세요. 빈 목록으로 설정하려면 입력란을 비워 두고, Instagram의 기본 목록을 사용하려면 '기본값'을 선택하세요"</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"HDR HEVC 비디오를 가져올 수 없는 칩"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"Instagram 형식에 맞춰 칩 모델 목록을 입력하세요. 빈 목록으로 설정하려면 입력란을 비워 두고, Instagram의 기본 목록을 사용하려면 '기본값'을 선택하세요"</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"이 플래그를 비활성화하면 Ultra HDR 사진을 최대 밝기로 렌더링할 수 없습니다"</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"HDR 콘텐츠에서 SDR 슈퍼 화이트"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"이 플래그를 비활성화하면 HDR 지원 화면에서 릴스 및 동영상의 밝기 향상을 제거할 수 있습니다"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision 동영상 재생"</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"AV1에 대한 HDR 캔버스 렌더링 비활성화"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"dav1d 디코더로 재생되는 비디오에 적용됩니다"</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"동영상 재생 시 HDR-to-SDR 밝기 비율 사용"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"SDR 비디오 재생을 위한 색 공간 설정 건너뛰기"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"인코딩 태그를 사용하여 슈퍼 화이트용 HDR 식별"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR 동영상 캡처"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"지도 메모"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"이 플래그를 비활성화하면 메모 지도 기능이 제거됩니다 (친구 지도도 제거됩니다)"</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF 메모"</string>

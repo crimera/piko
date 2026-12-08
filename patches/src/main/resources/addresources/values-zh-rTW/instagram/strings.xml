@@ -111,6 +111,22 @@
     <string name="piko_disable_double_tap_to_like">停用雙擊按讚</string>
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">外觀</string>
+    <string name="piko_app_icon">應用程式圖示</string>
+    <string name="piko_app_icon_original">原始</string>
+    <string name="piko_app_icon_custom">自訂圖示</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">花紋</string>
+    <string name="piko_app_icon_flame">火焰</string>
+    <string name="piko_app_icon_slime">史萊姆</string>
+    <string name="piko_app_icon_neon">霓虹燈</string>
+    <string name="piko_app_icon_metal">金屬</string>
+    <string name="piko_app_icon_haruko">晴子</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">懷舊</string>
     <string name="piko_category_posts">貼文</string>
     <string name="piko_material_you_title">Material You 模式</string>
     <string name="piko_amoled_title">AMOLED 純黑模式</string>
@@ -286,6 +302,8 @@
     <string name="piko_navigation_startup_tab">應用程式啟動分頁</string>
     <string name="piko_navigation_startup_tab_summary">選擇啟動應用程式時預設開啟的分頁</string>
     <string name="piko_navigation_tab_home">首頁</string>
+    <string name="piko_navigation_tab_following">追蹤中</string>
+    <string name="piko_navigation_tab_favorites">最愛</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">訊息</string>
     <string name="piko_navigation_tab_search">搜尋</string>
@@ -391,11 +409,17 @@
     <string name="piko_rec_flags_modified">已修改的旗標</string>
     <string name="piko_rec_flags_category_stories">限時動態和精選動態</string>
     <string name="piko_rec_flags_category_reels">Reels 和影片</string>
+    <string name="piko_rec_flags_category_feed_posts">動態及貼文</string>
     <string name="piko_rec_flags_category_messages">私訊和便利貼</string>
+    <string name="piko_rec_flags_category_search">搜尋與探索</string>
+    <string name="piko_rec_flags_category_navigation">顯示與導航</string>
     <string name="piko_rec_flags_category_quality">畫質和上傳</string>
+    <string name="piko_rec_flags_category_video_calls">視訊通話</string>
     <string name="piko_rec_flags_category_other">其他</string>
     <string name="piko_rec_flags_download_hint">下載建議旗標清單後即可瀏覽及調整旗標。點按「更新旗標清單」開始。</string>
     <string name="piko_rec_flags_invalid_number">請輸入介於 -9223372036854775808 和 9223372036854775807 之間的整數</string>
+    <string name="piko_rec_flags_invalid_decimal">輸入有限小數</string>
+    <string name="piko_rec_flags_empty_list">空白清單</string>
     <string name="piko_rec_flags_no_file">找不到建議旗標清單</string>
     <string name="piko_rec_flags_refresh_file">更新旗標清單</string>
     <string name="piko_rec_flags_last_modified_at">最近修改：%s</string>
@@ -519,6 +543,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"已發佈限時動態的時間標記新樣式"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"直接將限時動態發佈到精選動態"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"並加入可前往所選精選的貼圖"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"停用將限時動態新增至精選動態"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"停用即可在您發布的符合條件限時動態上顯示「精選」按鈕"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"將自己從他人的限時動態摯友名單移除"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"點按「摯友」圖示即可看到退出按鈕。"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"長按紙飛機按鈕來傳送限時動態"</string>
@@ -540,6 +566,10 @@
     <string name="piko_rec_flag_46551_desc" formatted="false">"在「帳號隱私設定」中顯示新按鈕，讓使用者選擇是否允許放大自己的大頭貼照。"</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"探索頁面的縮放動畫"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"探索頁面中的「已儲存」按鈕"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"儲存貼文或 Reels 時顯示珍藏提示"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"若要在沒有任何珍藏時隱藏此提示，請停用此選項，並將可用的珍藏提示上限設為 0"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"沒有任何珍藏時的珍藏提示上限"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"設為 0 並停用珍藏提示，即可在儲存貼文或 Reels 時不再顯示提示"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"重新設計探索分頁"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"顯示用戶名稱而非暱稱"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"適用於通知和私訊"</string>
@@ -574,7 +604,10 @@
     <string name="piko_rec_flag_79665_16_name" formatted="false">"可左右滑動切換的分頁版面"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"選擇「啟用」即可在主要分頁之間左右滑動切換；選擇「停用」則使用訊息按鈕位於首頁動態右上角的經典版面"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"浮動分頁列"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"當 Reels 設為首頁動態時無法使用"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"已選取分頁的膠囊形狀背景"</string>
+    <string name="piko_rec_flag_155747_0_name" formatted="false">"高挑版 Reels 分頁圖示"</string>
+    <string name="piko_rec_flag_155747_0_desc" formatted="false">"是否可用取決於導覽列版面配置"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"隱藏個人檔案中 Reels 的排序箭頭"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"滿版配置"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"在 Android 15 或更新版本中，將主畫面延伸至狀態列和系統導覽列區域"</string>
@@ -593,9 +626,92 @@
     <string name="piko_rec_flag_111509_1_name" formatted="false">"顯示的最近搜尋項目上限"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"搜尋記錄保留的最近個人檔案數量。舊版設定值為 25。"</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"一律啟用 Ultra HDR"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"Ultra HDR 顯示動態範圍餘裕"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"輸入 1 至 10000，或輸入 0 以使用 Instagram 預設值。數值設為 1 將停用視窗額外亮度。"</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"Ultra HDR 相片顯示機率"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"Ultra HDR 虛擬增益圖機率"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"強制以 SDR 錄製的裝置型號"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"請以 Instagram 格式輸入型號清單。儲存空白欄位代表空清單，或選擇「預設」以使用 Instagram 內建清單。"</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"無法匯入 HDR HEVC 影片的晶片型號"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"請以 Instagram 格式輸入晶片型號清單。儲存空白欄位代表空清單，或選擇「預設」以使用 Instagram 內建清單。"</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"停用後，Ultra HDR 相片將不會以最高亮度顯示。"</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"在 HDR 螢幕上提高影片亮度"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"停用後，Reels 和影片在支援 HDR 的螢幕上將不再提高亮度。"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision 影片播放"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"套用 MCR 播放設定、Dolby 轉碼器覆寫與 Dolby Vision 組態 18。"</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"停用 AV1 的 HDR 畫布算繪"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"適用於透過 dav1d 解碼器播放的影片。"</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"影片播放時使用 HDR 轉 SDR 亮度比例"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"播放 SDR 影片時略過設定色彩空間"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"使用編碼標籤辨識超白階的 HDR 內容"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR 影片錄製"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"控制 HDR 錄製可用性、相機預覽、色彩範圍支援與聯發科 HDR 編碼器。"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR 相片拍攝"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"適用於 Instagram 相機，包含從鎖定畫面拍攝的相片。"</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"編輯動態消息用的 Ultra HDR 相片"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"相片與 Reels 的 HDR 上傳"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"以 Ultra HDR（JPEG/R）格式上傳相片，並以 HDR 格式上傳 Reels。"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Ultra HDR 相片相容性修正"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"涵蓋多平面相片、表情符號算繪、已回收的增益圖點陣圖以及私訊中的快速拍攝相片。"</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"在私訊中將 HDR 影片色調對應為 SDR"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG HDR 影片轉碼"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"包含由 Edits 流程處理的影片特效。"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR 影片轉碼修正"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"針對 Instagram 與 Edits 流程套用三星 HLG 修正程式與動態媒體圖修正程式。"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"HDR 影片編輯器視窗"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"在 Instagram 與 Edits 影片編輯器中設定 HDR 視窗屬性。"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR 相片渲染選項"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"控制軟體圖層、靜態算繪與點陣圖提示。"</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"Ultra HDR 顯示的最小寬度"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"在相片畫面中啟用 Ultra HDR"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"開啟相片畫面時啟用 HDR，並在停留於該畫面期間保持啟用。"</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"Ultra HDR 啟用延遲（毫秒）"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"在 Vito 圖片流程中偵測 HDR 圖片"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR 圖片掃描修正"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"適用於 Instagram 與 Threads 圖片流程。在 Instagram 456 中亦涵蓋 Edits 圖片流程。"</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"使用增益圖濾鏡的值對應實作"</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"在解碼期間對影片縮圖進行色調對應"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"使用三星修正程式處理動態消息中的重複 HDR 內容"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"在錯誤報告中包含 HDR 螢幕截圖"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"來自智慧眼鏡的即時視訊使用 SDR 色彩轉換"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"在 Threads 精選標章上顯示 HDR 閃爍效果"</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"在 Edits 流程中顯示 HDR 相機畫質選擇器"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"在 Edits 中進行 SDR 轉 HDR 轉換"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"提高預覽亮度。在 Instagram 456 中亦會啟用裝置端超解析度濾鏡。"</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"在 Edits 流程中使用 HEVC 錄製 SDR 影片"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"在 Edits 流程中使用 HDR 代理媒體"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"允許慢動作影格內插期間使用 HDR（Edits 流程）"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"在 Edits 流程中於不支援的晶片上略過 HDR HEVC 匯入"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"逆向色調對應方式（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"I420 影片逆向色調對應（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"HDR 顯示模式（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"HDR 相容緩衝區模式（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"在子母畫面中暫停逆向色調對應（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"目標峰值亮度（尼特）（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"低電量時暫停逆向色調對應（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"螢幕分享期間啟用逆向色調對應（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"逆向色調對應直通模式（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"根據環境光調整峰值亮度（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"黑暗環境下的目標峰值亮度（尼特）（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"明亮環境下的高光閾值百分比（%）（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"黑暗環境下的高光上限百分比（%）（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"僅限支援 HD 的裝置使用逆向色調對應（通話視訊處理器）"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"低電量閾值百分比（%）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"恢復運作電量（%）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"HDR 顯示模式（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"逆向色調對應直通模式（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"根據環境光調整峰值亮度（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"黑暗環境下的目標峰值亮度（尼特）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"I420 影片逆向色調對應（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"逆向色調對應方式（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"僅限支援 HD 的裝置使用逆向色調對應（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"明亮環境下的高光閾值（%）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"黑暗環境下的高光上限（%）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"螢幕分享期間啟用逆向色調對應（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"低電量時暫停逆向色調對應（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"目標峰值亮度（尼特）（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"在子母畫面中暫停逆向色調對應（通話色調對應器）"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"HDR 相容緩衝區模式（通話色調對應器）"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"地圖便利貼"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"停用後會移除地圖便利貼功能（也會移除好友地圖）。"</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF 便利貼"</string>
@@ -603,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"投票便利貼"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"啟用後可使用便利貼的投票功能（可能無法運作）。"</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Blend"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"將私訊相機按鈕移至加號功能表"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"將私訊圖庫按鈕移至加號功能表"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"當您回覆特定訊息時，圖庫按鈕仍可能出現在訊息欄位中"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"將私訊貼圖按鈕移至加號功能表"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"在私訊加號功能表中顯示繪圖工具"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"停用即可移除繪圖工具。若功能表內無任何項目，加號按鈕將會消失"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse 按鈕"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads 按鈕"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"每次使用時重設自動捲動"</string>

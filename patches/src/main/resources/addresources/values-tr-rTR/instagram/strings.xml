@@ -409,8 +409,12 @@
     <string name="piko_rec_flags_modified">Değiştirilmiş bayraklar</string>
     <string name="piko_rec_flags_category_stories">Hikayeler ve öne çıkanlar</string>
     <string name="piko_rec_flags_category_reels">Reels ve videolar</string>
+    <string name="piko_rec_flags_category_feed_posts">Akış ve gönderiler</string>
     <string name="piko_rec_flags_category_messages">DM\'ler ve notlar</string>
+    <string name="piko_rec_flags_category_search">Arama ve Keşfet</string>
+    <string name="piko_rec_flags_category_navigation">Ekran ve gezinme</string>
     <string name="piko_rec_flags_category_quality">Kalite ve yüklemeler</string>
+    <string name="piko_rec_flags_category_video_calls">Video aramaları</string>
     <string name="piko_rec_flags_category_other">Diğer</string>
     <string name="piko_rec_flags_download_hint">Önerilen bayrakları indirerek bunları inceleyin ve yapılandırın. Başlamak için “Bayrakları yenile” seçeneğine dokunun.</string>
     <string name="piko_rec_flags_invalid_number">-9223372036854775808 ile 9223372036854775807 arasında bir tam sayı girin</string>
@@ -632,6 +636,18 @@
     <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video kaydı"</string>
     <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR çekim özelliğinin kullanılabilirliğini, kamera önizlemesini, renk aralığı desteğini ve MediaTek HDR kodlayıcısını kontrol eder."</string>
     <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR fotoğraf çekimi"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR fotoğraf işleme seçenekleri"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Yazılım katmanlarını, statik işlemeyi ve bitmap ipuçlarını kontrol eder."</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"Ultra HDR ekran için minimum genişlik"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Fotoğraf ekranlarında Ultra HDR"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Bir fotoğraf ekranı açıldığında HDR'yi etkinleştirir ve o ekranda etkin tutar."</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"Ultra HDR aktivasyon gecikmesi (milisaniye)"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"Vito görüntü işleme hattındaki HDR görüntüleri tespit et"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR resim tarama düzeltmeleri"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Instagram ve Threads görüntü işleme hatlarına uygulanır. Instagram 456'da aynı zamanda Düzenlemeler görüntü işleme hattını da kapsar."</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"Çözme sırasında video kapak fotoğraflarını tonla"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"Akışta yinelenen HDR içerikleri için Samsung düzeltmesini kullan"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"Hata raporlarında HDR ekran görüntülerini içer"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Haritalar notları"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Notlar haritalar özelliğini kaldırmak için devre dışı bırakın (Arkadaşların haritalarını da kaldırır)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF notları"</string>

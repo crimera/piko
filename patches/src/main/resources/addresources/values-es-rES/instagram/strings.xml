@@ -409,8 +409,12 @@
     <string name="piko_rec_flags_modified">Banderas modificadas</string>
     <string name="piko_rec_flags_category_stories">Historias y momentos destacados</string>
     <string name="piko_rec_flags_category_reels">Reels y vídeos</string>
+    <string name="piko_rec_flags_category_feed_posts">Feed y publicaciones</string>
     <string name="piko_rec_flags_category_messages">DMs y notas</string>
+    <string name="piko_rec_flags_category_search">Búsqueda y Explorar</string>
+    <string name="piko_rec_flags_category_navigation">Pantalla y navegación</string>
     <string name="piko_rec_flags_category_quality">Calidad y cargas</string>
+    <string name="piko_rec_flags_category_video_calls">Videollamadas</string>
     <string name="piko_rec_flags_category_other">Otros</string>
     <string name="piko_rec_flags_download_hint">Descarga las banderas recomendadas para consultarlas y configurarlas. Toca Actualizar indicadores para comenzar.</string>
     <string name="piko_rec_flags_invalid_number">Introduzca un número entero entre -9223372036854775808 y 9223372036854775807</string>

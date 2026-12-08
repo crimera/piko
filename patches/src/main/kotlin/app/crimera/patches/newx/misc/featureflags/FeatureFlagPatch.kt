@@ -68,7 +68,7 @@ private data class FeatureSwitchRepositoryResolution(
     val lookupMethod: Method?,
 )
 
-private data class FeatureSwitchAccessor(
+internal data class FeatureSwitchAccessor(
     val typeName: String,
     val parameterTypes: List<String>,
     val returnType: String,
@@ -197,28 +197,51 @@ val featureFlagPatch =
             )
             val repository = mutableClassDefBy(repositoryResolution.descriptor)
             repositoryResolution.accessors.forEach { accessor ->
-                val matches = repository.methods.matching(
-                    accessor,
+                val matches = resolveAccessorMethods(
+                    methods = repository.methods,
+                    accessor = accessor,
                     lookupMethod = repositoryResolution.lookupMethod,
                 )
-                requireAccessorMatches(accessor, matches)
                 matches.forEach { it.cloneParameters().hookReturns(accessor) }
             }
         }
     }
 
+internal fun resolveAccessorMethods(
+    methods: Collection<MutableMethod>,
+    accessor: FeatureSwitchAccessor,
+    lookupMethod: Method?,
+): List<MutableMethod> {
+    val serverMatches = methods.matching(
+        accessor = accessor,
+        expectedMode = true,
+        lookupMethod = lookupMethod,
+    )
+    requireServerAccessorMatch(accessor, serverMatches)
+
+    val peekMatches = methods.matching(
+        accessor = accessor,
+        expectedMode = false,
+        lookupMethod = lookupMethod,
+    )
+    requirePeekAccessorMatch(accessor, peekMatches)
+
+    return serverMatches + peekMatches
+}
+
 private fun Collection<MutableMethod>.matching(
     accessor: FeatureSwitchAccessor,
+    expectedMode: Boolean,
     lookupMethod: Method?,
 ) = filter { method ->
     AccessFlags.PUBLIC.isSet(method.accessFlags) &&
         !AccessFlags.STATIC.isSet(method.accessFlags) &&
         method.parameterTypes.map(CharSequence::toString) == accessor.parameterTypes &&
         method.returnType == accessor.returnType &&
-        method.hasFeatureSwitchLookup(expectedMode = true, lookupMethod = lookupMethod)
+        method.hasFeatureSwitchLookup(expectedMode = expectedMode, lookupMethod = lookupMethod)
 }
 
-private fun requireAccessorMatches(
+private fun requireServerAccessorMatch(
     accessor: FeatureSwitchAccessor,
     methods: List<MutableMethod>,
 ) {
@@ -227,6 +250,18 @@ private fun requireAccessorMatches(
     throw PatchException(
         "Expected NewX ${accessor.typeName.lowercase()} accessors " +
             "one semantic server-backed accessor exactly once, found ${methods.joinToString()}",
+    )
+}
+
+private fun requirePeekAccessorMatch(
+    accessor: FeatureSwitchAccessor,
+    methods: List<MutableMethod>,
+) {
+    if (methods.size <= 1) return
+
+    throw PatchException(
+        "Expected at most one NewX ${accessor.typeName.lowercase()} local peek accessor, " +
+            "found ${methods.joinToString()}",
     )
 }
 
