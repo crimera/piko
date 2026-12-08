@@ -8,6 +8,7 @@ package app.morphe.extension.instagram.settings.preference.widgets;
 
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Config;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.StartupChoice;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
 
 import java.util.ArrayList;
@@ -19,7 +20,7 @@ import java.util.Set;
 final class NavigationBarEditorState {
     private final List<Tab> order;
     private final EnumSet<Tab> visible;
-    private final Tab startup;
+    private final StartupChoice startup;
 
     private NavigationBarEditorState(Config config) {
         order = new ArrayList<>(config.order());
@@ -39,7 +40,7 @@ final class NavigationBarEditorState {
         return Collections.unmodifiableSet(visible);
     }
 
-    Tab selectedStartup() {
+    StartupChoice selectedStartup() {
         return startup;
     }
 

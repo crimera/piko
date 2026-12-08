@@ -1,4 +1,4 @@
-package app.morphe.extension.newx.misc;
+package app.morphe.extension.crimera.sheet;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -32,7 +32,7 @@ public final class MediaDiskCache {
     public static final String CACHE_DIR_NAME = "piko_media_cache";
     public static final long MAX_DISK_CACHE_BYTES = 64L * 1024L * 1024L;
     public static final int MAX_DISK_ENTRY_BYTES = 4 * 1024 * 1024;
-    static final int MAX_READ_BYTES = 8 * 1024 * 1024;
+    public static final int MAX_READ_BYTES = 8 * 1024 * 1024;
     private static final String TMP_SUFFIX = ".tmp";
     // Tmp files older than this are stale: the writer crashed or was killed.
     // Fresh tmp files may belong to a concurrent writer, so trims only reap stale ones

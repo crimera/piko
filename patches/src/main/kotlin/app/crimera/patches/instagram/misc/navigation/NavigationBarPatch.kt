@@ -39,12 +39,16 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val LIST = "Ljava/util/List;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val EXTENSION = "$PATCHES_DESCRIPTOR/navigation/NavigationBarPatch;"
 private const val INTENT = "Landroid/content/Intent;"
+private const val ACTIVITY = "Landroid/app/Activity;"
+private const val BUNDLE = "Landroid/os/Bundle;"
+private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val STARTUP_TAB_EXTRA = "MainActivityAccountHelper.STARTUP_TAB"
 private const val FRAGMENT_NAME_BRIDGE = "navigationFragmentName"
 
@@ -83,6 +87,32 @@ private object StartupFingerprint : Fingerprint(
     returnType = "V",
 )
 
+private object TabFragmentFactoryFingerprint : Fingerprint(
+    isStatic = false,
+    parameters = listOf(BUNDLE, "L", "L", STRING, STRING),
+    returnType = "V",
+    filters = listOf(
+        string("IgTabHostFragmentFactory.loadTabFragment"),
+        string("fragment_feed_switcher"),
+        methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+        opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
+    ),
+)
+
+private object FeedSwitcherCreateFingerprint : Fingerprint(
+    name = "onCreate",
+    parameters = listOf(BUNDLE),
+    returnType = "V",
+    filters = listOf(
+        string("main_feed_feed_switcher_selected_following_feed"),
+        methodCall(name = "getString", parameters = listOf(STRING), location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        methodCall(parameters = listOf(STRING), opcode = Opcode.INVOKE_STATIC, location = MatchAfterImmediately()),
+    ),
+)
+
 private object InitialTabPositionFingerprint : Fingerprint(
     isStatic = false,
     parameters = listOf("L", STRING, "Z"),
@@ -114,6 +144,48 @@ private fun installInitialTabPosition() {
         // FEED -> FEED skips normal tab changes, so a reordered pager must be positioned during initialization.
         it.method.replaceInstruction(it.instructionMatches[2].index, "nop")
     }
+}
+
+private fun installStartupFeeds() {
+    val switcher = FeedSwitcherCreateFingerprint.match()
+
+    // Both restored and fresh fragments reach this conversion of the child feed name.
+    val parseChild = switcher.instructionMatches.last()
+    val child = parseChild.instruction.registersUsed.single()
+    switcher.method.addInstructionsAtControlFlowLabel(
+        parseChild.index,
+        """
+            invoke-static {v$child, p0, p1}, $EXTENSION->initialFollowingFeed($STRING$FRAGMENT$BUNDLE)$STRING
+            move-result-object v$child
+        """.trimIndent(),
+    )
+
+    val factory = TabFragmentFactoryFingerprint.match()
+    val activity = factory.originalClassDef.instanceFields.singleOrNull { it.type == ACTIVITY }
+        ?: throw PatchException("Navigation fragment factory must have one owning Activity")
+    val allocation = factory.instructionMatches.last()
+    if (allocation.instruction.getReference<TypeReference>()?.type != switcher.originalClassDef.type) {
+        throw PatchException("Home tab factory does not construct the expected feed switcher")
+    }
+    val branch = factory.instructionMatches[4]
+    val useSwitcher = branch.instruction.registersUsed.single()
+    val method = factory.method
+    val scratch = method.findFreeRegister(branch.index, listOf(useSwitcher, method.p0Register, method.p0Register + 1))
+    requireLocalRegisters(method, listOf(scratch, useSwitcher))
+    if (method.p0Register + 1 > 0xf) throw PatchException("Home tab factory arguments exceed invoke register range")
+    method.addInstructionsAtControlFlowLabel(
+        branch.index,
+        """
+            iget-object v$scratch, p0, $activity
+            invoke-static {v$scratch, p1}, $EXTENSION->startupFeedArguments($ACTIVITY$BUNDLE)$BUNDLE
+            move-result-object v$scratch
+            if-eqz v$scratch, :native_home
+            move-object p1, v$scratch
+            const/4 v$useSwitcher, 0x1
+            :native_home
+            nop
+        """.trimIndent(),
+    )
 }
 
 /**
@@ -164,8 +236,6 @@ private fun installTransform(navigationMatch: Match) {
     val allCandidates = navigationMatch.instructionMatches[1].methodReference
     val returnMatch = navigationMatch.instructionMatches.last()
     val tabsRegister = returnMatch.getInstruction<OneRegisterInstruction>().registerA
-    val candidatesRegister = method.findFreeRegister(returnMatch.index, tabsRegister)
-    requireLocalRegisters(method, listOf(candidatesRegister))
     if (tabsRegister !in 0..0xf) {
         throw PatchException("Navigation transform requires 4-bit registers")
     }
@@ -174,8 +244,8 @@ private fun installTransform(navigationMatch: Match) {
         returnMatch.index,
         """
             invoke-static {}, $allCandidates
-            move-result-object v$candidatesRegister
-            invoke-static {v$tabsRegister, v$candidatesRegister}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
+            move-result-object t0
+            invoke-static {v$tabsRegister, t0}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
             move-result-object v$tabsRegister
         """.trimIndent(),
     )
@@ -252,6 +322,7 @@ val navigationBarPatch =
 
             installFragmentNameBridge(fragmentField)
             installStartup(StartupFingerprint.method, allCandidates)
+            installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
             enableSettings("hideNavigationButtons")

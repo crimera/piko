@@ -194,6 +194,7 @@ public class UI {
             if (imageView == null) {
                 return;
             }
+            imageView.setContentDescription(str("piko_title_settings"));
 
             Context context = viewGroup.getContext();
             boolean isFirstTime = Pref.firstTimePiko();

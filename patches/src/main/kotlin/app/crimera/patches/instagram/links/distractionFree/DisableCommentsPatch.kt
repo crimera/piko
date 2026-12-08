@@ -19,7 +19,6 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.findFreeRegister
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
@@ -57,14 +56,13 @@ val disableCommentsPatch =
             val hiddenField = hidden.fieldReference
             val stateRegister = hidden.getInstruction<OneRegisterInstruction>().registerA
             val mergeIndex = hidden.index + 1
-            val scratch = reelsMethod.findFreeRegister(mergeIndex, stateRegister)
             // The button, button-with-count and hidden branches converge after the hidden state read.
             reelsMethod.addInstructionsAtControlFlowLabel(
                 mergeIndex,
                 """
                 $HIDE_COMMENT_BUTTONS
-                move-result v$scratch
-                if-eqz v$scratch, :piko_comments_original
+                move-result t0
+                if-eqz t0, :piko_comments_original
                 sget-object v$stateRegister, $hiddenField
                 :piko_comments_original
                 nop

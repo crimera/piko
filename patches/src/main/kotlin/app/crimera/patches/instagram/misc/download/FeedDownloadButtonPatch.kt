@@ -24,28 +24,23 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patches.all.misc.resources.addAppResources
 import app.morphe.patches.all.misc.resources.addResourcesPatch
-import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
 internal const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -66,68 +61,6 @@ private const val MAIN_FEED_MODULE = "feed_timeline"
 /** MobileConfig values the UFI renderer selector switches on. */
 private const val LITHO_UFI_VARIANT = "litho"
 private const val VIEW_UFI_VARIANT = "view"
-
-internal fun <T> requireOne(
-    label: String,
-    candidates: Collection<T>,
-    describe: (T) -> Any? = { it },
-): T =
-    candidates.singleOrNull()
-        ?: throw PatchException(
-            "Expected one $label, found ${candidates.size}: ${candidates.joinToString { describe(it).toString() }}",
-        )
-
-internal fun MutableMethod.parameterRegister(descriptor: String): Int {
-    val index = parameterTypes.indexOfFirst { it.toString() == descriptor }
-    if (index < 0) throw PatchException("Method $this has no $descriptor parameter")
-    return p0Register + (if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1) +
-        parameterTypes.take(index).sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
-}
-
-internal fun MutableMethod.parameterBlock(): List<Int> =
-    (p0Register until (implementation?.registerCount ?: 0)).toList()
-
-/**
- * Reserves [count] distinct registers that are dead at [index] and no higher than [maximum]
- * (15 for 4-bit operands, 255 for 8-bit ones).
- */
-internal fun MutableMethod.reserveFreeRegisters(
-    index: Int,
-    count: Int,
-    maximum: Int,
-    excluded: Collection<Int> = parameterBlock(),
-): List<Int> {
-    val skipped = excluded.toMutableList()
-    val reserved = mutableListOf<Int>()
-    while (reserved.size < count) {
-        val register =
-            try {
-                findFreeRegister(index, skipped)
-            } catch (_: IllegalArgumentException) {
-                throw PatchException("Only ${reserved.size} of $count free registers <= v$maximum at index $index of $this")
-            }
-        skipped += register
-        if (register <= maximum) reserved += register
-    }
-    return reserved
-}
-
-// `/16` forms accept any register, so values can be staged into and out of the high registers
-// of a dense method.
-internal fun moveObject(
-    destination: Int,
-    source: Int,
-) = "move-object/16 v$destination, v$source"
-
-internal fun moveInt(
-    destination: Int,
-    source: Int,
-) = "move/16 v$destination, v$source"
-
-internal fun registerRange(
-    first: Int,
-    last: Int = first,
-) = "{v$first .. v$last}"
 
 /** Extension method whose two placeholder constants are rewritten with the live-index field names. */
 private object CurrentMediaIndexFingerprint : Fingerprint(
@@ -183,7 +116,7 @@ val feedDownloadButtonPatch =
             originalSoundDataIntfEntity,
             trackDataIntfEntity,
             decoderEntity,
-            // Loads `SettingsStatus` at startup and registers the download settings screen.
+            // Loads `SettingsStatus` at startup.
             settingsPatch,
             addResourcesPatch,
         )
@@ -295,7 +228,7 @@ private fun pinMainFeedToViewUfi() {
         val moduleRegister = method.parameterRegister(STRING_DESCRIPTOR)
         val (expected, module) = method.reserveFreeRegisters(0, 2, maximum = 15)
 
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             0,
             """
                 const-string v$expected, "$MAIN_FEED_MODULE"

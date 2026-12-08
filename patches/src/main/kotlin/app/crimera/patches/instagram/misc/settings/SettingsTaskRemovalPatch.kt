@@ -9,7 +9,6 @@ package app.crimera.patches.instagram.misc.settings
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
@@ -113,7 +112,7 @@ internal val settingsTaskRemovalPatch = patch {
                 emptySet(),
                 MutableMethodImplementation(5),
             ).toMutable().apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static {p1}, $SETTINGS_RESTART->isTaskServiceIntent($INTENT)Z

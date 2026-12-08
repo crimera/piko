@@ -145,6 +145,7 @@ public final class ReelDownload {
     public static Function1<Object, Object> longClick(Function1<Object, Object> original) {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
+        if (!DownloadUtils.directDownloadEnabled()) return null;
         return ignored -> DownloadUtils.onPostDownloadLongClick(copy.context, copy.userSession,
                 media(copy.component), currentIndex(copy.component));
     }

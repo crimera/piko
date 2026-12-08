@@ -47,9 +47,7 @@ public class FlagsSharedPref extends BaseSharedPref {
             while (keys.hasNext()) {
                 String key = keys.next();
                 String flagState = (String) flags.get(key);
-                // Long-typed flags share this same pref file, so their stored
-                // value (a number, or empty) won't match either bool state --
-                // only treat it as a bool override if it actually looks like one.
+                // All flag types share this store, so only explicit enable and disable choices override booleans.
                 if (!flagState.equals(FlagState.ENABLE.toString()) && !flagState.equals(FlagState.DISABLE.toString())) continue;
                 Boolean value = flagState.equals(FlagState.ENABLE.toString()) ? true:false;
                 // PikoUtils.logger(key+" : "+Boolean.valueOf(value));
@@ -75,7 +73,29 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
 
         }
+        // Keep v3 group keys intact for backups. Only filter their expanded overrides.
+        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
+    }
+
+    static Map<String, Object> extendedOverrides(Map<String, ?> choices) {
+        Map<String, Object> overrides = new HashMap<>();
+        for (Map.Entry<String, ?> entry : choices.entrySet()) {
+            if (!(entry.getValue() instanceof String)) continue;
+            String stored = (String) entry.getValue();
+            String text = FlagType.stringOverride(stored);
+            if (text != null) {
+                overrides.put(entry.getKey(), text);
+            } else {
+                try {
+                    Double number = FlagType.doubleOverride(entry.getKey(), stored);
+                    if (number != null) overrides.put(entry.getKey(), number);
+                } catch (NumberFormatException ignored) {
+                    // Leave the app's value in effect for a corrupt preference.
+                }
+            }
+        }
+        return overrides;
     }
 
     public static Map<String, Long> getAllLong(){

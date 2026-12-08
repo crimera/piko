@@ -848,7 +848,7 @@ val restoreTimelinePositionPatch =
             val accountIdRegister = scratchBase + 2
             // The old `continue` label sat on the instruction after the enum result, so the block's
             // jumps have to land on that original instruction: `Target.Original` with the
-            // insertion point's labels left in place, exactly like `addInstructionsWithLabels`.
+            // insertion point's labels left in place, exactly like `addInstructions`.
             getterMethod.insertHook(
                 index = timelineResultIndex + 1,
                 relocateBranchTargets = false,

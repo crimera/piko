@@ -8,7 +8,7 @@ package app.crimera.patches.instagram.links.distractionFree
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.instanceOf
@@ -110,7 +110,7 @@ private fun MutableMethod.guardRead(
 ) {
     val send = getInstruction(index)
     if (scratch in send.registersUsed) throw PatchException("Comment dispatch uses the temporary register")
-    addInstructionsWithLabels(
+    addInstructions(
         index,
         """
         $preferenceCall

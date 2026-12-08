@@ -59,7 +59,7 @@ public final class NavBarReplacement {
         try {
             Context context = Utils.getContext();
             if (context == null) return originalLabel;
-            return context.getString(destination.titleResourceId);
+            return destination.resolveTitle(context);
         } catch (Exception exception) {
             NewXLogger.printException(
                     () -> "Failed to resolve the NewX navigation bar label",

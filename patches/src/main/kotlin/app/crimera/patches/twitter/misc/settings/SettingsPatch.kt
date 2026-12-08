@@ -18,7 +18,6 @@ import app.crimera.patches.twitter.utils.Constants.SSTS_DESCRIPTOR
 import app.crimera.patches.twitter.utils.Constants.UTILS_DESCRIPTOR
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -28,7 +27,6 @@ import app.morphe.patches.all.misc.resources.addAppResources
 import app.morphe.patches.all.misc.resources.addResourcesPatch
 import app.morphe.patcher.util.cloneParameters
 import app.morphe.patcher.util.numberOfParameterRegistersLogical
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.util.indexOfFirstInstruction
 import app.morphe.util.indexOfFirstInstructionOrThrow
@@ -83,7 +81,7 @@ val settingsPatch =
                     val index = it.instructionMatches.first().index + numberOfParameterRegistersLogical
                     val register = getInstruction<TwoRegisterInstruction>(index).registerA
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         index + 1,
                         """
                             invoke-static { v$register }, $ACTIVITY_HOOK_CLASS->startSettingsActivity(Ljava/lang/String;)Z
@@ -136,14 +134,13 @@ val settingsPatch =
                 insertMethod.apply {
                     val activityRegister =
                         getInstruction<FiveRegisterInstruction>(insertIndex - 1).registerC
-                    val freeRegister = findFreeRegister(insertIndex, activityRegister)
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         insertIndex,
                         """
                             invoke-static { v$activityRegister }, $extensionMethodCall
-                            move-result v$freeRegister
-                            if-eqz v$freeRegister, :ignore
+                            move-result t0
+                            if-eqz t0, :ignore
                             return-void
                             :ignore
                             nop
@@ -161,14 +158,13 @@ val settingsPatch =
                     try {
                         existingOnBackPressed.apply {
                             val activityRegister = implementation!!.registerCount - 1
-                            val freeRegister = findFreeRegister(0, activityRegister)
 
-                            addInstructionsWithLabels(
+                            addInstructions(
                                 0,
                                 """
                                     invoke-static { v$activityRegister }, $SETTINGS_SEARCH_UI_CONTROLLER_CLASS->handleBackPressed(Landroid/app/Activity;)Z
-                                    move-result v$freeRegister
-                                    if-eqz v$freeRegister, :continue_back_press
+                                    move-result t0
+                                    if-eqz t0, :continue_back_press
                                     return-void
                                     :continue_back_press
                                     nop
@@ -205,7 +201,7 @@ val settingsPatch =
                             ),
                         )
 
-                    method.addInstructionsWithLabels(
+                    method.addInstructions(
                         0,
                         """
                             invoke-static { v1 }, $SETTINGS_SEARCH_UI_CONTROLLER_CLASS->handleBackPressed(Landroid/app/Activity;)Z

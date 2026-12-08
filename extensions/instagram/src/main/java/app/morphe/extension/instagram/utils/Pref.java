@@ -377,7 +377,7 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.DIRECTLY_OPEN_METACONFIG);
     }
     public static boolean disableDiscoverPeople() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_DISCOVER_PEOPLE);
+        return SharedPref.getBooleanPref(Settings.hideSuggestedAccounts());
     }
 
     public static boolean followBackIndicator() {

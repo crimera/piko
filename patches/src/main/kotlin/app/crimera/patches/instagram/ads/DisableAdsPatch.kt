@@ -15,13 +15,12 @@ import app.crimera.patches.instagram.utils.addFlags
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchFirst
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
@@ -67,14 +66,13 @@ val disableAdsPatch =
         execute {
 
             DisableAdsFingerprint.method.apply {
-                val scratch = findFreeRegister(0)
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :piko_original
-                    return v$scratch
+                    move-result t0
+                    if-eqz t0, :piko_original
+                    return t0
                     """.trimIndent(),
                     ExternalLabel("piko_original", getInstruction(0)),
                 )
@@ -86,7 +84,7 @@ val disableAdsPatch =
             ContextualFeedFilterFingerprint.let {
                 val getMedia = it.instructionMatches[2].methodReference
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     1,
                     """
                     ${Constants.PREF_CALL_DESCRIPTOR}->disableAds()Z

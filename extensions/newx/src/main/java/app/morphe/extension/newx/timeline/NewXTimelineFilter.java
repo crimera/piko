@@ -30,6 +30,7 @@ public final class NewXTimelineFilter {
     private static final String VERIFIED_TYPE_USER = "User";
     private static final String VERIFIED_TYPE_UNKNOWN = "Unknown";
     private static final String DISCOVER_MORE_ENTRY_ID = "tweetdetailrelatedtweets";
+    private static final String VIDEOS_FOR_YOU_ENTRY_ID_PREFIX = "video-carousel-";
     private static final int MAX_PARENT_HOPS = 32;
     private static final ResultMemo RESULT_MEMO = new ResultMemo();
     private static final ThreadLocal<Evaluation> CURRENT_EVALUATION = new ThreadLocal<>();
@@ -141,6 +142,10 @@ public final class NewXTimelineFilter {
                 "newx.content.hide_discover_more",
                 false
         );
+        boolean hideVideosForYou = readBooleanSetting(
+                "newx.content.hide_videos_for_you",
+                false
+        );
         Set<String> aiSourcesToHide = parseAiSources(readStringSetSetting(
                 "newx.content.hide_ai_generated_posts"
         ));
@@ -185,6 +190,7 @@ public final class NewXTimelineFilter {
                 ruleSnapshot,
                 aiSourcesToHide,
                 hideDiscoverMore,
+                hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
                 filterTimeline,
@@ -238,7 +244,21 @@ public final class NewXTimelineFilter {
 
     static Object filterDiscoverMore(Object timelineItems, boolean enabled, TimelineModelAccess modelAccess) {
         if (!enabled) return timelineItems;
-        return filterTimelineItems(timelineItems, false, false, null, Collections.emptySet(), true, modelAccess);
+        return filterTimelineItems(timelineItems, false, false, null, Collections.emptySet(), true, false, modelAccess);
+    }
+
+    public static Object filterVideosForYou(Object timelineItems) {
+        boolean enabled = SettingsRegistry.getBooleanOrDefault("newx.content.hide_videos_for_you", false);
+        return filterVideosForYou(timelineItems, enabled);
+    }
+
+    public static Object filterVideosForYou(Object timelineItems, boolean enabled) {
+        return filterVideosForYou(timelineItems, enabled, PRODUCTION_MODEL_ACCESS);
+    }
+
+    static Object filterVideosForYou(Object timelineItems, boolean enabled, TimelineModelAccess modelAccess) {
+        if (!enabled) return timelineItems;
+        return filterTimelineItems(timelineItems, false, false, null, Collections.emptySet(), false, true, modelAccess);
     }
 
     public static Object filterWhoToFollow(Object timelineItems) {
@@ -266,6 +286,7 @@ public final class NewXTimelineFilter {
                     store.snapshot(),
                     Collections.emptySet(),
                     false,
+                    false,
                     PRODUCTION_MODEL_ACCESS
             );
         } catch (RuntimeException exception) {
@@ -289,7 +310,7 @@ public final class NewXTimelineFilter {
             TimelineModelAccess modelAccess
     ) {
         if (!enabled) return timelineItems;
-        return filterTimelineItems(timelineItems, false, false, snapshot, Collections.emptySet(), false, modelAccess);
+        return filterTimelineItems(timelineItems, false, false, snapshot, Collections.emptySet(), false, false, modelAccess);
     }
 
     public static Object filterPostsByVerifiedType(Object timelineItems) {
@@ -359,6 +380,7 @@ public final class NewXTimelineFilter {
                 null,
                 Collections.emptySet(),
                 false,
+                false,
                 types,
                 whitelist == null ? Collections.emptySet() : whitelist,
                 filterTimeline,
@@ -398,7 +420,7 @@ public final class NewXTimelineFilter {
     ) {
         Set<String> sources = parseAiSources(sourcesToHide);
         if (sources.isEmpty()) return timelineItems;
-        return filterTimelineItems(timelineItems, false, false, null, sources, false, modelAccess);
+        return filterTimelineItems(timelineItems, false, false, null, sources, false, false, modelAccess);
     }
 
     private static Set<String> parseAiSources(Set<String> sourcesToHide) {
@@ -430,6 +452,7 @@ public final class NewXTimelineFilter {
                 ruleSnapshot,
                 Collections.emptySet(),
                 false,
+                false,
                 modelAccess
         );
     }
@@ -441,6 +464,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             TimelineModelAccess modelAccess
     ) {
         return filterTimelineItems(
@@ -450,6 +474,7 @@ private static Object filterTimelineItems(
                 ruleSnapshot,
                 aiSourcesToHide,
                 hideDiscoverMore,
+                hideVideosForYou,
                 Collections.emptySet(),
                 Collections.emptySet(),
                 modelAccess
@@ -463,6 +488,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             TimelineModelAccess modelAccess
@@ -474,6 +500,7 @@ private static Object filterTimelineItems(
                 ruleSnapshot,
                 aiSourcesToHide,
                 hideDiscoverMore,
+                hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
                 false,
@@ -489,6 +516,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             boolean filterTimeline,
@@ -502,6 +530,7 @@ private static Object filterTimelineItems(
                 ruleSnapshot,
                 aiSourcesToHide,
                 hideDiscoverMore,
+                hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
                 filterTimeline,
@@ -525,13 +554,46 @@ private static Object filterTimelineItems(
             TimelineModelAccess modelAccess,
             ResultMemo memo
     ) {
+        return filterTimelineItems(
+                timelineItems,
+                filterPromotedItems,
+                hideWhoToFollow,
+                ruleSnapshot,
+                aiSourcesToHide,
+                hideDiscoverMore,
+                false,
+                verifiedTypesToHide,
+                whitelist,
+                filterTimeline,
+                filterThread,
+                modelAccess,
+                memo
+        );
+    }
+
+    static Object filterTimelineItems(
+            Object timelineItems,
+            boolean filterPromotedItems,
+            boolean hideWhoToFollow,
+            PostFilterRuleStore.Snapshot ruleSnapshot,
+            Set<String> aiSourcesToHide,
+            boolean hideDiscoverMore,
+            boolean hideVideosForYou,
+            Set<String> verifiedTypesToHide,
+            Set<String> whitelist,
+            boolean filterTimeline,
+            boolean filterThread,
+            TimelineModelAccess modelAccess,
+            ResultMemo memo
+    ) {
         if (timelineItems == null) return null;
         if (!filterPromotedItems
                 && !hideWhoToFollow
                 && (ruleSnapshot == null || !ruleSnapshot.hasEnabledRules())
                 && (aiSourcesToHide == null || aiSourcesToHide.isEmpty())
                 && (!filterTimeline && !filterThread || verifiedTypesToHide == null || verifiedTypesToHide.isEmpty())
-                && !hideDiscoverMore) {
+                && !hideDiscoverMore
+                && !hideVideosForYou) {
             return timelineItems;
         }
         if (!(timelineItems instanceof Iterable<?> iterable)) return timelineItems;
@@ -543,6 +605,7 @@ private static Object filterTimelineItems(
                     ruleSnapshot,
                     aiSourcesToHide,
                     hideDiscoverMore,
+                    hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
                     filterTimeline,
@@ -563,6 +626,7 @@ private static Object filterTimelineItems(
                         ruleSnapshot,
                         aiSourcesToHide,
                         hideDiscoverMore,
+                        hideVideosForYou,
                         verifiedTypesToHide,
                         whitelist,
                         filterTimeline,
@@ -672,6 +736,7 @@ private static Object filterTimelineItems(
         private final PostFilterRuleStore.Snapshot ruleSnapshot;
         private final Set<String> aiSourcesToHide;
         private final boolean hideDiscoverMore;
+        private final boolean hideVideosForYou;
         private final Set<String> verifiedTypesToHide;
         private final Set<String> whitelist;
         private final boolean filterTimeline;
@@ -684,6 +749,7 @@ private static Object filterTimelineItems(
                 PostFilterRuleStore.Snapshot ruleSnapshot,
                 Set<String> aiSourcesToHide,
                 boolean hideDiscoverMore,
+                boolean hideVideosForYou,
                 Set<String> verifiedTypesToHide,
                 Set<String> whitelist,
                 boolean filterTimeline,
@@ -695,6 +761,7 @@ private static Object filterTimelineItems(
             this.ruleSnapshot = ruleSnapshot;
             this.aiSourcesToHide = aiSourcesToHide;
             this.hideDiscoverMore = hideDiscoverMore;
+            this.hideVideosForYou = hideVideosForYou;
             this.verifiedTypesToHide = verifiedTypesToHide;
             this.whitelist = whitelist;
             this.filterTimeline = filterTimeline;
@@ -710,6 +777,7 @@ private static Object filterTimelineItems(
                     && ruleSnapshot == other.ruleSnapshot
                     && Objects.equals(aiSourcesToHide, other.aiSourcesToHide)
                     && hideDiscoverMore == other.hideDiscoverMore
+                    && hideVideosForYou == other.hideVideosForYou
                     && Objects.equals(verifiedTypesToHide, other.verifiedTypesToHide)
                     && Objects.equals(whitelist, other.whitelist)
                     && filterTimeline == other.filterTimeline
@@ -772,6 +840,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             boolean filterTimeline,
@@ -788,6 +857,7 @@ private static Object filterTimelineItems(
                         ruleSnapshot,
                         aiSourcesToHide,
                         hideDiscoverMore,
+                        hideVideosForYou,
                         verifiedTypesToHide,
                         whitelist,
                         filterTimeline,
@@ -802,6 +872,7 @@ private static Object filterTimelineItems(
                     ruleSnapshot,
                     aiSourcesToHide,
                     hideDiscoverMore,
+                    hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
                     filterTimeline,
@@ -824,6 +895,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             boolean filterTimeline,
@@ -838,6 +910,7 @@ private static Object filterTimelineItems(
                 ruleSnapshot,
                 aiSourcesToHide,
                 hideDiscoverMore,
+                hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
                 filterTimeline,
@@ -862,6 +935,7 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             boolean filterVerified,
@@ -921,6 +995,7 @@ private static Object filterTimelineItems(
                     ruleSnapshot,
                     aiSourcesToHide,
                     hideDiscoverMore,
+                    hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
                     filterTimeline,
@@ -1034,13 +1109,14 @@ private static Object filterTimelineItems(
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
             boolean hideDiscoverMore,
+            boolean hideVideosForYou,
             Set<String> verifiedTypesToHide,
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
             TimelineModelAccess modelAccess
     ) {
-        boolean needEntryId = hideWhoToFollow || hideDiscoverMore
+        boolean needEntryId = hideWhoToFollow || hideDiscoverMore || hideVideosForYou
                 || ((filterTimeline || filterThread)
                 && verifiedTypesToHide != null && !verifiedTypesToHide.isEmpty());
         String entryId = needEntryId ? modelAccess.getModuleEntryId(module) : null;
@@ -1048,6 +1124,9 @@ private static Object filterTimelineItems(
             return FilterResult.remove();
         }
         if (hideDiscoverMore && isDiscoverMoreEntryId(entryId)) {
+            return FilterResult.remove();
+        }
+        if (hideVideosForYou && isVideosForYouEntryId(entryId)) {
             return FilterResult.remove();
         }
 
@@ -1086,6 +1165,7 @@ private static Object filterTimelineItems(
                         ruleSnapshot,
                         aiSourcesToHide,
                         hideDiscoverMore,
+                        hideVideosForYou,
                         verifiedTypesToHide,
                         whitelist,
                         filterVerified,
@@ -1339,6 +1419,10 @@ private static Object filterTimelineItems(
         return entryId != null
                 && (DISCOVER_MORE_ENTRY_ID.equals(entryId)
                 || entryId.startsWith(DISCOVER_MORE_ENTRY_ID + "-"));
+    }
+
+    private static boolean isVideosForYouEntryId(String entryId) {
+        return entryId != null && entryId.startsWith(VIDEOS_FOR_YOU_ENTRY_ID_PREFIX);
     }
 
     private static boolean isPromoted(Object item, TimelineModelAccess modelAccess) {

@@ -38,7 +38,8 @@ public class SettingsBackupTest {
                 .putLong("long", Long.MAX_VALUE).commit();
         flags.edit().putString("1::0", "enable").putString("1::1", "disable")
                 .putString("1::0,1::1", "default").putString("2::0", "-9223372036854775808")
-                .putString("3::0", "").commit();
+                .putString("3::0", "").putString("109125::1", "double:1.25")
+                .putString("90917::0", "string:default\r\n42<&>").commit();
         Map<String, ?> expectedSettings = settings.getAll();
         Map<String, ?> expectedFlags = flags.getAll();
         ByteArrayOutputStream backup = new ByteArrayOutputStream();
@@ -53,6 +54,19 @@ public class SettingsBackupTest {
             assertEquals(entry.getValue(), flags.getString(entry.getKey(), null));
         }
         assertFalse(flags.contains("4::0"));
+    }
+
+    @Test
+    public void upgradeAfterRestoringOnOlderVersionKeepsTypedAndNewerChoices() throws Exception {
+        settings.edit().putString("piko_backup_typed_flags", "{\"90917::0\":\"string:42\"}").commit();
+        flags.edit().putString("1::0", "disable").commit();
+        ByteArrayOutputStream backup = new ByteArrayOutputStream();
+        SettingsBackup.write(context, backup);
+        flags.edit().clear().commit();
+        SettingsBackup.restore(context, new ByteArrayInputStream(backup.toByteArray()));
+        assertEquals("string:42", flags.getString("90917::0", null));
+        assertEquals("disable", flags.getString("1::0", null));
+        assertFalse(settings.contains("piko_backup_typed_flags"));
     }
 
     @Test
@@ -129,6 +143,8 @@ public class SettingsBackupTest {
         for (String broken : new String[] {
                 "<string name='piko_backup_recommended_flags_v3'>{\"1::0\":42}</string></map>",
                 "<string name='piko_backup_recommended_flags_v3'>{\"1::0\":\"maybe\"}</string></map>",
+                "<string name='piko_backup_recommended_flags_v3'>{}</string>"
+                        + "<string name='piko_backup_typed_flags'>{\"109125::1\":\"double:0.5\"}</string></map>",
                 "<boolean name='x' value='true'>bad</boolean></map>",
                 "<int name='x' value='1'/><string name='x'>duplicate</string></map>",
                 "</map><map/>", "<set name='x'>"

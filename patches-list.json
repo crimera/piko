@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.12.0-dev.7",
+  "version": "3.12.0",
   "patches": [
     {
       "name": "Add ability to copy media link",
@@ -21,7 +21,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -50,7 +50,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -77,7 +77,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -104,7 +104,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -131,13 +131,78 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
         }
       ],
       "options": []
+    },
+    {
+      "name": "Change app icon",
+      "description": "Adds an option in Piko settings to change the home screen icon.\nTo use your own image, select it when patching",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "appIcon",
+          "title": "App icon",
+          "description": "The icon shown on the APK, in Android settings, and initially on your home screen.\nAutomatic uses your custom image if provided, or the original Instagram icon.\nOnly the home screen icon can be changed later in Piko settings",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "automatic",
+          "values": {
+            "Automatic": "automatic",
+            "Original": "original",
+            "Felipe": "felipe",
+            "Fire": "flame",
+            "Floral": "floral",
+            "Haruko": "haruko",
+            "Humberto": "humberto",
+            "K-pop": "kpop",
+            "Metal": "metal",
+            "Neon": "neon",
+            "Ricky": "ricky",
+            "Slime": "slime",
+            "Throwback": "throwback",
+            "Uzo": "uzo",
+            "Zipeng": "zipeng",
+            "Custom": "custom"
+          }
+        },
+        {
+          "key": "customIcon",
+          "title": "Custom icon",
+          "description": "Select a PNG, JPEG, or WebP image to add to the icon choices in Piko settings",
+          "required": false,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": null,
+          "values": null
+        }
+      ]
     },
     {
       "name": "Change app icon",
@@ -158,7 +223,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -187,7 +252,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -214,7 +279,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -243,7 +308,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -255,7 +320,7 @@
           "title": "Package name",
           "description": "A new package name for the patched app.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "com.instagram.android.piko",
           "values": null
         },
@@ -264,7 +329,7 @@
           "title": "App name",
           "description": "A new app name (label). Entering \"Instagram\" will skip changing the app name.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "Piko Instagram",
           "values": null
         }
@@ -289,7 +354,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -318,7 +383,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -345,7 +410,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -374,7 +439,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -401,7 +466,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -430,7 +495,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -457,7 +522,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -484,7 +549,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -513,7 +578,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -540,7 +605,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -567,7 +632,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -596,7 +661,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -625,7 +690,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -652,7 +717,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -679,7 +744,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -706,7 +771,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -733,7 +798,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -762,7 +827,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -789,7 +854,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -816,7 +881,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -843,7 +908,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -870,7 +935,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -897,7 +962,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -924,7 +989,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -951,7 +1016,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -978,7 +1043,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -996,14 +1061,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -1023,7 +1102,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1052,7 +1131,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1081,7 +1160,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1108,7 +1187,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1135,7 +1214,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1164,7 +1243,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1193,7 +1272,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1222,7 +1301,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1251,7 +1330,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1280,7 +1359,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1309,7 +1388,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1338,7 +1417,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1367,7 +1446,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1396,7 +1475,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1425,7 +1504,36 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Disable swipe-up quick reactions",
+      "description": "Adds a setting to prevent swiping up on a story from opening quick reactions",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1454,7 +1562,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1483,7 +1591,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1512,7 +1620,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1539,7 +1647,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1568,7 +1676,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1595,7 +1703,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1622,7 +1730,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1649,7 +1757,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1676,7 +1784,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1703,7 +1811,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1730,7 +1838,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1759,7 +1867,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1788,7 +1896,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1815,7 +1923,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1844,7 +1952,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1871,7 +1979,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1900,7 +2008,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1927,7 +2035,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -1939,7 +2047,7 @@
           "title": "Custom sharing domains",
           "description": "The custom sharing domains to register to be opened in Twitter",
           "required": true,
-          "type": "kotlin.collections.List<kotlin.String>",
+          "type": "java.util.List<java.lang.String> (Kotlin reflection is not available)",
           "default": [
             "vxtwitter.com",
             "fixvx.com",
@@ -1955,7 +2063,7 @@
           "title": "Include unofficial vxtwitter/fxtwitter instance links",
           "description": "Links might look unhinged/NSFW",
           "required": false,
-          "type": "kotlin.Boolean",
+          "type": "boolean (Kotlin reflection is not available)",
           "default": false,
           "values": null
         }
@@ -1963,7 +2071,7 @@
     },
     {
       "name": "Hidden chats",
-      "description": "Adds an option to the chat menu that moves the chat to a private inbox, opened by tapping the messages button several times.",
+      "description": "Adds an option to the chat menu that moves the chat to a private inbox, opened from Piko settings.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -1982,7 +2090,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2009,7 +2117,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2036,7 +2144,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2063,7 +2171,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2090,7 +2198,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2117,7 +2225,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2144,7 +2252,36 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide Reels comment bar",
+      "description": "Hides the comment bar at the bottom of Reels",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "456.0.0.53.78",
+              "versionCodes": {
+                "ARM64_V8A": 386214534
+              },
+              "isExperimental": false,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2173,7 +2310,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2200,7 +2337,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2227,7 +2364,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2254,7 +2391,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2283,7 +2420,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2310,7 +2447,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2339,7 +2476,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2366,7 +2503,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2395,7 +2532,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2422,7 +2559,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2451,7 +2588,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2480,7 +2617,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2507,7 +2644,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2534,7 +2671,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2561,7 +2698,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2588,7 +2725,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2598,7 +2735,7 @@
     },
     {
       "name": "Hide reshare button",
-      "description": "Hides the reshare button from both posts and reels.",
+      "description": "Hides the reshare button on posts and reels",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2617,7 +2754,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2646,7 +2783,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2675,7 +2812,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2704,7 +2841,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2733,7 +2870,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2762,7 +2899,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2789,7 +2926,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2816,7 +2953,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2845,7 +2982,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2874,7 +3011,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2901,7 +3038,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2930,7 +3067,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2957,7 +3094,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -2986,7 +3123,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3015,7 +3152,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3044,7 +3181,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3073,7 +3210,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3100,7 +3237,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3129,7 +3266,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3158,7 +3295,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3185,7 +3322,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3212,7 +3349,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3239,7 +3376,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -3266,14 +3403,76 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Client-side bookmark folders",
+      "description": "Organize posts into local bookmark folders by long-pressing the bookmark icon, without X Premium.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3300,14 +3499,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3319,7 +3532,7 @@
           "title": "Package name",
           "description": "A new package name for the patched app.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "com.twitter.android.piko",
           "values": null
         },
@@ -3328,7 +3541,7 @@
           "title": "App name",
           "description": "A new app name (label). Entering \"X\" will skip changing the app name.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "X Piko",
           "values": null
         }
@@ -3353,14 +3566,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3387,14 +3614,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3421,14 +3662,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3455,14 +3710,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3489,14 +3758,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3523,14 +3806,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3557,14 +3854,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3591,14 +3902,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3625,14 +3950,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3659,14 +3998,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3693,14 +4046,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3727,14 +4094,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3761,14 +4142,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3795,14 +4190,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3829,14 +4238,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3863,14 +4286,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3897,14 +4334,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3931,14 +4382,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3965,14 +4430,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -3999,14 +4478,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4033,14 +4526,76 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "NewX: Hide Videos for you",
+      "description": "Removes the Videos for you carousel from NewX timelines.",
+      "default": true,
+      "category": "NewX patches",
+      "compatiblePackages": [
+        {
+          "packageName": "com.twitter.android",
+          "name": "NewX",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "12.45.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.46.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4067,14 +4622,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4101,14 +4670,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4135,14 +4718,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4169,14 +4766,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4203,14 +4814,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4237,14 +4862,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4271,14 +4910,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4305,14 +4958,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4339,14 +5006,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4373,14 +5054,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4407,14 +5102,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4441,14 +5150,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4475,14 +5198,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4509,14 +5246,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4543,14 +5294,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4577,14 +5342,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4611,14 +5390,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4645,14 +5438,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4679,14 +5486,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4713,14 +5534,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4747,14 +5582,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4781,14 +5630,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4815,14 +5678,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4849,14 +5726,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4883,14 +5774,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4917,14 +5822,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4951,14 +5870,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -4985,14 +5918,28 @@
               "version": "12.45.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
               "description": null
             },
             {
               "version": "12.46.1-prod.01",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.47.0-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
+              "description": null
+            },
+            {
+              "version": "12.48.1-prod.01",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 29,
               "description": null
             }
           ]
@@ -5019,7 +5966,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5048,7 +5995,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5077,7 +6024,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5104,7 +6051,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5133,7 +6080,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5160,7 +6107,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5189,7 +6136,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5216,7 +6163,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5243,7 +6190,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5270,7 +6217,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5297,7 +6244,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5326,7 +6273,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5353,7 +6300,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5382,7 +6329,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5411,7 +6358,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5440,7 +6387,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5469,7 +6416,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5496,7 +6443,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5525,7 +6472,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5552,7 +6499,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5579,7 +6526,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5606,7 +6553,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5633,7 +6580,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5660,7 +6607,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5687,7 +6634,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5699,7 +6646,7 @@
           "title": "Reported version name",
           "description": "Version name XChat sees instead of the app's own.",
           "required": true,
-          "type": "kotlin.String",
+          "type": "java.lang.String (Kotlin reflection is not available)",
           "default": "12.44.0-prod.01",
           "values": null
         },
@@ -5708,7 +6655,7 @@
           "title": "Reported version code",
           "description": "Version code XChat sees. It must belong to the reported version name.",
           "required": true,
-          "type": "kotlin.Int",
+          "type": "int (Kotlin reflection is not available)",
           "default": 312440001,
           "values": null
         }
@@ -5733,7 +6680,7 @@
               "version": "12.19.1-release.0",
               "versionCodes": null,
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5762,7 +6709,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5774,7 +6721,7 @@
           "title": "Pure-black AMOLED theme for Android 8–11",
           "description": "Use a fixed pure-black AMOLED theme instead of the fixed Material You-style theme on Android 8–11. On Android 12 and later, use the AMOLED control in Piko settings.",
           "required": false,
-          "type": "kotlin.Boolean",
+          "type": "boolean (Kotlin reflection is not available)",
           "default": false,
           "values": null
         }
@@ -5801,7 +6748,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5830,7 +6777,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5859,7 +6806,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5888,7 +6835,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]
@@ -5917,7 +6864,7 @@
                 "ARM64_V8A": 386214534
               },
               "isExperimental": false,
-              "minSdk": null,
+              "minSdk": 28,
               "description": null
             }
           ]

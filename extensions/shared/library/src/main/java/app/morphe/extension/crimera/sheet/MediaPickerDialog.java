@@ -1,4 +1,4 @@
-package app.morphe.extension.newx.misc;
+package app.morphe.extension.crimera.sheet;
 
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
@@ -33,20 +33,11 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.crimera.ui.ButtonView;
-import app.morphe.extension.newx.settings.NewXLogger;
-import app.morphe.extension.newx.ui.BottomSheetView;
-import app.morphe.extension.newx.ui.IconView;
-import app.morphe.extension.newx.ui.ListItem;
-import app.morphe.extension.newx.ui.Theme;
-import app.morphe.extension.newx.utils.NewXUtils;
 import app.morphe.extension.shared.Utils;
-import app.morphe.extension.shared.settings.Setting;
-import app.morphe.extension.shared.settings.StringSetting;
 
 /**
- * Media Picker Bottom Sheet for NewX inline download action.
+ * Media Picker Bottom Sheet for choosing media items to download.
  * Inspired by Material 3 Expressive motion, shape morphing, and connected button groups.
  * Supports:
  * - List, Grid, and Staggered (aspect-ratio-preserving masonry) views via a 3-segment M3 Expressive
@@ -59,18 +50,12 @@ import app.morphe.extension.shared.settings.StringSetting;
  * - Copy link and resolution chooser actions when not in selection mode.
  */
 public final class MediaPickerDialog {
-    private static final String COPY_LINK_SETTING_ID = "newx.content.media_picker_copy_link";
-    private static final String RESOLUTION_BUTTON_SETTING_ID = "newx.content.media_picker_resolution_button";
-    private static final String THUMBNAILS_SETTING_ID = "newx.content.media_picker_thumbnails";
-    private static final String LAYOUT_SETTING_ID = "newx.content.media_picker_layout";
-    private static final String GRID_COLUMNS_SETTING_ID = "newx.content.media_picker_grid_columns";
     private static final String GRID_COLUMNS_AUTO = "auto";
     private static final float WIDE_SCREEN_DP = 600f;
     private static final float MIN_STAGGERED_ASPECT = 0.45f;
     private static final float MAX_STAGGERED_ASPECT = 2.2f;
     private static final Pattern DIMENSIONS_PATTERN = Pattern.compile("(\\d{2,5})x(\\d{2,5})");
-    private static final String MERGE_BUTTON_SETTING_ID = "newx.content.media_picker_merge_button";
-    private static final String LOG_PREFIX = "[PikoNewX][MediaPicker] ";
+    private static final String LOG_PREFIX = "[Piko][MediaPicker] ";
 
     // Material 3 Expressive motion tokens:
     // Spatial spring (default expressive): lively overshoot for position, scale, and corner morphs.
@@ -102,35 +87,55 @@ public final class MediaPickerDialog {
         }
     }
 
-    public interface OnMediaSelectedListener {
+    /** Callbacks for the download, merge, and resolution actions chosen in the picker. */
+    public interface Listener<T extends MediaPickerItem> {
         void onDownloadItem(int index);
         void onDownloadAll();
-        void onDownloadAndMerge(List<InlineDownloadButton.DownloadItem> items);
-        void onShowResolutions(int index);
+        default void onDownloadAndMerge(List<T> items) {}
+        default void onShowResolutions(int index) {}
+    }
+
+    /** Host-supplied picker behavior. Field defaults apply when the host sets nothing. */
+    public static final class Options {
+        public boolean copyLink = false;
+        public boolean resolutionButton = false;
+        public boolean thumbnails = true;
+        public boolean merge = false;
+        /** Layout key: "list", "grid", or "staggered". Unknown keys fall back to staggered. */
+        public String layoutMode = "staggered";
+        /** Grid column setting: "auto", "2", "3", or "4". */
+        public String gridColumns = GRID_COLUMNS_AUTO;
+        /** Receives the layout key whenever the user switches layouts, or null to keep it in memory. */
+        public LayoutStore layoutStore = null;
+
+        public interface LayoutStore {
+            void save(String layoutKey);
+        }
     }
 
     private MediaPickerDialog() {
     }
 
-    public static void show(
-            Context context,
-            List<InlineDownloadButton.DownloadItem> downloads,
+    public static <T extends MediaPickerItem> void show(
+            Activity activity,
+            List<T> downloads,
             String username,
-            OnMediaSelectedListener listener
+            Options options,
+            Listener<T> listener
     ) {
-        if (context == null || downloads == null || downloads.isEmpty() || listener == null) {
-            NewXLogger.printInfo(() ->
-                    LOG_PREFIX + "show skipped invalid arguments context=" + (context != null) +
+        if (activity == null || downloads == null || downloads.isEmpty() || listener == null) {
+            SheetTheme.log(() ->
+                    LOG_PREFIX + "show skipped invalid arguments activity=" + (activity != null) +
                             " items=" + (downloads == null ? "null" : downloads.size()) +
                             " listener=" + (listener != null)
             );
             return;
         }
 
-        Activity activity = NewXUtils.findActivity(context);
-        Activity current = activity != null ? activity : InlineDownloadButton.currentActivity();
+        final Options settings = options != null ? options : new Options();
+        Activity current = activity;
         if (current == null || current.isFinishing() || current.isDestroyed()) {
-            NewXLogger.printInfo(() ->
+            SheetTheme.log(() ->
                     LOG_PREFIX + "show skipped unavailable activity resolved=" + (current != null) +
                             " finishing=" + (current != null && current.isFinishing()) +
                             " destroyed=" + (current != null && current.isDestroyed())
@@ -147,12 +152,12 @@ public final class MediaPickerDialog {
         dialog.setSubtitle(defaultSubtitle);
 
         boolean hasMultiple = downloads.size() > 1;
-        boolean showCopyLinkButton = showCopyLinkButton();
-        boolean showResolutionButton = resolutionButtonEnabled();
-        boolean loadThumbnails = thumbnailsEnabled();
-        final LayoutMode[] layoutMode = new LayoutMode[]{layoutModeSetting()};
-        Theme.SettingsSnapshot themeSettings = Theme.snapshot();
-        NewXLogger.printInfo(() ->
+        boolean showCopyLinkButton = settings.copyLink;
+        boolean showResolutionButton = settings.resolutionButton;
+        boolean loadThumbnails = settings.thumbnails;
+        final LayoutMode[] layoutMode = new LayoutMode[]{LayoutMode.fromKey(settings.layoutMode)};
+        SheetTheme.Palette themeSettings = SheetTheme.palette();
+        SheetTheme.log(() ->
                 LOG_PREFIX + "showing picker items=" + downloads.size() +
                         " layout=" + layoutMode[0].key +
                         " thumbnailsEnabled=" + loadThumbnails +
@@ -169,9 +174,9 @@ public final class MediaPickerDialog {
             loadedThumbnails.add(null);
         }
 
-        boolean mergeEnabled = mergeButtonEnabled();
+        boolean mergeEnabled = settings.merge;
         int imageCount = 0;
-        for (InlineDownloadButton.DownloadItem item : downloads) {
+        for (T item : downloads) {
             if (isImage(item)) imageCount++;
         }
         final boolean canMerge = mergeEnabled && imageCount >= 2;
@@ -204,7 +209,7 @@ public final class MediaPickerDialog {
         final Runnable[] updateUiHolder = new Runnable[1];
         updateUiHolder[0] = () -> {
             int selectedCount = selectedIndices.size();
-            NewXLogger.printInfo(() ->
+            SheetTheme.log(() ->
                     LOG_PREFIX + "selection state mode=" + isSelectionMode[0] +
                             " selected=" + selectedIndices
             );
@@ -263,7 +268,7 @@ public final class MediaPickerDialog {
             if (mergeButton != null) {
                 LinearLayout.LayoutParams dlParams = (LinearLayout.LayoutParams) downloadButton.getLayoutParams();
                 if (dlParams != null) {
-                    int marginStart = mergeButton.getVisibility() == View.VISIBLE ? Theme.dpToPx(current, 10f) : 0;
+                    int marginStart = mergeButton.getVisibility() == View.VISIBLE ? SheetTheme.dpToPx(current, 10f) : 0;
                     if (dlParams.getMarginStart() != marginStart) {
                         dlParams.setMarginStart(marginStart);
                         downloadButton.setLayoutParams(dlParams);
@@ -276,7 +281,7 @@ public final class MediaPickerDialog {
                     final int itemIndex = i;
                     GridTile tile = gridTiles.get(i);
                     if (tile == null) continue;
-                    InlineDownloadButton.DownloadItem item = downloads.get(i);
+                    T item = downloads.get(i);
                     boolean isSelected = selectedIndices.contains(i);
                     Bitmap thumbnail = loadedThumbnails.get(i);
                     tile.setThumbnail(thumbnail);
@@ -295,7 +300,7 @@ public final class MediaPickerDialog {
             } else {
                 for (int i = 0; i < listItems.size(); i++) {
                     ListItem itemRow = listItems.get(i);
-                    InlineDownloadButton.DownloadItem item = downloads.get(i);
+                    T item = downloads.get(i);
                     boolean isSelected = selectedIndices.contains(i);
                     IconView.IconType iconType = resolveIconType(item);
                     int primaryAccent = themeSettings.primaryAccent(current);
@@ -369,7 +374,8 @@ public final class MediaPickerDialog {
                             gridTiles,
                             updateUiHolder,
                             dialog,
-                            listener
+                            listener,
+                            settings.gridColumns
                     );
                     break;
                 case STAGGERED:
@@ -383,7 +389,8 @@ public final class MediaPickerDialog {
                             gridTiles,
                             updateUiHolder,
                             dialog,
-                            listener
+                            listener,
+                            settings.gridColumns
                     );
                     break;
                 case LIST:
@@ -419,8 +426,8 @@ public final class MediaPickerDialog {
                 newMode -> {
                     if (layoutMode[0] == newMode) return;
                     layoutMode[0] = newMode;
-                    saveLayoutMode(newMode);
-                    NewXLogger.printInfo(() -> LOG_PREFIX + "layout toggled mode=" + newMode.key);
+                    if (settings.layoutStore != null) settings.layoutStore.save(newMode.key);
+                    SheetTheme.log(() -> LOG_PREFIX + "layout toggled mode=" + newMode.key);
                     bindBodyLayout.run();
                 }
         );
@@ -430,25 +437,25 @@ public final class MediaPickerDialog {
 
         if (loadThumbnails) {
             for (int i = 0; i < downloads.size(); i++) {
-                InlineDownloadButton.DownloadItem item = downloads.get(i);
-                String thumbnailUrl = item.thumbnailUrl;
+                T item = downloads.get(i);
+                String thumbnailUrl = item.thumbnailUrl();
                 int itemIndex = i;
                 if (thumbnailUrl == null) {
-                    NewXLogger.printInfo(() ->
-                            LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label +
+                    SheetTheme.log(() ->
+                            LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label() +
                                     " skipped: no thumbnail URL"
                     );
                     continue;
                 }
 
-                NewXLogger.printInfo(() ->
-                        LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label +
+                SheetTheme.log(() ->
+                        LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label() +
                                 " thumbnail queued network=" + MediaThumbnailLoader.describeUrl(thumbnailUrl) +
-                                " cache=" + MediaThumbnailLoader.describeUrl(item.thumbnailCacheUrl)
+                                " cache=" + MediaThumbnailLoader.describeUrl(item.thumbnailCacheUrl())
                 );
                 MediaThumbnailLoader.load(
                         current,
-                        item.thumbnailCacheUrl,
+                        item.thumbnailCacheUrl(),
                         thumbnailUrl,
                         bitmap -> {
                             loadedThumbnails.set(itemIndex, bitmap);
@@ -466,8 +473,8 @@ public final class MediaPickerDialog {
                                         : themeSettings.surfaceVariant(current);
                                 listItems.get(itemIndex).setLeadingImage(bitmap, badgeBg);
                             }
-                            NewXLogger.printInfo(() ->
-                                    LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label +
+                            SheetTheme.log(() ->
+                                    LOG_PREFIX + "item[" + itemIndex + "] label=" + item.label() +
                                             " thumbnail applied size=" + bitmap.getWidth() + "x" + bitmap.getHeight() +
                                             " network=" + MediaThumbnailLoader.describeUrl(thumbnailUrl)
                             );
@@ -475,25 +482,25 @@ public final class MediaPickerDialog {
                 );
             }
         } else {
-            NewXLogger.printInfo(() -> LOG_PREFIX + "thumbnail loading disabled; using media-type icons");
+            SheetTheme.log(() -> LOG_PREFIX + "thumbnail loading disabled; using media-type icons");
         }
 
         if (mergeButton != null) {
             mergeButton.setOnClickListener(v -> {
-                NewXLogger.printInfo(() ->
+                SheetTheme.log(() ->
                         LOG_PREFIX + "merge button tapped selectionMode=" + isSelectionMode[0] +
                                 " selected=" + selectedIndices
                 );
-                List<InlineDownloadButton.DownloadItem> toMerge = new ArrayList<>();
+                List<T> toMerge = new ArrayList<>();
                 if (isSelectionMode[0]) {
                     for (int idx : selectedIndices) {
-                        InlineDownloadButton.DownloadItem item = downloads.get(idx);
+                        T item = downloads.get(idx);
                         if (isImage(item)) {
                             toMerge.add(item);
                         }
                     }
                 } else {
-                    for (InlineDownloadButton.DownloadItem item : downloads) {
+                    for (T item : downloads) {
                         if (isImage(item)) {
                             toMerge.add(item);
                         }
@@ -506,7 +513,7 @@ public final class MediaPickerDialog {
         }
 
         downloadButton.setOnClickListener(v -> {
-            NewXLogger.printInfo(() ->
+            SheetTheme.log(() ->
                     LOG_PREFIX + "download button tapped selectionMode=" + isSelectionMode[0] +
                             " selected=" + selectedIndices
             );
@@ -527,14 +534,14 @@ public final class MediaPickerDialog {
         });
 
         dialog.show();
-        NewXLogger.printInfo(() -> LOG_PREFIX + "picker shown");
+        SheetTheme.log(() -> LOG_PREFIX + "picker shown");
     }
 
     private static void animateExpressiveBodyShift(Context context, View bodyView) {
         bodyView.setAlpha(0f);
         bodyView.setScaleX(0.96f);
         bodyView.setScaleY(0.96f);
-        bodyView.setTranslationY(Theme.dpToPx(context, 10f));
+        bodyView.setTranslationY(SheetTheme.dpToPx(context, 10f));
 
         ObjectAnimator fade = ObjectAnimator.ofFloat(bodyView, View.ALPHA, 0f, 1f);
         fade.setDuration(180);
@@ -550,28 +557,28 @@ public final class MediaPickerDialog {
                 .start();
     }
 
-    private static View buildListBody(
+    private static <T extends MediaPickerItem> View buildListBody(
             Activity activity,
-            List<InlineDownloadButton.DownloadItem> downloads,
+            List<T> downloads,
             boolean hasMultiple,
-            Theme.SettingsSnapshot themeSettings,
+            SheetTheme.Palette themeSettings,
             boolean[] isSelectionMode,
             Set<Integer> selectedIndices,
             List<ListItem> listItems,
             Runnable[] updateUiHolder,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<T> listener
     ) {
         LinearLayout listContainer = new LinearLayout(activity);
         listContainer.setOrientation(LinearLayout.VERTICAL);
 
         for (int i = 0; i < downloads.size(); i++) {
             final int selectedIndex = i;
-            InlineDownloadButton.DownloadItem item = downloads.get(i);
+            T item = downloads.get(i);
 
             ListItem itemRow = new ListItem(activity, themeSettings);
-            itemRow.setTitle(item.label + (hasMultiple ? " " + (i + 1) : ""));
-            itemRow.setSubtitle(item.resolution);
+            itemRow.setTitle(item.label() + (hasMultiple ? " " + (i + 1) : ""));
+            itemRow.setSubtitle(item.resolution());
 
             bindItemInteractions(
                     itemRow,
@@ -589,28 +596,29 @@ public final class MediaPickerDialog {
         return listContainer;
     }
 
-    private static View buildGridBody(
+    private static <T extends MediaPickerItem> View buildGridBody(
             Activity activity,
-            List<InlineDownloadButton.DownloadItem> downloads,
-            Theme.SettingsSnapshot themeSettings,
+            List<T> downloads,
+            SheetTheme.Palette themeSettings,
             boolean[] isSelectionMode,
             Set<Integer> selectedIndices,
             List<GridTile> gridTiles,
             Runnable[] updateUiHolder,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<T> listener,
+            String gridColumns
     ) {
         LinearLayout gridContainer = new LinearLayout(activity);
         gridContainer.setOrientation(LinearLayout.VERTICAL);
-        int padHoriz = Theme.dpToPx(activity, 16f);
-        int padTop = Theme.dpToPx(activity, 8f);
-        int padBottom = Theme.dpToPx(activity, 12f);
+        int padHoriz = SheetTheme.dpToPx(activity, 16f);
+        int padTop = SheetTheme.dpToPx(activity, 8f);
+        int padBottom = SheetTheme.dpToPx(activity, 12f);
         gridContainer.setPadding(padHoriz, padTop, padHoriz, padBottom);
 
         int count = downloads.size();
-        int columns = resolveColumnsForActivity(activity, count);
+        int columns = resolveColumnsForActivity(activity, count, gridColumns);
         boolean compact = columns >= 3;
-        int gap = Theme.dpToPx(activity, compact ? 8f : 10f);
+        int gap = SheetTheme.dpToPx(activity, compact ? 8f : 10f);
 
         for (int rowStart = 0; rowStart < count; rowStart += columns) {
             LinearLayout row = new LinearLayout(activity);
@@ -636,7 +644,7 @@ public final class MediaPickerDialog {
                 }
 
                 if (index < count) {
-                    InlineDownloadButton.DownloadItem item = downloads.get(index);
+                    T item = downloads.get(index);
                     GridTile tile = new GridTile(
                             activity,
                             themeSettings,
@@ -669,29 +677,30 @@ public final class MediaPickerDialog {
         return gridContainer;
     }
 
-    private static View buildStaggeredBody(
+    private static <T extends MediaPickerItem> View buildStaggeredBody(
             Activity activity,
-            List<InlineDownloadButton.DownloadItem> downloads,
+            List<T> downloads,
             List<Bitmap> loadedThumbnails,
-            Theme.SettingsSnapshot themeSettings,
+            SheetTheme.Palette themeSettings,
             boolean[] isSelectionMode,
             Set<Integer> selectedIndices,
             List<GridTile> gridTiles,
             Runnable[] updateUiHolder,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<T> listener,
+            String gridColumns
     ) {
         LinearLayout lanesRow = new LinearLayout(activity);
         lanesRow.setOrientation(LinearLayout.HORIZONTAL);
-        int padHoriz = Theme.dpToPx(activity, 16f);
-        int padTop = Theme.dpToPx(activity, 8f);
-        int padBottom = Theme.dpToPx(activity, 12f);
+        int padHoriz = SheetTheme.dpToPx(activity, 16f);
+        int padTop = SheetTheme.dpToPx(activity, 8f);
+        int padBottom = SheetTheme.dpToPx(activity, 12f);
         lanesRow.setPadding(padHoriz, padTop, padHoriz, padBottom);
 
         int count = downloads.size();
-        int columns = resolveColumnsForActivity(activity, count);
+        int columns = resolveColumnsForActivity(activity, count, gridColumns);
         boolean compact = columns >= 3;
-        int gap = Theme.dpToPx(activity, compact ? 8f : 10f);
+        int gap = SheetTheme.dpToPx(activity, compact ? 8f : 10f);
 
         LinearLayout[] lanes = new LinearLayout[columns];
         float[] laneHeights = new float[columns];
@@ -715,7 +724,7 @@ public final class MediaPickerDialog {
         }
 
         for (int i = 0; i < count; i++) {
-            InlineDownloadButton.DownloadItem item = downloads.get(i);
+            T item = downloads.get(i);
             Bitmap loaded = loadedThumbnails.get(i);
             float aspectRatio = resolveInitialAspectRatio(item, loaded);
 
@@ -760,17 +769,17 @@ public final class MediaPickerDialog {
         return lanesRow;
     }
 
-    private static View buildPanoramaStripBody(
+    private static <T extends MediaPickerItem> View buildPanoramaStripBody(
             Activity activity,
-            List<InlineDownloadButton.DownloadItem> downloads,
+            List<T> downloads,
             List<Bitmap> loadedThumbnails,
-            Theme.SettingsSnapshot themeSettings,
+            SheetTheme.Palette themeSettings,
             boolean[] isSelectionMode,
             Set<Integer> selectedIndices,
             List<GridTile> gridTiles,
             Runnable[] updateUiHolder,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<T> listener
     ) {
         HorizontalScrollView scroll = new HorizontalScrollView(activity);
         scroll.setHorizontalScrollBarEnabled(false);
@@ -778,16 +787,16 @@ public final class MediaPickerDialog {
 
         LinearLayout strip = new LinearLayout(activity);
         strip.setOrientation(LinearLayout.HORIZONTAL);
-        int padHoriz = Theme.dpToPx(activity, 16f);
-        int padTop = Theme.dpToPx(activity, 8f);
-        int padBottom = Theme.dpToPx(activity, 12f);
+        int padHoriz = SheetTheme.dpToPx(activity, 16f);
+        int padTop = SheetTheme.dpToPx(activity, 8f);
+        int padBottom = SheetTheme.dpToPx(activity, 12f);
         strip.setPadding(padHoriz, padTop, padHoriz, padBottom);
 
-        int stripHeightPx = Theme.dpToPx(activity, 220f);
-        int gap = Theme.dpToPx(activity, 4f);
+        int stripHeightPx = SheetTheme.dpToPx(activity, 220f);
+        int gap = SheetTheme.dpToPx(activity, 4f);
 
         for (int i = 0; i < downloads.size(); i++) {
-            InlineDownloadButton.DownloadItem item = downloads.get(i);
+            T item = downloads.get(i);
             float rawRatio = resolveRawAspectRatio(item, loadedThumbnails.get(i));
             GridTile tile = GridTile.forPanoramaSlice(
                     activity,
@@ -824,14 +833,14 @@ public final class MediaPickerDialog {
         return scroll;
     }
 
-    static boolean isSplitPanorama(
-            List<InlineDownloadButton.DownloadItem> downloads,
+    public static boolean isSplitPanorama(
+            List<? extends MediaPickerItem> downloads,
             List<Bitmap> loadedThumbnails
     ) {
         if (downloads == null || downloads.size() < 4) return false;
         int narrowCount = 0;
         for (int i = 0; i < downloads.size(); i++) {
-            InlineDownloadButton.DownloadItem item = downloads.get(i);
+            MediaPickerItem item = downloads.get(i);
             if (!isImage(item)) return false;
             Bitmap bmp = (loadedThumbnails != null && i < loadedThumbnails.size())
                     ? loadedThumbnails.get(i)
@@ -844,14 +853,14 @@ public final class MediaPickerDialog {
         return narrowCount >= 3 && narrowCount * 2 >= downloads.size();
     }
 
-    private static int resolveColumnsForActivity(Activity activity, int itemCount) {
+    private static int resolveColumnsForActivity(Activity activity, int itemCount, String gridColumns) {
         DisplayMetrics dm = activity.getResources().getDisplayMetrics();
         float screenWidthDp = dm.widthPixels / Math.max(1f, dm.density);
-        return resolveGridColumns(itemCount, screenWidthDp, gridColumnsSetting());
+        return resolveGridColumns(itemCount, screenWidthDp, gridColumns);
     }
 
     private static float resolveInitialAspectRatio(
-            InlineDownloadButton.DownloadItem item,
+            MediaPickerItem item,
             Bitmap loadedBitmap
     ) {
         float raw = resolveRawAspectRatio(item, loadedBitmap);
@@ -859,14 +868,14 @@ public final class MediaPickerDialog {
     }
 
     private static float resolveRawAspectRatio(
-            InlineDownloadButton.DownloadItem item,
+            MediaPickerItem item,
             Bitmap loadedBitmap
     ) {
         if (loadedBitmap != null && loadedBitmap.getWidth() > 0 && loadedBitmap.getHeight() > 0) {
             return (float) loadedBitmap.getWidth() / loadedBitmap.getHeight();
         }
-        if (item != null && item.resolution != null) {
-            Matcher matcher = DIMENSIONS_PATTERN.matcher(item.resolution);
+        if (item != null && item.resolution() != null) {
+            Matcher matcher = DIMENSIONS_PATTERN.matcher(item.resolution());
             if (matcher.find()) {
                 try {
                     int w = Integer.parseInt(matcher.group(1));
@@ -893,10 +902,10 @@ public final class MediaPickerDialog {
             Set<Integer> selectedIndices,
             Runnable[] updateUiHolder,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<?> listener
     ) {
         itemView.setOnClickListener(v -> {
-            NewXLogger.printInfo(() ->
+            SheetTheme.log(() ->
                     LOG_PREFIX + "item[" + selectedIndex + "] tapped selectionMode=" +
                             isSelectionMode[0]
             );
@@ -909,7 +918,7 @@ public final class MediaPickerDialog {
         });
 
         itemView.setOnLongClickListener(v -> {
-            NewXLogger.printInfo(() ->
+            SheetTheme.log(() ->
                     LOG_PREFIX + "item[" + selectedIndex + "] long-pressed selectionMode=" +
                             isSelectionMode[0]
             );
@@ -944,15 +953,15 @@ public final class MediaPickerDialog {
     private static void bindTrailingActions(
             Activity activity,
             ListItem itemRow,
-            InlineDownloadButton.DownloadItem item,
+            MediaPickerItem item,
             int itemIndex,
-            Theme.SettingsSnapshot themeSettings,
+            SheetTheme.Palette themeSettings,
             boolean showResolutionButton,
             boolean showCopyLinkButton,
             BottomSheetView dialog,
-            OnMediaSelectedListener listener
+            Listener<?> listener
     ) {
-        boolean showResolutions = showResolutionButton && item.resolutionOptions.size() > 1;
+        boolean showResolutions = showResolutionButton && item.resolutionOptions().size() > 1;
         if (!showResolutions && !showCopyLinkButton) {
             itemRow.setTrailingView(null);
             return;
@@ -977,45 +986,25 @@ public final class MediaPickerDialog {
                     themeSettings.secondaryText(activity),
                     v -> {
                         dialog.dismiss();
-                        Utils.setClipboard(item.url);
+                        Utils.setClipboard(item.url());
                         Utils.showToastShort("Link copied");
                     }
             );
         }
     }
 
-    static boolean isImage(InlineDownloadButton.DownloadItem item) {
+    public static boolean isImage(MediaPickerItem item) {
         if (item == null) return false;
-        if (item.mimeType != null && item.mimeType.startsWith("image/")) return true;
-        if (item.label != null && item.label.equalsIgnoreCase("image")) return true;
-        if (item.extension != null) {
-            String ext = item.extension.toLowerCase(Locale.ROOT);
+        if (item.mimeType() != null && item.mimeType().startsWith("image/")) return true;
+        if (item.label() != null && item.label().equalsIgnoreCase("image")) return true;
+        if (item.extension() != null) {
+            String ext = item.extension().toLowerCase(Locale.ROOT);
             return ext.equals("jpg") || ext.equals("jpeg") || ext.equals("png") || ext.equals("webp");
         }
         return false;
     }
 
-    private static boolean showCopyLinkButton() {
-        return SettingsRegistry.getBooleanOrDefault(COPY_LINK_SETTING_ID, true);
-    }
-
-    private static boolean resolutionButtonEnabled() {
-        return SettingsRegistry.getBooleanOrDefault(RESOLUTION_BUTTON_SETTING_ID, true);
-    }
-
-    private static boolean thumbnailsEnabled() {
-        return SettingsRegistry.getBooleanOrDefault(THUMBNAILS_SETTING_ID, true);
-    }
-
-    private static LayoutMode layoutModeSetting() {
-        return LayoutMode.fromKey(SettingsRegistry.getStringOrDefault(LAYOUT_SETTING_ID, LayoutMode.STAGGERED.key));
-    }
-
-    private static String gridColumnsSetting() {
-        return SettingsRegistry.getStringOrDefault(GRID_COLUMNS_SETTING_ID, GRID_COLUMNS_AUTO);
-    }
-
-    static int resolveGridColumns(int itemCount, float screenWidthDp, String settingValue) {
+    public static int resolveGridColumns(int itemCount, float screenWidthDp, String settingValue) {
         if (itemCount <= 1) return 1;
         if ("2".equals(settingValue)) return Math.min(itemCount, 2);
         if ("3".equals(settingValue)) return Math.min(itemCount, 3);
@@ -1028,23 +1017,9 @@ public final class MediaPickerDialog {
         return wideScreen ? 4 : 3;
     }
 
-    private static void saveLayoutMode(LayoutMode mode) {
-        if (!SettingsRegistry.isLoaded()) {
-            SettingsRegistry.load();
-        }
-        Setting<?> setting = SettingsRegistry.settingOrNull(LAYOUT_SETTING_ID);
-        if (setting instanceof StringSetting text) {
-            text.save(mode.key);
-        }
-    }
-
-    private static boolean mergeButtonEnabled() {
-        return SettingsRegistry.getBooleanOrDefault(MERGE_BUTTON_SETTING_ID, true);
-    }
-
-    private static IconView.IconType resolveIconType(InlineDownloadButton.DownloadItem item) {
-        if (item == null || item.label == null) return IconView.IconType.IMAGE;
-        String label = item.label.toLowerCase(Locale.ROOT);
+    private static IconView.IconType resolveIconType(MediaPickerItem item) {
+        if (item == null || item.label() == null) return IconView.IconType.IMAGE;
+        String label = item.label().toLowerCase(Locale.ROOT);
         if (label.contains("gif")) {
             return IconView.IconType.GIF;
         } else if (label.contains("video")) {
@@ -1063,7 +1038,7 @@ public final class MediaPickerDialog {
             void onModeChanged(LayoutMode mode);
         }
 
-        private final Theme.SettingsSnapshot themeSettings;
+        private final SheetTheme.Palette themeSettings;
         private final float outerRadiusPx;
         private final float innerUnselectedRadiusPx;
         private final FrameLayout[] segments = new FrameLayout[3];
@@ -1076,23 +1051,23 @@ public final class MediaPickerDialog {
 
         ExpressiveViewModeToggle(
                 Context context,
-                Theme.SettingsSnapshot themeSettings,
+                SheetTheme.Palette themeSettings,
                 LayoutMode initialMode,
                 OnModeChangedListener listener
         ) {
             super(context);
             this.themeSettings = themeSettings;
             this.selectedMode = initialMode;
-            this.outerRadiusPx = Theme.dpToPx(context, 18f);
-            this.innerUnselectedRadiusPx = Theme.dpToPx(context, 6f);
+            this.outerRadiusPx = SheetTheme.dpToPx(context, 18f);
+            this.innerUnselectedRadiusPx = SheetTheme.dpToPx(context, 6f);
 
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
 
-            int segWidth = Theme.dpToPx(context, 38f);
-            int segHeight = Theme.dpToPx(context, 36f);
-            int gap = Theme.dpToPx(context, 2f);
-            int iconSize = Theme.dpToPx(context, 18f);
+            int segWidth = SheetTheme.dpToPx(context, 38f);
+            int segHeight = SheetTheme.dpToPx(context, 36f);
+            int gap = SheetTheme.dpToPx(context, 2f);
+            int iconSize = SheetTheme.dpToPx(context, 18f);
 
             LayoutMode[] modes = new LayoutMode[]{
                     LayoutMode.LIST, LayoutMode.GRID, LayoutMode.STAGGERED
@@ -1244,7 +1219,7 @@ public final class MediaPickerDialog {
      * - Top-right circular overlay action buttons (resolution / copy link) or selection checkbox.
      */
     private static final class GridTile extends FrameLayout {
-        private final Theme.SettingsSnapshot themeSettings;
+        private final SheetTheme.Palette themeSettings;
         private final IconView.IconType mediaType;
         private final boolean singleColumn;
         private final boolean compact;
@@ -1267,7 +1242,7 @@ public final class MediaPickerDialog {
 
         static GridTile forPanoramaSlice(
                 Context context,
-                Theme.SettingsSnapshot themeSettings,
+                SheetTheme.Palette themeSettings,
                 IconView.IconType mediaType,
                 int fixedHeightPx,
                 float rawAspectRatio
@@ -1286,7 +1261,7 @@ public final class MediaPickerDialog {
 
         GridTile(
                 Context context,
-                Theme.SettingsSnapshot themeSettings,
+                SheetTheme.Palette themeSettings,
                 IconView.IconType mediaType,
                 boolean singleColumn,
                 boolean compact,
@@ -1307,7 +1282,7 @@ public final class MediaPickerDialog {
 
         private GridTile(
                 Context context,
-                Theme.SettingsSnapshot themeSettings,
+                SheetTheme.Palette themeSettings,
                 IconView.IconType mediaType,
                 boolean singleColumn,
                 boolean compact,
@@ -1325,12 +1300,12 @@ public final class MediaPickerDialog {
             this.aspectRatio = panoramaFixedHeightPx > 0
                     ? Math.max(0.05f, Math.min(3f, initialAspectRatio))
                     : clampAspectRatio(initialAspectRatio);
-            this.outerCornerPx = Theme.dpToPx(
+            this.outerCornerPx = SheetTheme.dpToPx(
                     context,
                     panoramaFixedHeightPx > 0 ? 10f : (compact ? 16f : 20f)
             );
             this.innerCornerUnselectedPx = outerCornerPx;
-            this.innerCornerSelectedPx = Theme.dpToPx(
+            this.innerCornerSelectedPx = SheetTheme.dpToPx(
                     context,
                     panoramaFixedHeightPx > 0 ? 14f : (compact ? 22f : 26f)
             );
@@ -1365,7 +1340,7 @@ public final class MediaPickerDialog {
 
             // 1. Placeholder icon (hidden for videos since the centered play badge occupies center)
             placeholderIcon = new IconView(context, mediaType, themeSettings.primaryAccent(context));
-            int placeholderSize = Theme.dpToPx(context, compact ? 26f : 32f);
+            int placeholderSize = SheetTheme.dpToPx(context, compact ? 26f : 32f);
             LayoutParams placeholderParams = new LayoutParams(placeholderSize, placeholderSize, Gravity.CENTER);
             if (mediaType == IconView.IconType.VIDEO) {
                 placeholderIcon.setVisibility(View.GONE);
@@ -1400,7 +1375,7 @@ public final class MediaPickerDialog {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.END
             );
-            int topRightMargin = Theme.dpToPx(context, compact ? 6f : 8f);
+            int topRightMargin = SheetTheme.dpToPx(context, compact ? 6f : 8f);
             topRightParams.setMargins(topRightMargin, topRightMargin, topRightMargin, topRightMargin);
             addView(topRightContainer, topRightParams);
         }
@@ -1446,11 +1421,11 @@ public final class MediaPickerDialog {
             if (preserveAspectRatio) {
                 int naturalHeight = Math.max(1, Math.round(width / aspectRatio));
                 targetHeight = singleColumn
-                        ? Math.min(naturalHeight, Theme.dpToPx(getContext(), 360f))
+                        ? Math.min(naturalHeight, SheetTheme.dpToPx(getContext(), 360f))
                         : naturalHeight;
             } else {
                 targetHeight = singleColumn
-                        ? Math.min(width, Theme.dpToPx(getContext(), 240f))
+                        ? Math.min(width, SheetTheme.dpToPx(getContext(), 240f))
                         : width;
             }
             super.onMeasure(
@@ -1460,8 +1435,8 @@ public final class MediaPickerDialog {
         }
 
         private int computePanoramaWidthPx() {
-            int minWidth = Theme.dpToPx(getContext(), 38f);
-            int maxWidth = Theme.dpToPx(getContext(), 320f);
+            int minWidth = SheetTheme.dpToPx(getContext(), 38f);
+            int maxWidth = SheetTheme.dpToPx(getContext(), 320f);
             int naturalWidth = Math.round(panoramaFixedHeightPx * aspectRatio);
             return Math.max(minWidth, Math.min(maxWidth, naturalWidth));
         }
@@ -1493,12 +1468,12 @@ public final class MediaPickerDialog {
         void updateState(
                 boolean selectionMode,
                 boolean selected,
-                InlineDownloadButton.DownloadItem item,
+                MediaPickerItem item,
                 int itemIndex,
                 boolean showResolutionButton,
                 boolean showCopyLinkButton,
                 BottomSheetView dialog,
-                OnMediaSelectedListener listener,
+                Listener<?> listener,
                 Runnable onToggleSelection
         ) {
             Context context = getContext();
@@ -1517,7 +1492,7 @@ public final class MediaPickerDialog {
             if (selectionMode) {
                 topRightContainer.setVisibility(View.VISIBLE);
                 FrameLayout cbWrapper = new FrameLayout(context);
-                int wrapperSize = Theme.dpToPx(context, compact ? 24f : 28f);
+                int wrapperSize = SheetTheme.dpToPx(context, compact ? 24f : 28f);
                 cbWrapper.setLayoutParams(new LinearLayout.LayoutParams(wrapperSize, wrapperSize));
 
                 if (!selected) {
@@ -1534,7 +1509,7 @@ public final class MediaPickerDialog {
                         ? themeSettings.checkboxChecked(context)
                         : Color.WHITE;
                 IconView cbIcon = new IconView(context, cbType, cbColor);
-                int iconSize = Theme.dpToPx(context, compact ? 18f : 22f);
+                int iconSize = SheetTheme.dpToPx(context, compact ? 18f : 22f);
                 cbWrapper.addView(cbIcon, new LayoutParams(iconSize, iconSize, Gravity.CENTER));
                 cbWrapper.setOnClickListener(v -> onToggleSelection.run());
                 if (animateSelection && selected) {
@@ -1550,17 +1525,17 @@ public final class MediaPickerDialog {
                 topRightContainer.addView(cbWrapper);
             } else {
                 if (panoramaFixedHeightPx > 0
-                        && computePanoramaWidthPx() < Theme.dpToPx(context, 76f)) {
+                        && computePanoramaWidthPx() < SheetTheme.dpToPx(context, 76f)) {
                     topRightContainer.setVisibility(View.GONE);
                     return;
                 }
-                boolean showResolutions = showResolutionButton && item.resolutionOptions.size() > 1;
+                boolean showResolutions = showResolutionButton && item.resolutionOptions().size() > 1;
                 if (!showResolutions && !showCopyLinkButton) {
                     topRightContainer.setVisibility(View.GONE);
                     return;
                 }
                 topRightContainer.setVisibility(View.VISIBLE);
-                int btnGap = Theme.dpToPx(context, compact ? 4f : 6f);
+                int btnGap = SheetTheme.dpToPx(context, compact ? 4f : 6f);
 
                 if (showResolutions) {
                     View resBtn = buildOverlayActionButton(
@@ -1582,7 +1557,7 @@ public final class MediaPickerDialog {
                             compact,
                             v -> {
                                 dialog.dismiss();
-                                Utils.setClipboard(item.url);
+                                Utils.setClipboard(item.url());
                                 Utils.showToastShort("Link copied");
                             }
                     );
@@ -1636,18 +1611,18 @@ public final class MediaPickerDialog {
 
         private static View buildCenterPlayBadge(Context context, boolean compact) {
             FrameLayout badge = new FrameLayout(context);
-            int badgeSize = Theme.dpToPx(context, compact ? 40f : 48f);
+            int badgeSize = SheetTheme.dpToPx(context, compact ? 40f : 48f);
             LayoutParams params = new LayoutParams(badgeSize, badgeSize, Gravity.CENTER);
             badge.setLayoutParams(params);
 
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
             circle.setColor(Color.argb(165, 0, 0, 0));
-            circle.setStroke(Theme.dpToPx(context, 1f), Color.argb(56, 255, 255, 255));
+            circle.setStroke(SheetTheme.dpToPx(context, 1f), Color.argb(56, 255, 255, 255));
             badge.setBackground(circle);
 
             IconView playIcon = new IconView(context, IconView.IconType.PLAY, Color.WHITE);
-            int iconSize = Theme.dpToPx(context, compact ? 20f : 24f);
+            int iconSize = SheetTheme.dpToPx(context, compact ? 20f : 24f);
             badge.addView(playIcon, new LayoutParams(iconSize, iconSize, Gravity.CENTER));
             return badge;
         }
@@ -1656,18 +1631,18 @@ public final class MediaPickerDialog {
             TextView badge = new TextView(context);
             badge.setText("GIF");
             badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, compact ? 10 : 11);
-            badge.setTypeface(UpdateFont.customTypefaceOr(Typeface.DEFAULT_BOLD));
+            badge.setTypeface(SheetTheme.typeface(Typeface.DEFAULT_BOLD));
             badge.setTextColor(Color.WHITE);
             badge.setLetterSpacing(0.06f);
 
-            int padHoriz = Theme.dpToPx(context, compact ? 6f : 8f);
-            int padVert = Theme.dpToPx(context, compact ? 2.5f : 3.5f);
+            int padHoriz = SheetTheme.dpToPx(context, compact ? 6f : 8f);
+            int padVert = SheetTheme.dpToPx(context, compact ? 2.5f : 3.5f);
             badge.setPadding(padHoriz, padVert, padHoriz, padVert);
 
             GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(Theme.dpToPx(context, 999f));
+            pill.setCornerRadius(SheetTheme.dpToPx(context, 999f));
             pill.setColor(Color.argb(185, 0, 0, 0));
-            pill.setStroke(Theme.dpToPx(context, 1f), Color.argb(40, 255, 255, 255));
+            pill.setStroke(SheetTheme.dpToPx(context, 1f), Color.argb(40, 255, 255, 255));
             badge.setBackground(pill);
 
             LayoutParams params = new LayoutParams(
@@ -1675,7 +1650,7 @@ public final class MediaPickerDialog {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM | Gravity.START
             );
-            int margin = Theme.dpToPx(context, compact ? 6f : 10f);
+            int margin = SheetTheme.dpToPx(context, compact ? 6f : 10f);
             params.setMargins(margin, margin, margin, margin);
             badge.setLayoutParams(params);
             return badge;
@@ -1688,13 +1663,13 @@ public final class MediaPickerDialog {
                 OnClickListener listener
         ) {
             FrameLayout btn = new FrameLayout(context);
-            int size = Theme.dpToPx(context, compact ? 28f : 34f);
+            int size = SheetTheme.dpToPx(context, compact ? 28f : 34f);
             btn.setLayoutParams(new LinearLayout.LayoutParams(size, size));
 
             GradientDrawable circle = new GradientDrawable();
             circle.setShape(GradientDrawable.OVAL);
             circle.setColor(Color.argb(165, 0, 0, 0));
-            circle.setStroke(Theme.dpToPx(context, 1f), Color.argb(40, 255, 255, 255));
+            circle.setStroke(SheetTheme.dpToPx(context, 1f), Color.argb(40, 255, 255, 255));
 
             GradientDrawable mask = new GradientDrawable();
             mask.setShape(GradientDrawable.OVAL);
@@ -1710,7 +1685,7 @@ public final class MediaPickerDialog {
             btn.setFocusable(true);
 
             IconView icon = new IconView(context, iconType, Color.WHITE);
-            int iconSize = Theme.dpToPx(context, compact ? 14f : 16f);
+            int iconSize = SheetTheme.dpToPx(context, compact ? 14f : 16f);
             btn.addView(icon, new LayoutParams(iconSize, iconSize, Gravity.CENTER));
             btn.setOnClickListener(listener);
             return btn;

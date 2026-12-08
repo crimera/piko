@@ -1,8 +1,12 @@
 package app.crimera.tools.newx
 
+import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
+import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
+import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRenderer
+import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRendererCandidates
 import app.crimera.patches.newx.misc.dynamiccolor.isDefaultPaletteConstructorAdapter
 import app.crimera.patches.newx.misc.dynamiccolor.isMediaViewerButtonContent
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
@@ -13,6 +17,8 @@ import app.crimera.patches.newx.misc.postdetails.MediaInlineComposerFactoryGate
 import app.crimera.patches.newx.misc.postdetails.resolveMediaInlineComposerFactoryGate
 import app.crimera.patches.newx.misc.mediatab.isInitialSubTabSeed
 import app.crimera.patches.newx.misc.mediatab.isPendingSubTabStore
+import app.crimera.patches.newx.misc.mediatab.resolveItemClickConsumerTargets
+import app.crimera.patches.newx.misc.mediatab.resolveRequiredItemEventDispatcherOwners
 import app.crimera.patches.newx.models.isInlineActionKindModelConstructor
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.resolveInlineActionKindLayoutMethod
@@ -96,6 +102,8 @@ import app.crimera.patches.newx.misc.postoptions.resolvePostOptionsRowIconConsum
 import app.crimera.patches.newx.timeline.resolveProvenForYouCurrentPageRefreshBridges
 import app.crimera.patches.newx.misc.drawer.resolveDrawerItemModel
 import app.crimera.patches.newx.misc.drawer.requireRegistersDeadAt
+import app.crimera.patches.newx.misc.navbar.isNavBarItemRenderer
+import app.crimera.patches.newx.misc.navbar.resolveNavBarRendererCallRegisters
 import app.crimera.patches.newx.misc.navbar.toSmaliDescriptor
 
 private const val DRAWER_OWNER = "Lcom/x/main/drawer/Owner;"
@@ -154,7 +162,79 @@ class NewXResolverLinterTest {
         assertEquals(swappedRenderer, resolveLaunchRevealRenderer(listOf(marker), listOf(swappedRenderer)))
         assertFalse(isLaunchRevealRenderer(invalidRenderer))
         assertTrue(hasObjectAndIntParameterShape(listOf("I", "Lfixture/Callback;"), "Lfixture/Callback;"))
+        assertTrue(
+            hasObjectAndIntParameterShape(
+                listOf("Landroid/window/SplashScreenView;", "I", "I", "Lkotlin/jvm/functions/Function1;"),
+                "Landroid/window/SplashScreenView;",
+            ),
+        )
         assertFalse(hasObjectAndIntParameterShape(listOf("I", "Lfixture/OtherCallback;"), "Lfixture/Callback;"))
+
+        // 12.48.1-prod.01: R8 outlines SurfaceControl$Builder.build() into an unrelated class
+        // while buildReparentTransaction stays in the reveal renderer and an unrelated Window helper
+        // (returning Z) also calls both.
+        val outlinedSurfaceHelper =
+            ImmutableMethod(
+                "Lfixture/unrelated/Helper;",
+                "buildSurface",
+                listOf(ImmutableMethodParameter("Landroid/view/ViewGroup;", emptySet(), null)),
+                "Landroid/view/SurfaceControl;",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("const-string v0, \"LaunchReveal\"".toInstruction())
+                    addInstruction("invoke-virtual {v0}, Landroid/view/SurfaceControl\$Builder;->build()Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val splitSplashRenderer =
+            ImmutableMethod(
+                "Lfixture/launchreveal/Renderer;",
+                "render",
+                listOf(
+                    ImmutableMethodParameter("Landroid/window/SplashScreenView;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("Lkotlin/jvm/functions/Function1;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val unrelatedWindowReveal =
+            ImmutableMethod(
+                "Lfixture/unrelated/Playback;",
+                "renderWindow",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/Window;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("J", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(
+            listOf(splitSplashRenderer),
+            resolveLaunchRevealRendererCandidates(
+                surfaceMethods = listOf(outlinedSurfaceHelper),
+                reparentMethods = listOf(unrelatedWindowReveal, splitSplashRenderer),
+                classMethodsByDescriptor = { emptyList() },
+            ),
+        )
     }
 
     @Test
@@ -3606,6 +3686,342 @@ class NewXResolverLinterTest {
                 sectionTypes = setOf(sectionType),
                 rowConstructorIndex = 3,
                 rowRegister = 7, // register never added to any section
+            )
+        }
+    }
+
+    @Test
+    fun `nav bar renderer matcher and register resolution handle wide Color J parameter`() {
+        val tabDataType = "Lcom/x/main/api/landing/n1;"
+        val renderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h",
+                listOf(
+                    "Lcom/x/icons/b;",
+                    "Ljava/lang/String;",
+                    tabDataType,
+                    "J",
+                    "Landroidx/compose/runtime/Composer;",
+                    "I",
+                ),
+                "V",
+            )
+        assertTrue(renderer.isNavBarItemRenderer(tabDataType))
+        assertFalse(
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "bad",
+                listOf("Lcom/x/icons/b;", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;"),
+                "V",
+            ).isNavBarItemRenderer(tabDataType),
+        )
+
+        val rangeCall =
+            "invoke-static/range {v3 .. v9}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val slots = resolveNavBarRendererCallRegisters(renderer, rangeCall, tabDataType)
+        assertEquals("Lcom/x/icons/b;", slots.iconType)
+        assertEquals(3, slots.iconRegister)
+        assertEquals(4, slots.labelRegister)
+        assertEquals(5, slots.tabDataValueRegister)
+
+        // Wide parameter before String shifts downstream register slots by 2.
+        val wideFirstRenderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h2",
+                listOf("Lcom/x/icons/b;", "J", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;", "I"),
+                "V",
+            )
+        val wideFirstCall =
+            "invoke-static/range {v2 .. v8}, Lcom/x/main/m0;->h2(Lcom/x/icons/b;JLjava/lang/String;${tabDataType}Landroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val wideFirstSlots = resolveNavBarRendererCallRegisters(wideFirstRenderer, wideFirstCall, tabDataType)
+        assertEquals(2, wideFirstSlots.iconRegister)
+        assertEquals(5, wideFirstSlots.labelRegister)
+        assertEquals(6, wideFirstSlots.tabDataValueRegister)
+
+        assertFailsWith<PatchException> {
+            resolveNavBarRendererCallRegisters(
+                renderer,
+                "invoke-static {v0, v1, v2}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                    .toInstruction(),
+                tabDataType,
+            )
+        }
+    }
+
+    @Test
+    fun `disable blur resolves outlined toString field and wide-parameter constructor slot`() {
+        val styleClassType = "Ldev/chrisbanes/haze/blur/g0;"
+        val toStringMethod =
+            ImmutableMethod(
+                styleClassType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("const-string v0, \"ResolvedHazeBlurStyle(blurEnabled=\"" .toInstruction())
+                    addInstruction("iget-boolean v1, v3, $styleClassType->a:Z".toInstruction())
+                    addInstruction(
+                        "invoke-static {v0, v1}, Lads_mobile_sdk/c9;->v(Ljava/lang/String;Z)Ljava/lang/StringBuilder;"
+                            .toInstruction(),
+                    )
+                    addInstruction("move-result-object v2".toInstruction())
+                    addInstruction("const-string v0, \", blurRadius=\"" .toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val field = resolveBlurEnabledField(toStringMethod)
+        assertEquals("$styleClassType->a:Z", field.toString())
+
+        val styleClass =
+            ImmutableClassDef(
+                styleClassType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                emptyList(),
+                listOf(
+                    ImmutableMethod(
+                        styleClassType,
+                        "<init>",
+                        listOf(
+                            ImmutableMethodParameter("J", emptySet(), null),
+                            ImmutableMethodParameter("Z", emptySet(), null),
+                            ImmutableMethodParameter("F", emptySet(), null),
+                        ),
+                        "V",
+                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                        emptySet(),
+                        emptySet(),
+                        MethodImplementationBuilder(5).apply {
+                            // p0=v0, p1..p2=v1..v2 (J), p3=v3 (Z), p4=v4 (F)
+                            addInstruction("invoke-direct {v0}, Ljava/lang/Object;-><init>()V".toInstruction())
+                            addInstruction("iput-boolean v3, v0, $styleClassType->a:Z".toInstruction())
+                            addInstruction("return-void".toInstruction())
+                        }.methodImplementation,
+                    ),
+                ),
+            )
+        val (ctor, paramIdx) = resolveHazeBlurEnabledConstructor(styleClass, field)
+        assertEquals("<init>", ctor.name)
+        assertEquals(1, paramIdx)
+    }
+
+    @Test
+    fun `bookmark long-press resolver hooks right after DidLongClick check-cast before register clobber`() {
+        val presenterType = "Lcom/x/inlineactionbar/k1;"
+        val longClickType = "Lcom/x/inlineactionbar/l0;"
+        val entryType = "Lcom/x/models/n4;"
+        val actionEnumType = "Lcom/x/models/y5;"
+        val handlerWithAliasedPresenter =
+            ImmutableMethod(
+                presenterType,
+                "d",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(6).apply {
+                    // p0 = v4 (presenter), p1 = v5 (event)
+                    addInstruction("move-object v1, v4".toInstruction())
+                    addInstruction("const/4 v4, 0x0".toInstruction()) // overwrite p0 before check-cast
+                    addInstruction("move-object v0, v5".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    // Inlined entry unpacking clobbers v0 with isEnabled boolean
+                    addInstruction("iget-object v2, v0, $longClickType->a:$entryType".toInstruction())
+                    addInstruction("iget-object v3, v2, $entryType->a:$actionEnumType".toInstruction())
+                    addInstruction("iget-boolean v0, v2, $entryType->c:Z".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val aliasedSite = resolveInlineActionLongClickHookSite(handlerWithAliasedPresenter, longClickType)
+        assertEquals(4, aliasedSite.hookIndex)
+        assertEquals(0, aliasedSite.castRegister)
+        assertEquals(1, aliasedSite.presenterRegister)
+
+        val handlerWithDirectP0 =
+            ImmutableMethod(
+                presenterType,
+                "dDirect",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    // p0 = v2, p1 = v3
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val directSite = resolveInlineActionLongClickHookSite(handlerWithDirectP0, longClickType)
+        assertEquals(2, directSite.hookIndex)
+        assertEquals(0, directSite.castRegister)
+        assertEquals(2, directSite.presenterRegister)
+
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(handlerWithDirectP0, "Lcom/x/inlineactionbar/Missing;")
+        }
+        val ambiguousHandler =
+            ImmutableMethod(
+                presenterType,
+                "dAmbiguous",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(ambiguousHandler, longClickType)
+        }
+    }
+
+    @Test
+    fun `gallery item-click consumer resolver matches outlined concrete-event helpers and fails closed on unmatched dispatchers`() {
+        val eventInterfaceType = "Lcom/x/urt/m3;"
+        val eventConcreteType = "Lcom/x/urt/p2;"
+        val itemType = "Lcom/x/models/timelines/items/p0;"
+        val itemField = "$eventConcreteType->a:$itemType"
+        val navType = "Lcom/x/navigation/pq;"
+        val eventInterfaces = setOf(eventInterfaceType)
+
+        fun dispatcherImpl() =
+            MethodImplementationBuilder(2).apply {
+                addInstruction("check-cast v1, $eventConcreteType".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation
+
+        val postDetailOwner = "Lcom/x/postdetail/t;"
+        val postDetailDispatch =
+            ImmutableMethod(
+                postDetailOwner,
+                "d0",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val postDetailClass =
+            ImmutableClassDef(
+                postDetailOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(postDetailOwner, "c", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(postDetailDispatch),
+            )
+
+        // Deliberately placed outside com/x/urt/ to verify resolution does not depend on package names.
+        val timelineOwner = "Lcom/x/repackaged/s0;"
+        val timelineDispatch =
+            ImmutableMethod(
+                timelineOwner,
+                "k",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val timelineOutlined =
+            ImmutableMethod(
+                timelineOwner,
+                "f0",
+                listOf(ImmutableMethodParameter(eventConcreteType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineObjectNoise =
+            ImmutableMethod(
+                timelineOwner,
+                "ignore",
+                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineClass =
+            ImmutableClassDef(
+                timelineOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(timelineOwner, "b", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(timelineDispatch, timelineOutlined, timelineObjectNoise),
+            )
+
+        val requiredOwners = resolveRequiredItemEventDispatcherOwners(
+            classDefs = listOf(postDetailClass, timelineClass),
+            itemEventType = eventConcreteType,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+        )
+        assertEquals(setOf(postDetailOwner, timelineOwner), requiredOwners)
+
+        val matched = resolveItemClickConsumerTargets(
+            candidates = listOf(
+                postDetailClass to postDetailDispatch,
+                timelineClass to timelineOutlined,
+                timelineClass to timelineObjectNoise,
+            ),
+            itemEventType = eventConcreteType,
+            itemEventField = itemField,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+            requiredDispatcherOwners = requiredOwners,
+        )
+        assertEquals(
+            listOf("$postDetailOwner->d0", "$timelineOwner->f0"),
+            matched.map { "${it.ownerType}->${it.methodName}" },
+        )
+
+        // Missing any CHECK_CAST dispatcher owner must fail closed instead of silently shipping a partial hook.
+        assertFailsWith<PatchException> {
+            resolveItemClickConsumerTargets(
+                candidates = listOf(postDetailClass to postDetailDispatch),
+                itemEventType = eventConcreteType,
+                itemEventField = itemField,
+                eventInterfaces = eventInterfaces,
+                navigationOwner = navType,
+                requiredDispatcherOwners = requiredOwners,
             )
         }
     }

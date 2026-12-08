@@ -77,7 +77,11 @@ private data class NavBarDestinationSpec(
 
 private val NAV_BAR_DESTINATIONS =
     listOf(
-        NavBarDestinationSpec("BOOKMARKS", "bookmarks_title"),
+        NavBarDestinationSpec(
+            "BOOKMARKS",
+            "bookmarks_title",
+            alternateTitleResourceName = "drawer_history_title",
+        ),
         NavBarDestinationSpec("PROFILE", "drawer_profile_title"),
         NavBarDestinationSpec("LISTS", "drawer_lists"),
         NavBarDestinationSpec(
@@ -145,7 +149,10 @@ val customizeNewXNavBarPatch =
             val itemModel = requireDrawerItemModel()
             val destinations =
                 NAV_BAR_DESTINATIONS.mapNotNull { spec ->
-                    if (!hasResourceId(ResourceType.STRING, spec.titleResourceName)) {
+                    val hasPrimary = hasResourceId(ResourceType.STRING, spec.titleResourceName)
+                    val hasAlternate =
+                        spec.alternateTitleResourceName?.let { hasResourceId(ResourceType.STRING, it) } == true
+                    if (!hasPrimary && !hasAlternate) {
                         if (spec.optional) return@mapNotNull null
                         throw PatchException(
                             "NewX required navigation destination title resource is missing: " +
@@ -287,12 +294,23 @@ private fun resolveItemNavBarDestination(
     spec: NavBarDestinationSpec,
     model: DrawerItemModel,
 ): ResolvedNavBarDestination {
-    val titleResourceId = resourceId(ResourceType.STRING, spec.titleResourceName)
+    val primaryTitleResourceId =
+        if (hasResourceId(ResourceType.STRING, spec.titleResourceName)) {
+            resourceId(ResourceType.STRING, spec.titleResourceName)
+        } else {
+            null
+        }
     val alternateTitleResourceId =
         spec.alternateTitleResourceName
             ?.takeIf { hasResourceId(ResourceType.STRING, it) }
             ?.let { resourceId(ResourceType.STRING, it) }
-    val titleResourceIds = listOfNotNull(titleResourceId, alternateTitleResourceId).map(Long::toInt).distinct()
+    val titleResourceId =
+        primaryTitleResourceId
+            ?: alternateTitleResourceId
+            ?: throw PatchException(
+                "NewX required navigation destination title resource is missing: ${spec.titleResourceName}",
+            )
+    val titleResourceIds = listOfNotNull(primaryTitleResourceId, alternateTitleResourceId).map(Long::toInt).distinct()
     val branches = titleResourceIds.flatMap(model::branchesWithTitle).distinctBy { it.itemType }
     if (branches.isEmpty()) {
         val nested = titleResourceIds.flatMap(model::branchesWithNestedTitle).distinctBy { it.itemType }

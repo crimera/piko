@@ -228,8 +228,8 @@ public class Helper {
                     }else{
                         saved = FlagsSharedPref.setStringPref(key, val);
                     }
-                } else if (newValClass.equals("HashSet")) {
-                    saved = SharedPref.setSetPref(key, (Set) newValue);
+                } else if (preference instanceof MultiSelectListPref && newValue instanceof Set<?>) {
+                    saved = ((MultiSelectListPref) preference).saveSelection((Set<String>) newValue);
                 }
 
                 if (saved) {

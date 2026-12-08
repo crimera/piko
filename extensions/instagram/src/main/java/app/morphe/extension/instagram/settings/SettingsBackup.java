@@ -26,9 +26,11 @@ import java.util.Set;
 import java.util.UUID;
 
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.devFlags.FlagType;
 
 public final class SettingsBackup {
     private static final String FLAG_SNAPSHOT = "piko_backup_recommended_flags_v3";
+    private static final String EXTENDED_FLAGS = "piko_backup_typed_flags";
     private static final String RESTORE_ID = "piko_flags_restore_id";
 
     private SettingsBackup() {}
@@ -36,12 +38,14 @@ public final class SettingsBackup {
     public static synchronized void write(Context context, OutputStream out) throws Exception {
         SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
         SharedPreferences flags = context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE);
+        if (settings.contains(EXTENDED_FLAGS)) finishPendingFlagRestore(context);
         XmlSerializer xml = Xml.newSerializer();
         xml.setOutput(out, "UTF-8");
         xml.startDocument("UTF-8", true);
         xml.startTag(null, "map");
         for (Map.Entry<String, ?> entry : settings.getAll().entrySet()) {
-            if (!FLAG_SNAPSHOT.equals(entry.getKey()) && !RESTORE_ID.equals(entry.getKey())) {
+            if (!FLAG_SNAPSHOT.equals(entry.getKey()) && !EXTENDED_FLAGS.equals(entry.getKey())
+                    && !RESTORE_ID.equals(entry.getKey())) {
                 writeEntry(xml, entry.getKey(), entry.getValue());
             }
         }
@@ -52,7 +56,19 @@ public final class SettingsBackup {
             choices.remove(RESTORE_ID);
             snapshot = choices.toString();
         }
-        writeEntry(xml, FLAG_SNAPSHOT, snapshot);
+        // Store tagged decimal and string values separately so older readers can restore the other flags.
+        JSONObject legacy = new JSONObject(snapshot);
+        JSONObject extended = new JSONObject();
+        for (Iterator<String> keys = legacy.keys(); keys.hasNext();) {
+            String key = keys.next();
+            String value = legacy.getString(key);
+            if (FlagType.isExtendedValue(value)) {
+                extended.put(key, value);
+                keys.remove();
+            }
+        }
+        writeEntry(xml, FLAG_SNAPSHOT, legacy.toString());
+        if (extended.length() > 0) writeEntry(xml, EXTENDED_FLAGS, extended.toString());
         xml.endTag(null, "map");
         xml.endDocument();
     }
@@ -101,10 +117,24 @@ public final class SettingsBackup {
         xml.nextTag();
         xml.require(XmlPullParser.START_TAG, null, "map");
         Set<String> names = new HashSet<>();
+        JSONObject choices = new JSONObject();
         while (xml.nextTag() == XmlPullParser.START_TAG) {
             String name = xml.getAttributeValue(null, "name");
             if (name == null || name.isEmpty() || !names.add(name)) throw new IOException("Invalid preference name");
-            readEntry(xml, name, editor);
+            if (FLAG_SNAPSHOT.equals(name) || EXTENDED_FLAGS.equals(name)) {
+                xml.require(XmlPullParser.START_TAG, null, "string");
+                JSONObject part = parseFlags(xml.nextText());
+                for (Iterator<String> keys = part.keys(); keys.hasNext();) {
+                    String key = keys.next();
+                    String value = part.getString(key);
+                    if (choices.has(key) || FlagType.isExtendedValue(value) != EXTENDED_FLAGS.equals(name)) {
+                        throw new IOException("Invalid flag snapshot entry");
+                    }
+                    choices.put(key, value);
+                }
+            } else {
+                readEntry(xml, name, editor);
+            }
         }
         xml.require(XmlPullParser.END_TAG, null, "map");
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
@@ -112,7 +142,10 @@ public final class SettingsBackup {
                 throw new IOException("Unexpected content after preferences");
             }
         }
-        commitSettings(context, editor, names.contains(FLAG_SNAPSHOT));
+        boolean hasFlags = names.contains(FLAG_SNAPSHOT);
+        if (names.contains(EXTENDED_FLAGS) && !hasFlags) throw new IOException("Missing flag snapshot");
+        if (hasFlags) editor.putString(FLAG_SNAPSHOT, choices.toString());
+        commitSettings(context, editor, hasFlags);
     }
 
     public static synchronized void reset(Context context) throws IOException, JSONException {
@@ -133,15 +166,13 @@ public final class SettingsBackup {
 
     private static void readEntry(XmlPullParser xml, String name, SharedPreferences.Editor editor) throws Exception {
         String tag = xml.getName();
-        if (RESTORE_ID.equals(name) || (FLAG_SNAPSHOT.equals(name) && !"string".equals(tag))) {
+        if (RESTORE_ID.equals(name)) {
             throw new IOException("Invalid backup metadata");
         }
         String value = xml.getAttributeValue(null, "value");
         switch (tag) {
             case "string":
-                String text = xml.nextText();
-                if (FLAG_SNAPSHOT.equals(name)) readFlags(text, null);
-                editor.putString(name, text);
+                editor.putString(name, xml.nextText());
                 return;
             case "set":
                 Set<String> values = new HashSet<>();
@@ -178,9 +209,27 @@ public final class SettingsBackup {
     public static synchronized void finishPendingFlagRestore(Context context) throws IOException, JSONException {
         SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
         String snapshot = settings.getString(FLAG_SNAPSHOT, null);
-        if (snapshot == null) return;
+        String carried = settings.getString(EXTENDED_FLAGS, null);
+        if (snapshot == null && carried == null) return;
         SharedPreferences flags = context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE);
         String restoreId = settings.getString(RESTORE_ID, null);
+        if (carried != null) {
+            // An older version restored the extra XML field as an ordinary string preference.
+            boolean applied = restoreId != null && restoreId.equals(flags.getString(RESTORE_ID, null));
+            JSONObject combined = snapshot == null || applied ? new JSONObject(flags.getAll()) : parseFlags(snapshot);
+            combined.remove(RESTORE_ID);
+            JSONObject extra = parseFlags(carried);
+            for (Iterator<String> keys = extra.keys(); keys.hasNext();) {
+                String key = keys.next();
+                String value = extra.getString(key);
+                if (!FlagType.isExtendedValue(value)) throw new IOException("Invalid typed flag");
+                if (!combined.has(key)) combined.put(key, value);
+            }
+            snapshot = combined.toString();
+            restoreId = UUID.randomUUID().toString();
+            if (!settings.edit().remove(EXTENDED_FLAGS).putString(FLAG_SNAPSHOT, snapshot)
+                    .putString(RESTORE_ID, restoreId).commit()) throw new IOException("Could not migrate typed flags");
+        }
         if (restoreId == null) {
             restoreId = UUID.randomUUID().toString();
             if (!settings.edit().putString(RESTORE_ID, restoreId).commit()) throw new IOException("Could not mark restore");
@@ -188,7 +237,12 @@ public final class SettingsBackup {
         SharedPreferences.Editor editor = flags.edit();
         // Cleanup can fail after flags have reached disk. Preserve any edits made since then.
         if (!restoreId.equals(flags.getString(RESTORE_ID, null))) {
-            readFlags(snapshot, editor.clear());
+            JSONObject choices = parseFlags(snapshot);
+            editor.clear();
+            for (Iterator<String> keys = choices.keys(); keys.hasNext();) {
+                String key = keys.next();
+                editor.putString(key, choices.getString(key));
+            }
             editor.putString(RESTORE_ID, restoreId);
         }
         if (!editor.commit() || !settings.edit().remove(FLAG_SNAPSHOT).remove(RESTORE_ID).commit()) {
@@ -196,7 +250,7 @@ public final class SettingsBackup {
         }
     }
 
-    private static void readFlags(String snapshot, SharedPreferences.Editor editor) throws JSONException, IOException {
+    private static JSONObject parseFlags(String snapshot) throws JSONException, IOException {
         JSONTokener tokens = new JSONTokener(snapshot);
         Object parsed = tokens.nextValue();
         if (!(parsed instanceof JSONObject) || tokens.nextClean() != 0) throw new IOException("Invalid flag snapshot");
@@ -213,9 +267,10 @@ public final class SettingsBackup {
                 case "disable":
                     break;
                 default:
-                    Long.parseLong(value);
+                    if (FlagType.isExtendedValue(value)) FlagType.validateExtendedValue(key, value);
+                    else Long.parseLong(value);
             }
-            if (editor != null) editor.putString(key, value);
         }
+        return flags;
     }
 }

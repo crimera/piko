@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchFirst
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -84,7 +84,7 @@ val disableSwipeToCreatePatch =
                 val positionRegister = SetInternalPositionFingerprint.instructionMatches[1].getInstruction<TwoRegisterInstruction>().registerA
                 val continueInstruction = getInstruction(targetIndex)
 
-                addInstructionsWithLabels(
+                addInstructions(
                     targetIndex,
                     """
                     $PREF_CALL_DESCRIPTOR->disableSwipeToCreate()Z

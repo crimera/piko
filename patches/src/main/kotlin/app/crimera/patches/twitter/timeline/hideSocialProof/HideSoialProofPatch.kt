@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -38,7 +38,7 @@ val hideSocialProofPatch =
             val method = HideSocialProofPatchFingerprint.method
             val instructions = method.instructions
 
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 0,
                 """
                 $HOOK_DESCRIPTOR

@@ -17,7 +17,14 @@ import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen
 @SuppressWarnings("deprecation")
 public class FragmentHook {
 
-    public static void startFragment(String key){
+    public static void startFragment(String key) {
+        String titleKey = titleKeyForFragment(key);
+        if (titleKey != null) {
+            ActivityHook.startPikoActivity(key, titleKey);
+        }
+    }
+
+    public static String titleKeyForFragment(String key) {
         String actionBarTitleKey = null;
 
         if(key.equals(Constants.PIKO_FRAGMENT_ADS)){
@@ -62,9 +69,7 @@ public class FragmentHook {
             actionBarTitleKey = "piko_category_font";
         }
 
-        if(actionBarTitleKey!=null){
-            ActivityHook.startPikoActivity(key,actionBarTitleKey);
-        }
+        return actionBarTitleKey;
     }
 
     public static void startSettings(){

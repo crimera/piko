@@ -11,7 +11,6 @@ import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -80,7 +79,7 @@ val hideChatCallButtonsPatch = patch {
         )
         for ((action, condition, hook) in ongoingActions) {
             val register = condition.instruction.registersUsed.single()
-            ongoing.method.addInstructionsWithLabels(
+            ongoing.method.addInstructions(
                 action.index + 1,
                 visibilityCheck(register, hook) + "\nif-eqz v$register, :empty",
                 empty,

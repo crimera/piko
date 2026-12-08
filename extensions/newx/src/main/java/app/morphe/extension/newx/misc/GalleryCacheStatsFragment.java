@@ -21,6 +21,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import app.morphe.extension.crimera.sheet.MediaDiskCache;
+import app.morphe.extension.crimera.sheet.MediaThumbnailLoader;
 import app.morphe.extension.shared.StringRef;
 import app.morphe.extension.crimera.settings.CustomScreenFragment;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;

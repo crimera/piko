@@ -12,8 +12,10 @@ internal object Constants {
             apkFileType = ApkFileType.APKM,
             appIconColor = 0x000000,
             targets = listOf(
-                AppTarget(version = "12.45.1-prod.01"),
-                AppTarget(version = "12.46.1-prod.01"),
+                AppTarget(version = "12.45.1-prod.01", minSdk = 29),
+                AppTarget(version = "12.46.1-prod.01", minSdk = 29),
+                AppTarget(version = "12.47.0-prod.01", minSdk = 29),
+                AppTarget(version = "12.48.1-prod.01", minSdk = 29),
             ),
         )
 
@@ -34,7 +36,7 @@ internal object Constants {
     const val TIMELINE_TAB_FILTER_DESCRIPTOR = "$EXTENSION_PACKAGE/timeline/TimelineTabFilter;"
     const val FOR_YOU_TOPIC_FILTER_FRAGMENT_DESCRIPTOR = "$EXTENSION_PACKAGE/timeline/ForYouTopicFilterFragment;"
     const val INLINE_ACTION_FILTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/InlineActionFilter;"
-    const val MEDIA_THUMBNAIL_LOADER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/MediaThumbnailLoader;"
+    const val MEDIA_THUMBNAIL_LOADER_DESCRIPTOR = "Lapp/morphe/extension/crimera/sheet/MediaThumbnailLoader;"
     const val DOWNLOAD_OPTIONS_FRAGMENT_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/DownloadOptionsFragment;"
     const val NAV_BAR_FILTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/NavBarFilter;"
     const val PROFILE_TABS_FILTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/ProfileTabFilter;"
@@ -52,4 +54,7 @@ internal object Constants {
     const val POLL_RESULTS_FORMATTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/PollResultsFormatter;"
     const val FONT_CLASS = "$EXTENSION_PACKAGE/misc/UpdateFont"
     const val FONT_UPDATE_DESCRIPTOR = "$FONT_CLASS;"
+    const val BOOKMARK_FOLDERS_DESCRIPTOR = "$EXTENSION_PACKAGE/bookmarks/BookmarkFolders;"
+    const val OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
+        "$EXTENSION_PACKAGE/bookmarks/OpenBookmarkFoldersAction;"
 }

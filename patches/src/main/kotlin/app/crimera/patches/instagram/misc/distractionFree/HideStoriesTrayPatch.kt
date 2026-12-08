@@ -11,11 +11,10 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.smali.ExternalLabel
 
 private object StoryTrayRowsFingerprint : Fingerprint(
@@ -41,13 +40,12 @@ val hideStoriesTrayPatch =
 
         execute {
             listOf(StoryTrayRowsFingerprint.method, FloatingStoryTrayFingerprint.method).forEach { method ->
-                val scratch = method.findFreeRegister(0)
-                method.addInstructionsWithLabels(
+                method.addInstructions(
                     0,
                     """
                     $PREF_CALL_DESCRIPTOR->hideStoriesTray()Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :show_tray
+                    move-result t0
+                    if-eqz t0, :show_tray
                     return-void
                     """.trimIndent(),
                     ExternalLabel("show_tray", method.getInstruction(0)),

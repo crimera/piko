@@ -18,7 +18,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -49,7 +49,7 @@ internal fun addReelMethod(
     owner, name, parameters.map { ImmutableMethodParameter(it, null, null) }, returnType,
     flags, emptySet(), emptySet(), MutableMethodImplementation(registers),
 ).toMutable().apply {
-    addInstructionsWithLabels(0, instructions)
+    addInstructions(0, instructions)
     mutableClassDefBy(owner).methods.add(this)
 }
 

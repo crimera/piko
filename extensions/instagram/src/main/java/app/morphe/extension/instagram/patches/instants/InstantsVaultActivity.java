@@ -70,6 +70,7 @@ import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramSearchStyle;
 import app.morphe.extension.instagram.db.PikoInstantsDb;
+import app.morphe.extension.instagram.db.PikoInstantsDb.SavedInstant;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.download.DownloadFileNameFormatter;
 import app.morphe.extension.instagram.settings.ActivityHook;
@@ -79,14 +80,13 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.SelectionCheck;
 
-/**
- * "Saved Instants" screen: shows every instant captured by {@link InstantsDownloadHook} as a grid of
- * thumbnails grouped by the sender (keyed on a stable user id, labelled by username). Tap a tile for
- * download / open / copy (reusing piko's download pipeline); long-press to select items. Plain
- * programmatic UI so it has no layout-resource dependency, mirroring DeletedMessagesActivity.
- */
 import android.app.Application;
 
+/**
+ * Shows Instants captured by {@link InstantsDownloadHook}. The grid groups them by sender ID
+ * when available and by username otherwise, so older captures can still be browsed by sender.
+ * The grid is built in code so the vault does not depend on Instagram layout resources.
+ */
 public final class InstantsVaultActivity {
 
     private static final Map<Activity, Controller> controllers = new WeakHashMap<>();
@@ -128,8 +128,8 @@ public final class InstantsVaultActivity {
         private static final int COLUMNS = 3;
 
         private final Activity activity;
-        private List<String[]> items;
-        private List<String[]> displayedItems;
+        private List<SavedInstant> items;
+        private List<SavedInstant> displayedItems;
         private String filter = "";
         private FrameLayout content;
         private EditText searchField;
@@ -167,12 +167,12 @@ public final class InstantsVaultActivity {
             final FrameLayout view;
             final ImageView image;
             final TextView unavailable;
-            final String[] row;
+            final SavedInstant row;
             final String thumbUrl;
             final SelectionCheck check;
             boolean loaded;
 
-            Tile(FrameLayout view, ImageView image, TextView unavailable, String[] row, String thumbUrl,
+            Tile(FrameLayout view, ImageView image, TextView unavailable, SavedInstant row, String thumbUrl,
                  SelectionCheck check) {
                 this.view = view;
                 this.image = image;
@@ -302,12 +302,12 @@ public final class InstantsVaultActivity {
             return bar;
         }
 
-        private List<String[]> visibleItems() {
+        private List<SavedInstant> visibleItems() {
             if (filter.isEmpty()) return items;
-            List<String[]> out = new ArrayList<>();
-            for (String[] m : items) {
-                String username = m[1];
-                if (username != null && username.toLowerCase(Locale.ROOT).contains(filter)) out.add(m);
+            List<SavedInstant> out = new ArrayList<>();
+            for (SavedInstant instant : items) {
+                String username = instant.username;
+                if (username != null && username.toLowerCase(Locale.ROOT).contains(filter)) out.add(instant);
             }
             return out;
         }
@@ -316,14 +316,14 @@ public final class InstantsVaultActivity {
             int controlsVisibility = items.isEmpty() ? View.GONE : View.VISIBLE;
             if (searchBar != null) searchBar.setVisibility(controlsVisibility);
             if (items.isEmpty()) selectionMode = false;
-            List<String[]> visible = visibleItems();
+            List<SavedInstant> visible = visibleItems();
             if (!visible.isEmpty() && visible.equals(displayedItems)) {
                 updateSelectionUi();
                 return;
             }
             displayedItems = new ArrayList<>(visible);
             Map<String, Tile> reusableTiles = new HashMap<>();
-            for (Tile tile : tiles) reusableTiles.put(tile.row[0], tile);
+            for (Tile tile : tiles) reusableTiles.put(tile.row.mediaId, tile);
             tiles.clear();
             ui.removeCallbacks(sweep);
             content.removeAllViews();
@@ -384,8 +384,8 @@ public final class InstantsVaultActivity {
                 boolean wanted = tileTop >= 0 && tileTop + tileSize >= from && tileTop <= to;
                 if (wanted && !tile.loaded) {
                     tile.loaded = true;
-                    thumbs.load(tile.thumbUrl, tile.row[0], tile.image, dead -> {
-                        if (dead) forgetLater(tile.row[0]);
+                    thumbs.load(tile.thumbUrl, tile.row.mediaId, tile.image, dead -> {
+                        if (dead) forgetLater(tile.row.mediaId);
                         else tile.unavailable.setVisibility(View.VISIBLE);
                     });
                 } else if (!wanted && tile.loaded) {
@@ -420,7 +420,7 @@ public final class InstantsVaultActivity {
             File dir = new File(activity.getCacheDir(), "instants_thumbs");
             if (!dir.isDirectory()) return;
             Set<String> activeIds = new HashSet<>();
-            for (String[] r : items) activeIds.add(r[0]);
+            for (SavedInstant instant : items) activeIds.add(instant.mediaId);
             File[] files = dir.listFiles();
             if (files == null) return;
             for (File f : files) {
@@ -455,7 +455,7 @@ public final class InstantsVaultActivity {
             File f = cacheFile(mediaId);
             if (f != null) f.delete();
             for (int i = items.size() - 1; i >= 0; i--) {
-                if (mediaId.equals(items.get(i)[0])) items.remove(i);
+                if (mediaId.equals(items.get(i).mediaId)) items.remove(i);
             }
         }
 
@@ -471,13 +471,13 @@ public final class InstantsVaultActivity {
             return tv;
         }
 
-        private LinearLayout buildGroupedBody(List<String[]> source, Map<String, Tile> reusableTiles) {
-            Map<String, List<String[]>> groups = new LinkedHashMap<>();
-            for (String[] row : source) {
-                String userId = row.length > 6 ? row[6] : null;
+        private LinearLayout buildGroupedBody(List<SavedInstant> source, Map<String, Tile> reusableTiles) {
+            Map<String, List<SavedInstant>> groups = new LinkedHashMap<>();
+            for (SavedInstant row : source) {
+                String userId = row.userId;
                 String senderId = userId != null && !userId.isEmpty()
-                        ? userId : "name:" + (row[1] == null ? "" : row[1]);
-                List<String[]> list = groups.get(senderId);
+                        ? userId : "name:" + (row.username == null ? "" : row.username);
+                List<SavedInstant> list = groups.get(senderId);
                 if (list == null) {
                     list = new ArrayList<>();
                     groups.put(senderId, list);
@@ -489,8 +489,8 @@ public final class InstantsVaultActivity {
             body.setOrientation(LinearLayout.VERTICAL);
 
             int gap = dp(2);
-            for (List<String[]> group : groups.values()) {
-                String label = group.get(0)[1];
+            for (List<SavedInstant> group : groups.values()) {
+                String label = group.get(0).username;
                 if (label == null || label.isEmpty()) label = str("piko_someone");
                 body.addView(buildHeader(label));
 
@@ -505,8 +505,8 @@ public final class InstantsVaultActivity {
                         rlp.leftMargin = gap;
                         body.addView(rowLayout, rlp);
                     }
-                    String[] row = group.get(i);
-                    Tile existing = reusableTiles.remove(row[0]);
+                    SavedInstant row = group.get(i);
+                    Tile existing = reusableTiles.remove(row.mediaId);
                     if (existing == null) {
                         rowLayout.addView(buildTile(row, gap));
                     } else {
@@ -529,7 +529,7 @@ public final class InstantsVaultActivity {
             return h;
         }
 
-        private View buildTile(String[] row, int gap) {
+        private View buildTile(SavedInstant row, int gap) {
             FrameLayout tile = new FrameLayout(activity);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(tileSize, tileSize);
             lp.rightMargin = gap;
@@ -550,10 +550,10 @@ public final class InstantsVaultActivity {
             tile.addView(unavailable, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-            String thumbUrl = (row[2] != null && !row[2].isEmpty()) ? row[2] : urlOf(row);
+            String thumbUrl = (row.imageUrl != null && !row.imageUrl.isEmpty()) ? row.imageUrl : urlOf(row);
             image.setImageBitmap(thumbs.cached(thumbUrl));
 
-            if ("1".equals(row[4])) {
+            if ("1".equals(row.videoFlag)) {
                 TextView badge = new TextView(activity);
                 badge.setText("▶");
                 badge.setTextColor(0xFFFFFFFF);
@@ -579,7 +579,7 @@ public final class InstantsVaultActivity {
             bindSelectionAccessibility(tile, check);
             tile.setOnClickListener(v -> {
                 if (selectionMode) {
-                    if (!selectedIds.remove(row[0])) selectedIds.add(row[0]);
+                    if (!selectedIds.remove(row.mediaId)) selectedIds.add(row.mediaId);
                     updateSelectionUi();
                 } else {
                     showOptions(row);
@@ -593,7 +593,7 @@ public final class InstantsVaultActivity {
                             activity.getSystemService(Activity.INPUT_METHOD_SERVICE);
                     if (keyboard != null) keyboard.hideSoftInputFromWindow(searchField.getWindowToken(), 0);
                 }
-                selectedIds.add(row[0]);
+                selectedIds.add(row.mediaId);
                 updateSelectionUi();
                 return true;
             });
@@ -687,11 +687,11 @@ public final class InstantsVaultActivity {
         }
 
         private void toggleAll() {
-            List<String[]> visible = visibleItems();
+            List<SavedInstant> visible = visibleItems();
             boolean allSelected = !visible.isEmpty() && selectedIds.size() == visible.size();
             selectedIds.clear();
             if (!allSelected) {
-                for (String[] row : visible) selectedIds.add(row[0]);
+                for (SavedInstant row : visible) selectedIds.add(row.mediaId);
             }
             updateSelectionUi();
         }
@@ -730,7 +730,7 @@ public final class InstantsVaultActivity {
             deleteAction.setEnabled(!selectedIds.isEmpty());
             deleteAction.setAlpha(selectedIds.isEmpty() ? 0.5f : 1f);
             for (Tile tile : tiles) {
-                boolean checked = selectedIds.contains(tile.row[0]);
+                boolean checked = selectedIds.contains(tile.row.mediaId);
                 tile.check.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
                 tile.check.setChecked(checked);
                 tile.view.setActivated(checked);
@@ -771,10 +771,10 @@ public final class InstantsVaultActivity {
                     });
         }
 
-        /** When this instant was captured, or null if the row predates the timestamp column. */
-        private CharSequence savedOn(String[] row) {
+        /** The dialog keeps its default title if the capture time is nonpositive or cannot be formatted. */
+        private CharSequence savedOn(SavedInstant row) {
             try {
-                long ts = Long.parseLong(row[5]);
+                long ts = Long.parseLong(row.capturedAtMillis);
                 if (ts <= 0) return null;
                 Locale locale = activity.getResources().getConfiguration().getLocales().get(0);
                 String skeleton = DateFormat.is24HourFormat(activity) ? "yMMMdHm" : "yMMMdhm";
@@ -785,22 +785,22 @@ public final class InstantsVaultActivity {
             }
         }
 
-        private static String urlOf(String[] row) {
-            boolean isVideo = "1".equals(row[4]);
-            String video = row[3];
-            String image = row[2];
+        private static String urlOf(SavedInstant row) {
+            boolean isVideo = "1".equals(row.videoFlag);
+            String video = row.videoUrl;
+            String image = row.imageUrl;
             if (isVideo && video != null && !video.isEmpty()) return video;
             return image;
         }
 
-        private void showOptions(String[] row) {
+        private void showOptions(SavedInstant row) {
             String url = urlOf(row);
             if (url == null || !url.startsWith("http")) {
                 Toast.makeText(activity, str("piko_instants_link_unavailable"), Toast.LENGTH_SHORT).show();
                 return;
             }
-            boolean isVideo = "1".equals(row[4]);
-            boolean opensVideo = isVideo && row[3] != null && !row[3].isEmpty();
+            boolean isVideo = "1".equals(row.videoFlag);
+            boolean opensVideo = isVideo && row.videoUrl != null && !row.videoUrl.isEmpty();
             CharSequence[] options = new CharSequence[] {
                     str("piko_download_current_media"),
                     opensVideo ? str("piko_open_video_externally") : str("piko_open_image_externally"),
@@ -829,21 +829,22 @@ public final class InstantsVaultActivity {
                     .show();
         }
 
-        private void download(String[] row, String url, boolean isVideo, long clickedAtMillis) throws Exception {
+        private void download(SavedInstant row, String url, boolean isVideo, long clickedAtMillis) throws Exception {
             long timestampMillis = clickedAtMillis;
             try {
-                long takenAtMillis = Long.parseLong(row[8]);
+                long takenAtMillis = Long.parseLong(row.takenAtMillis);
                 if (takenAtMillis > 0) timestampMillis = takenAtMillis;
             } catch (NumberFormatException ignored) {
                 // When the posting time is unavailable, use the click time, not the vault capture time.
             }
             DownloadFileNameFormatter.Values values = new DownloadFileNameFormatter.Values(
-                    row[1], row[0], row[9], timestampMillis, isVideo ? "video" : "image", 0, ""
+                    row.username, row.mediaId, row.shortcode, timestampMillis, clickedAtMillis,
+                    isVideo ? "video" : "image", "instant", null, 0, ""
             );
             String fileName = DownloadFileNameFormatter.format(
                     Pref.downloadFileNameTemplate(), values, isVideo ? ".mp4" : ".jpg", ZoneId.systemDefault()
             );
-            DownloadUtils.downloadMediaUrl(activity, url, DownloadUtils.getSubfolderName(row[1]), fileName);
+            DownloadUtils.downloadMediaUrl(activity, url, DownloadUtils.getSubfolderName(row.username), fileName);
         }
 
         private void confirm(CharSequence message, String positiveText, Runnable onConfirm) {

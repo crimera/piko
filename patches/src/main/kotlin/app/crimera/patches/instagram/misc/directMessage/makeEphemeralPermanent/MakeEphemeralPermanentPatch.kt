@@ -19,7 +19,6 @@ import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -30,7 +29,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -98,7 +96,7 @@ val makeEphemeralPermanentPatch =
                 val ephemeralMediaRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
                 val (registerA, registerB) = ifEq.instruction.registersUsed
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     ifEq.index,
                     """
                     if-ne v$registerA, v$registerB, :piko
@@ -197,31 +195,25 @@ private fun suppressEphemeralMediaReceipts() {
         returnType = "Z",
         parameters = listOf(USER_MODEL_CLASS_NAME),
     ).method
-    val unreadRegister = unseen.getFreeRegisterProvider(index = 0, numberOfFreeRegistersNeeded = 1).getFreeRegister()
-    unseen.addInstructionsWithLabels(
+    unseen.addInstructions(
         0,
         """
         invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z
-        move-result v$unreadRegister
-        if-eqz v$unreadRegister, :piko_native_unread
-        const/4 v$unreadRegister, 0x0
-        return v$unreadRegister
+        move-result t0
+        if-eqz t0, :piko_native_unread
+        const/4 t0, 0x0
+        return t0
         """.trimIndent(),
         ExternalLabel("piko_native_unread", unseen.getInstruction(0)),
     )
 
-    val register = producer.getFreeRegisterProvider(
-        index = index,
-        numberOfFreeRegistersNeeded = 1,
-        *intArrayOf(itemRegister, sessionRegister),
-    ).getFreeRegister()
     // Stop before enqueueing: returning from the network handler would leave its queued task unfinished.
-    producer.addInstructionsWithLabels(
+    producer.addInstructions(
         index,
         """
         invoke-static {v$sessionRegister, v$itemRegister}, $EXTENSION->shouldSuppressEphemeralMediaReceipt(${USER_SESSION_CLASS}Ljava/lang/Object;)Z
-        move-result v$register
-        if-eqz v$register, :piko_send_receipt
+        move-result t0
+        if-eqz t0, :piko_send_receipt
         return-void
         """.trimIndent(),
         ExternalLabel("piko_send_receipt", producer.getInstruction(index)),
