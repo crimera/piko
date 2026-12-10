@@ -20,14 +20,11 @@ import app.crimera.patches.settings.choice
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.singleChoice
 import app.crimera.patches.settings.toggle
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.patch.resourcePatch
-import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.p0Register
 import app.morphe.util.asSequence
 import app.morphe.util.getNode
-import app.morphe.util.indexOfFirstInstruction
-import com.android.tools.smali.dexlib2.Opcode
 import org.w3c.dom.Element
 
 private const val APP_LOCK_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/AppLock;"
@@ -87,19 +84,12 @@ val newXAppLockPatch =
         }
 
         execute {
-            newXInitHook.fingerprint.method.apply {
-                val superIndex = indexOfFirstInstruction(Opcode.INVOKE_SUPER)
-                val applicationRegister = getInstruction(superIndex).registersUsed[0]
-
-                insertHook(
-                    index = superIndex + 1,
-                    relocateBranchTargets = false,
-                ) {
-                    invokeStatic(
-                        methodReference("$APP_LOCK_DESCRIPTOR->install(Landroid/app/Application;)V"),
-                        applicationRegister,
-                    )
-                }
+            val applicationOnCreate = newXInitHook.fingerprint.method
+            applicationOnCreate.insertHook(0, relocateBranchTargets = false) {
+                invokeStatic(
+                    methodReference("$APP_LOCK_DESCRIPTOR->install(Landroid/app/Application;)V"),
+                    applicationOnCreate.p0Register,
+                )
             }
         }
     }
