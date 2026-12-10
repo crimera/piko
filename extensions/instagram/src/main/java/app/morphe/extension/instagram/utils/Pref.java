@@ -79,6 +79,11 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.SAVE_DELETED_MESSAGES);
     }
 
+    public static boolean showDeletedMessagesInChat() {
+        return saveDeletedMessages()
+                && SharedPref.getBooleanPref(Settings.SHOW_DELETED_MESSAGES_IN_CHAT);
+    }
+
     public static boolean openLinksExternally() {
         return SharedPref.getBooleanPref(Settings.OPEN_LINKS_EXTERNALLY);
     }

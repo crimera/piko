@@ -68,6 +68,48 @@ internal object DeltaThreadIdFieldExtensionFingerprint : Fingerprint(
     returnType = "Ljava/lang/String;",
 )
 
+internal object ThreadIdFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadIdFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadTitleFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadTitleFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadIsGroupFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadIsGroupFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadImageFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadImageFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadStoreSessionFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadStoreSessionFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadLookupItemMethodExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadLookupItemMethodName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ThreadEventSpecExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "threadEventSpec",
+    returnType = "Ljava/lang/String;",
+)
+
 // MQTT post-processing step (not on REST path).
 internal object DirectItemPostprocessFingerprint : Fingerprint(
     parameters = listOf(USER_SESSION_CLASS, "L"),
@@ -100,4 +142,69 @@ internal object ThreadRecipientFingerprint : Fingerprint(
         string("left_users"),
         string("thread_v2_id"),
     ),
+)
+
+internal fun threadJsonKeyFieldFingerprint(key: String, definingClass: String) = Fingerprint(
+    definingClass = definingClass,
+    filters = listOf(
+        string(key),
+        methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z", location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        fieldAccess(opcodes = listOf(Opcode.IPUT_OBJECT, Opcode.IPUT_BOOLEAN)),
+    ),
+)
+
+internal fun threadJsonSharedKeyFingerprint(key: String, definingClass: String) = Fingerprint(
+    definingClass = definingClass,
+    filters = listOf(
+        string(key),
+        methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z", location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
+    ),
+)
+
+internal object DirectThreadStoreUnsendFingerprint : Fingerprint(
+    parameters = listOf(
+        "Lcom/instagram/model/direct/DirectThreadKey;",
+        "Ljava/lang/Integer;",
+        "Ljava/lang/String;",
+        "Ljava/lang/String;",
+        "Z",
+    ),
+    returnType = "V",
+    strings = listOf("Client context should not be null if messageId is null."),
+    filters = listOf(
+        methodCall(
+            parameters = listOf("Lcom/instagram/model/direct/DirectThreadKey;"),
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterWithin(10)),
+    ),
+)
+
+internal object ComposeRowSpecExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "composeRowSpec",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object LegacyModelIdFieldExtensionFingerprint : Fingerprint(
+    definingClass = SAVED_MESSAGES_HOOK_CLASS,
+    name = "legacyModelIdFieldName",
+    returnType = "Ljava/lang/String;",
+)
+
+internal object ComposeMessageRowUnbindFingerprint : Fingerprint(
+    parameters = emptyList(),
+    returnType = "V",
+    strings = listOf("thread_view_message_row_unbind"),
+)
+
+internal object LegacyMessageRowBindFingerprint : Fingerprint(
+    parameters = listOf("L", "L"),
+    returnType = "V",
+    strings = listOf("null cannot be cast to non-null type com.instagram.direct.messagethread.environment.CanLogLocalSendSpeedPerfEvent"),
 )

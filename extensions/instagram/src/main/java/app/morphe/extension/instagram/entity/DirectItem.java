@@ -150,7 +150,13 @@ public class DirectItem extends Entity {
         }
     }
 
-    /** Restores the text on both the base and MQTT subclass fields (anti-revoke). */
+    private String cachedRenderBoolField() { return "cachedRenderBoolField"; }
+    private String renderDirtyFlagField() { return "renderDirtyFlagField"; }
+
+    /**
+     * Restores the text on the base field (and MQTT subTextField only when it is null/text,
+     * never clobbering Media payloads stored there) and marks the item dirty for re-render.
+     */
     public void setText(String text) {
         try {
             java.lang.reflect.Field f = this.baseClass().getDeclaredField("baseTextField");
@@ -161,7 +167,28 @@ public class DirectItem extends Entity {
         try {
             java.lang.reflect.Field f = this.obj.getClass().getDeclaredField("subTextField");
             f.setAccessible(true);
-            f.set(this.obj, text);
+            Object current = f.get(this.obj);
+            if (current == null || current instanceof CharSequence) {
+                f.set(this.obj, text);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String cachedField = this.cachedRenderBoolField();
+            if (!"cachedRenderBoolField".equals(cachedField)) {
+                java.lang.reflect.Field f = this.obj.getClass().getDeclaredField(cachedField);
+                f.setAccessible(true);
+                f.set(this.obj, null);
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String dirtyField = this.renderDirtyFlagField();
+            if (!"renderDirtyFlagField".equals(dirtyField)) {
+                java.lang.reflect.Field f = this.obj.getClass().getDeclaredField(dirtyField);
+                f.setAccessible(true);
+                f.setBoolean(this.obj, true);
+            }
         } catch (Exception ignored) {
         }
     }
@@ -217,25 +244,107 @@ public class DirectItem extends Entity {
     private String fieldVisual()       { return "fieldName"; } // visual_media -> wrapper
     private String fieldVisualMedia()  { return "fieldName"; } //   wrapper.Media (by type)
 
-    /** Link from a Media field declared directly on the item class. */
-    private String directMediaUrl(String fieldName) {
+    /** Captured media URL, optional thumbnail/cover URL, and video flag from a Media object. */
+    public static final class MediaCapture {
+        public final String mediaUrl;
+        public final String thumbUrl;
+        public final boolean isVideo;
+
+        public MediaCapture(String mediaUrl, String thumbUrl, boolean isVideo) {
+            this.mediaUrl = mediaUrl;
+            this.thumbUrl = thumbUrl;
+            this.isVideo = isVideo;
+        }
+    }
+
+    private static MediaCapture captureFromMedia(Object media) {
+        if (media == null) return null;
+        try {
+            MediaData data = new MediaData(media);
+            boolean isVideo = false;
+            try {
+                isVideo = data.isVideo();
+            } catch (Exception ignored) {
+            }
+            String mediaUrl = null;
+            try {
+                mediaUrl = data.getMediaLink();
+            } catch (Exception ignored) {
+            }
+            if ((mediaUrl == null || !mediaUrl.startsWith("http")) && isVideo) {
+                try {
+                    mediaUrl = data.getVideoLink();
+                } catch (Exception ignored) {
+                }
+            }
+            if ((mediaUrl == null || !mediaUrl.startsWith("http")) && isVideo) {
+                try {
+                    java.util.List<DashVideoData> dashList = data.getDashVideos();
+                    if (dashList != null && !dashList.isEmpty()) {
+                        for (DashVideoData dv : dashList) {
+                            String u = dv != null ? dv.getUrl() : null;
+                            if (u != null && u.startsWith("http")) {
+                                mediaUrl = u;
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            String thumbUrl = null;
+            try {
+                ImageData orig = data.getBestOriginalImage();
+                if (orig != null) {
+                    String preview = orig.getPreviewUrl();
+                    if (preview != null && preview.startsWith("http")) thumbUrl = preview;
+                }
+            } catch (Exception ignored) {
+            }
+            if (thumbUrl == null || !thumbUrl.startsWith("http")) {
+                try {
+                    thumbUrl = data.getImageLink();
+                } catch (Exception ignored) {
+                }
+            }
+            if ((mediaUrl == null || !mediaUrl.startsWith("http")) && isVideo) {
+                mediaUrl = scanVideoUrl(media, 0, new java.util.IdentityHashMap<>());
+            }
+            if ((mediaUrl == null || !mediaUrl.startsWith("http")) && thumbUrl != null && thumbUrl.startsWith("http")) {
+                mediaUrl = thumbUrl;
+            }
+            if (mediaUrl != null && mediaUrl.startsWith("http")) {
+                if (thumbUrl == null || !thumbUrl.startsWith("http")) {
+                    thumbUrl = isVideo ? null : mediaUrl;
+                }
+                return new MediaCapture(mediaUrl, thumbUrl, isVideo);
+            }
+            String fallbackVideo = isVideo ? scanVideoUrl(media, 0, new java.util.IdentityHashMap<>()) : null;
+            String fallbackThumb = scanPreviewUrl(media, 0, new java.util.IdentityHashMap<>());
+            if (fallbackVideo != null) return new MediaCapture(fallbackVideo, fallbackThumb, true);
+            if (fallbackThumb != null) return new MediaCapture(fallbackThumb, fallbackThumb, false);
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    /** Capture from a Media field declared directly on the item class. */
+    private MediaCapture directMediaCapture(String fieldName) {
         try {
             Object media = super.getField(this.mediaClass(), this.obj, fieldName);
-            if (media == null) return null;
-            return new MediaData(media).getMediaLink();
+            return captureFromMedia(media);
         } catch (Exception e) {
             return null;
         }
     }
 
-    /** Link from a Media nested one level inside an obfuscated reshare/voice wrapper. */
-    private String wrappedMediaUrl(String wrapperField, String innerMediaField) {
+    /** Capture from a Media nested one level inside an obfuscated reshare/voice wrapper. */
+    private MediaCapture wrappedMediaCapture(String wrapperField, String innerMediaField) {
         try {
             Object wrapper = super.getField(this.mediaClass(), this.obj, wrapperField);
             if (wrapper == null) return null;
             Object media = super.getField(wrapper.getClass(), wrapper, innerMediaField);
-            if (media == null) return null;
-            return new MediaData(media).getMediaLink();
+            return captureFromMedia(media);
         } catch (Exception e) {
             return null;
         }
@@ -254,19 +363,61 @@ public class DirectItem extends Entity {
         }
     }
 
+    /** Captures Media directly or wrapped inside a Media-holder object (e.g. A0n / LX/06Ci). */
+    private MediaCapture captureFromPayloadObject(Object payload) {
+        if (payload == null || payload instanceof CharSequence) return null;
+        if ("com.instagram.feed.media.Media".equals(payload.getClass().getName())) {
+            return captureFromMedia(payload);
+        }
+        for (Class<?> c = payload.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                try {
+                    f.setAccessible(true);
+                    Object v = f.get(payload);
+                    if (v != null && "com.instagram.feed.media.Media".equals(v.getClass().getName())) {
+                        MediaCapture mc = captureFromMedia(v);
+                        if (mc != null) return mc;
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Best media attachment (media URL, thumbnail URL, video flag) across supported DM shapes. */
+    public MediaCapture getMediaCapture() {
+        MediaCapture[] candidates = {
+            directMediaCapture(this.fieldMedia()),
+            directMediaCapture(this.fieldMediaShare()),
+            directMediaCapture(this.fieldRavenMedia()),
+            wrappedMediaCapture(this.fieldVisual(), this.fieldVisualMedia()),
+            wrappedMediaCapture(this.fieldClip(),  this.fieldClipMedia()),
+            wrappedMediaCapture(this.fieldReel(),  this.fieldReelMedia()),
+        };
+        for (MediaCapture c : candidates) {
+            if (c != null && c.mediaUrl != null && c.mediaUrl.startsWith("http")) return c;
+        }
+        try {
+            Object subPayload = super.getField(this.obj, "subTextField");
+            MediaCapture subCapture = captureFromPayloadObject(subPayload);
+            if (subCapture != null && subCapture.mediaUrl != null && subCapture.mediaUrl.startsWith("http")) {
+                return subCapture;
+            }
+        } catch (Exception ignored) {
+        }
+        String audio = wrappedAudioUrl(this.fieldVoice(), this.fieldVoiceMedia());
+        if (audio != null && audio.startsWith("http")) {
+            return new MediaCapture(audio, null, false);
+        }
+        return scanItemMediaFallback();
+    }
+
     /** First usable media URL (image/video/audio) across all supported DM shapes. */
     public String getMediaUrl() {
-        String[] urls = {
-            directMediaUrl(this.fieldMedia()),
-            directMediaUrl(this.fieldMediaShare()),
-            directMediaUrl(this.fieldRavenMedia()),
-            wrappedMediaUrl(this.fieldVisual(), this.fieldVisualMedia()),
-            wrappedMediaUrl(this.fieldClip(),  this.fieldClipMedia()),
-            wrappedMediaUrl(this.fieldReel(),  this.fieldReelMedia()),
-            wrappedAudioUrl(this.fieldVoice(), this.fieldVoiceMedia()),
-        };
-        for (String u : urls) if (u != null && u.startsWith("http")) return u;
-        return null;
+        MediaCapture capture = getMediaCapture();
+        return capture != null ? capture.mediaUrl : null;
     }
 
     // xma reshare: the item holds a List of xma elements, each with a permalink String
@@ -276,6 +427,12 @@ public class DirectItem extends Entity {
 
     /** Permalink for a shared post/reel, e.g. https://www.instagram.com/reel/<code>/. */
     public String xmaReshareLink() {
+        MediaCapture capture = xmaCapture(true);
+        return capture != null ? capture.mediaUrl : null;
+    }
+
+    /** Captures an XMA target_url (post/reel permalink or any http(s) target) plus preview thumbnail if present. */
+    public MediaCapture xmaCapture(boolean instagramReshareOnly) {
         try {
             Object list = super.getField(this.mediaClass(), this.obj, this.fieldXma());
             if (!(list instanceof java.util.List)) return null;
@@ -284,15 +441,212 @@ public class DirectItem extends Entity {
                 Object v = super.getField(element.getClass(), element, this.fieldXmaLink());
                 if (!(v instanceof String)) continue;
                 String s = (String) v;
-                // only actual post/reel links; other xma types (e.g. xma_link) point elsewhere
-                if (s.startsWith("https://www.instagram.com/")
-                        && (s.contains("/p/") || s.contains("/reel/") || s.contains("/reels/") || s.contains("/tv/"))) {
+                boolean isIgPostOrReel = s.startsWith("https://www.instagram.com/")
+                        && (s.contains("/p/") || s.contains("/reel/") || s.contains("/reels/") || s.contains("/tv/"));
+                if (instagramReshareOnly && !isIgPostOrReel) continue;
+                if (!s.startsWith("https://") && !s.startsWith("http://")) continue;
+
+                String url = s;
+                if (isIgPostOrReel) {
                     int q = s.indexOf('?');
-                    return q > 0 ? s.substring(0, q) : s;
+                    if (q > 0) url = s.substring(0, q);
                 }
+                String thumbUrl = extractXmaPreviewUrl(element);
+                String embeddedVideoUrl = extractXmaVideoUrl(element);
+                String primaryUrl = embeddedVideoUrl != null ? embeddedVideoUrl : url;
+                if (thumbUrl == null && isCdnPreviewImageUrl(s)) {
+                    thumbUrl = s;
+                }
+                boolean isVideo = embeddedVideoUrl != null
+                        || url.contains("/reel/") || url.contains("/reels/") || url.contains("/tv/");
+                return new MediaCapture(primaryUrl, thumbUrl, isVideo);
             }
         } catch (Exception ignored) {
         }
         return null;
+    }
+
+    /** Bounded fallback for item shapes without static field mappings (e.g. story_share, animated_media). */
+    private MediaCapture scanItemMediaFallback() {
+        try {
+            Object target = this.obj;
+            if (target == null) return null;
+            java.util.IdentityHashMap<Object, Boolean> visited = new java.util.IdentityHashMap<>();
+            visited.put(target, Boolean.TRUE);
+            String foundThumb = null;
+            String foundVideo = null;
+            for (Class<?> cls = target.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+                for (java.lang.reflect.Field f : cls.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                    f.setAccessible(true);
+                    Object val = f.get(target);
+                    if (val == null || visited.containsKey(val)) continue;
+                    String typeName = val.getClass().getName();
+                    if ("com.instagram.feed.media.Media".equals(typeName)) {
+                        MediaCapture mc = captureFromMedia(val);
+                        if (mc != null && mc.mediaUrl != null) return mc;
+                    }
+                    if (typeName.startsWith("X.") || typeName.startsWith("com.instagram.")) {
+                        if (foundVideo == null) foundVideo = scanVideoUrl(val, 1, new java.util.IdentityHashMap<>());
+                        if (foundThumb == null) foundThumb = scanPreviewUrl(val, 1, new java.util.IdentityHashMap<>());
+                        if (foundVideo != null && foundThumb != null) {
+                            return new MediaCapture(foundVideo, foundThumb, true);
+                        }
+                    } else if (val instanceof java.util.Collection) {
+                        for (Object elem : (java.util.Collection<?>) val) {
+                            if (elem == null) continue;
+                            if ("com.instagram.feed.media.Media".equals(elem.getClass().getName())) {
+                                MediaCapture mc = captureFromMedia(elem);
+                                if (mc != null && mc.mediaUrl != null) return mc;
+                            }
+                            if (foundVideo == null) foundVideo = scanVideoUrl(elem, 2, new java.util.IdentityHashMap<>());
+                            if (foundThumb == null) foundThumb = scanPreviewUrl(elem, 2, new java.util.IdentityHashMap<>());
+                            if (foundVideo != null && foundThumb != null) {
+                                return new MediaCapture(foundVideo, foundThumb, true);
+                            }
+                        }
+                    }
+                }
+            }
+            if (foundVideo != null) return new MediaCapture(foundVideo, foundThumb, true);
+            if (foundThumb != null) return new MediaCapture(foundThumb, foundThumb, false);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** Reads any ImageUrl/ExtendedImageUrl/Media/CDN preview image URL inside an XMA element. */
+    private static String extractXmaPreviewUrl(Object element) {
+        if (element == null) return null;
+        java.util.IdentityHashMap<Object, Boolean> visited = new java.util.IdentityHashMap<>();
+        return scanPreviewUrl(element, 0, visited);
+    }
+
+    private static String extractXmaVideoUrl(Object element) {
+        if (element == null) return null;
+        java.util.IdentityHashMap<Object, Boolean> visited = new java.util.IdentityHashMap<>();
+        return scanVideoUrl(element, 0, visited);
+    }
+
+    private static String scanVideoUrl(Object node, int depth, java.util.IdentityHashMap<Object, Boolean> visited) {
+        if (node == null || depth > 4 || visited.containsKey(node)) return null;
+        visited.put(node, Boolean.TRUE);
+        try {
+            if ("com.instagram.feed.media.Media".equals(node.getClass().getName())) {
+                MediaCapture mc = captureFromMedia(node);
+                if (mc != null && mc.isVideo && mc.mediaUrl != null && mc.mediaUrl.startsWith("http")) return mc.mediaUrl;
+                return null;
+            }
+            if (node instanceof String) {
+                return isCdnVideoUrl((String) node) ? (String) node : null;
+            }
+            if (node instanceof java.util.Collection) {
+                for (Object item : (java.util.Collection<?>) node) {
+                    String found = scanVideoUrl(item, depth + 1, visited);
+                    if (found != null) return found;
+                }
+                return null;
+            }
+            if (depth >= 4) return null;
+            for (Class<?> cls = node.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+                for (java.lang.reflect.Field f : cls.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) || f.getType().isPrimitive()) continue;
+                    f.setAccessible(true);
+                    Object val = f.get(node);
+                    if (val == null) continue;
+                    if (val instanceof String) {
+                        if (isCdnVideoUrl((String) val)) return (String) val;
+                    } else if ("com.instagram.feed.media.Media".equals(val.getClass().getName())
+                            || val instanceof java.util.Collection
+                            || val.getClass().getName().startsWith("X.")
+                            || val.getClass().getName().startsWith("com.instagram.")) {
+                        String found = scanVideoUrl(val, depth + 1, visited);
+                        if (found != null) return found;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String scanPreviewUrl(Object node, int depth, java.util.IdentityHashMap<Object, Boolean> visited) {
+        if (node == null || depth > 4 || visited.containsKey(node)) return null;
+        visited.put(node, Boolean.TRUE);
+        try {
+            if (node instanceof com.instagram.model.mediasize.ExtendedImageUrl
+                    || com.instagram.common.typedurl.ImageUrl.class.isAssignableFrom(node.getClass())) {
+                String extracted = UserData.extractImageUrl(node);
+                if (extracted != null && extracted.startsWith("http")) return extracted;
+            }
+            if ("com.instagram.feed.media.Media".equals(node.getClass().getName())) {
+                MediaCapture mc = captureFromMedia(node);
+                if (mc != null && mc.thumbUrl != null && mc.thumbUrl.startsWith("http")) return mc.thumbUrl;
+                return null;
+            }
+            if (node instanceof String) {
+                String s = (String) node;
+                if (isCdnPreviewImageUrl(s)) return s;
+                return null;
+            }
+            if (node instanceof java.util.Collection) {
+                for (Object item : (java.util.Collection<?>) node) {
+                    String found = scanPreviewUrl(item, depth + 1, visited);
+                    if (found != null) return found;
+                }
+                return null;
+            }
+            if (depth >= 4) return null;
+            for (Class<?> cls = node.getClass(); cls != null && cls != Object.class; cls = cls.getSuperclass()) {
+                for (java.lang.reflect.Field f : cls.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+                    Class<?> ft = f.getType();
+                    if (ft.isPrimitive()) continue;
+                    f.setAccessible(true);
+                    Object val = f.get(node);
+                    if (val == null) continue;
+                    if (val instanceof String) {
+                        if (isCdnPreviewImageUrl((String) val)) return (String) val;
+                    } else if (val instanceof com.instagram.model.mediasize.ExtendedImageUrl
+                            || com.instagram.common.typedurl.ImageUrl.class.isAssignableFrom(val.getClass())
+                            || "com.instagram.feed.media.Media".equals(val.getClass().getName())
+                            || val instanceof java.util.Collection
+                            || val.getClass().getName().startsWith("X.")
+                            || val.getClass().getName().startsWith("com.instagram.")) {
+                        String found = scanPreviewUrl(val, depth + 1, visited);
+                        if (found != null) return found;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static boolean isCdnVideoUrl(String s) {
+        if (s == null || (!s.startsWith("https://") && !s.startsWith("http://"))) return false;
+        if (!s.contains("cdninstagram.com") && !s.contains("fbcdn.net") && !s.contains("fbsbx.com")) {
+            return false;
+        }
+        String lower = s.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains(".mp4") || lower.contains(".mov") || lower.contains("mime_type=video");
+    }
+
+    private static boolean isCdnPreviewImageUrl(String s) {
+        if (s == null || (!s.startsWith("https://") && !s.startsWith("http://"))) return false;
+        if (!s.contains("cdninstagram.com") && !s.contains("fbcdn.net") && !s.contains("fbsbx.com")) {
+            return false;
+        }
+        String lower = s.toLowerCase(java.util.Locale.ROOT);
+        if (lower.contains(".mp4") || lower.contains(".mov") || lower.contains(".mpd")
+                || lower.contains("mime_type=video")
+                || lower.contains(".m4a") || lower.contains(".aac") || lower.contains(".ogg")) {
+            return false;
+        }
+        return lower.contains(".jpg") || lower.contains(".jpeg") || lower.contains(".webp")
+                || lower.contains(".png") || lower.contains(".heic")
+                || lower.contains("ig_cache_key=") || lower.contains("/t51.") || lower.contains("/t50.")
+                || lower.contains("t1.15752") || lower.contains("/v/t39.")
+                || lower.contains("ig_messaging_cdn") || lower.contains("lookaside.fbsbx.com");
     }
 }

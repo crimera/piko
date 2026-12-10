@@ -35,6 +35,7 @@ public class ActivityHook {
     private static final String EXTRA_PIKO = "piko";
     private static final String EXTRA_PIKO_LAUNCH_TYPE = "piko_launch_type";
     private static final String EXTRA_SHORTCUT = "shortcut";
+    private static final String EXTRA_THREAD_ID = "piko_thread_id";
 
     static final String LAUNCH_TYPE_SETTINGS = "settings";
     static final String LAUNCH_TYPE_BACKUP = "backup";
@@ -162,7 +163,7 @@ public class ActivityHook {
                 SettingsActivity.setupOnActivity(activity, savedInstanceState);
                 break;
             case LAUNCH_TYPE_DELETED_MESSAGES:
-                DeletedMessagesActivity.setupOnActivity(activity);
+                DeletedMessagesActivity.setupOnActivity(activity, intent.getStringExtra(EXTRA_THREAD_ID));
                 break;
             case LAUNCH_TYPE_INSTANTS_VAULT:
                 InstantsVaultActivity.setupOnActivity(activity);
@@ -225,8 +226,15 @@ public class ActivityHook {
     }
 
     public static Intent createDeletedMessagesIntent(Context context) {
+        return createDeletedMessagesIntent(context, null);
+    }
+
+    public static Intent createDeletedMessagesIntent(Context context, String threadId) {
         Intent intent = createProxyIntent(context);
         intent.putExtra(EXTRA_PIKO_LAUNCH_TYPE, LAUNCH_TYPE_DELETED_MESSAGES);
+        if (threadId != null && !threadId.isEmpty()) {
+            intent.putExtra(EXTRA_THREAD_ID, threadId);
+        }
         return intent;
     }
 

@@ -22,7 +22,7 @@ import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 
-final class InstagramDownloadBatch {
+public final class InstagramDownloadBatch {
     private static volatile String cachedUserAgent;
 
     static void enqueue(Context context, List<DownloadRequest> requests) {
@@ -38,7 +38,7 @@ final class InstagramDownloadBatch {
         });
     }
 
-    static String userAgent(Context context) {
+    public static String userAgent(Context context) {
         if (cachedUserAgent != null) return cachedUserAgent;
         try {
             PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);

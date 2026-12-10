@@ -376,6 +376,16 @@ public class ScreenBuilder {
                     )
             );
             addPreference(
+                    helper.availableWhen(
+                            helper.switchPreference(
+                                    str("piko_show_deleted_messages_in_chat"),
+                                    str("piko_show_deleted_messages_in_chat_desc"),
+                                    Settings.SHOW_DELETED_MESSAGES_IN_CHAT
+                            ),
+                            () -> SharedPref.getBooleanPref(Settings.SAVE_DELETED_MESSAGES)
+                    )
+            );
+            addPreference(
                     helper.buttonPreference(
                             str("piko_view_deleted_messages"),
                             "",

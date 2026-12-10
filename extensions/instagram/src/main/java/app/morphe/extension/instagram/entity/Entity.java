@@ -96,7 +96,17 @@ public class Entity {
         Method cached = classCache.get(key);
         if (cached != null) return cached;
 
-        Method method = cls.getDeclaredMethod(methodName, paramTypes);
+        Method method = null;
+        for (Class<?> cur = cls; cur != null; cur = cur.getSuperclass()) {
+            try {
+                method = cur.getDeclaredMethod(methodName, paramTypes);
+                break;
+            } catch (NoSuchMethodException ignored) {
+            }
+        }
+        if (method == null) {
+            method = cls.getMethod(methodName, paramTypes);
+        }
         method.setAccessible(true);
         classCache.putIfAbsent(key, method);
         return classCache.get(key);

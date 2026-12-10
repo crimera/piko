@@ -9,6 +9,7 @@ package app.crimera.patches.instagram.entity.directItem
 import app.crimera.patches.instagram.utils.Constants.ENTITY_CLASS
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -25,6 +26,8 @@ internal object GetClientContextExtension : Fingerprint(name = "getClientContext
 internal object GetUserIdExtension : Fingerprint(name = "getUserId", definingClass = DIRECT_ITEM_CLASS)
 internal object GetTextExtension : Fingerprint(name = "getText", definingClass = DIRECT_ITEM_CLASS)
 internal object SetTextExtension : Fingerprint(name = "setText", definingClass = DIRECT_ITEM_CLASS)
+internal object CachedRenderBoolExtension : Fingerprint(name = "cachedRenderBoolField", definingClass = DIRECT_ITEM_CLASS)
+internal object RenderDirtyFlagExtension : Fingerprint(name = "renderDirtyFlagField", definingClass = DIRECT_ITEM_CLASS)
 internal object GetTimestampRawExtension : Fingerprint(name = "getTimestampRaw", definingClass = DIRECT_ITEM_CLASS)
 internal object IsHideInThreadExtension : Fingerprint(name = "isHideInThread", definingClass = DIRECT_ITEM_CLASS)
 internal object IsSentByViewerExtension : Fingerprint(name = "isSentByViewer", definingClass = DIRECT_ITEM_CLASS)
@@ -118,5 +121,16 @@ internal object DirectThreadKeyToStringFingerprint : Fingerprint(
         // Thread id, the first value of the string.
         fieldAccess(definingClass = "this", type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT),
         string("DirectThreadKey{mThreadId=", StringComparisonType.STARTS_WITH),
+    ),
+)
+
+internal fun directItemRenderResetFingerprint(itemClass: String, baseTextFieldName: String) = Fingerprint(
+    definingClass = itemClass,
+    parameters = listOf("Ljava/lang/String;"),
+    returnType = "V",
+    filters = listOf(
+        fieldAccess(name = baseTextFieldName, opcode = Opcode.IPUT_OBJECT),
+        fieldAccess(definingClass = itemClass, type = "Ljava/lang/Boolean;", opcode = Opcode.IPUT_OBJECT, location = MatchAfterWithin(4)),
+        fieldAccess(definingClass = itemClass, type = "Z", opcode = Opcode.IPUT_BOOLEAN, location = MatchAfterWithin(4)),
     ),
 )

@@ -73,7 +73,7 @@ public final class InstagramImageCache {
         entries.clear();
     }
 
-    static InputStream open(String url) throws IOException {
+    public static synchronized InputStream open(String url) throws IOException {
         if (url == null) return null;
         Entry entry = null;
         synchronized (InstagramImageCache.class) {

@@ -70,6 +70,13 @@ val directItemEntity =
             val textField = jsonSharedKeyField("text", parserClass)
             GetTextExtension.changeString("baseTextField", textField.name)
             SetTextExtension.changeString("baseTextField", textField.name)
+            runCatching {
+                val matches = directItemRenderResetFingerprint(textField.definingClass, textField.name).instructionMatches
+                if (matches.size >= 3) {
+                    CachedRenderBoolExtension.changeFirstString(matches[1].fieldReference.name)
+                    RenderDirtyFlagExtension.changeFirstString(matches[2].fieldReference.name)
+                }
+            }
 
             GetTimestampRawExtension.changeFirstString(jsonKeyField("timestamp", parserClass).name)
 
