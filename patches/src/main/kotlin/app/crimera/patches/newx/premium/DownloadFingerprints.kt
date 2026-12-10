@@ -64,14 +64,6 @@ internal object SubscriptionsFeaturesOfflinePremiumFingerprint : Fingerprint(
     },
 )
 
-// Global feature flag used by every offline-video surface.
-internal object SubscriptionsFeaturesOfflineVideoEnabledFingerprint : Fingerprint(
-    definingClass = "Lcom/x/subscriptions/",
-    returnType = "Z",
-    parameters = emptyList(),
-    filters = listOf(string("subscriptions_feature_offline_video")),
-)
-
 private const val DOWNLOADABLE_TEXT = ", isDownloadable="
 private const val DOWNLOADABLE_ACCESSOR_NAME = "isDownloadable"
 

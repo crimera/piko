@@ -486,18 +486,12 @@ class NewXResolverLinterTest {
     fun `download capabilities require direct premium or the captured coroutine policy before mutation`() {
         val premium = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "premium", emptyList(), "Z")
         val offline = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "offline", emptyList(), "Z")
-        val feature = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "feature", emptyList(), "Z")
-        listOf("direct", "relocated", "unrelatedTry", "dispatchPolicy", "defaultArm", "retiredSwitch").forEach { shape ->
+        listOf("direct", "relocated", "unrelatedTry", "dispatchPolicy", "defaultArm").forEach { shape ->
             val (handler, classes) = downloadCapabilityFixture(shape)
             val before = handler.instructions.map { it.opcode }
-            val rollout = feature.takeUnless { shape == "retiredSwitch" }
-            val expected = when (shape) {
-                "direct" -> 3
-                "retiredSwitch" -> 1
-                else -> 2
-            }
+            val expected = if (shape == "direct") 2 else 1
             assertEquals(expected,
-                resolveVideoDownloadSubscriptionResults(handler, premium, offline, rollout, classes::get).size)
+                resolveVideoDownloadSubscriptionResults(handler, premium, offline, classes::get).size)
             assertEquals(before, handler.instructions.map { it.opcode })
         }
         // A valid quota policy elsewhere must not stand in for the captured handler's call path.
@@ -505,7 +499,7 @@ class NewXResolverLinterTest {
             val (handler, classes) = downloadCapabilityFixture(failure)
             val before = handler.instructions.map { it.opcode }
             val error = assertFailsWith<PatchException>(failure) {
-                resolveVideoDownloadSubscriptionResults(handler, premium, offline, feature, classes::get)
+                resolveVideoDownloadSubscriptionResults(handler, premium, offline, classes::get)
             }
             if (failure == "selectedTry") assertTrue(error.message.orEmpty().contains("selected coroutine path overlaps exception region"))
             assertEquals(before, handler.instructions.map { it.opcode })
@@ -630,22 +624,16 @@ class NewXResolverLinterTest {
     fun `timeline offline coverage follows both captured event arms when direct gates relocate`() {
         val premium = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "premium", emptyList(), "Z")
         val offline = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "offline", emptyList(), "Z")
-        val feature = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "feature", emptyList(), "Z")
-        listOf("direct", "relocated", "retiredSwitch", "secondDisconnected", "secondOtherSelector").forEach { shape ->
+        listOf("direct", "relocated", "secondDisconnected", "secondOtherSelector").forEach { shape ->
             val (handler, classes) = timelineDownloadCapabilityFixture(shape)
             val before = handler.instructions.map { it.opcode }
-            if (shape in listOf("direct", "relocated", "retiredSwitch")) {
-                val rollout = feature.takeUnless { shape == "retiredSwitch" }
-                val expected = when (shape) {
-                    "direct" -> 9
-                    "retiredSwitch" -> 1
-                    else -> 7
-                }
+            if (shape in listOf("direct", "relocated")) {
+                val expected = if (shape == "direct") 3 else 1
                 assertEquals(expected,
-                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, rollout, classes::get).size)
+                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, classes::get).size)
             } else {
                 val error = assertFailsWith<PatchException>(shape) {
-                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, feature, classes::get)
+                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, classes::get)
                 }
                 // The first arm is valid in every fixture. Failure must concern the uncovered
                 // sibling or its actual dispatch, not merely a missing shared marker/checker.
@@ -670,10 +658,8 @@ class NewXResolverLinterTest {
         fun add(instruction: String) = implementation.downloadInstruction(instruction)
         add("iget-object v1, v10, $callback->host:$host")
         add("iget-object v0, v1, $host->subscriptions:Lcom/x/subscriptions/Fixture;")
-        (List(if (shape == "retiredSwitch") 0 else 6) { "feature" } + "premium").forEach { gate ->
-            add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->$gate()Z")
-            add("move-result v2")
-        }
+        add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->premium()Z")
+        add("move-result v2")
         fun saveArm(second: Boolean) {
             if (shape == "direct") {
                 add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->offline()Z")
@@ -761,8 +747,8 @@ class NewXResolverLinterTest {
         val suspendDescriptor = "$coroutine->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;"
         val handler = MutableMethod(method(handlerType, "event", listOf("Ljava/lang/Object;"), "V", 12) {
             downloadInstruction("iget-object v0, v10, $handlerType->subscriptions:Lcom/x/subscriptions/Fixture;")
-            val gates = listOf("feature", "premium", "offline").filter { gate ->
-                (gate != "feature" || shape != "retiredSwitch") && (gate != "offline" || shape == "direct")
+            val gates = listOf("premium", "offline").filter { gate ->
+                gate != "offline" || shape == "direct"
             }
             gates.forEach { gate ->
                 downloadInstruction("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->$gate()Z")

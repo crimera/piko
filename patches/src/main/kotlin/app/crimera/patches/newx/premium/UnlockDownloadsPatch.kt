@@ -7,7 +7,6 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.INTEGER_MOVE_OPCODES
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -536,16 +535,13 @@ internal fun resolveVideoDownloadSubscriptionResults(
     handler: MutableMethod,
     premium: MethodReference,
     offlinePremium: MethodReference,
-    offlineFeature: MethodReference?,
     classByType: (String) -> ClassDef?,
 ): List<Int> {
     val results = handler.subscriptionResults()
     val references = results.map { handler.instructions[it - 1].getReference<MethodReference>()!!.toString() }
-    val known = listOfNotNull(premium, offlinePremium, offlineFeature).map(MethodReference::toString)
+    val known = listOf(premium, offlinePremium).map(MethodReference::toString)
     if (references.any { it !in known }) throw PatchException("Unknown NewX video subscription gate in $handler: $references")
-    for (required in listOfNotNull(premium, offlineFeature)) {
-        requireExactlyOne("NewX video capability $required in $handler", references.filter { it == required.toString() })
-    }
+    requireExactlyOne("NewX video capability $premium in $handler", references.filter { it == premium.toString() })
     val directOffline = requireAtMostOne("NewX direct offline premium capability in $handler", references.filter { it == offlinePremium.toString() })
     if (directOffline == null) proveDownstreamOfflinePremium(handler, offlinePremium, classByType)
     return results
@@ -556,19 +552,15 @@ internal fun resolveTimelineDownloadSubscriptionResults(
     handler: MutableMethod,
     premium: MethodReference,
     offlinePremium: MethodReference,
-    offlineFeature: MethodReference?,
     classByType: (String) -> ClassDef?,
 ): List<Int> {
     val results = handler.subscriptionResults()
     val flow = DownloadFlow(handler)
     val instructions = flow.instructions
-    val known = listOfNotNull(premium, offlinePremium, offlineFeature).map(MethodReference::toString)
+    val known = listOf(premium, offlinePremium).map(MethodReference::toString)
     val references = results.associate { it - 1 to instructions[it - 1].getReference<MethodReference>()!!.toString() }
     if (references.values.any { it !in known }) throw PatchException("Unknown NewX timeline subscription gate in $handler: $references")
     requireExactlyOne("NewX timeline all-tier premium gate in $handler", references.filterValues { it == premium.toString() }.keys)
-    if (offlineFeature != null && references.values.none { it == offlineFeature.toString() }) {
-        throw PatchException("Missing NewX timeline offline feature capability in $handler")
-    }
 
     val hosts = references.keys.map { index ->
         val subscription = flow.fieldOrigin(index, instructions[index].registersUsed[0])
@@ -708,12 +700,6 @@ val newXDownloadPatch =
                 "NewX offline-video premium checker",
                 SubscriptionsFeaturesOfflinePremiumFingerprint.scopedMatchAll(),
             )
-            // Builds without the rollout switch dispatch offline saves directly. The handler
-            // resolvers still require proof of the downstream offline premium policy.
-            val offlineFeature = requireAtMostOne(
-                "NewX offline-video feature gate",
-                SubscriptionsFeaturesOfflineVideoEnabledFingerprint.scopedMatchAllOrNull().orEmpty(),
-            )
             val videoHandler = requireExactlyOne(
                 "NewX video download handler",
                 NewXVideoTabDownloadHandlerFingerprint.scopedMatchAll(),
@@ -722,7 +708,6 @@ val newXDownloadPatch =
                 videoHandler.method,
                 premium.originalMethod,
                 offlinePremium.originalMethod,
-                offlineFeature?.originalMethod,
                 { descriptor -> classDefByOrNull(descriptor) },
             )
 
@@ -734,13 +719,12 @@ val newXDownloadPatch =
                 timelineHandler.method,
                 premium.originalMethod,
                 offlinePremium.originalMethod,
-                offlineFeature?.originalMethod,
                 { descriptor -> classDefByOrNull(descriptor) },
             )
 
             videoHandler.method.forceSubscriptionFeatureResults(videoResults)
             timelineHandler.method.forceSubscriptionFeatureResults(timelineResults)
-            listOfNotNull(premium, offlinePremium, offlineFeature).forEach(::forceBooleanResult)
+            listOf(premium, offlinePremium).forEach(::forceBooleanResult)
 
             // Resolve every media model before mutating any, so a drift fails without partial edits.
             NewXMediaContentKind.entries
