@@ -39,6 +39,10 @@ import app.crimera.patches.newx.timeline.resumeFactoryInputs
 import app.crimera.patches.newx.timeline.wideReadHighRegisters
 import app.crimera.patches.newx.timeline.resolveResumePositionValidation
 import app.crimera.patches.newx.premium.resolveVideoDownloadSubscriptionResults
+import app.crimera.patches.newx.premium.resolveMediaDownloadability
+import app.crimera.patches.newx.premium.forceBooleanFieldWrites
+import app.crimera.patches.newx.timeline.TimelineTabsVariant
+import app.crimera.patches.newx.timeline.timelineTabsVariant
 import app.crimera.patches.newx.premium.resolveTimelineDownloadSubscriptionResults
 import app.crimera.patches.newx.translation.resolveNotePostBodyTextField
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -506,6 +510,120 @@ class NewXResolverLinterTest {
             if (failure == "selectedTry") assertTrue(error.message.orEmpty().contains("selected coroutine path overlaps exception region"))
             assertEquals(before, handler.instructions.map { it.opcode })
         }
+    }
+
+    @Test
+    fun `media downloadability survives an inlined getter but requires the constructor write`() {
+        // 12.50 R8 inlined MediaContentImage.isDownloadable(); callers read the field directly.
+        val owner = "Lcom/x/models/Image;"
+        fun method(name: String, parameters: List<String>, returnType: String, registers: Int, vararg body: String) =
+            ImmutableMethod(
+                owner, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, returnType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, emptySet(), emptySet(),
+                MethodImplementationBuilder(registers).apply { body.forEach { addInstruction(it.toInstruction()) } }
+                    .methodImplementation,
+            )
+        val toString = method("toString", emptyList(), "Ljava/lang/String;", 3,
+            "new-instance v0, Ljava/lang/StringBuilder;",
+            "const-string v1, \"MediaContentImage(mediaId=\"",
+            "invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+            "const-string v1, \", isDownloadable=\"",
+            "invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+            "iget-boolean v1, v2, $owner->g:Z",
+            "invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;",
+            "invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;",
+            "move-result-object v0",
+            "return-object v0",
+        )
+        fun getter(name: String) = method(name, emptyList(), "Z", 2, "iget-boolean v0, v1, $owner->g:Z", "return v0")
+        val constructor = method("<init>", listOf("Z"), "V", 2, "iput-boolean v1, v0, $owner->g:Z", "return-void")
+        val emptyConstructor = method("<init>", emptyList(), "V", 1, "return-void")
+        fun model(vararg methods: Method) = ImmutableClassDef(
+            owner, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, emptySet(),
+            listOf(ImmutableField(owner, "g", "Z", AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, emptySet(), emptySet())),
+            listOf(toString, constructor) + methods,
+        )
+        fun resolve(classDef: ImmutableClassDef) = resolveMediaDownloadability(classDef, toString) { null }
+
+        val inlined = resolve(model())
+        assertEquals("g", inlined.field.name)
+        assertNull(inlined.getter)
+        assertEquals(1, inlined.constructorWriteCount)
+        assertEquals("h", resolve(model(getter("h"))).getter?.name)
+        assertEquals("isDownloadable", resolve(model(getter("h"), getter("isDownloadable"))).getter?.name)
+        assertFailsWith<PatchException> { resolve(model(getter("h"), getter("i"))) }
+        assertFailsWith<PatchException> {
+            resolveMediaDownloadability(
+                ImmutableClassDef(owner, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, emptySet(),
+                    listOf(ImmutableField(owner, "g", "Z", AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                    listOf(toString, emptyConstructor)),
+                toString,
+            ) { null }
+        }
+    }
+
+    @Test
+    fun `downloadable constructor hook also covers the serialization constructor branch`() {
+        // The hook once kept the label on the write, so `if-nez mask, :present` skipped it.
+        val field = ImmutableFieldReference("Lcom/x/models/Image;", "g", "Z")
+        val builder = MethodImplementationBuilder(3)
+        val present = builder.getLabel("present")
+        val end = builder.getLabel("end")
+        builder.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 2, present))
+        builder.addInstruction("const/4 v0, 0x1".toInstruction())
+        builder.addInstruction("iput-boolean v0, v1, $field".toInstruction())
+        builder.addInstruction(BuilderInstruction10t(Opcode.GOTO, end))
+        builder.addLabel("present")
+        builder.addInstruction("iput-boolean v2, v1, $field".toInstruction())
+        builder.addLabel("end")
+        builder.addInstruction("return-void".toInstruction())
+        val constructor = MutableMethod(
+            ImmutableMethod("Lcom/x/models/Image;", "<init>", listOf(ImmutableMethodParameter("Z", emptySet(), null)),
+                "V", AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value, emptySet(), emptySet(),
+                builder.methodImplementation),
+        )
+
+        assertEquals(2, constructor.forceBooleanFieldWrites(field))
+        val instructions = constructor.instructions
+        val branch = instructions[0] as BuilderOffsetInstruction
+        val target = branch.target.location.index
+        assertEquals(Opcode.CONST_4, instructions[target].opcode)
+        assertEquals(2, (instructions[target] as OneRegisterInstruction).registerA)
+        assertEquals(Opcode.IPUT_BOOLEAN, instructions[target + 1].opcode)
+    }
+
+    @Test
+    fun `timeline tabs renderer accepts auxiliary tab models but requires its tabs composable`() {
+        // 12.50 inserted Lcom/x/ui/common/tabs/d0; between the flags and the action callback.
+        val pages = "Lcom/arkivanov/decompose/router/pages/a;"
+        val pager = "Landroidx/compose/foundation/pager/k0;"
+        val f0 = "Lkotlin/jvm/functions/Function0;"
+        val f1 = "Lkotlin/jvm/functions/Function1;"
+        val modifier = "Landroidx/compose/ui/Modifier;"
+        val composer = "Landroidx/compose/runtime/Composer;"
+        val style = "Lcom/x/ui/common/tabs/d0;"
+        fun renderer(parameters: List<String>, tabsCall: String?): Method {
+            val implementation = MethodImplementationBuilder(40).apply {
+                if (tabsCall != null) addInstruction("invoke-static/range {v0 .. v1}, $tabsCall".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation
+            return ImmutableMethod("Lcom/x/home/tabbed/a;", "k",
+                parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, emptySet(), emptySet(), implementation)
+        }
+        val stripCall = "Lcom/x/ui/common/tabs/a;->c(${f1}${modifier}${composer}II)V"
+        val pagerCall = "Lcom/x/ui/common/tabs/a;->g(${style}${pager}${composer}III)V"
+        val staticShape = listOf(pages, f1, f1, "Z", "Z", "Z", f0, modifier, composer, "I")
+        val legacyPager = listOf(pages, pager, f1, f1, "Z", "Z", "Z", f0, modifier, composer, "I")
+        val styledPager = listOf(pages, pager, f1, f1, "Z", "Z", "Z", style, f0, modifier, composer, "I")
+
+        assertEquals(TimelineTabsVariant.STATIC, renderer(staticShape, stripCall).timelineTabsVariant())
+        assertEquals(TimelineTabsVariant.PAGER, renderer(legacyPager, pagerCall).timelineTabsVariant())
+        assertEquals(TimelineTabsVariant.PAGER, renderer(styledPager, pagerCall).timelineTabsVariant())
+        // Hosts that only forward to the renderer, and pager strips that ignore the pager state.
+        assertNull(renderer(styledPager, null).timelineTabsVariant())
+        assertNull(renderer(styledPager, stripCall).timelineTabsVariant())
+        assertNull(renderer(listOf(pages, f1, "Z", f0, modifier, composer, "I"), stripCall).timelineTabsVariant())
     }
 
     @Test

@@ -16,6 +16,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.util.MethodUtil
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.Method
@@ -630,67 +631,63 @@ private fun forceBooleanResult(match: Match) {
     }
 }
 
-private fun forceMediaClassDownloadable(match: Match) {
-    val booleanFields =
-        match.method.instructions
-            .mapNotNull { it.getReference<FieldReference>() }
-            .filter { it.type == "Z" }
-            .distinctBy(FieldReference::toString)
-    if (booleanFields.size != 1) {
-        throw PatchException(
-            "Expected one NewX downloadable boolean field in ${match.originalMethod}, found " +
-                "${booleanFields.size}: ${booleanFields.joinToString()}",
-        )
-    }
-    val downloadableField = booleanFields.single()
-
-    forceBooleanResult(match)
-
-    val constructors = match.classDef.methods.filter { it.name == "<init>" }
-    if (constructors.isEmpty()) {
-        throw PatchException("NewX downloadable media class has no constructors: ${match.originalClassDef.type}")
-    }
-
-    var patchedConstructorWrites = 0
-    for (constructor in constructors) {
-        val matchingIputs =
-            constructor.instructions
-                .filter { instruction ->
-                    instruction.opcode == Opcode.IPUT_BOOLEAN &&
-                        instruction.getReference<FieldReference>()?.toString() == downloadableField.toString()
-                }.reversed()
-
-        for (iput in matchingIputs) {
-            val register =
-                (iput as? TwoRegisterInstruction)?.registerA
-                    ?: throw PatchException(
-                        "NewX downloadable field write has an unexpected instruction shape: $iput",
-                    )
-            // The old insertion left every label on the field write, so a branch that reaches it
-            // directly keeps skipping the hook, exactly as before.
-            constructor.insertHook(iput.location.index, relocateBranchTargets = false) {
-                constInt(register, 1)
-            }
-            patchedConstructorWrites++
+/** Forces every write of [field] in this constructor to `true`; returns the number of writes. */
+internal fun MutableMethod.forceBooleanFieldWrites(field: FieldReference): Int {
+    val indexes = fieldWriteIndexes(field)
+    for (index in indexes.sortedDescending()) {
+        val iput = instructions[index]
+        val register =
+            (iput as? TwoRegisterInstruction)?.registerA
+                ?: throw PatchException("NewX downloadable field write has an unexpected instruction shape: $iput")
+        // Kotlin's serialization constructor branches straight onto the present-value write
+        // (`if-nez mask, :cond` -> `iput-boolean p, this, field`). Relocate those labels onto the
+        // hook: once R8 inlines the getter (12.50 image), this write is the only gate.
+        insertHook(index, relocateBranchTargets = true) {
+            constInt(register, 1)
         }
     }
-    if (patchedConstructorWrites == 0) {
-        throw PatchException(
-            "NewX downloadable field is never initialized in a constructor: $downloadableField",
-        )
-    }
+    return indexes.size
 }
 
-private fun requireMatches(
-    label: String,
-    matches: Collection<Match>,
-    expectedCount: Int,
-): Collection<Match> {
-    if (matches.size == expectedCount) return matches
-    throw PatchException(
-        "Expected $expectedCount $label matches, found ${matches.size}: " +
-            matches.joinToString { it.originalMethod.toString() },
-    )
+private fun resolveMediaContentDownloadability(kind: NewXMediaContentKind): Pair<Match, MediaDownloadability> {
+    val toString =
+        requireExactlyOne(
+            "NewX ${kind.label} media-content toString()",
+            kind.toStringFingerprint.scopedMatchAll(),
+        )
+    return toString to resolveMediaDownloadability(toString.originalClassDef, toString.originalMethod)
+}
+
+private fun forceMediaClassDownloadable(
+    toString: Match,
+    target: MediaDownloadability,
+) {
+    val mutableClass = toString.classDef
+
+    target.getter?.let { getter ->
+        val mutableGetter =
+            requireExactlyOne(
+                "NewX downloadable accessor $getter",
+                mutableClass.methods.filter { MethodUtil.methodSignaturesMatch(it, getter) },
+            )
+        // The old insertion left every label on the method's first instruction, so a branch that
+        // reaches it directly keeps skipping the hook, exactly as before.
+        mutableGetter.insertHook(0, relocateBranchTargets = false) {
+            constInt(0, 1)
+            returnValue(0)
+        }
+    }
+
+    val patchedConstructorWrites =
+        mutableClass.methods
+            .filter { it.name == "<init>" }
+            .sumOf { constructor -> constructor.forceBooleanFieldWrites(target.field) }
+    if (patchedConstructorWrites != target.constructorWriteCount) {
+        throw PatchException(
+            "NewX downloadable constructor writes changed before mutation in ${target.classType}: " +
+                "proved ${target.constructorWriteCount}, patched $patchedConstructorWrites",
+        )
+    }
 }
 
 @Suppress("unused")
@@ -745,20 +742,9 @@ val newXDownloadPatch =
             timelineHandler.method.forceSubscriptionFeatureResults(timelineResults)
             listOfNotNull(premium, offlinePremium, offlineFeature).forEach(::forceBooleanResult)
 
-            requireMatches(
-                "NewX video media downloadability method",
-                MediaContentVideoIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX GIF media downloadability method",
-                MediaContentGifIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX image media downloadability method",
-                MediaContentImageIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
+            // Resolve every media model before mutating any, so a drift fails without partial edits.
+            NewXMediaContentKind.entries
+                .map(::resolveMediaContentDownloadability)
+                .forEach { (toString, target) -> forceMediaClassDownloadable(toString, target) }
         }
     }
