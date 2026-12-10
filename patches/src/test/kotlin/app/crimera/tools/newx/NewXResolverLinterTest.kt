@@ -2,12 +2,12 @@ package app.crimera.tools.newx
 
 import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
 import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
+import app.crimera.patches.newx.misc.textselection.canInvokeStaticDirectly
+import app.crimera.patches.newx.misc.textselection.patchComposeProcessTextBuilder
 import app.crimera.patches.newx.misc.textselection.resolveBooleanReturnIndex
 import app.crimera.patches.newx.misc.textselection.resolveMenuSizeCallIndex
-import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagField
-import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagWriteIndex
+import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagOverride
 import app.crimera.patches.newx.misc.textselection.resolveProcessTextParameterRegisters
-import app.crimera.patches.newx.misc.textselection.requireInvokeStaticEncodable
 import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
@@ -4033,89 +4033,63 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `native text selection menu resolves ComposeFoundationFlags field and MainActivity write uniquely`() {
-        val flagType = "Landroidx/compose/foundation/p;"
-        val selectionManagerType = "Landroidx/compose/foundation/text/selection/k1;"
+    fun `native text selection menu resolves the context-menu flag as a toolbar read and MainActivity write tuple`() {
+        // Repackaged flags holder outside Landroidx/compose/foundation/: identity comes from linkage.
+        val flagType = "Lo/a;"
+        val flag = "$flagType->c:Z"
+        val unrelated = "Lother/pkg/Unrelated;->enabled:Z"
         val mainActivityType = "Lcom/x/android/main/MainActivity;"
 
-        fun toolbarMethod(vararg instructions: String): Method =
-            ImmutableMethod(
-                selectionManagerType,
-                "w",
-                emptyList(),
-                "V",
-                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
-                emptySet(),
-                emptySet(),
-                MethodImplementationBuilder(4).apply {
-                    instructions.forEach { addInstruction(it.toInstruction()) }
-                    addInstruction("return-void".toInstruction())
-                }.methodImplementation,
-            )
-
-        val validToolbar =
-            toolbarMethod(
-                "sget-boolean v0, Lother/pkg/Unrelated;->enabled:Z",
-                "sget-boolean v0, $flagType->c:Z",
-                "const-string v1, \"toolbarCopy\"",
-                "const-string v2, \"toolbarCopy()V\"",
-                "const-string v3, \"selectAll\"",
-            )
-        val resolvedField = resolveNewContextMenuFlagField(validToolbar)
-        assertEquals("$flagType->c:Z", resolvedField.toString())
-
-        // Missing or ambiguous Compose foundation flag reads must fail closed.
-        assertFailsWith<PatchException> {
-            resolveNewContextMenuFlagField(toolbarMethod("const-string v1, \"toolbarCopy\""))
-        }
-        assertFailsWith<PatchException> {
-            resolveNewContextMenuFlagField(
-                toolbarMethod(
-                    "sget-boolean v0, $flagType->c:Z",
-                    "sget-boolean v1, $flagType->d:Z",
-                ),
+        fun toolbarMethod(vararg reads: Pair<String, Boolean>): Method {
+            val builder = MethodImplementationBuilder(4)
+            val end = builder.getLabel("end")
+            reads.forEach { (field, gatesBranch) ->
+                builder.addInstruction("sget-boolean v0, $field".toInstruction())
+                builder.addInstruction("const/4 v1, 0x0".toInstruction())
+                if (gatesBranch) builder.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, end))
+            }
+            builder.addInstruction("const-string v2, \"toolbarCopy\"".toInstruction())
+            builder.addLabel("end")
+            builder.addInstruction("return-void".toInstruction())
+            return ImmutableMethod(
+                "Landroidx/compose/foundation/text/selection/p1;", "w", emptyList(), "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, emptySet(), emptySet(),
+                builder.methodImplementation,
             )
         }
 
-        fun onCreateMethod(vararg instructions: String): Method =
+        fun onCreateMethod(vararg writes: String): Method =
             ImmutableMethod(
-                mainActivityType,
-                "onCreate",
-                listOf(ImmutableMethodParameter("Landroid/os/Bundle;", emptySet(), null)),
-                "V",
-                AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
+                mainActivityType, "onCreate",
+                listOf(ImmutableMethodParameter("Landroid/os/Bundle;", emptySet(), null)), "V",
+                AccessFlags.PUBLIC.value, emptySet(), emptySet(),
                 MethodImplementationBuilder(5).apply {
-                    instructions.forEach { addInstruction(it.toInstruction()) }
+                    addInstruction("const/4 v3, 0x0".toInstruction())
+                    writes.forEach { addInstruction("sput-boolean v3, $it".toInstruction()) }
                     addInstruction("return-void".toInstruction())
                 }.methodImplementation,
             )
 
-        val validOnCreate =
-            onCreateMethod(
-                "const/4 v3, 0x0",
-                "sput-boolean v3, $flagType->c:Z",
-                "sput-boolean v3, $flagType->d:Z",
-            )
-        assertEquals(1, resolveNewContextMenuFlagWriteIndex(validOnCreate, resolvedField))
+        // An extra branch-gating toolbar read that MainActivity never writes drops out of the tuple,
+        // as does a MainActivity write the toolbar never reads.
+        val toolbar = toolbarMethod(unrelated to true, flag to true)
+        val resolved = resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, "$flagType->d:Z"))
+        assertEquals(flag, resolved.flagField.toString())
+        assertEquals(1, resolved.writeIndex)
 
-        // Missing or duplicate writes to the resolved flag must fail closed.
+        // Zero tuples: no matching write, or the shared field is read without gating a branch.
         assertFailsWith<PatchException> {
-            resolveNewContextMenuFlagWriteIndex(
-                onCreateMethod("const/4 v3, 0x0", "sput-boolean v3, $flagType->d:Z"),
-                resolvedField,
-            )
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod("$flagType->d:Z"))
         }
         assertFailsWith<PatchException> {
-            resolveNewContextMenuFlagWriteIndex(
-                onCreateMethod(
-                    "const/4 v3, 0x0",
-                    "sput-boolean v3, $flagType->c:Z",
-                    "sput-boolean v3, $flagType->c:Z",
-                ),
-                resolvedField,
-            )
+            resolveNewContextMenuFlagOverride(toolbarMethod(flag to false), onCreateMethod(flag))
+        }
+        // More than one tuple: two shared fields, or a duplicated write of the flag.
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, unrelated))
+        }
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, flag))
         }
 
         val actionModeCallbackType = "Landroidx/compose/foundation/text/contextmenu/internal/l;"
@@ -4160,67 +4134,117 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `native text selection ProcessText builder resolves semantic parameter registers by presence`() {
+    fun `native text selection ProcessText builder adapts semantic parameter registers to invoke-static`() {
         val builderType = "Landroidx/compose/foundation/text/contextmenu/builder/a;"
+        val context = "Landroid/content/Context;"
+        val text = "Ljava/lang/CharSequence;"
+        val recordSelection =
+            "Lapp/morphe/extension/newx/misc/NativeTextSelectionMenu;->recordSelection(" +
+                "Landroid/content/Context;ZLjava/lang/CharSequence;J)Z"
 
         fun processTextBuilder(
             parameters: List<String>,
             locals: Int = 14,
             static: Boolean = true,
-        ): Method {
+        ): MutableMethod {
             val words = parameters.sumOf { if (it == "J" || it == "D") 2L else 1L }.toInt() + if (static) 0 else 1
-            return ImmutableMethod(
-                "Landroidx/compose/foundation/text/contextmenu/a;",
-                "a",
-                parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
-                "V",
-                if (static) AccessFlags.PUBLIC.value or AccessFlags.STATIC.value else AccessFlags.PUBLIC.value,
-                emptySet(),
-                emptySet(),
-                MethodImplementationBuilder(locals + words).apply {
-                    addInstruction("return-void".toInstruction())
-                }.methodImplementation,
+            return MutableMethod(
+                ImmutableMethod(
+                    "Landroidx/compose/foundation/text/contextmenu/a;",
+                    "a",
+                    parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+                    "V",
+                    if (static) AccessFlags.PUBLIC.value or AccessFlags.STATIC.value else AccessFlags.PUBLIC.value,
+                    emptySet(),
+                    emptySet(),
+                    MethodImplementationBuilder(locals + words).apply {
+                        addInstruction("return-void".toInstruction())
+                    }.methodImplementation,
+                ),
             )
         }
 
-        // 12.48.1 shape: static a(builder, Context, Z, CharSequence, J) with p0 = v14.
-        val standard =
-            resolveProcessTextParameterRegisters(
-                processTextBuilder(listOf(builderType, "Landroid/content/Context;", "Z", "Ljava/lang/CharSequence;", "J")),
-            )
-        assertEquals(listOf(15, 16, 17, 18, 19), standard.invokeArguments)
-        requireInvokeStaticEncodable("standard", standard.invokeArguments)
+        fun assertRecordSelectionCall(method: MutableMethod, index: Int, expectedRegisters: List<Int>) {
+            val call = method.instructions[index]
+            assertEquals(recordSelection, (call as ReferenceInstruction).reference.toString())
+            assertEquals(expectedRegisters, call.registersUsed)
+            assertEquals(Opcode.MOVE_RESULT, method.instructions[index + 1].opcode)
+            assertEquals(Opcode.IF_EQZ, method.instructions[index + 2].opcode)
+            assertEquals(Opcode.RETURN_VOID, method.instructions[index + 3].opcode)
+        }
 
-        // A leading wide auxiliary and reordered semantic parameters shift slots without breaking resolution.
-        val shifted =
-            resolveProcessTextParameterRegisters(
-                processTextBuilder(
-                    listOf("D", "Landroid/content/Context;", builderType, "Ljava/lang/CharSequence;", "Z", "J", "I"),
-                    locals = 2,
-                    static = false,
-                ),
-            )
+        fun assertMoves(method: MutableMethod, expected: List<Pair<Opcode, Pair<Int, Int>>>) {
+            expected.forEachIndexed { index, (opcodes, registers) ->
+                val move = method.instructions[index] as TwoRegisterInstruction
+                assertEquals(opcodes, move.opcode)
+                assertEquals(registers, move.registerA to move.registerB)
+            }
+        }
+
+        // 12.48.1-12.50.0 shape: static a(builder, Context, Z, CharSequence, J) with p0 = v14. The
+        // semantic run v15..v19 is contiguous, so the call stays a direct invoke-static/range.
+        val standard = processTextBuilder(listOf(builderType, context, "Z", text, "J"))
+        assertEquals(listOf(15, 16, 17, 18, 19), resolveProcessTextParameterRegisters(standard).invokeArguments)
+        assertEquals(standard, patchComposeProcessTextBuilder(standard))
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, standard.instructions[0].opcode)
+        assertRecordSelectionCall(standard, 0, listOf(15, 16, 17, 18, 19))
+
+        // A leading wide auxiliary and reordered semantic parameters shift slots; still 4-bit encodable.
         // this = v2, D = v3..v4, Context = v5, builder = v6, CharSequence = v7, Z = v8, J = v9..v10, I = v11.
-        assertEquals(listOf(5, 8, 7, 9, 10), shifted.invokeArguments)
-        requireInvokeStaticEncodable("shifted", shifted.invokeArguments)
+        val shifted =
+            processTextBuilder(listOf("D", context, builderType, text, "Z", "J", "I"), locals = 2, static = false)
+        assertEquals(listOf(5, 8, 7, 9, 10), resolveProcessTextParameterRegisters(shifted).invokeArguments)
+        assertEquals(shifted, patchComposeProcessTextBuilder(shifted))
+        assertEquals(Opcode.INVOKE_STATIC, shifted.instructions[0].opcode)
+        assertRecordSelectionCall(shifted, 0, listOf(5, 8, 7, 9, 10))
 
-        // Missing or duplicated semantic parameters fail closed.
+        // Auxiliaries inserted between the semantic parameters with locals = 14 scatter them above v15:
+        // builder = v14, Context = v15, I = v16, Z = v17, D = v18..v19, CharSequence = v20, J = v21..v22.
+        // The hook copies them into the entry-dead v0..v4 instead of failing.
+        val scattered = processTextBuilder(listOf(builderType, context, "I", "Z", "D", text, "J"))
+        assertEquals(listOf(15, 17, 20, 21, 22), resolveProcessTextParameterRegisters(scattered).invokeArguments)
+        assertFalse(canInvokeStaticDirectly(listOf(15, 17, 20, 21, 22)))
+        assertEquals(scattered, patchComposeProcessTextBuilder(scattered))
+        assertMoves(
+            scattered,
+            listOf(
+                Opcode.MOVE_OBJECT to (0 to 15),
+                Opcode.MOVE_FROM16 to (1 to 17),
+                Opcode.MOVE_OBJECT_FROM16 to (2 to 20),
+                Opcode.MOVE_WIDE_FROM16 to (3 to 21),
+            ),
+        )
+        assertEquals(Opcode.INVOKE_STATIC, scattered.instructions[4].opcode)
+        assertRecordSelectionCall(scattered, 4, listOf(0, 1, 2, 3, 4))
+        // Not handled: if-eqz falls back to the untouched original body.
+        assertEquals(9, scattered.instructions.size)
+        assertEquals(8, (scattered.instructions[6] as BuilderOffsetInstruction).target.location.index)
+
+        // Fewer than five locals: the method is widened so v0..v4 never alias parameters. Originally
+        // Context = v2, D x7 = v3..v16, Z = v17, CharSequence = v18, J = v19..v20; +3 registers.
+        val cramped = processTextBuilder(listOf(context) + List(7) { "D" } + listOf("Z", text, "J"), locals = 2)
+        val widened = patchComposeProcessTextBuilder(cramped)
+        assertTrue(widened !== cramped)
+        assertEquals(cramped.implementation!!.registerCount + 3, widened.implementation!!.registerCount)
+        assertMoves(
+            widened,
+            listOf(
+                Opcode.MOVE_OBJECT to (0 to 5),
+                Opcode.MOVE_FROM16 to (1 to 20),
+                Opcode.MOVE_OBJECT_FROM16 to (2 to 21),
+                Opcode.MOVE_WIDE_FROM16 to (3 to 22),
+            ),
+        )
+        assertRecordSelectionCall(widened, 4, listOf(0, 1, 2, 3, 4))
+
+        // Missing or duplicated semantic parameters fail closed before any bytecode is emitted.
         assertFailsWith<PatchException> {
-            resolveProcessTextParameterRegisters(
-                processTextBuilder(listOf(builderType, "Landroid/content/Context;", "Z", "Ljava/lang/CharSequence;")),
-            )
+            patchComposeProcessTextBuilder(processTextBuilder(listOf(builderType, context, "Z", text)))
         }
         assertFailsWith<PatchException> {
-            resolveProcessTextParameterRegisters(
-                processTextBuilder(
-                    listOf(builderType, "Landroid/content/Context;", "Z", "Z", "Ljava/lang/CharSequence;", "J"),
-                ),
+            patchComposeProcessTextBuilder(
+                processTextBuilder(listOf(builderType, context, "Z", "I", "Z", text, "J")),
             )
-        }
-
-        // Scattered high registers cannot be encoded by invoke-static or invoke-static/range.
-        assertFailsWith<PatchException> {
-            requireInvokeStaticEncodable("scattered", listOf(16, 18, 17, 19, 20))
         }
     }
 

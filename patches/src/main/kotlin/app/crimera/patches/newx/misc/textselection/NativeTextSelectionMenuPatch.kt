@@ -6,12 +6,14 @@
 
 package app.crimera.patches.newx.misc.textselection
 
+import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
+import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
@@ -33,18 +35,17 @@ import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.util.cloneMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val COMPOSE_FOUNDATION_SCOPE = "Landroidx/compose/foundation/"
 private const val COMPOSE_SELECTION_SCOPE = "Landroidx/compose/foundation/text/selection/"
 private const val COMPOSE_CONTEXT_MENU_SCOPE = "Landroidx/compose/foundation/text/contextmenu/"
-private const val COMPOSE_CONTEXT_MENU_INTERNAL_SCOPE =
-    "Landroidx/compose/foundation/text/contextmenu/internal/"
 private const val MAIN_ACTIVITY_DESCRIPTOR = "Lcom/x/android/main/MainActivity;"
 private const val ACTION_MODE_DESCRIPTOR = "Landroid/view/ActionMode;"
 private const val ACTION_MODE_CALLBACK2_DESCRIPTOR = "Landroid/view/ActionMode\$Callback2;"
@@ -156,65 +157,153 @@ private fun registerWidth(type: String): Int = if (type == "J" || type == "D") 2
 
 /**
  * Dalvik encodes `invoke-static` with at most five 4-bit registers, or `invoke-static/range` with a
- * strictly contiguous run. Fail closed instead of emitting an instruction the verifier rejects.
+ * strictly contiguous run. Anything else must be adapted through low locals first.
  */
-internal fun requireInvokeStaticEncodable(label: String, registers: List<Int>) {
+internal fun canInvokeStaticDirectly(registers: List<Int>): Boolean {
     val fitsFourBit = registers.size <= 5 && registers.all { it in 0..15 }
     val contiguous = registers.zipWithNext().all { (current, next) -> next == current + 1 }
-    if (!fitsFourBit && !contiguous) {
-        throw PatchException("$label argument registers cannot be encoded by invoke-static(/range): $registers")
+    return fitsFourBit || contiguous
+}
+
+/** `Context`, `Z`, `CharSequence`, and the wide `J` pair copied into `v0..v4` for the adapted call. */
+private val ADAPTED_RECORD_SELECTION_ARGUMENTS = intArrayOf(0, 1, 2, 3, 4)
+
+private fun firstParameterRegister(method: Method): Int {
+    val implementation =
+        method.implementation
+            ?: throw PatchException("NewX Compose ProcessText builder has no implementation: $method")
+    val parameterWords =
+        method.parameterTypes.sumOf { registerWidth(it.toString()) } +
+            if (AccessFlags.STATIC.isSet(method.accessFlags)) 0 else 1
+    return implementation.registerCount - parameterWords
+}
+
+/**
+ * Hooks the Compose `ProcessText` builder entry with `recordSelection(Context, Z, CharSequence, J)`.
+ * Calls directly when the resolved registers fit `invoke-static(/range)`; otherwise (auxiliary
+ * parameters scattered between them above `v15`) copies them into the entry-dead locals `v0..v4`,
+ * widening the method first when it has fewer than five locals. Returns the method that now holds
+ * the hook, which the caller must swap into its class if it differs from [method].
+ */
+internal fun patchComposeProcessTextBuilder(method: MutableMethod): MutableMethod {
+    val direct = resolveProcessTextParameterRegisters(method)
+    if (canInvokeStaticDirectly(direct.invokeArguments)) {
+        method.insertRecordSelectionHook(direct.invokeArguments.toIntArray()) {}
+        return method
+    }
+
+    val missingLocals = ADAPTED_RECORD_SELECTION_ARGUMENTS.size - firstParameterRegister(method)
+    val target = if (missingLocals > 0) method.cloneMutable(additionalRegisters = missingLocals) else method
+    val registers = resolveProcessTextParameterRegisters(target)
+    if (registers.invokeArguments.any { it < ADAPTED_RECORD_SELECTION_ARGUMENTS.size }) {
+        throw PatchException(
+            "NewX Compose ProcessText parameters overlap the adapted argument locals: " +
+                "${registers.invokeArguments} in $target",
+        )
+    }
+    // Method entry with the original first instruction keeping its labels: v0..v4 are undefined
+    // here, and every original path writes them before reading.
+    target.insertRecordSelectionHook(ADAPTED_RECORD_SELECTION_ARGUMENTS) {
+        move(0, registers.context, CONTEXT_DESCRIPTOR)
+        move(1, registers.editable, BOOLEAN_DESCRIPTOR)
+        move(2, registers.text, CHAR_SEQUENCE_DESCRIPTOR)
+        move(3, registers.selectionLow, LONG_DESCRIPTOR)
+    }
+    return target
+}
+
+private fun MutableMethod.insertRecordSelectionHook(
+    arguments: IntArray,
+    prepareArguments: Block.() -> Unit,
+) {
+    insertHook(
+        index = 0,
+        relocateBranchTargets = false,
+    ) {
+        prepareArguments()
+        val handledRegister = scratchRegister(RegisterLimit.BYTE)
+        invokeStatic(methodReference(RECORD_SELECTION_METHOD), *arguments)
+        moveResult(handledRegister, BOOLEAN_DESCRIPTOR)
+        ifEqz(handledRegister, Target.Original)
+        returnVoid()
     }
 }
 
+/**
+ * Compose's `TextActionModeCallback.onCreateActionMode`: the `ActionMode.Callback2` subclass in the
+ * text context-menu scope that populates the menu and then queries `Menu.size()`. Anchored on the
+ * framework superclass and call rather than the `internal/` subpackage, which R8 or a Compose
+ * refactor can move; unique on 12.48.1, 12.49.0, and 12.50.0 even without the package scope.
+ */
 private object ComposeTextActionModeOnCreateFingerprint : Fingerprint(
-    definingClass = COMPOSE_CONTEXT_MENU_INTERNAL_SCOPE,
+    definingClass = COMPOSE_CONTEXT_MENU_SCOPE,
     name = "onCreateActionMode",
     returnType = BOOLEAN_DESCRIPTOR,
     parameters = listOf(ACTION_MODE_DESCRIPTOR, MENU_DESCRIPTOR),
+    filters = listOf(methodCall(definingClass = MENU_DESCRIPTOR, name = "size")),
     custom = { _, classDef -> classDef.superclass == ACTION_MODE_CALLBACK2_DESCRIPTOR },
 )
 
+/** The `ComposeFoundationFlags.isNewContextMenuEnabled` field and its `MainActivity.onCreate` write. */
+internal data class NewContextMenuFlagOverride(
+    val flagField: FieldReference,
+    val writeIndex: Int,
+) {
+    override fun toString(): String = "$flagField written at MainActivity.onCreate#$writeIndex"
+}
+
 /**
- * Resolves `ComposeFoundationFlags.isNewContextMenuEnabled` from Compose's
- * `SelectionManager.updateSelectionToolbar()`, which reads only that foundation boolean flag
- * before choosing between the new native `TextContextMenu` path and legacy `LocalTextToolbar`.
+ * Resolves `ComposeFoundationFlags.isNewContextMenuEnabled` and the `MainActivity.onCreate` write
+ * that disables it as one semantic tuple: a static boolean that `SelectionManager.updateSelectionToolbar()`
+ * reads into a conditional branch (choosing the new `TextContextMenu` path over the legacy
+ * `LocalTextToolbar`), intersected with the static booleans `MainActivity.onCreate` writes. No package
+ * filter: R8 may repackage the flags holder, and the read/write linkage is what proves identity.
+ * Exactly one (field, write) tuple must exist; an unrelated toolbar read that the activity does not
+ * write drops out, while a second shared field or a duplicated write fails closed.
  */
-internal fun resolveNewContextMenuFlagField(method: Method): FieldReference {
-    val instructions = method.implementation?.instructions?.toList().orEmpty()
-    val candidates =
-        instructions.mapNotNull { instruction ->
-            if (instruction.opcode != Opcode.SGET_BOOLEAN) return@mapNotNull null
+internal fun resolveNewContextMenuFlagOverride(
+    toolbarMethod: Method,
+    onCreateMethod: Method,
+): NewContextMenuFlagOverride {
+    val toolbarFlags = branchGatingStaticBooleanReads(toolbarMethod).map(FieldReference::toString).toSet()
+    val onCreateInstructions = onCreateMethod.implementation?.instructions?.toList().orEmpty()
+    val tuples =
+        onCreateInstructions.indices.mapNotNull { index ->
+            val instruction = onCreateInstructions[index]
+            if (instruction.opcode != Opcode.SPUT_BOOLEAN) return@mapNotNull null
             val field = instruction.getReference<FieldReference>() ?: return@mapNotNull null
-            field.takeIf {
-                it.type == BOOLEAN_DESCRIPTOR &&
-                    it.definingClass.startsWith(COMPOSE_FOUNDATION_SCOPE)
-            }
-        }.distinctBy(FieldReference::toString)
+            if (field.type != BOOLEAN_DESCRIPTOR || field.toString() !in toolbarFlags) return@mapNotNull null
+            NewContextMenuFlagOverride(field, index)
+        }
     return requireExactlyOne(
-        "NewX ComposeFoundationFlags.isNewContextMenuEnabled field in $method",
-        candidates,
+        "NewX ComposeFoundationFlags.isNewContextMenuEnabled (toolbar read, MainActivity write) tuple " +
+            "in $toolbarMethod / $onCreateMethod",
+        tuples,
     )
 }
 
 /**
- * Finds the unique `sput-boolean` in `MainActivity.onCreate` that overrides
- * `ComposeFoundationFlags.isNewContextMenuEnabled`.
+ * Static boolean fields read by `sget-boolean` whose value reaches an `if-eqz`/`if-nez` within the
+ * straight-line region that follows the read.
  */
-internal fun resolveNewContextMenuFlagWriteIndex(
-    method: Method,
-    flagField: FieldReference,
-): Int {
+private fun branchGatingStaticBooleanReads(method: Method): List<FieldReference> {
     val instructions = method.implementation?.instructions?.toList().orEmpty()
-    val indices =
-        instructions.indices.filter { index ->
-            val instruction = instructions[index]
-            instruction.opcode == Opcode.SPUT_BOOLEAN &&
-                instruction.getReference<FieldReference>()?.toString() == flagField.toString()
-        }
-    return requireExactlyOne(
-        "NewX MainActivity write to $flagField in $method",
-        indices,
-    )
+    return instructions.indices.mapNotNull { index ->
+        val read = instructions[index]
+        if (read.opcode != Opcode.SGET_BOOLEAN) return@mapNotNull null
+        val field = read.getReference<FieldReference>() ?: return@mapNotNull null
+        if (field.type != BOOLEAN_DESCRIPTOR) return@mapNotNull null
+        val valueRegister = (read as OneRegisterInstruction).registerA
+        val branchIndex =
+            (index + 1 until instructions.size).firstOrNull { candidate ->
+                val opcode = instructions[candidate].opcode
+                instructions[candidate] is OffsetInstruction || !opcode.canContinue()
+            } ?: return@mapNotNull null
+        val branch = instructions[branchIndex]
+        if (branch.opcode != Opcode.IF_EQZ && branch.opcode != Opcode.IF_NEZ) return@mapNotNull null
+        val branchRegister = (branch as OneRegisterInstruction).registerA
+        field.takeIf { instructions.valueReachesRegister(index, valueRegister, branchIndex, branchRegister) }
+    }.distinctBy(FieldReference::toString)
 }
 
 /**
@@ -285,26 +374,6 @@ private fun patchMainActivityContextMenuFlag(
     ) {
         ifEqz(read.register, Target.Original)
         sput(read.register, flagField)
-    }
-}
-
-private fun patchComposeProcessTextBuilder(method: MutableMethod) {
-    val registers = resolveProcessTextParameterRegisters(method)
-    val arguments = registers.invokeArguments
-    requireInvokeStaticEncodable("NewX Compose ProcessText recordSelection in $method", arguments)
-
-    method.insertHook(
-        index = 0,
-        relocateBranchTargets = false,
-    ) {
-        val handledRegister = scratchRegister(RegisterLimit.BYTE)
-        invokeStatic(
-            methodReference(RECORD_SELECTION_METHOD),
-            *arguments.toIntArray(),
-        )
-        moveResult(handledRegister, BOOLEAN_DESCRIPTOR)
-        ifEqz(handledRegister, Target.Original)
-        returnVoid()
     }
 }
 
@@ -425,22 +494,20 @@ val newXNativeTextSelectionMenuPatch =
                     "NewX Compose SelectionManager toolbar method",
                     SelectionManagerUpdateToolbarFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            val flagField = resolveNewContextMenuFlagField(selectionToolbarMatch.originalMethod)
-
             val mainActivityMatch =
                 requireExactlyOne(
                     "NewX MainActivity.onCreate",
                     MainActivityOnCreateFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            val sputIndex =
-                resolveNewContextMenuFlagWriteIndex(
-                    mainActivityMatch.originalMethod,
-                    flagField,
+            val flagOverride =
+                resolveNewContextMenuFlagOverride(
+                    toolbarMethod = selectionToolbarMatch.originalMethod,
+                    onCreateMethod = mainActivityMatch.originalMethod,
                 )
             patchMainActivityContextMenuFlag(
                 onCreateMethod = mainActivityMatch.method,
-                sputIndex = sputIndex,
-                flagField = flagField,
+                sputIndex = flagOverride.writeIndex,
+                flagField = flagOverride.flagField,
                 nativeTextSelectionMenu = nativeTextSelectionMenu,
             )
 
@@ -449,7 +516,13 @@ val newXNativeTextSelectionMenuPatch =
                     "NewX Compose ProcessText context-menu builder",
                     ComposeProcessTextItemsFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            patchComposeProcessTextBuilder(processTextMatch.method)
+            val processTextMethod = processTextMatch.method
+            val hookedProcessTextMethod = patchComposeProcessTextBuilder(processTextMethod)
+            if (hookedProcessTextMethod !== processTextMethod) {
+                val processTextClass = mutableClassDefBy(processTextMatch.originalClassDef.type)
+                processTextClass.methods.remove(processTextMethod)
+                processTextClass.methods.add(hookedProcessTextMethod)
+            }
 
             val actionModeCallbackMatch =
                 requireExactlyOne(
@@ -463,12 +536,13 @@ val newXNativeTextSelectionMenuPatch =
             // Android 11+ package visibility requires declaring PROCESS_TEXT (and Settings for
             // OEMs like Samsung One UI that expose a "Manage apps" settings activity) in <queries>.
             resourceXml("AndroidManifest.xml").use { manifest ->
-                val queries =
-                    manifest.root.elements("queries").firstOrNull()
-                        ?: manifest.root.appendChild("queries") {}
+                // A manifest may split <queries> across several elements; look in all of them and
+                // append only to the first (or a new one) when a declaration is missing.
+                val existingQueries = manifest.root.elements("queries").toList()
+                val queries = existingQueries.firstOrNull() ?: manifest.root.appendChild("queries") {}
 
                 val hasProcessTextQuery =
-                    queries.elements("intent").any { intent ->
+                    existingQueries.flatMap { it.elements("intent") }.any { intent ->
                         val hasAction =
                             intent.elements("action").any { action ->
                                 action.attribute("android:name") == PROCESS_TEXT_ACTION
@@ -492,7 +566,7 @@ val newXNativeTextSelectionMenuPatch =
                 }
 
                 val hasSettingsPackageQuery =
-                    queries.elements("package").any { pkg ->
+                    existingQueries.flatMap { it.elements("package") }.any { pkg ->
                         pkg.attribute("android:name") == ANDROID_SETTINGS_PACKAGE
                     }
                 if (!hasSettingsPackageQuery) {

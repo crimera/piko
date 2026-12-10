@@ -174,6 +174,16 @@ public final class NativeTextSelectionMenu {
                 || packageName.contains(GOOGLE_TRANSLATE_PACKAGE);
     }
 
+    /**
+     * Builds the framework-contract {@code PROCESS_TEXT} intent. {@code editable} is the Compose
+     * builder's boolean, which callers derive as {@code enabled && !readOnly}; like
+     * {@code android.widget.Editor}, {@code EXTRA_PROCESS_TEXT_READONLY} is its negation.
+     * Compose's own click handler in Twitter 12.48.1-12.50.0 (the {@code ProcessText} lambda
+     * behind {@code androidx.compose.foundation.text.contextmenu.a.b}) passes the flag through
+     * unnegated, so it reports editable fields as read-only and vice versa; this intentionally
+     * does not mirror that. Results are never read back (plain {@code startActivity}), so the
+     * extra only tells the target app whether offering a replacement makes sense.
+     */
     static Intent createProcessTextIntent(
             String packageName,
             String activityName,
