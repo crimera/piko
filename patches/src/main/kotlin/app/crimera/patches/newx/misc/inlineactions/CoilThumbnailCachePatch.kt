@@ -54,7 +54,6 @@ private const val BITMAP_DESCRIPTOR = "Landroid/graphics/Bitmap;"
 private const val ATOMIC_REFERENCE_DESCRIPTOR =
     "Ljava/util/concurrent/atomic/AtomicReference;"
 private const val CACHED_THUMBNAIL_HELPER = "getCachedThumbnail"
-internal const val COIL_CACHED_THUMBNAIL_HELPER = "getCachedThumbnailCoil"
 private const val CACHED_THUMBNAIL_DIAGNOSTICS_HELPER = "logCoilLookupDiagnostics"
 private const val COIL_DIAGNOSTICS_STATE_DESCRIPTOR =
     "$MEDIA_THUMBNAIL_LOADER_DESCRIPTOR->logCoilLookupState" +
@@ -133,19 +132,16 @@ private data class CoilThumbnailRuntime(
     val converter: String,
 )
 
-internal fun applyCoilThumbnailCachePatch(
-    helperName: String = CACHED_THUMBNAIL_HELPER,
-) {
-    patchCoilThumbnailBridge(resolveCoilThumbnailRuntime(), helperName)
+internal fun applyCoilThumbnailCachePatch() {
+    patchCoilThumbnailBridge(resolveCoilThumbnailRuntime())
 }
 
 private fun patchCoilThumbnailBridge(
     runtime: CoilThumbnailRuntime,
-    helperName: String,
 ) {
     val extensionClass = mutableClassDefBy(MEDIA_THUMBNAIL_LOADER_DESCRIPTOR)
     val placeholder = extensionClass.requireHelper(
-        helperName,
+        CACHED_THUMBNAIL_HELPER,
         listOf(OBJECT_DESCRIPTOR, STRING_DESCRIPTOR),
     )
     val currentRegisterCount = placeholder.implementation?.registerCount
