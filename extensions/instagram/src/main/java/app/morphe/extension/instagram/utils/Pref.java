@@ -513,6 +513,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.COMMENT_SAVE_MEDIA_BUTTON) && SettingsStatus.saveMediaCommentButton;
     }
 
+    public static boolean commentCopyMediaButton() {
+        return SharedPref.getBooleanPref(Settings.COMMENT_COPY_MEDIA_BUTTON) && SettingsStatus.copyMediaCommentButton;
+    }
+
     public static String changeLikeAnimation() {
         return SharedPref.getStringPref(Settings.CHANGE_LIKE_ANIMATION);
     }

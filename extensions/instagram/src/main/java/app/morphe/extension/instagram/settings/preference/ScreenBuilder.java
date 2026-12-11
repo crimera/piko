@@ -946,6 +946,15 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.copyMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_copy_media_comment"),
+                            str("piko_copy_media_comment_desc"),
+                            Settings.COMMENT_COPY_MEDIA_BUTTON
+                    )
+            );
+        }
 
         if (SettingsStatus.downloadMedia) {
             addPreference(
