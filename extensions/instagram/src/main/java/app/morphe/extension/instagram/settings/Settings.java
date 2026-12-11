@@ -86,6 +86,16 @@ public class Settings {
     // Epoch millis of the pending unlock request. "0" means none.
     public static final StringSetting FOCUS_LOCK_UNLOCK_REQUESTED_AT = new StringSetting("focus_lock_unlock_requested_at", "0", NOT_REQUIRED);
     public static final BooleanSetting REMOVE_EMPTY_BOTTOM_SPACE = new BooleanSetting("remove_empty_bottom_space", true, REQUIRED);
+    public static final BooleanSetting GLASS_NAVIGATION_BAR = new BooleanSetting("glass_navigation_bar", true, REQUIRED);
+    public static final BooleanSetting GLASS_NAVIGATION_BAR_FLOATING = new BooleanSetting("glass_navigation_bar_floating", true, REQUIRED);
+    // Style of the glass. Read again whenever Instagram's main screen resumes.
+    public static final StringSetting GLASS_NAVIGATION_BAR_BLUR = new StringSetting("glass_navigation_bar_blur", "20", NOT_REQUIRED);
+    public static final StringSetting GLASS_NAVIGATION_BAR_OPACITY = new StringSetting("glass_navigation_bar_opacity", "30", NOT_REQUIRED);
+    public static final StringSetting GLASS_NAVIGATION_BAR_TONE = new StringSetting("glass_navigation_bar_tone", "auto", NOT_REQUIRED);
+    public static final StringSetting GLASS_NAVIGATION_BAR_GAP = new StringSetting("glass_navigation_bar_gap", "14", NOT_REQUIRED);
+    public static final StringSetting GLASS_NAVIGATION_BAR_HEIGHT = new StringSetting("glass_navigation_bar_height", "48", NOT_REQUIRED);
+    public static final BooleanSetting GLASS_NAVIGATION_BAR_EDGE = new BooleanSetting("glass_navigation_bar_edge", true, NOT_REQUIRED);
+    public static final BooleanSetting GLASS_NAVIGATION_BAR_BUBBLE = new BooleanSetting("glass_navigation_bar_bubble", true, REQUIRED);
     public static final BooleanSetting DISABLE_TYPING_STATUS = new BooleanSetting("disable_typing_status", false, NOT_REQUIRED);
     public static final BooleanSetting HIDE_NOTES_TRAY = new BooleanSetting("hide_notes_tray", false, REQUIRED);
     public static final BooleanSetting DISABLE_VIDEO_AUTOPLAY = new BooleanSetting("disable_video_autoplay", false, NOT_REQUIRED);

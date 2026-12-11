@@ -10,6 +10,9 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.Configuration;
+import android.content.res.Resources;
+import android.graphics.Bitmap;
+import android.graphics.drawable.Drawable;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -36,9 +39,15 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.patches.customise.font.CustomFontContext;
 import app.morphe.extension.instagram.settings.ActivityHook;
+import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 
 public final class InstagramPreferenceStyle {
@@ -619,6 +628,124 @@ public final class InstagramPreferenceStyle {
         return original;
     }
 
+    private static final String[] SWITCH_DRAWABLES = {
+            "material_switch_selected_track",
+            "material_switch_unselected_track",
+            "material_switch_selected_handle",
+            "material_switch_unselected_handle",
+    };
+
+    /**
+     * Gives the switch the day or night drawables of the settings screen. Instagram can run dark
+     * while the device is light, and the switch then loads its drawables for the device's theme
+     * whatever configuration its context asks for: its checked track is black by day and
+     * vanished on the dark screen. Each of the switch's drawables is matched to its resource by
+     * size and color, and replaced by that resource's version for the screen's theme.
+     */
+    private static void matchSwitchTheme(CompoundButton switchView, boolean dark) {
+        try {
+            Context base = switchView.getContext();
+            Resources day = themedResources(base, false);
+            Resources night = themedResources(base, true);
+            int count = SWITCH_DRAWABLES.length;
+            Drawable[] dayDrawables = new Drawable[count];
+            Drawable[] nightDrawables = new Drawable[count];
+            for (int i = 0; i < count; i++) {
+                int id = ResourceUtils.getIdentifier(ResourceType.DRAWABLE, SWITCH_DRAWABLES[i]);
+                if (id == 0) return;
+                dayDrawables[i] = day.getDrawable(id, null);
+                nightDrawables[i] = night.getDrawable(id, null);
+            }
+            List<Field> fields = new ArrayList<>();
+            List<Drawable> currents = new ArrayList<>();
+            for (Class<?> type = switchView.getClass(); type != null && type != CompoundButton.class; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (field.getType() != Drawable.class || Modifier.isStatic(field.getModifiers())) continue;
+                    field.setAccessible(true);
+                    Drawable current = (Drawable) field.get(switchView);
+                    if (current == null || current.getIntrinsicWidth() <= 0 || current.getIntrinsicHeight() <= 0) continue;
+                    fields.add(field);
+                    currents.add(current);
+                }
+            }
+            // The day and night sets share colors (one's checked track is the other's unchecked
+            // one), so the switch's drawables are matched as a whole to the set they came from.
+            int[] dayMatch = new int[currents.size()];
+            int[] nightMatch = new int[currents.size()];
+            int dayCost = matchAll(currents, dayDrawables, dayMatch);
+            int nightCost = matchAll(currents, nightDrawables, nightMatch);
+            int[] matches = dayCost <= nightCost ? dayMatch : nightMatch;
+            for (int i = 0; i < fields.size(); i++) {
+                if (matches[i] < 0) continue;
+                Drawable current = currents.get(i);
+                Drawable replacement = (dark ? nightDrawables[matches[i]] : dayDrawables[matches[i]]).mutate();
+                replacement.setBounds(current.getBounds());
+                fields.get(i).set(switchView, replacement);
+            }
+            switchView.invalidate();
+        } catch (Throwable ignored) {
+            // Keep Instagram's drawables.
+        }
+    }
+
+    /**
+     * Resources for the day or night theme. A configuration context gets resources of its own:
+     * resources built on the app's asset manager would switch it to their configuration for
+     * every other lookup in the app.
+     */
+    private static Resources themedResources(Context base, boolean night) {
+        Configuration config = new Configuration(base.getResources().getConfiguration());
+        config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
+                | (night ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return base.createConfigurationContext(config).getResources();
+    }
+
+    /**
+     * Matches each drawable to the resource of {@code set} with its size and closest center
+     * color, writing indexes to {@code out} (-1 for none). Returns the total color distance.
+     */
+    private static int matchAll(List<Drawable> drawables, Drawable[] set, int[] out) {
+        int[] colors = new int[set.length];
+        for (int i = 0; i < set.length; i++) colors[i] = centerColor(set[i]);
+        int total = 0;
+        for (int d = 0; d < drawables.size(); d++) {
+            Drawable drawable = drawables.get(d);
+            int color = centerColor(drawable);
+            int best = -1;
+            int bestDistance = Integer.MAX_VALUE;
+            for (int i = 0; i < set.length; i++) {
+                if (set[i].getIntrinsicWidth() != drawable.getIntrinsicWidth()
+                        || set[i].getIntrinsicHeight() != drawable.getIntrinsicHeight()) continue;
+                int distance = colorDistance(color, colors[i]);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    best = i;
+                }
+            }
+            out[d] = best;
+            if (best >= 0) total += bestDistance;
+        }
+        return total;
+    }
+
+    private static int centerColor(Drawable drawable) {
+        int width = drawable.getIntrinsicWidth();
+        int height = drawable.getIntrinsicHeight();
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Rect bounds = new Rect(drawable.getBounds());
+        drawable.setBounds(0, 0, width, height);
+        drawable.draw(new Canvas(bitmap));
+        drawable.setBounds(bounds);
+        int color = bitmap.getPixel(width / 2, height / 2);
+        bitmap.recycle();
+        return color;
+    }
+
+    private static int colorDistance(int a, int b) {
+        return Math.abs(Color.alpha(a) - Color.alpha(b)) + Math.abs(Color.red(a) - Color.red(b))
+                + Math.abs(Color.green(a) - Color.green(b)) + Math.abs(Color.blue(a) - Color.blue(b));
+    }
+
     private static CompoundButton createNativeSwitch(Context context) {
         try {
             CompoundButton switchView = Class
@@ -626,6 +753,7 @@ public final class InstagramPreferenceStyle {
                     .asSubclass(CompoundButton.class)
                     .getConstructor(Context.class)
                     .newInstance(context);
+            matchSwitchTheme(switchView, UI.isDarkMode());
             return switchView;
         } catch (ReflectiveOperationException | ClassCastException exception) {
             throw new IllegalStateException("Unable to create Instagram's IgdsSwitch", exception);

@@ -313,6 +313,66 @@
         <item>stories</item>
     </string-array>
 
+    <string-array name="piko_array_glass_navigation_bar_blur">
+        <item>@string/piko_glass_navigation_bar_level_off</item>
+        <item>@string/piko_glass_navigation_bar_level_low</item>
+        <item>@string/piko_glass_navigation_bar_level_medium_default</item>
+        <item>@string/piko_glass_navigation_bar_level_high</item>
+        <item>@string/piko_glass_navigation_bar_level_max</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_blur_val">
+        <item>0</item>
+        <item>10</item>
+        <item>20</item>
+        <item>30</item>
+        <item>40</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_opacity">
+        <item>@string/piko_glass_navigation_bar_level_off</item>
+        <item>@string/piko_glass_navigation_bar_level_low</item>
+        <item>@string/piko_glass_navigation_bar_level_medium_default</item>
+        <item>@string/piko_glass_navigation_bar_level_high</item>
+        <item>@string/piko_glass_navigation_bar_level_max</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_opacity_val">
+        <item>0</item>
+        <item>15</item>
+        <item>30</item>
+        <item>45</item>
+        <item>60</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_tone">
+        <item>@string/piko_glass_navigation_bar_tone_auto</item>
+        <item>@string/piko_glass_navigation_bar_tone_light</item>
+        <item>@string/piko_glass_navigation_bar_tone_dark</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_tone_val">
+        <item>auto</item>
+        <item>light</item>
+        <item>dark</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_height">
+        <item>@string/piko_glass_navigation_bar_height_compact</item>
+        <item>@string/piko_glass_navigation_bar_height_standard</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_height_val">
+        <item>48</item>
+        <item>54</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_gap">
+        <item>@string/piko_glass_navigation_bar_level_off</item>
+        <item>@string/piko_glass_navigation_bar_level_low</item>
+        <item>@string/piko_glass_navigation_bar_level_medium_default</item>
+        <item>@string/piko_glass_navigation_bar_level_high</item>
+        <item>@string/piko_glass_navigation_bar_level_max</item>
+    </string-array>
+    <string-array name="piko_array_glass_navigation_bar_gap_val">
+        <item>0</item>
+        <item>8</item>
+        <item>14</item>
+        <item>22</item>
+        <item>30</item>
+    </string-array>
     <string-array name="piko_array_download_conflict_policy">
         <item>@string/piko_download_conflict_rename</item>
         <item>@string/piko_download_conflict_skip</item>

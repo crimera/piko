@@ -7,6 +7,7 @@
 package app.morphe.extension.instagram.settings;
 
 import app.morphe.extension.instagram.patches.dm.HiddenChats;
+import app.morphe.extension.instagram.patches.navigation.GlassNavigationBar;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
 import java.util.TreeMap;
@@ -252,12 +253,19 @@ public class SettingsStatus {
     public static void removeEmptyBottomSpace() {
         removeEmptyBottomSpace = true;
     }
+    public static boolean glassNavigationBar = false;
+    public static void glassNavigationBar() {
+        if (glassNavigationBar) return;
+        glassNavigationBar = true;
+        // Registering during settings initialization avoids an extra Instagram startup hook.
+        GlassNavigationBar.register();
+    }
     public static boolean moreOptionsOnPost = false;
     public static void moreOptionsOnPost() { moreOptionsOnPost = true; }
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean appearanceSection() {
-        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || fontSection()
+        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || glassNavigationBar || fontSection()
                 || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable();
     }
     public static boolean profileSection() {
@@ -338,6 +346,7 @@ public class SettingsStatus {
         FLAGS.put(str("piko_enable_more_options_on_post"),SettingsStatus.moreOptionsOnPost);
         FLAGS.put(str("piko_disable_video_autoplay"),SettingsStatus.disableVideoAutoplay);
         FLAGS.put(str("piko_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
+        FLAGS.put(str("piko_glass_navigation_bar"),SettingsStatus.glassNavigationBar);
         FLAGS.put(str("piko_save_media_comment"),SettingsStatus.saveMediaCommentButton);
         FLAGS.put(str("piko_copy_comment"),SettingsStatus.copyCommentButton);
         FLAGS.put(str("piko_hide_reshare_button"),SettingsStatus.hideReshareButton);

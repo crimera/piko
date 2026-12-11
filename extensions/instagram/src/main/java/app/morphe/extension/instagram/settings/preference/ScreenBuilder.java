@@ -90,6 +90,8 @@ public class ScreenBuilder {
             buildInstantsSection();
         } else if (Constants.PIKO_FRAGMENT_FONT.equals(fragmentName)) {
             buildFontSection();
+        } else if (Constants.PIKO_FRAGMENT_GLASS_NAVIGATION_BAR.equals(fragmentName)) {
+            buildGlassNavigationBarSection();
         }
     }
 
@@ -142,6 +144,72 @@ public class ScreenBuilder {
                     )
             );
         }
+    }
+
+    public void buildGlassNavigationBarSection() {
+        if (!SettingsStatus.glassNavigationBar) return;
+        addPreference(
+                helper.switchPreference(
+                        str("piko_glass_navigation_bar_floating"),
+                        str("piko_glass_navigation_bar_floating_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_FLOATING
+                )
+        );
+        addPreference(
+                helper.availableWhen(
+                        helper.listPreference(
+                                str("piko_glass_navigation_bar_gap"),
+                                str("piko_glass_navigation_bar_gap_desc"),
+                                Settings.GLASS_NAVIGATION_BAR_GAP
+                        ),
+                        () -> SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR_FLOATING)
+                )
+        );
+        addPreference(
+                helper.availableWhen(
+                        helper.listPreference(
+                                str("piko_glass_navigation_bar_height"),
+                                str("piko_glass_navigation_bar_height_desc"),
+                                Settings.GLASS_NAVIGATION_BAR_HEIGHT
+                        ),
+                        () -> SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR_FLOATING)
+                )
+        );
+        addPreference(
+                helper.listPreference(
+                        str("piko_glass_navigation_bar_blur"),
+                        str("piko_glass_navigation_bar_blur_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_BLUR
+                )
+        );
+        addPreference(
+                helper.listPreference(
+                        str("piko_glass_navigation_bar_opacity"),
+                        str("piko_glass_navigation_bar_opacity_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_OPACITY
+                )
+        );
+        addPreference(
+                helper.listPreference(
+                        str("piko_glass_navigation_bar_tone"),
+                        str("piko_glass_navigation_bar_tone_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_TONE
+                )
+        );
+        addPreference(
+                helper.switchPreference(
+                        str("piko_glass_navigation_bar_edge"),
+                        str("piko_glass_navigation_bar_edge_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_EDGE
+                )
+        );
+        addPreference(
+                helper.switchPreference(
+                        str("piko_glass_navigation_bar_bubble"),
+                        str("piko_glass_navigation_bar_bubble_desc"),
+                        Settings.GLASS_NAVIGATION_BAR_BUBBLE
+                )
+        );
     }
 
     public void buildFontSection() {
@@ -783,6 +851,25 @@ public class ScreenBuilder {
                             str("piko_remove_empty_bottom_space"),
                             "",
                             Settings.REMOVE_EMPTY_BOTTOM_SPACE
+                    )
+            );
+        }
+        if (SettingsStatus.glassNavigationBar) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_glass_navigation_bar"),
+                            str("piko_glass_navigation_bar_desc"),
+                            Settings.GLASS_NAVIGATION_BAR
+                    )
+            );
+            addPreference(
+                    helper.availableWhen(
+                            helper.buttonPreference(
+                                    str("piko_glass_navigation_bar_customize"),
+                                    str("piko_glass_navigation_bar_customize_desc"),
+                                    Constants.PIKO_FRAGMENT_GLASS_NAVIGATION_BAR
+                            ),
+                            () -> SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR)
                     )
             );
         }

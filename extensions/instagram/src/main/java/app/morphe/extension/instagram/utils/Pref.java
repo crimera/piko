@@ -505,6 +505,57 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.REMOVE_EMPTY_BOTTOM_SPACE);
     }
 
+    public static boolean glassNavigationBar() {
+        return SettingsStatus.glassNavigationBar && SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR);
+    }
+
+    public static boolean glassNavigationBarFloating() {
+        return glassNavigationBar() && SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR_FLOATING);
+    }
+
+    /** Blur radius of the glass in dp. */
+    public static int glassNavigationBarBlur() {
+        return parseGlassValue(Settings.GLASS_NAVIGATION_BAR_BLUR, 0, 48);
+    }
+
+    /** Opacity of the glass tint in percent. */
+    public static int glassNavigationBarOpacity() {
+        return parseGlassValue(Settings.GLASS_NAVIGATION_BAR_OPACITY, 0, 100);
+    }
+
+    /** auto, light or dark. */
+    public static String glassNavigationBarTone() {
+        return SharedPref.getStringPref(Settings.GLASS_NAVIGATION_BAR_TONE);
+    }
+
+    /** Distance of the floating glass from the bottom edge in dp. */
+    public static int glassNavigationBarGap() {
+        return parseGlassValue(Settings.GLASS_NAVIGATION_BAR_GAP, 0, 48);
+    }
+
+    /** Height of the floating glass pill in dp. */
+    public static int glassNavigationBarHeight() {
+        return parseGlassValue(Settings.GLASS_NAVIGATION_BAR_HEIGHT, 36, 64);
+    }
+
+    public static boolean glassNavigationBarEdge() {
+        return SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR_EDGE);
+    }
+
+    public static boolean glassNavigationBarBubble() {
+        return SharedPref.getBooleanPref(Settings.GLASS_NAVIGATION_BAR_BUBBLE);
+    }
+
+    private static int parseGlassValue(StringSetting setting, int min, int max) {
+        int value;
+        try {
+            value = Integer.parseInt(SharedPref.getStringPref(setting).trim());
+        } catch (RuntimeException e) {
+            value = Integer.parseInt(setting.defaultValue);
+        }
+        return Math.max(min, Math.min(max, value));
+    }
+
     public static boolean commentCopyButton() {
         return SharedPref.getBooleanPref(Settings.COMMENT_COPY_BUTTON) && SettingsStatus.copyCommentButton;
     }
