@@ -13,7 +13,10 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
+import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
 
@@ -61,8 +64,15 @@ public class AppearanceSettingsTest {
         return screen;
     }
 
+    private ComponentName registerInitialLauncher() {
+        ComponentName launcher = new ComponentName(host, "app.morphe.extension.instagram.launcher.original");
+        shadowOf(host.getPackageManager()).addActivityIfNotPresent(launcher);
+        return launcher;
+    }
+
     @Test
     public void showsOnlyInstalledAppearanceOptions() {
+        registerInitialLauncher();
         assertNull(open(Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_APPEARANCE));
 
         SettingsStatus.changeAppIcon = true;
@@ -79,6 +89,28 @@ public class AppearanceSettingsTest {
         assertNull(appearance.findPreference("piko_app_icon"));
         assertNotNull(appearance.findPreference(Settings.CHANGE_LIKE_ANIMATION.key));
         assertNull(appearance.findPreference(Constants.PIKO_FRAGMENT_FONT));
+    }
+
+    @Test
+    public void hidesUnavailableIconPicker() {
+        SettingsStatus.changeAppIcon = true;
+        assertNull(open(Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_APPEARANCE));
+        assertNull(open(Constants.PIKO_FRAGMENT_APPEARANCE).findPreference("piko_app_icon"));
+
+        SettingsStatus.changeLikeAnimation = true;
+        assertNotNull(open(Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_APPEARANCE));
+        PreferenceScreen appearance = open(Constants.PIKO_FRAGMENT_APPEARANCE);
+        assertNull(appearance.findPreference("piko_app_icon"));
+        assertNotNull(appearance.findPreference(Settings.CHANGE_LIKE_ANIMATION.key));
+    }
+
+    @Test
+    public void showsPickerWithDisabledInitialLauncher() {
+        SettingsStatus.changeAppIcon = true;
+        host.getPackageManager().setComponentEnabledSetting(registerInitialLauncher(),
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        assertNotNull(open(Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_APPEARANCE));
+        assertNotNull(open(Constants.PIKO_FRAGMENT_APPEARANCE).findPreference("piko_app_icon"));
     }
 
     @Test
