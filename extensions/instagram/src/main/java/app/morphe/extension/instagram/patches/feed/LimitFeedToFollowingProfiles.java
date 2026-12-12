@@ -34,13 +34,13 @@ public final class LimitFeedToFollowingProfiles {
         return eligible && !isLimitEnabled();
     }
 
-    public static Map<String, String> filterRequestParameters(Map<String, String> feedParameters,
+    public static Map<String, String> filterRequestParameters(String feedSource,
                                                                Map<String, String> requestParameters) {
         if (!isLimitEnabled()) return requestParameters;
 
         // Instagram applies the request parameters after resolving the selected feed.
         String source = requestParameters.get(SOURCE);
-        if (source == null) source = feedParameters.get(SOURCE);
+        if (source == null) source = feedSource;
         if (source != null && !"feed_recs".equals(source) && !"homecoming_all".equals(source)) {
             return requestParameters;
         }

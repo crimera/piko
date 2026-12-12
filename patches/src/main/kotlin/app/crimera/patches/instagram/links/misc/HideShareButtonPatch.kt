@@ -11,10 +11,10 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.hideFeedUfiStates
+import app.crimera.patches.instagram.utils.storyBindingFingerprint
 import app.crimera.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -46,10 +46,11 @@ val hideShareButtonPatch = patch(
             returnType = "Z",
             parameters = listOf("Lcom/instagram/clips/intf/ClipsViewerConfig;", "L", "L", "L"),
             filters = listOf(
-                literal("non_sponsored_product".hashCode()),
                 fieldAccess(definingClass = "Lcom/instagram/clips/intf/ClipsViewerConfig;", type = "Z", opcode = Opcode.IGET_BOOLEAN),
                 literal("disable_share".hashCode()),
+                methodCall(parameters = listOf("I"), returnType = "Z", location = MatchAfterImmediately()),
                 literal("ig_media_sharing_disabled".hashCode()),
+                methodCall(parameters = listOf("I"), returnType = "Ljava/lang/Boolean;", location = MatchAfterImmediately()),
             ),
         ).method
         // Instagram's false result selects the hidden state for both the button and count.
@@ -77,11 +78,10 @@ val hideShareButtonPatch = patch(
                 methodCall(name = "getValue", parameters = emptyList(), returnType = "Ljava/lang/Object;", location = MatchAfterImmediately()),
             ),
         ).map { tail ->
-            Fingerprint(
-                returnType = "V",
-                parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
+            storyBindingFingerprint(
+                storyComponent,
                 filters = listOf(
-                    checkCast(storyComponent),
+                    opcode(Opcode.CHECK_CAST),
                     fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN),
                     opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
                 ) + tail,

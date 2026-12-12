@@ -41,8 +41,8 @@ internal fun feedMenuListFingerprint(creatorType: String, menuModelType: String)
         fieldAccess(type = creatorType, opcode = Opcode.IGET_OBJECT),
         newInstance(menuModelType),
         methodCall(name = "<init>", location = MatchAfterImmediately()),
-        methodCall(returnType = "Ljava/util/ArrayList;", parameters = emptyList(), opcode = Opcode.INVOKE_STATIC, location = MatchAfterImmediately()),
-        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        newInstance("Ljava/util/ArrayList;", location = MatchAfterImmediately()),
+        methodCall(smali = "Ljava/util/ArrayList;-><init>()V", location = MatchAfterImmediately()),
     ),
 )
 

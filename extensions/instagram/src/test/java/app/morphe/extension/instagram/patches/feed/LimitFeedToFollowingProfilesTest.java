@@ -70,7 +70,7 @@ public class LimitFeedToFollowingProfilesTest {
 
     private static String sentSource(Map<String, String> feedParameters, Map<String, String> requestParameters) {
         Map<String, String> sent = new HashMap<>(feedParameters);
-        sent.putAll(LimitFeedToFollowingProfiles.filterRequestParameters(feedParameters, requestParameters));
+        sent.putAll(LimitFeedToFollowingProfiles.filterRequestParameters(feedParameters.get(SOURCE), requestParameters));
         return sent.get(SOURCE);
     }
 }

@@ -20,7 +20,6 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val SAVED_MESSAGES_HOOK_CLASS = "$PATCHES_DESCRIPTOR/dm/SavedMessagesHook;"
-internal const val USER_CACHE_CLASS = "Lcom/instagram/user/model/UserCache;"
 
 internal object CachedUserLookupExtensionFingerprint : Fingerprint(
     definingClass = SAVED_MESSAGES_HOOK_CLASS,
@@ -30,20 +29,19 @@ internal object CachedUserLookupExtensionFingerprint : Fingerprint(
 )
 
 // Session-scoped user cache accessor.
-internal object UserCacheInstanceFingerprint : Fingerprint(
-    definingClass = USER_CACHE_CLASS,
+internal fun userCacheInstanceFingerprint(cacheClass: String) = Fingerprint(
+    definingClass = cacheClass,
     isStatic = true,
     parameters = listOf(USER_SESSION_CLASS),
-    returnType = USER_CACHE_CLASS,
+    returnType = cacheClass,
 )
 
 internal object UserCacheIdMapFingerprint : Fingerprint(
-    definingClass = USER_CACHE_CLASS,
-    returnType = "Lcom/instagram/user/model/User;",
+    returnType = USER_MODEL_CLASS_NAME,
     filters = listOf(
         string("UserCache getOrPut called with empty String"),
         fieldAccess(
-            definingClass = USER_CACHE_CLASS,
+            definingClass = "this",
             type = "Ljava/util/concurrent/ConcurrentMap;",
             opcode = Opcode.IGET_OBJECT,
         ),
@@ -51,7 +49,7 @@ internal object UserCacheIdMapFingerprint : Fingerprint(
 )
 
 internal fun userCacheLookupFingerprint(idMap: FieldReference) = Fingerprint(
-    definingClass = USER_CACHE_CLASS,
+    definingClass = idMap.definingClass,
     parameters = listOf("Ljava/lang/String;"),
     returnType = USER_MODEL_CLASS_NAME,
     filters = listOf(

@@ -48,6 +48,8 @@
     <string name="piko_newx_hide_post_reply_bar_summary">يخفي شريط الرد الدائم في تفاصيل المنشور مع إبقاء زر إنشاء رد متاحًا</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">إخفاء إجراءات كاتب المنشور</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">يخفي زري تابِع و رسالة اللذين يظهران بجانب أسماء كاتبي المنشورات في تفاصيل المنشور</string>
+    <string name="piko_newx_native_text_selection_menu_title">قائمة تحديد النص الأصلية</string>
+    <string name="piko_newx_native_text_selection_menu_summary">يستخدم قائمة تحديد النص العائمة الأصلية لـ Android مع إجراءات النظام والنص من طرف ثالث</string>
     <string name="piko_newx_hide_ai_generated_posts_title">إخفاء المنشورات المولّدة بالذكاء الاصطناعي</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">يخفي منشورات محددة مولّدة بالذكاء الاصطناعي من خطوطّ X الزمنيّة</string>
     <string name="piko_newx_hide_grok_title">إخفاء أزرار Grok</string>

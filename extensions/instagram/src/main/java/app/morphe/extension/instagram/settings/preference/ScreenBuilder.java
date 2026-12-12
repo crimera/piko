@@ -735,7 +735,7 @@ public class ScreenBuilder {
     }
 
     private void buildAppearanceSection() {
-        if (SettingsStatus.changeAppIcon) {
+        if (SettingsStatus.canChangeAppIcon(context)) {
             addPreference(new AppIconPreference(context));
         }
         if (MaterialYouTheme.isAmoledAvailable()) {
@@ -1300,7 +1300,7 @@ public class ScreenBuilder {
             addHomeCategory(Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA);
         }
 
-        if (SettingsStatus.appearanceSection()){
+        if (SettingsStatus.appearanceSection(context)) {
             addHomeCategory(Constants.PIKO_FRAGMENT_APPEARANCE);
         }
 
