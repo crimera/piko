@@ -35,18 +35,20 @@ final class BroadcastStreamResolver {
             "AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA";
 
     private static final Pattern MEDIA_KEY_PATTERN =
-            Pattern.compile("CardBinding\\(key=broadcast_media_key,\\s*value=(?:StringValue\\(value=([^)]*)\\)|[^)]*value=([^),]+))");
+            Pattern.compile("CardBinding\\(key=broadcast_media_key,\\s*value=(?:StringValue\\(value=(.*?)\\)|[^)]*value=(.*?))\\)(?=,\\s*CardBinding\\(|\\])");
     private static final Pattern TITLE_PATTERN =
-            Pattern.compile("CardBinding\\(key=broadcast_title,\\s*value=(?:StringValue\\(value=([^)]*)\\)|[^)]*value=([^),]+))");
+            Pattern.compile("CardBinding\\(key=broadcast_title,\\s*value=(?:StringValue\\(value=(.*?)\\)|[^)]*value=(.*?))\\)(?=,\\s*CardBinding\\(|\\])");
     private static final Pattern STATE_PATTERN =
-            Pattern.compile("CardBinding\\(key=broadcast_state,\\s*value=(?:StringValue\\(value=([^)]*)\\)|[^)]*value=([^),]+))");
+            Pattern.compile("CardBinding\\(key=broadcast_state,\\s*value=(?:StringValue\\(value=(.*?)\\)|[^)]*value=(.*?))\\)(?=,\\s*CardBinding\\(|\\])");
     private static final Pattern ID_PATTERN =
-            Pattern.compile("CardBinding\\(key=broadcast_id,\\s*value=(?:StringValue\\(value=([^)]*)\\)|[^)]*value=([^),]+))");
-    private static final Pattern THUMBNAIL_PATTERN =
-            Pattern.compile("CardBinding\\(key=full_size_thumbnail_url,\\s*value=ImageValue\\([^)]*url=([^),]+)");
+            Pattern.compile("CardBinding\\(key=broadcast_id,\\s*value=(?:StringValue\\(value=(.*?)\\)|[^)]*value=(.*?))\\)(?=,\\s*CardBinding\\(|\\])");
+    private static final Pattern THUMBNAIL_STRING_PATTERN =
+            Pattern.compile("CardBinding\\(key=full_size_thumbnail_url,\\s*value=StringValue\\(value=(.*?)\\)\\)(?=,\\s*CardBinding\\(|\\])");
+    private static final Pattern THUMBNAIL_IMAGE_PATTERN =
+            Pattern.compile("CardBinding\\(key=broadcast_thumbnail(?:_x_large|_large|_small)?,\\s*value=ImageValue\\([^)]*url=([^),]+)");
 
-    private static final Pattern STREAM_INF_PATTERN =
-            Pattern.compile("#EXT-X-STREAM-INF:.*?(?:RESOLUTION=(\\d+x\\d+))?.*?(?:BANDWIDTH=(\\d+))?");
+    private static final Pattern RESOLUTION_PATTERN = Pattern.compile("RESOLUTION=(\\d+x\\d+)");
+    private static final Pattern BANDWIDTH_PATTERN = Pattern.compile("BANDWIDTH=(\\d+)");
 
     static final class BroadcastMetadata {
         final String mediaKey;
@@ -91,9 +93,18 @@ final class BroadcastStreamResolver {
         String title = matchGroup(TITLE_PATTERN, text);
         String state = matchGroup(STATE_PATTERN, text);
         String broadcastId = matchGroup(ID_PATTERN, text);
-        String thumbnail = matchGroup(THUMBNAIL_PATTERN, text);
+        String thumbnail = matchSingleGroup(THUMBNAIL_STRING_PATTERN, text);
+        if (thumbnail == null || thumbnail.isEmpty()) {
+            thumbnail = matchSingleGroup(THUMBNAIL_IMAGE_PATTERN, text);
+        }
 
         return new BroadcastMetadata(mediaKey, broadcastId, title, state, thumbnail);
+    }
+
+    @Nullable
+    private static String matchSingleGroup(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group(1) : null;
     }
 
     @Nullable
@@ -139,45 +150,74 @@ final class BroadcastStreamResolver {
     }
 
     private static InlineDownloadButton.DownloadItem parseMasterPlaylist(String masterUrl, BroadcastMetadata broadcast) {
+        String playlistContent = null;
+        try {
+            playlistContent = fetchHttp(masterUrl, null);
+        } catch (Exception exception) {
+            NewXLogger.printException(() -> "Failed to parse master HLS playlist variants", exception);
+        }
+        return parseMasterPlaylistContent(masterUrl, playlistContent, broadcast);
+    }
+
+    static InlineDownloadButton.DownloadItem parseMasterPlaylistContent(
+            String masterUrl,
+            @Nullable String playlistContent,
+            BroadcastMetadata broadcast
+    ) {
         String label = (broadcast.title != null && !broadcast.title.isEmpty()) ? broadcast.title : "Live Replay";
         List<InlineDownloadButton.DownloadItem> options = new ArrayList<>();
 
         try {
-            String playlistContent = fetchHttp(masterUrl, null);
             if (playlistContent != null && playlistContent.contains("#EXT-X-STREAM-INF")) {
                 String[] lines = playlistContent.split("\n");
                 String currentResolution = null;
                 int currentBitrate = 0;
+                List<VariantEntry> variants = new ArrayList<>();
 
                 for (String rawLine : lines) {
                     String line = rawLine.trim();
                     if (line.startsWith("#EXT-X-STREAM-INF:")) {
-                        Matcher matcher = STREAM_INF_PATTERN.matcher(line);
-                        if (matcher.find()) {
-                            currentResolution = matcher.group(1);
-                            String bwStr = matcher.group(2);
-                            currentBitrate = bwStr != null ? Integer.parseInt(bwStr) : 0;
-                        }
+                        Matcher resMatcher = RESOLUTION_PATTERN.matcher(line);
+                        currentResolution = resMatcher.find() ? resMatcher.group(1) : null;
+                        Matcher bwMatcher = BANDWIDTH_PATTERN.matcher(line);
+                        currentBitrate = bwMatcher.find() ? Integer.parseInt(bwMatcher.group(1)) : 0;
                     } else if (!line.startsWith("#") && !line.isEmpty()) {
                         String variantUrl = resolveUrl(masterUrl, line);
                         String optionLabel = currentResolution != null ? currentResolution : label;
                         String detail = formatBitRate(currentBitrate);
 
-                        options.add(new InlineDownloadButton.DownloadItem(
-                                variantUrl,
-                                "mp4",
-                                "video/mp4",
-                                optionLabel,
-                                broadcast.thumbnailUrl,
-                                null,
-                                currentResolution,
-                                detail,
-                                null,
-                                Collections.emptyList()
+                        variants.add(new VariantEntry(
+                                new InlineDownloadButton.DownloadItem(
+                                        variantUrl,
+                                        "mp4",
+                                        "video/mp4",
+                                        optionLabel,
+                                        broadcast.thumbnailUrl,
+                                        null,
+                                        currentResolution,
+                                        detail,
+                                        null,
+                                        Collections.emptyList()
+                                ),
+                                resolutionArea(currentResolution),
+                                currentBitrate
                         ));
                         currentResolution = null;
                         currentBitrate = 0;
                     }
+                }
+
+                variants.sort((a, b) -> {
+                    int areaCmp = Long.compare(b.pixels, a.pixels);
+                    if (areaCmp != 0) return areaCmp;
+                    return Integer.compare(b.bitrate, a.bitrate);
+                });
+                for (VariantEntry entry : variants) {
+                    options.add(entry.item);
+                    NewXLogger.printInfo(() -> "Broadcast HLS variant: res=" + entry.item.resolution
+                            + " detail=" + entry.item.detail
+                            + " bitrate=" + entry.bitrate
+                            + " url=" + entry.item.url);
                 }
             }
         } catch (Exception exception) {
@@ -185,6 +225,7 @@ final class BroadcastStreamResolver {
         }
 
         if (options.isEmpty()) {
+            NewXLogger.printInfo(() -> "Broadcast HLS master playlist had no parsed variants; falling back to masterUrl=" + masterUrl);
             return new InlineDownloadButton.DownloadItem(
                     masterUrl,
                     "mp4",
@@ -199,8 +240,12 @@ final class BroadcastStreamResolver {
             );
         }
 
-        // Sort options descending by resolution / bitrate if available
+        // Options are sorted descending by resolution / bitrate above.
         InlineDownloadButton.DownloadItem best = options.get(0);
+        NewXLogger.printInfo(() -> "Broadcast HLS selected best: res=" + best.resolution
+                + " detail=" + best.detail
+                + " options=" + options.size()
+                + " url=" + best.url);
         return new InlineDownloadButton.DownloadItem(
                 best.url,
                 "mp4",
@@ -243,7 +288,11 @@ final class BroadcastStreamResolver {
 
             int code = connection.getResponseCode();
             if (code < 200 || code >= 300) {
-                NewXLogger.printInfo(() -> "HTTP " + code + " for " + urlString);
+                if (code == 401 || code == 403) {
+                    NewXLogger.printInfo(() -> "HTTP " + code + " (auth required or restricted broadcast) for " + urlString);
+                } else {
+                    NewXLogger.printInfo(() -> "HTTP " + code + " for " + urlString);
+                }
                 return null;
             }
 
@@ -258,6 +307,31 @@ final class BroadcastStreamResolver {
             }
         } finally {
             if (connection != null) connection.disconnect();
+        }
+    }
+
+    private static final class VariantEntry {
+        final InlineDownloadButton.DownloadItem item;
+        final long pixels;
+        final int bitrate;
+
+        VariantEntry(InlineDownloadButton.DownloadItem item, long pixels, int bitrate) {
+            this.item = item;
+            this.pixels = pixels;
+            this.bitrate = bitrate;
+        }
+    }
+
+    private static long resolutionArea(@Nullable String resolution) {
+        if (resolution == null || resolution.isEmpty()) return 0;
+        int sep = resolution.indexOf('x');
+        if (sep <= 0 || sep >= resolution.length() - 1) return 0;
+        try {
+            long width = Long.parseLong(resolution.substring(0, sep));
+            long height = Long.parseLong(resolution.substring(sep + 1));
+            return width * height;
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
     }
 
