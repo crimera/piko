@@ -10,7 +10,6 @@ import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.destinationRegisterOrNull
-import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.newx.models.fieldForToStringLabel
@@ -33,7 +32,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val PROFILE_MENU_ITEMS_PREFIX = "ProfileMenuItems(askGrokItem="
-private const val PROFILE_COVER_TRAILING_ACTIONS_PREFIX = "ProfileCoverTrailingActions(grok="
 
 private val profileMenuItemsToStringFingerprint =
     Fingerprint(
@@ -44,16 +42,7 @@ private val profileMenuItemsToStringFingerprint =
         filters = listOf(string(PROFILE_MENU_ITEMS_PREFIX)),
     )
 
-private val profileCoverTrailingActionsToStringFingerprint =
-    Fingerprint(
-        definingClass = "Lcom/x/profile/header/",
-        name = "toString",
-        returnType = STRING_DESCRIPTOR,
-        parameters = emptyList(),
-        filters = listOf(string(PROFILE_COVER_TRAILING_ACTIONS_PREFIX)),
-    )
-
-private fun hookNullableObjectFieldToNull(
+private fun clearFieldInConstructorWhenEnabled(
     classType: String,
     field: FieldReference,
     settingId: String,
@@ -75,7 +64,7 @@ private fun hookNullableObjectFieldToNull(
                         it.getReference<FieldReference>()?.toString() == field.toString()
                 }
             },
-        ) { it.toString() }
+        )
 
     val implementation =
         constructor.implementation
@@ -86,7 +75,11 @@ private fun hookNullableObjectFieldToNull(
 
     val thisRegister = constructor.p0Register
     val constructorInstructions = constructor.instructions.toList()
-    if (constructorInstructions.any { it.destinationRegisterOrNull() == thisRegister }) {
+    if (constructorInstructions.any { insn ->
+            val dst = insn.destinationRegisterOrNull() ?: return@any false
+            dst == thisRegister || (insn.opcode.setsWideRegister() && dst + 1 == thisRegister)
+        }
+    ) {
         throw PatchException("$label constructor overwrites receiver register v$thisRegister: $constructor")
     }
 
@@ -148,27 +141,11 @@ val newXHideProfileGrokButtonPatch =
                 ) { it.classDef.type }
             val askGrokItemField =
                 menuItemsMatch.originalMethod.fieldForToStringLabel(PROFILE_MENU_ITEMS_PREFIX)
-            hookNullableObjectFieldToNull(
+            clearFieldInConstructorWhenEnabled(
                 classType = menuItemsMatch.classDef.type,
                 field = askGrokItemField,
                 settingId = hideProfileGrokButton.id,
                 label = "NewX ProfileMenuItems",
             )
-
-            val coverTrailingMatch =
-                requireAtMostOne(
-                    "NewX ProfileCoverTrailingActions.toString",
-                    profileCoverTrailingActionsToStringFingerprint.scopedMatchAllOrNull().orEmpty(),
-                ) { it.classDef.type }
-            if (coverTrailingMatch != null) {
-                val grokField =
-                    coverTrailingMatch.originalMethod.fieldForToStringLabel(PROFILE_COVER_TRAILING_ACTIONS_PREFIX)
-                hookNullableObjectFieldToNull(
-                    classType = coverTrailingMatch.classDef.type,
-                    field = grokField,
-                    settingId = hideProfileGrokButton.id,
-                    label = "NewX ProfileCoverTrailingActions",
-                )
-            }
         }
     }
