@@ -9,8 +9,7 @@ package app.crimera.patches.instagram.misc.comment
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.patch.patch
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import app.morphe.patcher.util.registersUsed
 
 // Thanks to MyInsta.
 @Suppress("unused")
@@ -21,9 +20,9 @@ val addCommentPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         execute {
             AddCommentButtonFingerprint.let {
-                val index = it.instructionMatches.last().index
-                val arrayListRegister = it.instructionMatches.first().getInstruction<OneRegisterInstruction>().registerA
-                val commentRegister = it.instructionMatches.last().getInstruction<TwoRegisterInstruction>().registerB
+                val index = it.instructionMatches.last().index + 1
+                val arrayListRegister = it.instructionMatches[1].instruction.registersUsed.single()
+                val commentRegister = it.instructionMatches.first().instruction.registersUsed.last()
                 // Include copy button.
                 it.method.addInstruction(
                     index,

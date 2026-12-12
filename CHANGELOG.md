@@ -1,3 +1,18 @@
+## [3.13.0-dev.1](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0-dev.1) (2026-12-12)
+
+### 🐛 Bug Fixes
+
+* **Twitter:** Harden NewX download, refresh, reply sorting, and post options patches for 12.49.0 ([5abcf40](https://github.com/crimera/piko/commit/5abcf4098d4168df119856ea4f5928e242dd1c65))
+* **Twitter:** Harden NewX timeline tabs and unlock downloads for 12.50.0-prod.01 ([d0c16c9](https://github.com/crimera/piko/commit/d0c16c9e750d7644a4463a074e4942d29b33bb51))
+* **Twitter:** Hook NewX feature switch peek accessors ([e30aec5](https://github.com/crimera/piko/commit/e30aec5761b628ba496cc97cfab93dc28cfc04d7))
+* **Twitter:** Prefer $default repository seed over Relevance cache check in DefaultReplySortingPatch ([1830e90](https://github.com/crimera/piko/commit/1830e9023937d23d87c2f7f8ee4d7ec7dbdaeb8c))
+* **Twitter:** Support 12.49.0 in RestoreTimelinePositionPatch without native TimelineResumePosition ([e6c2260](https://github.com/crimera/piko/commit/e6c2260ebad630e99d18f2aedf172aa2a46b1394))
+
+### ✨ New Features
+
+* **Twitter:** Add Hide profile Grok button patch for NewX ([#2543](https://github.com/crimera/piko/issues/2543)) ([b6977f4](https://github.com/crimera/piko/commit/b6977f4bc27a1904f39c210b85d3bf4a5ce379be))
+* **Twitter:** Add Native text selection menu patch for NewX ([#2505](https://github.com/crimera/piko/issues/2505)) ([664b3b9](https://github.com/crimera/piko/commit/664b3b94501f8f757a2ec60a487f55b9a6a5ca19))
+
 ## [3.12.0](https://github.com/crimera/piko/compare/v3.11.1...v3.12.0) (2026-12-06)
 
 ### 🐛 Bug Fixes

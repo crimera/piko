@@ -16,6 +16,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -180,9 +181,9 @@ val customEmojiFontPatch =
                 """.trimIndent(),
             )
 
-            // Instagram 456.0.0.53.78 has 56 obtain calls across 49 methods, including caption
+            // Instagram 458.0.0.58.163 has 62 obtain calls across 55 methods, including caption
             // and comment layouts. matchAll counts the containing methods.
-            val methods = StaticLayoutObtainFingerprint.matchAll(49..49)
+            val methods = StaticLayoutObtainFingerprint.matchAll(55..55)
             methods.forEach { match ->
                 match.method.apply {
                     findInstructionIndicesReversed { isObtainCall() }.forEach { index ->
@@ -210,7 +211,8 @@ val customEmojiFontPatch =
                 .flatMap { method ->
                     method.implementation?.instructions.orEmpty()
                         .filter { it.opcode == Opcode.NEW_INSTANCE }
-                        .mapNotNull { (it as ReferenceInstruction).reference.toString() }
+                        .map { (it as ReferenceInstruction).reference.toString() }
+                        .filter { type -> classDefByOrNull(type)?.interfaces?.contains(method.returnType) == true }
                 }
                 .distinct()
             var providers = 0

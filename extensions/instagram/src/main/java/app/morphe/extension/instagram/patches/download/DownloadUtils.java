@@ -544,7 +544,6 @@ public class DownloadUtils {
     }
 
     private static final Object FEED_DOWNLOAD_BUTTON_TAG = new Object();
-    private static final String MEDIA_CLASS_NAME = "com.instagram.feed.media.Media";
 
     /** Shared by the injected Litho component and the view holder hook. */
     public static boolean isFeedDownloadButtonEnabled() {
@@ -608,10 +607,11 @@ public class DownloadUtils {
 
     /** Unwraps a feed row state to the single `Media` it holds; anything else is returned as is. */
     static Object extractMedia(Object source) {
-        if (source == null || MEDIA_CLASS_NAME.equals(source.getClass().getName())) return source;
+        String mediaClass = "mediaClass";
+        if (source == null || mediaClass.equals(source.getClass().getName())) return source;
         try {
             for (Field field : source.getClass().getDeclaredFields()) {
-                if (!MEDIA_CLASS_NAME.equals(field.getType().getName())) continue;
+                if (!mediaClass.equals(field.getType().getName())) continue;
                 field.setAccessible(true);
                 Object media = field.get(source);
                 if (media != null) return media;

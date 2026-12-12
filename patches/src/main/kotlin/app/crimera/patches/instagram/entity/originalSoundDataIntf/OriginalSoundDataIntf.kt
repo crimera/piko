@@ -18,7 +18,7 @@ val originalSoundDataIntfEntity =
                 GetAudioIdExtension.changeFirstString(it[1].methodReference.name)
                 GetAudioDashManifestExtension.changeFirstString(it[3].methodReference.name)
                 GetDurationExtension.changeFirstString(it[5].methodReference.name)
-                GetUserDataExtension.changeFirstString(it[7].methodReference.name)
+                GetUserDataExtension.changeFirstString(OriginalSoundMapperFingerprint.userGetter.name)
                 GetAudioNameExtension.changeFirstString(it[10].methodReference.name)
                 GetAudioUrlExtension.changeFirstString(it[12].methodReference.name)
             }

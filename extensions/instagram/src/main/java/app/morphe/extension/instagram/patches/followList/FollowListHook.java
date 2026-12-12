@@ -94,7 +94,7 @@ public class FollowListHook {
     private static ImageView createBadge(Context context) {
         ImageView badge = new ImageView(context);
         badge.setTag(BADGE_TAG);
-        Drawable icon = ResourceUtils.getDrawable("fb_ic_friend_remove_outline_20").mutate();
+        Drawable icon = ResourceUtils.getDrawable(UI.DRAWABLE_USER_UNFOLLOW_ICON).mutate();
         badge.setImageDrawable(icon);
         badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int padding = dp(context, 4);

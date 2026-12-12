@@ -7,6 +7,7 @@
 package app.crimera.patches.instagram.misc.download
 
 import app.crimera.patches.instagram.entity.decoder.CURRENT_MEDIA_FIELD
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.misc.overflowMenuButton.reels.ClipsItemStateToStringFingerprint
@@ -56,7 +57,6 @@ private const val DRAWABLE_DESCRIPTOR = "Landroid/graphics/drawable/Drawable;"
 private const val SCALE_TYPE_DESCRIPTOR = "Landroid/widget/ImageView\$ScaleType;"
 private const val CHAR_SEQUENCE_DESCRIPTOR = "Ljava/lang/CharSequence;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
-private const val MEDIA_DESCRIPTOR = "Lcom/instagram/feed/media/Media;"
 
 /** Names of the view properties the tap and long press handlers are stored under. */
 private const val ON_CLICK_PROPERTY = "ON_CLICK"
@@ -208,7 +208,7 @@ private fun reelMediaPath(componentClass: ClassDef): ReelMediaPath =
             val stateClass = classDefByOrNull(state.type) ?: return@flatMap emptyList()
             stateClass.instanceFields.flatMap { model ->
                 val modelClass = classDefByOrNull(model.type) ?: return@flatMap emptyList()
-                modelClass.fieldsOfType(MEDIA_DESCRIPTOR).map { media -> ReelMediaPath(state, model, media) }
+                modelClass.fieldsOfType(MEDIA_CLASS_NAME).map { media -> ReelMediaPath(state, model, media) }
             }
         },
         describe = { "${it.state}.${it.model}.${it.media}" },
