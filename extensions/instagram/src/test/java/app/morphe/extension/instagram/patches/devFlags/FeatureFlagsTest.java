@@ -263,7 +263,7 @@ public class FeatureFlagsTest {
         return createHost("456.0.0.53.78");
     }
 
-    private static Host createHost(String versionName) throws PackageManager.NameNotFoundException {
+    static Host createHost(String versionName) throws PackageManager.NameNotFoundException {
         Host host = createHost();
         PackageInfo info = host.getPackageManager().getPackageInfo(host.getPackageName(), 0);
         info.versionName = versionName;
