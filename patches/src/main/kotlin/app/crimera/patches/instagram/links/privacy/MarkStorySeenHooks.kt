@@ -8,10 +8,10 @@ package app.crimera.patches.instagram.links.privacy
 
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.util.findInstructionIndicesReversedOrThrow
-import com.android.tools.smali.dexlib2.Opcode
+import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 /**
@@ -69,23 +69,38 @@ internal fun addStoryProgressBridgeHook(
     )
 }
 
-/**
- * Captures the bound story at the start and at every return of the static story header binder.
- */
-internal fun addStoryHeaderCaptureHook(method: MutableMethod) {
-    val captureInstructions =
-        """
-        move-object/from16 v0, p$STORY_HEADER_SESSION_PARAMETER
-        move-object/from16 v1, p$STORY_HEADER_ITEM_PARAMETER
-        move-object/from16 v2, p$STORY_HEADER_REEL_PARAMETER
-        move-object/from16 v3, p$STORY_HEADER_HOLDER_PARAMETER
-        invoke-static/range {v0 .. v3}, $STORY_SEEN_BRIDGE_DESCRIPTOR->captureFromHeaderBind(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V
-        """.trimIndent()
-    method.addInstructions(0, captureInstructions)
-
-    method.findInstructionIndicesReversedOrThrow(Opcode.RETURN_VOID).forEach { returnIndex ->
-        method.addInstructions(returnIndex, captureInstructions)
+internal fun addStoryHeaderCaptureHook(holderClass: String, reelClass: String) {
+    val binding = storyHeaderBindingFingerprint(holderClass, reelClass).match()
+    val toolbarField = binding.instructionMatches[1]
+    val bindToolbar = binding.instructionMatches.last()
+    val holder = toolbarField.instruction.registersUsed
+    val arguments = bindToolbar.instruction.registersUsed
+    if (holder.size != 2 || arguments.size != 9 || holder[0] != arguments[6]) {
+        throw PatchException("Expected the story holder to supply the toolbar")
     }
+    val capture = "$STORY_SEEN_BRIDGE_DESCRIPTOR->captureFromHeaderBind(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"
+
+    // The binder reuses p1, p2 and p3 for the toolbar and two booleans before it returns.
+    binding.method.addInstructions(
+        bindToolbar.index + 1,
+        """
+        move-object/from16 t0, v${arguments[0]}
+        move-object/from16 t1, v${arguments[1]}
+        move-object/from16 t2, v${arguments[2]}
+        move-object/from16 t3, v${holder[1]}
+        invoke-static {t0, t1, t2, t3}, $capture
+        """.trimIndent(),
+    )
+    binding.method.addInstructions(
+        0,
+        """
+        move-object/from16 t0, p$STORY_HEADER_SESSION_PARAMETER
+        move-object/from16 t1, p$STORY_HEADER_ITEM_PARAMETER
+        move-object/from16 t2, p$STORY_HEADER_REEL_PARAMETER
+        move-object/from16 t3, p$STORY_HEADER_HOLDER_PARAMETER
+        invoke-static {t0, t1, t2, t3}, $capture
+        """.trimIndent(),
+    )
 }
 
 internal fun addStoryHeaderBridgeHook(

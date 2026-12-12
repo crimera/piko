@@ -6,6 +6,7 @@
 
 package app.crimera.patches.instagram.misc.download
 
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -28,7 +29,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val VIEW_DESCRIPTOR = "Landroid/view/View;"
-private const val MEDIA_DESCRIPTOR = "Lcom/instagram/feed/media/Media;"
 private const val REEL_ITEM_DESCRIPTOR = "Lcom/instagram/model/reels/ReelItem;"
 private const val STORY_DOWNLOAD_MEDIA = "$DOWNLOAD_DESCRIPTOR/StoryDownloadMedia;"
 
@@ -93,14 +93,14 @@ private fun hookStoryToolbarBinder() {
     ) throw PatchException("Unexpected story buttons container field in ${holder.originalMethod}")
 
     val mediaGetters = classDefBy(REEL_ITEM_DESCRIPTOR).methods.filter {
-        it.parameterTypes.isEmpty() && it.returnType == MEDIA_DESCRIPTOR && !AccessFlags.STATIC.isSet(it.accessFlags)
+        it.parameterTypes.isEmpty() && it.returnType == MEDIA_CLASS_NAME && !AccessFlags.STATIC.isSet(it.accessFlags)
     }
     val mediaField = requireOne(
         "story Media field",
         mediaGetters.flatMap { it.implementation?.instructions?.toList().orEmpty() }
             .filter { it.opcode == Opcode.IGET_OBJECT }
             .mapNotNull { it.getReference<FieldReference>() }
-            .filter { it.definingClass == REEL_ITEM_DESCRIPTOR && it.type == MEDIA_DESCRIPTOR }
+            .filter { it.definingClass == REEL_ITEM_DESCRIPTOR && it.type == MEDIA_CLASS_NAME }
             .distinctBy { it.toString() },
     )
 

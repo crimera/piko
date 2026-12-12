@@ -8,8 +8,13 @@ package app.crimera.patches.instagram.misc.reels
 
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.string
@@ -34,7 +39,7 @@ private fun scrollInReason(resume: MethodReference): StringReference {
     ).method
     val code = caller.implementation!!.instructions
     val call = code.indices.single { code[it].getReference<MethodReference>() == resume }
-    val (_, _, _, reason) = code[call].registersUsed // receiver, item, holder, reason
+    val (_, _, _, reason) = code[call].registersUsed // item, holder, controller, reason
     for (index in call - 1 downTo 0) {
         val instruction = code[index]
         if (code[index + 1].location.labels.isNotEmpty() || !instruction.opcode.canContinue()) break
@@ -46,7 +51,7 @@ private fun scrollInReason(resume: MethodReference): StringReference {
     throw PatchException("Unable to identify the scroll-in reason passed to the Reels player")
 }
 
-internal class ReelStateReader(val provider: MethodReference, val snapshot: MethodReference)
+internal class ReelStateReader(val provider: MethodReference, val snapshot: MethodReference, val seek: MethodReference)
 
 internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
     val explicitStart = start.explicit
@@ -57,11 +62,22 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
     ).method
     val item = explicitStart.parameterTypes.single().toString()
     val prepare = ReelPlayerPrepare.method
+    val player = prepare.definingClass
+    // The viewer now seeks directly on the core player stored by the Reels wrapper.
     val seek = Fingerprint(
-        definingClass = prepare.definingClass,
-        parameters = listOf("I", "Z", "Z"), returnType = "V",
-    ).method
-    val player = seek.definingClass
+        definingClass = explicitStart.definingClass, parameters = listOf("I", "Z", "Z"), returnType = "Z",
+        filters = listOf(
+            checkCast(player),
+            fieldAccess(definingClass = player, opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+            methodCall(parameters = listOf("I", "Z", "Z"), returnType = "V",
+                opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately()),
+        ),
+    ).instructionMatches
+    val core = seek[1].fieldReference
+    val nativeSeek = seek[3].methodReference
+    require(core.type == nativeSeek.definingClass &&
+        seek[1].instruction.registersUsed.first() == seek[3].instruction.registersUsed.first())
     val pause = Fingerprint(
         definingClass = player, returnType = "I", parameters = listOf("Ljava/lang/String;"),
         filters = listOf(string("ClipsVideoPlayer.pause")),
@@ -70,9 +86,6 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
         definingClass = player, returnType = "Z", parameters = listOf("Ljava/lang/String;", "Z"),
         filters = listOf(string("ClipsVideoPlayer.resume")),
     ).method
-    val nativeSeek = seek.calls.single { it.parameterTypes == seek.parameterTypes && it.returnType == "V" }
-    val core = seek.implementation!!.instructions.mapNotNull { it.getReference<FieldReference>() }
-        .single { it.definingClass == player && it.type == nativeSeek.definingClass }
     val position = pause.calls.single { it.definingClass == core.type && it.parameterTypes.isEmpty() && it.returnType == "I" }
     val coreMethods = classDefBy(core.type).methods
     val positionGetter = coreMethods.single { it == position }
@@ -121,7 +134,8 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
         provider.returnType != snapshot.definingClass || instructions[applyIndex - 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
         instructions[applyIndex - 1].registersUsed.single() != instructions[applyIndex].registersUsed.first() ||
         instructions[applyIndex + 2].registersUsed.last() != itemRegister ||
-        resume.parameterTypes[0] != item || resume.parameterTypes[2] != "Ljava/lang/String;" ||
+        resume.parameterTypes[0] != item || resume.parameterTypes[2] != resume.definingClass ||
+        resume.parameterTypes[3] != "Ljava/lang/String;" ||
         instructions[playerLookup].getReference<MethodReference>()!!.parameterTypes != listOf(resume.parameterTypes[1]) ||
         instructions[playerLookup + 2].opcode != Opcode.IF_NEZ ||
         instructions[playerLookup + 2].registersUsed != listOf(playerRegister) ||
@@ -164,14 +178,14 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
             invoke-virtual {v2}, $backendPosition
             move-result v2
             invoke-virtual {v1}, $duration
-            move-result v1
-            invoke-static {v0, v2, v1, v4}, $PLAYBACK->reattachPosition(Ljava/lang/Integer;III)I
+            move-result v3
+            invoke-static {v0, v2, v3, v4}, $PLAYBACK->reattachPosition(Ljava/lang/Integer;III)I
             move-result v0
             if-lez v0, :done
-            const/4 v1, 0x0
+            const/4 v2, 0x0
             # Request an exact seek so a short stop cannot round back to the first keyframe.
-            const/4 v2, 0x1
-            invoke-virtual {p1, v0, v1, v2}, $seek
+            const/4 v3, 0x1
+            invoke-virtual {v1, v0, v2, v3}, $nativeSeek
             :done
             return-void
         """,
@@ -189,6 +203,5 @@ internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
         } == true
     }.index
     prepare.addInstructions(bindItem + 1, discard)
-    seek.addInstructions(0, discard)
-    return ReelStateReader(provider, snapshot)
+    return ReelStateReader(provider, snapshot, nativeSeek)
 }

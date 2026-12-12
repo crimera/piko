@@ -19,12 +19,12 @@ public class ReelResponseItem extends Entity {
     }
 
     public String getReelType() throws Exception {
-        Enum reelTypeEnum = (Enum) super.getField("fieldName");
+        Enum reelTypeEnum = (Enum) super.getMethod("methodName");
         return reelTypeEnum.toString();
     }
 
     public UserData getUserData() throws Exception {
-        Object userDataObject = super.getField("fieldName");
+        Object userDataObject = super.getMethod("methodName");
         if(userDataObject!=null){
             return new UserData(userDataObject);
         }

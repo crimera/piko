@@ -56,7 +56,7 @@ internal object DmInfoJsonParserFingerprint : Fingerprint(
     filters = listOf(
         string("visual_messages_newest_cursor"),
         methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z", location = MatchAfterImmediately()),
-        methodCall(parameters = emptyList(), returnType = "Ljava/lang/String;"),
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("L"), returnType = "Ljava/lang/String;"),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
         fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),

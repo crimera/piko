@@ -77,6 +77,27 @@ public class FeatureFlagsTest {
     }
 
     @Test
+    public void on458OnlyAvailableFlagsAreShownAndAppliedWithoutLosingSavedChoices() throws Exception {
+        Host host = createHost("458.0.0.58.163");
+        String group = "122162::2,122162::3";
+        Path cache = host.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
+        String catalog = "[{\"code\":\"93316\"},{\"code\":\"124823\"},{\"code\":\"72006::9\"},"
+                + "{\"code\":\"97046::1\"},{\"code\":\"80122::1\",\"type\":\"long\"},"
+                + "{\"code\":\"" + group + "\"},{\"code\":\"117613::0\"}]";
+        Files.write(cache, catalog.getBytes(StandardCharsets.UTF_8));
+        SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
+        choices.edit().putString(group, "disable").putString("97046::1", "enable")
+                .putString("80122::1", "80").putString("111509::17", "25").commit();
+
+        assertEquals(List.of(group, "117613::0"), RecommendedFlags.getFlags(false).stream()
+                .map(flag -> flag.getCode().key).collect(Collectors.toList()));
+        assertEquals(Map.of("122162::3", false), FlagsSharedPref.getAll());
+        assertEquals(Map.of("111509::17", 25L), FlagsSharedPref.getAllLong());
+        assertEquals("disable", choices.getString(group, null));
+        assertEquals("80", choices.getString("80122::1", null));
+    }
+
+    @Test
     public void refreshingCatalogChangesCategoriesAndKeepsSavedChoices() throws Exception {
         Host host = create456Host();
         Path cache = host.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
@@ -123,7 +144,7 @@ public class FeatureFlagsTest {
     }
 
     @Test
-    public void hidingSuggestionsDisablesOnlyTheSearchAndProfileVisibilityFlags() {
+    public void hidingSuggestionsChangesVisibilityWithoutChangingTheSearchLayout() {
         settings.edit().putBoolean("show_search_suggested_accounts", true)
                 .putBoolean("show_profile_suggested_accounts", true).apply();
         Map<String, Boolean> previous = new HashMap<>(Map.of(
@@ -139,7 +160,8 @@ public class FeatureFlagsTest {
         assertEquals(Map.of(
                 "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
                 "63806::0", false, // ig_su_in_search_null_state::is_enabled
-                "33903::2", false), overrides); // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "80010::0", true), overrides); // ig4a_direct_remove_suggestions::should_remove_suggestions
         assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
 
@@ -198,29 +220,56 @@ public class FeatureFlagsTest {
     }
 
     @Test
-    public void hideSwitchControlsInboxSuggestionsEvenWithAnOldRecommendedDelay() {
+    public void oldInboxDelayDoesNotOverrideTheHideSwitch() {
         createHost();
         FlagsSharedPref.setStringPref("75196::8", "3000"); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
         FlagsSharedPref.setStringPref("111509::17", "25"); // ig_search_ta_nullstate_suggestions::android_max_recent_count
         SettingsStatus.recommendedFlags = true;
         assertTrue(HookFlags.ownsCatalogEntry("75196::8")); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
-        assertEquals(Map.of(
-                "75196::8", 9_000_000_000L, // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
-                "111509::17", 25L), HookFlags.loadLongFlags(true)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
-        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags(false)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
+        assertEquals(Map.of("111509::17", 25L), HookFlags.loadLongFlags()); // ig_search_ta_nullstate_suggestions::android_max_recent_count
+        SettingsStatus.recommendedFlags = false;
+        assertTrue(HookFlags.loadLongFlags().isEmpty());
+    }
+
+    @Test
+    public void inboxSuggestionsRespectBothPatchesAndKeepFollowRequests() {
+        createHost();
+        SettingsStatus.disableDiscoverPeople = true;
+        SettingsStatus.recommendedFlags = false;
+        HookFlags.load();
+        assertTrue(HookFlags.hideInboxSuggestions("suggested_accounts_to_follow"));
+        assertTrue(HookFlags.hideInboxSuggestions("people_who_follow_you"));
+        assertTrue(HookFlags.hideInboxSuggestions("message_suggestions"));
+        assertFalse(HookFlags.hideInboxSuggestions("pending_follow_requests"));
+        assertFalse(HookFlags.hideInboxSuggestions("unknown"));
+        assertFalse(HookFlags.hideInboxSuggestions(null));
+
+        SettingsStatus.disableDiscoverPeople = false;
+        SettingsStatus.recommendedFlags = true;
+        HookFlags.load();
+        assertFalse(HookFlags.hideInboxSuggestions("message_suggestions"));
+        settings.edit().putBoolean(Settings.hideSuggestedAccounts().key, true).commit();
+        HookFlags.load();
+        assertTrue(HookFlags.hideInboxSuggestions("message_suggestions"));
 
         SettingsStatus.recommendedFlags = false;
-        assertEquals(Map.of("75196::8", 9_000_000_000L), HookFlags.loadLongFlags(true)); // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
-        assertTrue(HookFlags.loadLongFlags(false).isEmpty());
+        HookFlags.load();
+        assertFalse(HookFlags.hideInboxSuggestions("message_suggestions"));
     }
 
     public static class Host extends PreferenceActivity {}
 
     private static Host create456Host() throws PackageManager.NameNotFoundException {
+        return createHost("456.0.0.53.78");
+    }
+
+    private static Host createHost(String versionName) throws PackageManager.NameNotFoundException {
         Host host = createHost();
         PackageInfo info = host.getPackageManager().getPackageInfo(host.getPackageName(), 0);
-        info.versionName = "456.0.0.53.78";
+        info.versionName = versionName;
         shadowOf(host.getPackageManager()).installPackage(info);
+        // The shared library caches the first version it reads across Robolectric hosts.
+        ReflectionHelpers.setStaticField(Utils.class, "versionName", null);
         return host;
     }
 

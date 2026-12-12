@@ -22,7 +22,6 @@ internal object InstantItemFingerprint : Fingerprint(
     filters = listOf(
         fieldAccess(definingClass = "this", type = MEDIA_CLASS_NAME, opcode = Opcode.IGET_OBJECT),
         string("ONCE"),
-        string("PERMANENT"),
         string("REPLAYABLE"),
     ),
 )

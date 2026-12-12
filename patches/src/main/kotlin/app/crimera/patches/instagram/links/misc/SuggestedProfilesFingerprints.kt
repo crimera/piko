@@ -15,6 +15,7 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.string
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 
 internal const val FOLLOW_LIST_SUGGESTIONS = "FollowListFragment.ShouldFetchSuggestedUsers"
@@ -27,25 +28,36 @@ internal object ApiRequestBuilderFingerprint : Fingerprint(
         fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT),
         opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
         string("IgApi"),
-        string("path must be set on a request"),
+        methodCall(
+            opcode = Opcode.INVOKE_DIRECT,
+            name = "<init>",
+            parameters = listOf("L", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
+        ),
+        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
     ),
 )
 
-/**
- * A suggestion flag read from the fragment arguments, repeated for each read of [key].
- */
-private fun suggestionFlagReads(key: String, reads: Int) = List(reads) {
-    listOf(
-        string(key),
-        methodCall(
-            definingClass = "Landroid/os/BaseBundle;",
-            name = "getBoolean",
-            returnType = "Z",
-            location = MatchAfterImmediately(),
-        ),
-        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-    )
-}.flatten()
+private fun suggestionFlagRead(key: String) = listOf(
+    string(key),
+    methodCall(
+        definingClass = "Landroid/os/BaseBundle;",
+        name = "getBoolean",
+        returnType = "Z",
+        location = MatchAfterImmediately(),
+    ),
+    opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+)
+
+internal object InboxSuggestionCategoryFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
+    parameters = listOf("L", "Ljava/lang/String;"),
+    returnType = "Z",
+    filters = listOf(
+        methodCall(smali = "Ljava/lang/String;->hashCode()I"),
+        string("message_suggestions"),
+        methodCall(smali = "Ljava/lang/String;->equals(Ljava/lang/Object;)Z"),
+    ),
+)
 
 internal object MutualFollowersResponseFingerprint : Fingerprint(
     name = "unsafeParseFromJson",
@@ -61,14 +73,14 @@ internal object MutualFollowersResponseFingerprint : Fingerprint(
 internal object FollowListSuggestionsFingerprint : Fingerprint(
     name = "onCreate",
     returnType = "V",
-    filters = suggestionFlagReads(FOLLOW_LIST_SUGGESTIONS, 1),
+    filters = suggestionFlagRead(FOLLOW_LIST_SUGGESTIONS),
 )
 
 internal object FollowRequestSuggestionsFingerprint : Fingerprint(
     name = "invoke",
     returnType = "Ljava/lang/Object;",
-    strings = listOf("ARG_HIDE_APPROVE_BUTTON"),
-    filters = suggestionFlagReads(FOLLOW_REQUEST_SUGGESTIONS, 2),
+    parameters = emptyList(),
+    filters = listOf(string("ARG_HIDE_APPROVE_BUTTON")) + suggestionFlagRead(FOLLOW_REQUEST_SUGGESTIONS),
 )
 
 internal object FriendingCenterResponseFingerprint : Fingerprint(
