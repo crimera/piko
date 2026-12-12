@@ -4,56 +4,57 @@
     <string name="piko_category_ads">广告</string>
     <string name="piko_disable_ads">关闭广告</string>
     <string name="piko_hide_suggested_content">隐藏推荐内容</string>
-    <string name="piko_hide_suggested_content_desc">隐藏推荐的快拍，reels，threads（仍将显示推荐的帖子）。</string>
+    <string name="piko_hide_suggested_content_desc">隐藏推荐的快拍、Reels 和 Threads 内容。（推荐帖子仍会显示）。</string>
     <!-- Developer Options Section -->
     <string name="piko_category_dev_options">开发者选项</string>
     <string name="piko_enable_dev_options">启用开发者选项</string>
-    <string name="piko_enable_dev_options_desc">长按主页图标解锁开发者选项</string>
-    <string name="piko_directly_open_metaconfig">直接打开 MetaConfig 覆盖</string>
-    <string name="piko_directly_open_metaconfig_desc">长按主页图标时直接打开 MetaConfig 覆盖项</string>
-    <string name="piko_export_dev_overrides">导出覆盖</string>
-    <string name="piko_import_dev_overrides">导入覆盖</string>
+    <string name="piko_enable_dev_options_desc">长按主页图标即可解锁开发者选项</string>
+    <string name="piko_directly_open_metaconfig">直接打开 MetaConfig 覆盖项</string>
+    <string name="piko_directly_open_metaconfig_desc">长按主页图标即可直接打开 MetaConfig 覆盖项</string>
+    <string name="piko_export_dev_overrides">导出覆盖项</string>
+    <string name="piko_import_dev_overrides">导入覆盖项</string>
     <string name="piko_import_id_mapping">导入映射文件</string>
     <string name="piko_download_id_mapping">下载映射文件</string>
     <string name="piko_missing_mapping_file">缺少映射文件</string>
-    <string name="piko_missing_mapping_file_desc">没有映射文件，开发者选项将没有正确的名称。您想要下载它吗？</string>
+    <string name="piko_missing_mapping_file_desc">缺少映射文件，开发者选项的名称无法正确显示。要立即下载吗？</string>
     <!-- Links Section -->
     <string name="piko_category_links">链接</string>
-    <string name="piko_open_links_externally">在外部浏览器打开链接</string>
-    <string name="piko_open_links_externally_desc">在外部浏览器中打开链接而非应用内浏览器</string>
+    <string name="piko_open_links_externally">用外部浏览器打开链接</string>
+    <string name="piko_open_links_externally_desc">直接在外部浏览器中打开链接，跳过应用内浏览器</string>
     <string name="piko_sanitize_share_links">净化分享链接</string>
     <string name="piko_custom_sharing_domain">自定义分享域名</string>
-    <string name="piko_custom_sharing_domain_desc">自定义分享时使用的域名</string>
+    <string name="piko_custom_sharing_domain_desc">设置分享链接时使用的域名</string>
     <!-- Ghost Section -->
     <string name="piko_category_ghost">幽灵模式</string>
-    <string name="piko_view_stories_anonymously">匿名观看快拍</string>
+    <string name="piko_view_stories_anonymously">匿名查看快拍</string>
+    <string name="piko_pause_reels_watch_history">暂停记录 Reels 观看历史</string>
     <string name="piko_view_live_anonymously">匿名观看直播</string>
-    <string name="piko_disable_typing_status">禁用输入状态显示</string>
+    <string name="piko_disable_typing_status">隐藏“正在输入”状态</string>
     <string name="piko_disable_screenshot_detection">禁用截屏检测</string>
     <string name="piko_view_dm_anonymously">匿名查看私信</string>
     <string name="piko_mark_as_read_after_reply">回复后标记为已读</string>
-    <string name="piko_mark_as_read_after_reply_desc">发送回复后将聊天标记为已读，即使正在匿名查看私信或启用了所有幽灵模式</string>
-    <string name="piko_view_dm_anonymously_desc">如果启用，其他人无法看到您何时阅读了他们的消息。 当此设置和幽灵模式都被禁用时，将使用 Instagram 的显示读取收据设置</string>
+    <string name="piko_mark_as_read_after_reply_desc">即使启用了“匿名查看私信”或“开启所有幽灵模式”，回复后也会将聊天标记为已读</string>
+    <string name="piko_view_dm_anonymously_desc">启用后，对方看不到你何时读过消息。若此项和“开启所有幽灵模式”均已关闭，则使用 Instagram 的“显示已读回执”设置</string>
     <string name="piko_turn_on_all_ghost_modes">开启所有幽灵模式</string>
     <string name="piko_ghost_modes_on">幽灵模式：开启</string>
     <string name="piko_ghost_modes_default">幽灵模式：默认</string>
     <!-- Distraction-Free Section -->
-    <string name="piko_category_distraction_free">界面自定义</string>
+    <string name="piko_category_distraction_free">减少干扰</string>
     <string name="piko_disable_stories">禁用快拍</string>
-    <string name="piko_disable_highlights">禁用高亮</string>
+    <string name="piko_disable_highlights">禁用快拍精选</string>
     <string name="piko_disable_explore">禁用探索</string>
     <string name="piko_disable_comments">关闭评论</string>
-    <string name="piko_limit_following_feed">限制主页只看关注</string>
-    <string name="piko_limit_following_feed_desc">过滤主页，只显示您关注的人的内容。</string>
+    <string name="piko_limit_following_feed">主页只看已关注账号</string>
+    <string name="piko_limit_following_feed_desc">主页只显示你关注的账号发布的内容。</string>
     <string name="piko_hide_feed_posts">隐藏主页帖子</string>
-    <string name="piko_hide_feed_posts_desc">隐藏主页信息流中的帖子</string>
-    <string name="piko_disable_discover_people">隐藏推荐内容</string>
-    <string name="piko_focus_lock">聚焦锁</string>
-    <string name="piko_focus_lock_targets">锁定设置</string>
+    <string name="piko_hide_feed_posts_desc">隐藏主页动态中的帖子</string>
+    <string name="piko_disable_discover_people">隐藏推荐账号</string>
+    <string name="piko_focus_lock">专注锁</string>
+    <string name="piko_focus_lock_targets">要锁定的设置</string>
     <string name="piko_focus_lock_reels_tab">Reels 标签页</string>
-    <string name="piko_focus_lock_reels_tab_desc">从底部导航栏移除 Reels 标签页。别人分享给你的 Reels 仍可打开。</string>
-    <string name="piko_focus_lock_duration">锁定</string>
-    <string name="piko_focus_lock_duration_1_minute">1分钟</string>
+    <string name="piko_focus_lock_reels_tab_desc">从导航栏移除 Reels 标签页。别人分享给你的 Reels 仍可打开。</string>
+    <string name="piko_focus_lock_duration">锁定时长</string>
+    <string name="piko_focus_lock_duration_1_minute">1 分钟</string>
     <string name="piko_focus_lock_duration_5_minutes">5 分钟</string>
     <string name="piko_focus_lock_duration_10_minutes">10 分钟</string>
     <string name="piko_focus_lock_duration_30_minutes">30 分钟</string>
@@ -61,145 +62,168 @@
     <string name="piko_focus_lock_duration_2_hours">2 小时</string>
     <string name="piko_focus_lock_duration_6_hours">6 小时</string>
     <string name="piko_focus_lock_duration_12_hours">12 小时</string>
-    <string name="piko_focus_lock_duration_1_day">1天</string>
+    <string name="piko_focus_lock_duration_1_day">1 天</string>
     <string name="piko_focus_lock_duration_3_days">3 天</string>
     <string name="piko_focus_lock_duration_1_week">1 周</string>
     <string name="piko_focus_lock_duration_2_weeks">2 周</string>
     <string name="piko_focus_lock_duration_1_month">1 个月</string>
     <string name="piko_focus_lock_duration_3_months">3 个月</string>
-    <string name="piko_focus_lock_enforced">已由聚焦锁强制开启。</string>
+    <string name="piko_focus_lock_enforced">专注锁已强制开启此项。</string>
     <string name="piko_focus_lock_button_lock">立即锁定</string>
     <string name="piko_focus_lock_button_request_unlock">申请解锁</string>
     <string name="piko_focus_lock_button_cancel_unlock">取消解锁申请</string>
     <string name="piko_focus_lock_button_unlock">解锁</string>
-    <string name="piko_focus_lock_status_unlocked">已关闭。选择要锁定的设置和时长，然后锁定。</string>
+    <string name="piko_focus_lock_status_unlocked">专注锁已关闭。请选择要锁定的设置和时长，再点击“立即锁定”。</string>
     <string name="piko_focus_lock_status_locked">锁定至 %1$s。提前解锁需要经过 24 小时冷静期。</string>
     <string name="piko_focus_lock_status_unlock_pending">解锁将在 %1$s 可用（锁定于 %2$s 到期）。点击可取消申请。</string>
-    <string name="piko_focus_lock_status_unlock_ready">冷静期已结束。点击解锁。</string>
-    <string name="piko_focus_lock_nothing_selected">请先选择至少一项要锁定的设置。</string>
-    <string name="piko_focus_lock_confirm_lock">启用聚焦锁？</string>
-    <string name="piko_focus_lock_confirm_lock_desc">你选择的设置将在 %1$s 内保持开启。如需提前解锁，必须先提出申请，并最多等待 %2$d 小时。锁定期间无法重置或导入设置。应用将重新启动。</string>
+    <string name="piko_focus_lock_status_unlock_ready">冷静期已结束，点击解锁。</string>
+    <string name="piko_focus_lock_nothing_selected">请至少选择一项要锁定的设置。</string>
+    <string name="piko_focus_lock_confirm_lock">启用专注锁？</string>
+    <string name="piko_focus_lock_confirm_lock_desc">所选设置将在接下来的 %1$s 内保持开启。如需提前解锁，请先提出申请，最多需等待 %2$d 小时。锁定期间无法重置或导入设置。应用将重启。</string>
     <string name="piko_focus_lock_confirm_request_unlock">申请解锁？</string>
-    <string name="piko_focus_lock_confirm_request_unlock_desc">锁定将继续生效 %1$d 小时。之后请回到这里确认解锁。</string>
+    <string name="piko_focus_lock_confirm_request_unlock_desc">还需锁定 %1$d 小时。届时请回到这里确认解锁。</string>
     <string name="piko_focus_lock_confirm_unlock">立即解锁？</string>
-    <string name="piko_focus_lock_confirm_unlock_desc">这将结束聚焦锁。应用将重新启动。</string>
-    <string name="piko_focus_lock_locked_toast">聚焦锁已启用。</string>
-    <string name="piko_focus_lock_blocked_action">聚焦锁启用期间不可用。</string>
-    <string name="piko_disable_reels_scrolling">禁用Reels 自动滑动</string>
-    <string name="piko_disable_reels_scrolling_desc">在 Instagram Reels 中禁用自动滑动，防止滑动到下一个 Reel。注意：在第一次安装后，提示动画可能会出现，但在几秒钟后将自动停止。</string>
-    <string name="piko_disable_swipe_to_create">禁用滑动创建</string>
-    <string name="piko_disable_swipe_to_create_desc">阻止在主页选项卡上向右滑动以打开创建页面。</string>
-    <string name="piko_hide_stories_tray">隐藏快拍托盘</string>
-    <string name="piko_hide_stories_tray_desc">从主页源隐藏快拍托盘</string>
+    <string name="piko_focus_lock_confirm_unlock_desc">专注锁将关闭，应用将重启。</string>
+    <string name="piko_focus_lock_locked_toast">专注锁已启用。</string>
+    <string name="piko_focus_lock_blocked_action">专注锁启用期间无法执行此操作。</string>
+    <string name="piko_disable_reels_scrolling">禁止滑动切换 Reels</string>
+    <string name="piko_disable_reels_scrolling_desc">无法在 Reels 中滑到下一条视频。全新安装后可能会出现滑动提示动画，几秒后会自动停止。</string>
+    <string name="piko_disable_swipe_to_create">禁用右滑创建</string>
+    <string name="piko_disable_swipe_to_create_desc">在主页向右滑动时不再打开创建页面。</string>
+    <string name="piko_hide_stories_tray">隐藏快拍栏</string>
+    <string name="piko_hide_stories_tray_desc">隐藏主页顶部的快拍栏</string>
     <string name="piko_hide_hidden_requests">隐藏“隐藏的请求”入口</string>
     <string name="piko_hide_hidden_requests_desc">隐藏消息请求页面中的“隐藏的请求”（垃圾信息）按钮</string>
-    <string name="piko_hide_notes_tray">隐藏便笺托盘</string>
-    <string name="piko_hide_notes_tray_desc">在私信中隐藏便笺</string>
-    <string name="piko_hide_group_creation_button_on_sharesheet">在分享表单中隐藏\"发送到新群聊\"按钮</string>
+    <string name="piko_hide_notes_tray">隐藏便笺栏</string>
+    <string name="piko_hide_notes_tray_desc">隐藏私信收件箱中的便笺栏</string>
+    <string name="piko_hide_group_creation_button_on_sharesheet">隐藏分享面板中的新建群聊按钮</string>
     <string name="piko_hide_reels_follow_button">隐藏Reels关注按钮</string>
     <string name="piko_hide_likes">隐藏点赞按钮</string>
     <string name="piko_hide_share_button">隐藏分享按钮</string>
-    <string name="piko_hide_save_buttons">隐藏保存按钮</string>
+    <string name="piko_hide_save_buttons">隐藏收藏按钮</string>
     <string name="piko_hide_reshare_button">隐藏转发按钮</string>
-    <string name="piko_hide_reels_follow_button_desc">在Reels中移除关注按钮</string>
+    <string name="piko_hide_reels_follow_button_desc">隐藏 Reels 作者名称旁的关注按钮</string>
     <string name="piko_disable_video_autoplay">禁用视频自动播放</string>
     <string name="piko_disable_double_tap_like_post">禁用双击点赞帖子</string>
-    <string name="piko_disable_double_tap_like_reel">禁用双击点赞 reel</string>
+    <string name="piko_disable_double_tap_like_reel">禁用双击点赞 Reel</string>
     <string name="piko_disable_double_tap_like_comment">禁用双击点赞评论</string>
     <string name="piko_disable_double_tap_like_message">禁用双击点赞消息</string>
     <string name="piko_disable_double_tap_to_like">禁用双击点赞</string>
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">外观</string>
+    <string name="piko_app_icon">应用图标</string>
+    <string name="piko_app_icon_original">原版</string>
+    <string name="piko_app_icon_custom">自定义图标</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">花卉</string>
+    <string name="piko_app_icon_flame">火焰</string>
+    <string name="piko_app_icon_slime">史莱姆</string>
+    <string name="piko_app_icon_neon">霓虹</string>
+    <string name="piko_app_icon_metal">金属</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">复古</string>
     <string name="piko_category_posts">帖子</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">纯黑</string>
-    <string name="piko_follow_back_indicator">启用友谊状态指示器</string>
-    <string name="piko_follow_back_indicator_desc">在个人资料页面上添加一个关注您的状态标签，并在点击时显示详细的友谊状态明细</string>
-    <string name="piko_fbi_color_indicator">启用彩色好友状态指示器</string>
+    <string name="piko_follow_back_indicator">显示关注关系</string>
+    <string name="piko_follow_back_indicator_desc">在个人资料页标明对方是否关注了你。点击标签可查看关注关系详情</string>
+    <string name="piko_fbi_color_indicator">用颜色区分关注关系</string>
     <string name="piko_fbi_follows_you">关注了你</string>
-    <string name="piko_fbi_doesnt_follows_you">没有关注你</string>
+    <string name="piko_fbi_doesnt_follows_you">未关注你</string>
     <string name="piko_fbi_following_each_other">互相关注</string>
-    <string name="piko_friendship_status">好友关系状态</string>
-    <string name="piko_follow_list_non_follower_badge">在关注列表中显示未回关用户</string>
-    <string name="piko_follow_list_non_follower_badge_desc">在你自己的关注列表中，为没有回关你的账号添加标记</string>
-    <string name="piko_improve_image_viewing">提高图像分辨率</string>
-    <string name="piko_improve_image_viewing_desc">从服务器获取最大分辨率图像。可能会降低性能，增加应用数据大小，或导致应用切换到旧布局</string>
+    <string name="piko_friendship_status">关注关系</string>
+    <string name="piko_follow_list_non_follower_badge">标出未回关的账号</string>
+    <string name="piko_follow_list_non_follower_badge_desc">在你的关注列表中，给未回关的账号添加标记</string>
+    <string name="piko_resume_reels_after_scrolling">记住 Reels 播放进度</string>
+    <string name="piko_resume_reels_after_scrolling_desc">滑到其他 Reels 时，保留当前视频的播放进度</string>
+    <string name="piko_hide_reels_comment_bar">隐藏 Reels 评论栏</string>
+    <string name="piko_hide_reels_comment_bar_desc">隐藏 Reels 底部的评论栏</string>
+    <string name="piko_improve_image_viewing">提升图片清晰度</string>
+    <string name="piko_improve_image_viewing_desc">从服务器获取分辨率最高的图片。这可能会降低应用性能、占用更多存储空间，或使应用切换到旧版布局</string>
     <string name="piko_copy_comment">复制评论</string>
-    <string name="piko_copy_comment_desc">在帖子和 Reels 上添加复制评论及评论者用户名的按钮</string>
+    <string name="piko_copy_comment_desc">在帖子和 Reels 的评论区添加按钮，方便复制评论内容和评论者的用户名</string>
     <string name="piko_comment_copied_success">已复制评论</string>
-    <string name="piko_comment_copied_failed">找不到要复制的文本</string>
+    <string name="piko_comment_copied_failed">没有可复制的文字</string>
     <string name="piko_copy_username">复制用户名</string>
     <string name="piko_copy_full_name">复制全名</string>
     <string name="piko_copy_user_id">复制用户 ID</string>
     <string name="piko_copy_bio">复制简介</string>
-    <string name="piko_view_profile_picture">查看个人头像</string>
-    <string name="piko_copy_links_from_bio">从简介复制链接</string>
-    <string name="piko_no_links_in_bio">此简介中没有链接</string>
-    <string name="piko_download_profile_picture">下载个人资料图片</string>
+    <string name="piko_view_profile_picture">查看头像</string>
+    <string name="piko_copy_links_from_bio">复制简介中的链接</string>
+    <string name="piko_no_links_in_bio">简介中没有链接</string>
+    <string name="piko_download_profile_picture">下载头像</string>
     <string name="piko_copied">已复制</string>
     <string name="piko_more_profile_options">更多个人资料选项</string>
-    <string name="piko_remove_empty_bottom_space">删除底部空白区域</string>
+    <string name="piko_remove_empty_bottom_space">移除底部留白</string>
     <string name="piko_inbox_lock">收件箱锁</string>
-    <string name="piko_inbox_lock_desc">每次打开应用时，用指纹、面容或屏幕锁隐藏你的收件箱</string>
-    <string name="piko_inbox_lock_notifications">屏蔽通知</string>
-    <string name="piko_inbox_lock_notifications_desc">收件箱锁开启时，消息通知会隐藏发送者和内容，应用内的消息横幅也会保持隐藏</string>
+    <string name="piko_inbox_lock_desc">每次打开应用，都需通过指纹、人脸识别或锁屏验证才能查看收件箱</string>
+    <string name="piko_inbox_lock_notifications">隐藏通知详情</string>
+    <string name="piko_inbox_lock_notifications_desc">收件箱锁定时，消息通知不显示发送者和内容，应用内也不显示消息横幅</string>
     <string name="piko_inbox_lock_notification">新消息</string>
     <string name="piko_inbox_lock_unlock">解锁</string>
-    <string name="piko_inbox_lock_prompt">解锁你的消息</string>
-    <string name="piko_inbox_lock_no_lock">请先为设备设置屏幕锁，才能使用收件箱锁</string>
+    <string name="piko_inbox_lock_prompt">解锁以查看消息</string>
+    <string name="piko_inbox_lock_no_lock">使用收件箱锁前，请先为设备设置屏幕锁</string>
     <string name="piko_hidden_chats">隐藏聊天</string>
-    <string name="piko_hidden_chats_desc">在聊天长按菜单中添加隐藏选项，将聊天移至私密收件箱；每个账号的隐藏聊天相互独立。</string>
+    <string name="piko_hidden_chats_desc">长按聊天并选择“隐藏”，即可将聊天移至私密收件箱。每个账号的私密收件箱相互独立。</string>
     <string name="piko_hidden_chats_hidden">聊天已隐藏</string>
     <string name="piko_hidden_chats_unhidden">聊天已取消隐藏</string>
-    <string name="piko_hidden_chats_mute">静音隐藏聊天</string>
-    <string name="piko_hidden_chats_mute_desc">不显示来自已隐藏聊天的消息通知</string>
+    <string name="piko_hidden_chats_unavailable">无法打开已隐藏的聊天</string>
+    <string name="piko_view_hidden_chats">查看已隐藏的聊天</string>
+    <string name="piko_hidden_chats_mute">已隐藏的聊天免打扰</string>
+    <string name="piko_hidden_chats_mute_desc">已隐藏的聊天收到新消息时不发通知</string>
     <!-- DM Section -->
     <string name="piko_category_dm">私信</string>
-    <string name="piko_disable_disappearing_messages_gesture">禁用上滑开启阅后即焚</string>
-    <string name="piko_disable_disappearing_messages_gesture_desc">阻止在聊天中向上滑动来开启阅后即焚消息</string>
-    <string name="piko_send_keyboard_gifs">发送键盘 GIF</string>
-    <string name="piko_send_keyboard_gifs_desc">在键盘的 GIF 选择器中选中的 GIF 作为动画图像，而不是显示“点击贴图图标来查找并发送 GIF”</string>
-    <string name="piko_unlimited_replays">将短暂性媒体设为永久</string>
-    <string name="piko_unlimited_replays_desc">将未过期的\"阅后即焚\"媒体更改为無限次檢視</string>
-    <string name="piko_ephemeral_caption">显示短暂性媒体的接收方式</string>
-    <string name="piko_ephemeral_caption_desc">在作为短暂性媒体发送的照片和视频下方添加一行说明，标出它们的发送方式以及可用截止时间</string>
+    <string name="piko_disable_disappearing_messages_gesture">禁用阅后即焚手势</string>
+    <string name="piko_disable_disappearing_messages_gesture_desc">在聊天中向上滑动时不再开启阅后即焚模式</string>
+    <string name="piko_send_keyboard_gifs">从输入法发送 GIF</string>
+    <string name="piko_send_keyboard_gifs_desc">直接发送在输入法中选取的 GIF 动图，不再提示“点击贴纸图标查找并发送 GIF”</string>
+    <string name="piko_unlimited_replays">永久保留限次查看的媒体</string>
+    <string name="piko_unlimited_replays_desc">原本限看一次或两次的照片和视频，只要尚未过期，就可永久查看</string>
+    <string name="piko_ephemeral_caption">显示媒体的原始查看方式</string>
+    <string name="piko_ephemeral_caption_desc">在限次查看的照片和视频下方显示原始查看方式和有效期</string>
     <string name="piko_ephemeral_received_once">接收时设为查看一次</string>
     <string name="piko_ephemeral_received_twice">接收时设为查看两次</string>
     <string name="piko_ephemeral_received_chat">接收时设为保留在聊天中</string>
     <string name="piko_ephemeral_received_unknown">原始查看方式未知</string>
-    <string name="piko_ephemeral_available_until">可用至 %s</string>
+    <string name="piko_ephemeral_available_until">有效期至 %s</string>
     <string name="piko_ephemeral_expired">已过期</string>
-    <string name="piko_enable_mark_chat_as_read">启用标记聊天为已读选项</string>
-    <string name="piko_enable_mark_chat_as_read_desc">在长按聊天时获取选项，将其标为已读。 当您将聊天标记为已读时，其他人可以看到您已经阅读了他们的消息，即使在匿名查看直接消息已启用</string>
+    <string name="piko_enable_mark_chat_as_read">添加“标记为已读”选项</string>
+    <string name="piko_enable_mark_chat_as_read_desc">长按聊天即可将其标记为已读。即使启用了“匿名查看私信”，手动标记后对方也能看到你已读过消息</string>
     <!-- Story Section -->
     <string name="piko_category_story">快拍</string>
-    <string name="piko_view_story_mentions">查看快拍提及</string>
-    <string name="piko_vsm_title">快拍提及</string>
-    <string name="piko_vsm_no_mentions">该快拍中没有提及任何人</string>
+    <string name="piko_view_story_mentions">查看快拍中提到的人</string>
+    <string name="piko_vsm_title">快拍中提到的人</string>
+    <string name="piko_vsm_no_mentions">这条快拍没有提到任何人</string>
     <string name="piko_mark_story_seen">标记为已读</string>
     <string name="piko_story_seen_pending">标记已读</string>
     <string name="piko_story_seen_sent">已标记为已读</string>
-    <string name="piko_customise_story_timestamp">自定义快拍时间戳</string>
-    <string name="piko_customise_story_timestamp_desc">自定义快拍发布时间的时间戳格式</string>
+    <string name="piko_customise_story_timestamp">自定义快拍时间格式</string>
+    <string name="piko_customise_story_timestamp_desc">设置快拍发布时间的显示格式</string>
     <string name="piko_customise_story_ring_size">自定义快拍环大小</string>
     <string name="piko_customise_story_ring_size_desc">按百分比调整快拍环的大小</string>
-    <string name="piko_disable_story_flipping">禁用快拍自动滚动</string>
-    <string name="piko_disable_story_flipping_desc">禁用自动跳转/移动到下个快拍</string>
-    <string name="piko_loop_story">循环快拍</string>
-    <string name="piko_loop_story_desc">结束时重播当前快拍</string>
-    <string name="piko_hide_story_follow_button">隐藏快拍关注按钮</string>
-    <string name="piko_hide_story_follow_button_desc">隐藏你不关注的账号快拍顶部的关注按钮</string>
+    <string name="piko_disable_story_flipping">禁用快拍自动切换</string>
+    <string name="piko_disable_story_flipping_desc">播放结束后不自动切换到下一条快拍</string>
+    <string name="piko_disable_story_swipe_up_reply">禁用上滑快速回应</string>
+    <string name="piko_loop_story">循环播放快拍</string>
+    <string name="piko_loop_story_desc">当前快拍播放结束后自动重播</string>
+    <string name="piko_hide_story_follow_button">隐藏快拍中的关注按钮</string>
+    <string name="piko_hide_story_follow_button_desc">查看未关注账号的快拍时，隐藏顶部的关注按钮</string>
     <!-- Download Media Section -->
-    <string name="piko_category_download_media">下载内容</string>
+    <string name="piko_category_download_media">下载媒体</string>
     <string name="piko_category_downloads">下载</string>
     <string name="piko_enable_download">启用下载</string>
     <string name="piko_download_buttons">显示下载按钮</string>
     <string name="piko_download_buttons_feed">主页帖子</string>
     <string name="piko_download_buttons_stories">快拍</string>
-    <string name="piko_save_media_comment">保存媒体评论</string>
-    <string name="piko_save_media_comment_desc">在帖子和 Reels 上添加了一个用于保存媒体评论的按钮</string>
+    <string name="piko_save_media_comment">保存评论中的媒体</string>
+    <string name="piko_save_media_comment_desc">在帖子和 Reels 的评论区添加按钮，用于保存评论中的媒体</string>
     <string name="piko_enable_direct_download">启用直接下载</string>
-    <string name="piko_enable_direct_download_desc">点击帖子、Reels 或快拍上的下载按钮即可保存当前媒体。如果包含多个媒体，请长按按钮全部保存</string>
+    <string name="piko_enable_direct_download_desc">点击帖子、Reels 或快拍上的下载按钮即可保存当前媒体。如有多项媒体，长按可全部保存</string>
     <string name="piko_select_media_download">选择要下载的媒体</string>
     <string name="piko_download_photo_number">照片 %d</string>
     <string name="piko_download_video_number">视频 %d</string>
@@ -208,22 +232,36 @@
     <string name="piko_download_selected_count">下载（%d）</string>
     <string name="piko_download_copy_link_for">复制 %s 的链接</string>
     <string name="piko_media_link_unavailable">媒体链接不可用</string>
-    <string name="piko_download_username_folder">按用户名分组下载内容</string>
-    <string name="piko_download_username_folder_desc">基于用户名创建子文件夹</string>
+    <string name="piko_download_username_folder">按用户名分类保存</string>
+    <string name="piko_download_username_folder_desc">为每个用户名创建单独的下载子文件夹</string>
     <string name="piko_prefer_dash_format">优先使用 DASH 格式</string>
-    <string name="piko_prefer_dash_format_desc">以下载 Instagram 提供的最高清晰度 DASH 版本保存视频，最高可达 1080p AV1，而非 720p H.264 文件</string>
+    <string name="piko_prefer_dash_format_desc">用 Instagram 提供的最高画质 DASH 视频（最高 1080p AV1）替代 720p H.264 版本</string>
     <string name="piko_dash_audio_aac_lc">将 DASH 音频转换为 AAC</string>
-    <string name="piko_dash_audio_aac_lc_desc">将 DASH 下载中的 xHE-AAC 音频重新编码为 192 kbps 的 AAC-LC，几乎所有播放器都能播放</string>
+    <string name="piko_dash_audio_aac_lc_desc">将 DASH 视频中的 xHE-AAC 音频转为 192 kbps 的 AAC-LC，以兼容更多播放器</string>
     <string name="piko_embed_download_metadata">嵌入视频元数据</string>
-    <string name="piko_embed_download_metadata_desc">添加标题、帖子链接、创建者和上传日期到下载的 MP4 文件</string>
-    <string name="piko_download_conflict_policy">媒体已下载时</string>
+    <string name="piko_embed_download_metadata_desc">将帖子说明、链接、作者和上传日期写入下载的 MP4 文件</string>
+    <string name="piko_download_conflict_policy">同名文件处理方式</string>
+    <string name="piko_download_conflict_policy_desc">仅在所选下载文件夹中已有同名文件时生效</string>
+    <string name="piko_download_conflict_rename">重命名后保存</string>
+    <string name="piko_download_conflict_skip">跳过已下载的媒体</string>
+    <string name="piko_download_conflict_overwrite">覆盖已有文件</string>
+    <string name="piko_download_media_exists">媒体已存在</string>
     <string name="piko_download_file_name_template">文件名格式</string>
-    <string name="piko_download_file_name_template_invalid">无效的文件名</string>
+    <string name="piko_download_file_name_template_invalid">文件名无效</string>
     <string name="piko_download_file_name_insert_token">插入 %1$s</string>
     <string name="piko_download_file_name_variables">变量</string>
     <string name="piko_download_file_name_token_username">用户名</string>
     <string name="piko_download_file_name_token_media_id">媒体 ID</string>
     <string name="piko_download_file_name_token_shortcode">短代码</string>
+    <string name="piko_download_file_name_token_upload_date">发布日期</string>
+    <string name="piko_download_file_name_token_upload_time">发布时间</string>
+    <string name="piko_download_file_name_token_upload_timestamp">发布时间戳</string>
+    <string name="piko_download_file_name_token_download_date">下载日期</string>
+    <string name="piko_download_file_name_token_download_time">下载时间</string>
+    <string name="piko_download_file_name_token_download_timestamp">下载时间戳</string>
+    <string name="piko_download_file_name_token_type">媒体类型</string>
+    <string name="piko_download_file_name_token_post_type">帖子类型</string>
+    <string name="piko_download_file_name_token_caption">帖子说明</string>
     <string name="piko_download_file_name_token_carousel_index">轮播序号</string>
     <string name="piko_download_file_name_token_variant_suffix">版本后缀</string>
     <string name="piko_download_current_media">下载当前媒体</string>
@@ -239,49 +277,51 @@
     <string name="piko_downloaded_media">已下载： </string>
     <string name="piko_download_failed_media">下载失败： </string>
     <string name="piko_download_set_path">选择下载文件夹</string>
-    <string name="piko_download_set_path_success">下载目录已更新！</string>
+    <string name="piko_download_set_path_success">下载文件夹已更新！</string>
     <string name="piko_download_set_path_failed">保存下载文件夹失败</string>
-    <string name="piko_download_choose_folder">继续选择下载文件夹</string>
-    <string name="piko_download_choose_folder_failed">无法打开文件夹选取器</string>
+    <string name="piko_download_choose_folder">请先选择下载文件夹再继续</string>
+    <string name="piko_download_choose_folder_failed">无法打开文件夹选择器</string>
     <string name="piko_download_with_external_downloader">使用外部下载器下载</string>
-    <string name="piko_external_downloader_package_name">外部下载器应用包名</string>
-    <string name="piko_external_downloader_package_name_not_found">找不到外部下载器</string>
-    <string name="piko_external_downloader_package_name_not_set">请设置外部下载软件包名称</string>
+    <string name="piko_external_downloader_package_name">外部下载器包名</string>
+    <string name="piko_external_downloader_package_name_not_found">未找到与该包名对应的外部下载器</string>
+    <string name="piko_external_downloader_package_name_not_set">请设置外部下载器的包名</string>
     <string name="piko_download_voice_media">下载语音消息</string>
     <!-- Posts Section -->
     <string name="piko_post_options">帖子选项</string>
-    <string name="piko_copy_post_description">复制帖子描述</string>
-    <string name="piko_copy_post_owner_username">复制帖子所有者用户名</string>
-    <string name="piko_copy_post_owner_fullname">复制帖子所有者全名</string>
-    <string name="piko_enable_more_options_on_post">在帖子中启用更多选项</string>
-    <string name="piko_enable_more_options_on_post_desc">在帖子/reels上添加额外的菜单选项获取更多选项，例如复制描述，复制用户名等</string>
+    <string name="piko_copy_post_description">复制帖子说明</string>
+    <string name="piko_copy_post_owner_username">复制作者的用户名</string>
+    <string name="piko_copy_post_owner_fullname">复制作者的全名</string>
+    <string name="piko_enable_more_options_on_post">为帖子添加更多选项</string>
+    <string name="piko_enable_more_options_on_post_desc">在帖子和 Reels 上添加“更多选项”按钮，可复制帖子说明、作者的用户名等</string>
     <string name="piko_more_options">更多选项</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隐藏导航按钮</string>
     <string name="piko_category_navigation_tabs">导航栏</string>
-    <string name="piko_navigation_tabs_title">显示并重新排序标签</string>
-    <string name="piko_navigation_tabs_summary">选择可见的底部标签并拖动以重新排序</string>
-    <string name="piko_navigation_startup_tab">应用启动标签</string>
-    <string name="piko_navigation_startup_tab_summary">选择应用程序启动时打开哪个标签</string>
+    <string name="piko_navigation_tabs_title">标签页显示与排序</string>
+    <string name="piko_navigation_tabs_summary">选择要在底部显示的标签页，拖动即可调整顺序</string>
+    <string name="piko_navigation_startup_tab">启动时打开的标签页</string>
+    <string name="piko_navigation_startup_tab_summary">选择应用启动时默认打开的标签页</string>
     <string name="piko_navigation_tab_home">主页</string>
+    <string name="piko_navigation_tab_following">已关注</string>
+    <string name="piko_navigation_tab_favorites">特别关注</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">消息</string>
     <string name="piko_navigation_tab_search">搜索</string>
     <string name="piko_navigation_tab_profile">个人资料</string>
     <string name="piko_navigation_tab_notifications">通知</string>
     <string name="piko_navigation_tab_create">创建</string>
-    <string name="piko_navigation_settings_lockout_title">没有 Piko 设置按钮</string>
-    <string name="piko_navigation_settings_lockout_message">此设置将从可见标签中删除每个Piko设置项。 您仍然可以长按应用程序图标并选择Piko设置来打开Piko设置。</string>
+    <string name="piko_navigation_settings_lockout_title">将隐藏 Piko 设置按钮</string>
+    <string name="piko_navigation_settings_lockout_message">更改后，所有可见标签页都将不再显示 Piko 设置入口。你仍可长按应用图标，选择“Piko 设置”。</string>
     <!-- Information Section -->
     <string name="piko_category_about">关于</string>
     <string name="piko_export_pref">导出 Piko 设置</string>
-    <string name="piko_import_pref">导入Piko设置</string>
+    <string name="piko_import_pref">导入 Piko 设置</string>
     <string name="piko_reset_pref">重置 Piko 设置</string>
     <string name="piko_reset_pref_confirm">重置 Piko 设置？</string>
-    <string name="piko_reset_pref_success">重置 Piko 设置</string>
+    <string name="piko_reset_pref_success">已重置 Piko 设置</string>
     <string name="piko_reset_pref_failed">重置 Piko 设置失败</string>
-    <string name="piko_app_version">软件版本：%s</string>
-    <string name="piko_patch_version">补丁版本： %s</string>
+    <string name="piko_app_version">应用版本：%s</string>
+    <string name="piko_patch_version">补丁版本：%s</string>
     <string name="piko_patch_info_title">补丁信息</string>
     <string name="piko_patch_enabled">已启用</string>
     <string name="piko_patch_disabled">已禁用</string>
@@ -293,23 +333,23 @@
     <string name="piko_import_success">导入成功</string>
     <string name="piko_import_fail">导入失败</string>
     <string name="piko_file_picker_unavailable">系统文件选择器不可用</string>
-    <string name="piko_restart_app">需要重启应用才能使修改生效</string>
+    <string name="piko_restart_app">重启应用后更改才会生效</string>
     <string name="piko_close">关闭</string>
     <string name="piko_ok">确定</string>
     <string name="piko_reset">重置</string>
     <string name="piko_cancel">取消</string>
     <string name="piko_debug">Piko debug</string>
-    <string name="piko_debug_desc">在某些组件上添加了用于测试的调试选项</string>
+    <string name="piko_debug_desc">为部分组件添加调试选项，方便测试</string>
     <string name="piko_export_experiment_list">导出实验功能列表</string>
-    <string name="piko_export_experiment_mappings">导出实验映射</string>
+    <string name="piko_export_experiment_mappings">导出实验功能映射</string>
     <!-- Open With Section -->
-    <string name="piko_open_image_externally">外部打开图像</string>
-    <string name="piko_open_video_externally">外部打开视频</string>
-    <string name="piko_open_image_with">打开图像方式</string>
-    <string name="piko_open_video_with">打开视频方式</string>
+    <string name="piko_open_image_externally">用其他应用打开图片</string>
+    <string name="piko_open_video_externally">用其他应用打开视频</string>
+    <string name="piko_open_image_with">图片打开方式</string>
+    <string name="piko_open_video_with">视频打开方式</string>
     <!-- Like Animation Section -->
     <string name="piko_change_like_animation">更改点赞动画</string>
-    <string name="piko_change_like_animation_desc">将点赞动画更改为现有快拍环动画中的一个</string>
+    <string name="piko_change_like_animation_desc">从现有的 Rings 点赞动画中选择</string>
     <string name="piko_like_animation_random">随机</string>
     <string name="piko_like_animation_preview">动画预览</string>
     <string name="piko_like_animation_preview_unavailable">预览不可用</string>
@@ -322,22 +362,22 @@
     <string name="piko_array_recmd_flag_state_disable">禁用</string>
     <!-- Welcome Message -->
     <string name="piko_welcome_title">欢迎使用 Piko</string>
-    <string name="piko_welcome_message">为了改善您在 Piko 上的体验，请访问 Piko 设置并调整您的偏好设置</string>
+    <string name="piko_welcome_message">前往 Piko 设置，按自己的喜好调整各项功能</string>
     <string name="piko_goto_piko_settings">前往 Piko 设置</string>
-    <string name="piko_no_internet">请连接到网络</string>
+    <string name="piko_no_internet">请连接网络</string>
     <string name="piko_tap_here">点击这里！！</string>
     <!-- Action Bar Section -->
     <string name="piko_category_action_bar">操作栏</string>
-    <string name="piko_action_bar_main_feed">Feed操作栏图标</string>
+    <string name="piko_action_bar_main_feed">主页操作栏图标</string>
     <string name="piko_action_bar_user_profile">个人资料操作栏图标</string>
     <string name="piko_action_bar_chat">聊天操作栏图标</string>
-    <string name="piko_action_bar_chat_desc">私信中的操作栏图标</string>
+    <string name="piko_action_bar_chat_desc">私信聊天中的操作栏图标</string>
     <string name="piko_action_bar_inbox">收件箱操作栏图标</string>
     <string name="piko_action_bar_button_audio_call_icon">语音通话图标</string>
     <string name="piko_action_bar_button_video_call_icon">视频通话图标</string>
     <string name="piko_action_bar_button_settings_icon">设置图标</string>
     <string name="piko_action_bar_button_ghost_mode_icon">幽灵模式图标</string>
-    <string name="piko_action_bar_button_jump_oldest_icon">跳到最早消息图标</string>
+    <string name="piko_action_bar_button_jump_oldest_icon">“跳转到最早的消息”图标</string>
     <string name="piko_action_bar_button_profile_info_icon">个人资料图标</string>
     <string name="piko_action_bar_button_create_icon">创建图标</string>
     <string name="piko_action_bar_button_notifications_icon">通知图标</string>
@@ -348,24 +388,41 @@
     <string name="piko_category_font">字体</string>
     <string name="piko_custom_font">自定义字体</string>
     <string name="piko_pref_add_font">添加字体</string>
-    <string name="piko_pref_add_font_desc">从您的存储设备中选择字体文件 (.ttf 或 .otf)</string>
+    <string name="piko_pref_add_font_desc">从设备中选择字体文件 (.ttf 或 .otf)</string>
     <string name="piko_pref_add_font_success">字体添加成功</string>
     <string name="piko_pref_add_font_fail">添加字体失败</string>
-    <string name="piko_pref_add_font_invalid">所选文件不是一个有效的字体</string>
-    <string name="piko_pref_add_font_too_large">所选字体过大</string>
+    <string name="piko_pref_add_font_invalid">所选文件不是有效的字体文件</string>
+    <string name="piko_pref_add_font_too_large">所选字体文件过大</string>
     <string name="piko_pref_delete_font">删除字体</string>
     <string name="piko_pref_delete_font_success">字体删除成功</string>
     <string name="piko_pref_delete_font_fail">删除字体失败</string>
     <string name="piko_pref_delete_font_warn">未找到可删除的自定义字体</string>
+    <string name="piko_emoji_font">Emoji 字体</string>
+    <string name="piko_pref_add_emoji">添加 Emoji 字体</string>
+    <string name="piko_pref_delete_emoji">删除 Emoji 字体</string>
     <string name="piko_use_system_font">使用系统字体</string>
-    <string name="piko_use_system_font_desc">仅在下方没有添加字体文件时才适用，添加一个覆盖此开关。</string>
+    <string name="piko_use_system_font_desc">仅在下方未添加字体文件时生效。添加后将优先使用自定义字体。</string>
     <!-- Developer Options Section -->
-    <string name="piko_category_rec_flags">推荐标记</string>
-    <string name="piko_category_rec_flags_desc">社区建议的开发者标志</string>
-    <string name="piko_rec_flags_read_error">读取缓存的标志文件失败</string>
-    <string name="piko_rec_flags_no_file">找不到推荐标志文件</string>
-    <string name="piko_rec_flags_refresh_file">刷新标志</string>
-    <string name="piko_rec_flags_last_modified_at">最后修改: %s</string>
+    <string name="piko_category_rec_flags">推荐实验选项</string>
+    <string name="piko_category_rec_flags_desc">社区推荐的开发者实验选项</string>
+    <string name="piko_rec_flags_read_error">无法读取缓存的实验选项文件</string>
+    <string name="piko_rec_flags_modified">已修改的实验选项</string>
+    <string name="piko_rec_flags_category_stories">快拍与快拍精选</string>
+    <string name="piko_rec_flags_category_reels">Reels 与视频</string>
+    <string name="piko_rec_flags_category_feed_posts">主页动态与帖子</string>
+    <string name="piko_rec_flags_category_messages">私信与便笺</string>
+    <string name="piko_rec_flags_category_search">搜索与探索</string>
+    <string name="piko_rec_flags_category_navigation">显示与导航</string>
+    <string name="piko_rec_flags_category_quality">画质与上传</string>
+    <string name="piko_rec_flags_category_video_calls">视频通话</string>
+    <string name="piko_rec_flags_category_other">其他</string>
+    <string name="piko_rec_flags_download_hint">点击“刷新实验选项”下载推荐列表，即可浏览和设置这些选项。</string>
+    <string name="piko_rec_flags_invalid_number">请输入 -9223372036854775808 到 9223372036854775807 之间的整数</string>
+    <string name="piko_rec_flags_invalid_decimal">请输入有限小数</string>
+    <string name="piko_rec_flags_empty_list">空列表</string>
+    <string name="piko_rec_flags_no_file">找不到推荐实验选项文件</string>
+    <string name="piko_rec_flags_refresh_file">刷新实验选项</string>
+    <string name="piko_rec_flags_last_modified_at">上次修改时间：%s</string>
     <!-- Story filters -->
     <string name="piko_category_filter_content">内容过滤</string>
     <string name="piko_filter_story">过滤快拍</string>
@@ -422,9 +479,12 @@
     <string name="piko_user_type_unverified">未认证用户</string>
     <string name="piko_user_type_verified">已认证用户</string>
     <string name="piko_filter_story_minimum_item_count">最小快拍项</string>
+    <string name="piko_filter_story_minimum_item_count_desc">隐藏少于 x 条内容的快拍</string>
     <string name="piko_filter_story_maximum_item_count">最大快拍项</string>
+    <string name="piko_filter_story_maximum_item_count_desc">隐藏多于 x 条内容的快拍</string>
     <!-- Save Instants -->
     <string name="piko_instants_download">保存 Instants</string>
+    <string name="piko_instants_download_desc">仅可查看一次的 Instants 会在打开时自动保存。之后可在“查看已保存的 Instants”中重看或下载。</string>
     <string name="piko_view_saved_instants">查看已保存的 Instants</string>
     <string name="piko_instants_vault_empty">还没有已保存的 Instants。开启捕捉后打开一些 Instants，它们就会出现在这里。</string>
     <string name="piko_instants_link_unavailable">媒体链接不可用。</string>
@@ -469,4 +529,70 @@
     <string name="piko_patch_theme">主题</string>
     <string name="piko_patch_settings">添加设置</string>
     <!-- Recommended flags -->
+    <string name="piko_rec_flag_73245_name" formatted="false">"\"点击快拍内容时显示黑底按钮\""</string>
+    <string name="piko_rec_flag_118413_name" formatted="false">"\"编辑已发布的快拍\""</string>
+    <string name="piko_rec_flag_118413_desc" formatted="false">"\"仅限发布后 15 分钟内编辑\"。"</string>
+    <string name="piko_rec_flag_85030_name" formatted="false">"\"快拍新字体和动画\""</string>
+    <string name="piko_rec_flag_125004_name" formatted="false">"\"快拍新增 Instagram Plus 字体\""</string>
+    <string name="piko_rec_flag_125004_desc" formatted="false">"\"请先开启用于访问 Instagram Plus 功能的选项\"。"</string>
+    <string name="piko_rec_flag_117613_0_name" formatted="false">"\"选项菜单使用线条图标\""</string>
+    <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_name" formatted="false">"\"显示 Instagram Plus 推广提示\""</string>
+    <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_desc" formatted="false">"\"关闭后，隐藏 Instagram Plus 升级提示和入门指南\""</string>
+    <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_name" formatted="false">"\"部分 Instagram Plus 功能和入口\""</string>
+    <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_desc" formatted="false">"\"关闭后，将停用部分 Instagram Plus 入口、免费预览、免费超级赞和聊天字体渲染。部分 Plus 功能仍会保留。\""</string>
+    <string name="piko_rec_flag_126445_name" formatted="false">"\"已发布快拍的新版时间样式\""</string>
+    <string name="piko_rec_flag_93316_name" formatted="false">"\"直接将快拍发布到快拍精选\""</string>
+    <string name="piko_rec_flag_93316_desc" formatted="false">"\"同时添加一张贴纸，点击即可跳转到所选的快拍精选\""</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"\"禁止将快拍添加到快拍精选\""</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"\"关闭后，符合条件的已发布快拍可显示“精选”按钮\""</string>
+    <string name="piko_rec_flag_105130_name" formatted="false">"\"退出他人的快拍挚友名单\""</string>
+    <string name="piko_rec_flag_105130_desc" formatted="false">"\"点击快拍中的挚友图标即可看到退出按钮\""</string>
+    <string name="piko_rec_flag_119043_name" formatted="false">"\"长按纸飞机按钮发送快拍\""</string>
+    <string name="piko_rec_flag_119728_name" formatted="false">"\"新版快拍浏览者列表\""</string>
+    <string name="piko_rec_flag_58803_name" formatted="false">"\"将主页的 Instagram 标志换成“为你推荐”\""</string>
+    <string name="piko_rec_flag_103957_name" formatted="false">"\"在主页动态中以 2 倍速播放 Reels 和视频\""</string>
+    <string name="piko_rec_flag_103957_desc" formatted="false">"\"长按视频画面的边角即可倍速播放\""</string>
+    <string name="piko_rec_flag_109947_name" formatted="false">"\"在 Reels 更多选项菜单中显示播放速度\""</string>
+    <string name="piko_rec_flag_121815_name" formatted="false">"\"Reels 快捷播放菜单\""</string>
+    <string name="piko_rec_flag_121815_desc" formatted="false">"\"长按视频即可打开快捷播放菜单\""</string>
+    <string name="piko_rec_flag_82799_16_name" formatted="false">"\"对较短的 Reels 隐藏进度条\""</string>
+    <string name="piko_rec_flag_82799_16_desc" formatted="false">"\"关闭此项，并将\"显示进度条所需的最短视频时长\"设为 1，即可在所有 Reels 中显示进度条。\""</string>
+    <string name="piko_rec_flag_82799_41_name" formatted="false">"\"显示进度条所需的最短视频时长\""</string>
+    <string name="piko_rec_flag_82799_41_desc" formatted="false">"\"将此项设为 1，并关闭\"对较短的 Reels 隐藏进度条\"，即可在所有 Reels 中显示进度条。\""</string>
+    <string name="piko_rec_flag_102504_0_name" formatted="false">"\"隐藏 Reels 评论区的表情栏\""</string>
+    <string name="piko_rec_flag_102504_0_desc" formatted="false">"\"仅在评论区上方仍显示视频时生效\""</string>
+    <string name="piko_rec_flag_98405_name" formatted="false">"\"在私信中预览限次查看的照片和视频\""</string>
+    <string name="piko_rec_flag_46551_name" formatted="false">"\"允许放大头像\""</string>
+    <string name="piko_rec_flag_46551_desc" formatted="false">"\"在“账号隐私”设置中添加开关，让你选择是否允许他人放大你的头像\""</string>
+    <string name="piko_rec_flag_93842_name" formatted="false">"\"探索页缩放动画\""</string>
+    <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"\"在探索页显示“已收藏”按钮\""</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"\"收藏帖子或 Reels 时提示选择收藏夹\""</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"\"如果还没有收藏夹，关闭此项并将“没有收藏夹时的提示次数上限”（如有）设为 0，即可隐藏提示。\""</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"\"没有收藏夹时的提示次数上限\""</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"\"将此项设为 0，并关闭“收藏帖子或 Reels 时提示选择收藏夹”，即可隐藏提示。\""</string>
+    <string name="piko_rec_flag_124823_name" formatted="false">"\"新版探索页\""</string>
+    <string name="piko_rec_flag_77064_name" formatted="false">"\"用用户名代替昵称\""</string>
+    <string name="piko_rec_flag_77064_desc" formatted="false">"\"适用于通知和私信\""</string>
+    <string name="piko_rec_flag_91066_name" formatted="false">"\"新版通知设置\""</string>
+    <string name="piko_rec_flag_127260_name" formatted="false">"\"长按快拍点赞按钮即可快速发送表情回应\""</string>
+    <string name="piko_rec_flag_107892_3_name" formatted="false">"\"在快拍菜单中显示音频卡片\""</string>
+    <string name="piko_rec_flag_107892_3_desc" formatted="false">"\"关闭后，快拍菜单将隐藏歌名、艺人和封面\""</string>
+    <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"\"显示 Meta AI 入口和提示\""</string>
+    <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_desc" formatted="false">"\"关闭后，隐藏 Meta AI 入口和提示\""</string>
+    <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_name" formatted="false">"\"隐藏更多 Meta AI 提示和入口\""</string>
+    <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_desc" formatted="false">"\"启用后，进一步隐藏 Meta AI 弹窗、搜索图标、建议和分享目标\""</string>
+    <string name="piko_rec_flag_136724_7_name" formatted="false">"\"隐藏 Muse 分享快捷方式\""</string>
+    <string name="piko_rec_flag_136724_7_desc" formatted="false">"\"如果已安装受支持版本的 Muse，仍会显示该快捷方式\""</string>
+    <string name="piko_rec_flag_66222_6_name" formatted="false">"\"隐藏 Reels 下方的兴趣反馈按钮\""</string>
+    <string name="piko_rec_flag_66222_6_desc" formatted="false">"\"仅隐藏非广告 Reels 下方的“感兴趣”和“不感兴趣”按钮，不影响更多选项菜单\""</string>
+    <string name="piko_rec_flag_101583_3_name" formatted="false">"\"在 Reels 的用户名上方显示商品搜索建议\""</string>
+    <string name="piko_rec_flag_101583_6_name" formatted="false">"\"在评论区顶部显示商品搜索建议\""</string>
+    <string name="piko_rec_flag_55922_2_name" formatted="false">"\"Reels 菜单中的“感兴趣”选项\""</string>
+    <string name="piko_rec_flag_55922_2_desc" formatted="false">"\"关闭此项，并将“Reels 兴趣反馈布局”设为 1，即可在新版更多选项菜单中同时隐藏“感兴趣”和“不感兴趣”。\""</string>
+    <string name="piko_rec_flag_84236_0_name" formatted="false">"\"Reels 兴趣反馈布局\""</string>
+    <string name="piko_rec_flag_84236_0_desc" formatted="false">"\"将此项设为 1，并关闭“Reels 菜单中的‘感兴趣’选项”，即可在新版更多选项菜单中隐藏“感兴趣”和“不感兴趣”。\""</string>
+    <string name="piko_rec_flag_45023_0_name" formatted="false">"\"通过二维码分享\""</string>
+    <string name="piko_rec_flag_45023_0_desc" formatted="false">"\"同时控制帖子菜单中的二维码选项\""</string>
+    <string name="piko_rec_flag_97046_0_name" formatted="false">"\"在 Reels 菜单中隐藏 Remix 和 Sequence\""</string>
+    <string name="piko_rec_flag_31983_10_name" formatted="false">"\"在帖子菜单中隐藏“取消关注”\""</string>
 </resources>

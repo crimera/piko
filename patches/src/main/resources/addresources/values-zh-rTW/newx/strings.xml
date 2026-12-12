@@ -48,6 +48,8 @@
     <string name="piko_newx_hide_post_reply_bar_summary">隱藏貼文詳細頁面中常駐的回覆列，同時保留撰寫貼文按鈕</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">隱藏貼文作者動作</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">隱藏貼文詳細頁面中顯示於貼文作者旁的「跟隨」與「私訊」按鈕</string>
+    <string name="piko_newx_native_text_selection_menu_title">原生文字選取功能表</string>
+    <string name="piko_newx_native_text_selection_menu_summary">使用 Android 原生的浮動文字選取功能表，支援系統與第三方文字操作</string>
     <string name="piko_newx_hide_ai_generated_posts_title">隱藏 AI 生成貼文</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">在 X 時間軸中隱藏特定的 AI 生成貼文</string>
     <string name="piko_newx_hide_grok_title">隱藏 Grok 按鈕</string>
