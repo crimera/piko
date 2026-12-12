@@ -627,15 +627,39 @@
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"Arama geçmişinde tutulan son profillerin sayısı. Klasik değer 25'tir."</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR her zaman açık"</string>
     <string name="piko_rec_flag_109125_1_name" formatted="false">"Ultra HDR ekran ayar aralığı"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"1 ile 10000 arasında bir sayı girin ya da Instagram yedek ayarı için 0'ı girin. 1 değeri, penceredeki ekstra parlaklığı devre dışı bırakır."</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"Ultra HDR fotoğraf görüntüleme olasılığı"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"Ultra HDR sahte kazanç haritası olasılığı"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"SDR formatında kayıt yapmaya zorlanan cihaz modelleri"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"Model listesini Instagram formatında girin. Boş bir liste için bir alanı boş bırakın ya da Instagram'ın listesini kullanmak için “Varsayılan” seçeneğini seçin."</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"HDR HEVC videolarını içe aktaramayan çipler"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"Çip modeli listesini Instagram formatında girin. Boş bir liste için bir alanı boş bırakın ya da Instagram'ın listesini kullanmak için “Varsayılan” seçeneğini seçin."</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"Ultra HDR fotoğrafların tam parlaklıkta görünmesini önlemek için devre dışı bırakın."</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"HDR içerikte SDR süper beyaz"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"HDR uyumlu ekranlarda Reels ve videolardaki parlaklık artışını kaldırmak için devre dışı bırakın."</string>
     <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision video oynatma"</string>
     <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"MCR oynatma ayarını, Dolby kodek geçersiz kılma ayarını ve Dolby Vision yapılandırması 18’i uygular."</string>
     <string name="piko_rec_flag_45757_49_name" formatted="false">"AV1 için HDR tuval işlemeyi devre dışı bırak"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"Bu, dav1d kod çözücüsüyle oynatılan videolar için geçerlidir."</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"Video oynatma sırasında HDR-SDR parlaklık oranını kullanın"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"SDR video oynatımı için renk uzayı ayarını atla"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"Kodlama etiketini kullanarak süper beyaz için HDR’yi belirleyin"</string>
     <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video kaydı"</string>
     <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR çekim özelliğinin kullanılabilirliğini, kamera önizlemesini, renk aralığı desteğini ve MediaTek HDR kodlayıcısını kontrol eder."</string>
     <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR fotoğraf çekimi"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Instagram kamerası için geçerlidir; kilit ekranından çekilen fotoğraflar da buna dahildir."</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"Akış için Ultra HDR fotoğraflarını düzenle"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"Fotoğraflar ve Reels için HDR yüklemeleri"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Fotoğrafları Ultra HDR (JPEG/R) formatında, Reels videolarını ise HDR formatında yükleyin."</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Ultra HDR fotoğraf uyumluluğuna ilişkin düzeltmeler"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Doğrudan mesajlarda çok katmanlı fotoğraflar, emoji görüntüleme, yeniden kullanılan kazanç haritası bitmap'leri ve hızlı çekim fotoğraflarını kapsar."</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"Doğrudan mesajlarda HDR videoyu SDR’ye ton eşlemesi"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG HDR video kod dönüştürme"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Edits iş akışı tarafından işlenen video efektlerini içerir."</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR video kod dönüştürme düzeltmeleri"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Instagram ve Edits iş akışları için Samsung HLG düzeltmesini ve dinamik medya grafiği düzeltmelerini uygular."</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"HDR video düzenleyici pencereleri"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Instagram ve Edits video düzenleyicilerinde HDR pencere özelliklerini ayarlar."</string>
     <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR fotoğraf işleme seçenekleri"</string>
     <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Yazılım katmanlarını, statik işlemeyi ve bitmap ipuçlarını kontrol eder."</string>
     <string name="piko_rec_flag_64571_5_name" formatted="false">"Ultra HDR ekran için minimum genişlik"</string>
@@ -645,9 +669,49 @@
     <string name="piko_rec_flag_110796_92_name" formatted="false">"Vito görüntü işleme hattındaki HDR görüntüleri tespit et"</string>
     <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR resim tarama düzeltmeleri"</string>
     <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Instagram ve Threads görüntü işleme hatlarına uygulanır. Instagram 456'da aynı zamanda Düzenlemeler görüntü işleme hattını da kapsar."</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"Kazanç haritası filtresinin değer haritası uygulamasını kullanın"</string>
     <string name="piko_rec_flag_97246_11_name" formatted="false">"Çözme sırasında video kapak fotoğraflarını tonla"</string>
     <string name="piko_rec_flag_107411_1_name" formatted="false">"Akışta yinelenen HDR içerikleri için Samsung düzeltmesini kullan"</string>
     <string name="piko_rec_flag_107732_12_name" formatted="false">"Hata raporlarında HDR ekran görüntülerini içer"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"Gözlüklerden gelen canlı videolar için SDR renk aktarımını kullanın"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"\"Best of Threads\" mücevherinde HDR ışıltılarını göster"</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"Düzenleme akışında HDR kamera kalitesi seçicisini göster"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"Düzenlemelerde SDR’den HDR’ye dönüştürme"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Önizleme parlaklığını artırır. Instagram 456 sürümünde ayrıca cihaz üzerinde çalışan süper çözünürlük filtresini etkinleştirir."</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"Edits iş akışında HEVC formatında SDR video kaydı yapın"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"Düzenleme iş akışında HDR proxy medya kullanın"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"Yavaş çekim kare enterpolasyonu sırasında HDR'ye izin ver (Edits iş akışı)"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"Edits iş akışında desteklenmeyen çiplerde HDR HEVC içe aktarımlarını atla"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"Ters ton eşleme yöntemi (video işlemcisi olarak adlandırılır)"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"I420 videosu için ters ton eşleme (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"HDR ekran modu (video işlemcisi)"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"HDR uyumlu tampon modu (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"Resim içinde resim modunda ters ton eşlemeyi duraklat (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"Hedeflenen maksimum parlaklık (nit) (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"Pil seviyesi düşükken ters ton eşlemeyi askıya al (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"Ekran paylaşımı sırasında ters ton eşleme (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"Ters ton eşleme geçiş modu (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"En yüksek parlaklığı ortam ışığına göre ayarla (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"Karanlıkta hedeflenen maksimum parlaklık (nit) (video işlemcisine çağrı)"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"Parlak ortamlarda vurgu eşiği (%) (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"Karanlık ortamlarda tavanı vurgulama (%) (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"Ters ton eşlemeyi HD özellikli cihazlarla sınırlandır (video işlemcisini çağır)"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"Düşük pil eşiği (%) (arama sesi eşleştirici)"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"Devam etmek için gerekli pil seviyesi (%) (arama sesi eşleştiricisi)"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"HDR ekran modu (ton eşleştirici)"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"Ters ton eşleme geçiş modu (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"En yüksek parlaklığı ortam ışığına göre ayarla (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"Karanlıkta hedeflenen maksimum parlaklık (nit) (tone mapper'ı çağır)"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"I420 videosu için ters ton eşleme (tone mapper komutu)"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"Ters ton eşleme yöntemi (ton eşleştirici olarak da adlandırılır)"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"Ters ton eşlemeyi HD özellikli cihazlarla sınırla (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"Parlak ortamlarda vurgu eşiği (%) (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"Karanlık koşullarda tavanın vurgulanması (%) (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"Ekran paylaşımı sırasında ters ton eşleme (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"Pil seviyesi düşükken ters ton eşlemeyi askıya al (ton eşleyicisini çağır)"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"Hedef maksimum parlaklık (nit) (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"Resim içinde resim modunda ters ton eşlemeyi duraklat (ton eşleştiriciyi çağır)"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"HDR uyumlu tampon modu (ton eşleştiriciyi çağır)"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Haritalar notları"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Notlar haritalar özelliğini kaldırmak için devre dışı bırakın (Arkadaşların haritalarını da kaldırır)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF notları"</string>
@@ -655,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Anket notları"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Notlar için Anket özelliğini etkinleştirin (Çalışacağı garanti edilmez)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Karışımlar"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"DM kamera düğmesini + menüsüne taşı"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"DM galerisi düğmesini + menüsüne taşı"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"Belirli bir mesaja yanıt verdiğinizde, mesaj alanında hâlâ galeri düğmesi görünebilir"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"DM etiket düğmesini + menüsüne taşı"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"DM + menüsünde çizim aracını göster"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Çizim aracını kaldırmak için devre dışı bırakın. Menü boşsa + düğmesi kaybolur"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse düğmesi"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads düğmesi"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Oturum başına otomatik kaydırma"</string>

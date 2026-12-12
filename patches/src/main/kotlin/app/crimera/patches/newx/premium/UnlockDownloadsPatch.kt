@@ -7,7 +7,6 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.INTEGER_MOVE_OPCODES
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -16,6 +15,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.util.MethodUtil
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.Method
@@ -306,6 +306,64 @@ private fun Method.hasTimelineOfflinePolicy(
     return requireAtMostOne("NewX timeline host offline policy in $this", policies) != null
 }
 
+private fun resolveExtractedVideoOfflineHelper(
+    downloadHelper: Method,
+    classByType: (String) -> ClassDef?,
+): Method {
+    val owner = classByType(downloadHelper.definingClass)
+        ?: throw PatchException("Missing NewX video-tab handler class ${downloadHelper.definingClass}")
+    val eventDispatchers = owner.methods.filter { candidate ->
+        val code = candidate.implementation?.instructions?.toList().orEmpty()
+        val hasOffline = code.any { it.getReference<StringReference>()?.string == "download_video_to_offline" }
+        val hasOrdinary = code.any { it.getReference<StringReference>()?.string == "download_video" }
+        val callsDownload = code.any {
+            it.getReference<MethodReference>()?.toString() == downloadHelper.toString()
+        }
+        hasOffline && hasOrdinary && callsDownload
+    }
+    val dispatcher = requireExactlyOne(
+        "NewX video-tab event dispatcher calling $downloadHelper",
+        eventDispatchers,
+    )
+    val dispatcherFlow = DownloadFlow(dispatcher)
+    val code = dispatcherFlow.instructions
+    val offlineEvent = requireExactlyOne("NewX offline save event in $dispatcher", code.indices.filter {
+        code[it].getReference<StringReference>()?.string == "download_video_to_offline"
+    })
+    val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $dispatcher", code.indices.filter {
+        code[it].getReference<StringReference>()?.string == "download_video"
+    })
+    if (ordinaryEvent <= offlineEvent) {
+        throw PatchException("Unexpected NewX download event layout in $dispatcher")
+    }
+    val helperCandidates = (offlineEvent until ordinaryEvent).mapNotNull { index ->
+        val instruction = code[index]
+        if (instruction.opcode !in setOf(
+                Opcode.INVOKE_VIRTUAL,
+                Opcode.INVOKE_VIRTUAL_RANGE,
+                Opcode.INVOKE_DIRECT,
+                Opcode.INVOKE_DIRECT_RANGE,
+            )
+        ) return@mapNotNull null
+        val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+        if (reference.definingClass != owner.type || reference.returnType != "V") return@mapNotNull null
+        val receiver = instruction.registersUsed.firstOrNull() ?: return@mapNotNull null
+        if (dispatcherFlow.origin(index, receiver) != -dispatcherFlow.receiver - 1) return@mapNotNull null
+        val target = downloadMethod(reference, classByType)
+        val targetCode = target.implementation?.instructions?.toList().orEmpty()
+        val launchesSuspendLambda = targetCode.any { targetInsn ->
+            val ctor = targetInsn.getReference<MethodReference>() ?: return@any false
+            ctor.name == "<init>" &&
+                classByType(ctor.definingClass)?.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;"
+        }
+        target.takeIf { launchesSuspendLambda }
+    }.distinctBy { it.toString() }
+    return requireExactlyOne(
+        "NewX extracted video-tab offline download helper in $dispatcher",
+        helperCandidates,
+    )
+}
+
 private fun proveDownstreamOfflinePremium(
     handler: MutableMethod,
     offlinePremium: MethodReference,
@@ -313,15 +371,29 @@ private fun proveDownstreamOfflinePremium(
     timelineConstructor: Int? = null,
     hostField: FieldReference? = null,
 ) {
-    val flow = DownloadFlow(handler)
+    val handlerFlow = DownloadFlow(handler)
+    val handlerInstructions = handlerFlow.instructions
+    val hasOfflineEventInHandler = handlerInstructions.any {
+        it.getReference<StringReference>()?.string == "download_video_to_offline"
+    }
+    val (flow, launchRange) =
+        if (hasOfflineEventInHandler || hostField != null) {
+            val offlineEvent = requireExactlyOne("NewX offline save event in $handler", handlerInstructions.indices.filter {
+                handlerInstructions[it].getReference<StringReference>()?.string == "download_video_to_offline"
+            })
+            val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $handler", handlerInstructions.indices.filter {
+                handlerInstructions[it].getReference<StringReference>()?.string == if (hostField == null) "download_video" else "remove_video_from_offline"
+            })
+            if (ordinaryEvent <= offlineEvent) throw PatchException("Unexpected NewX download event layout in $handler")
+            handlerFlow to (offlineEvent until ordinaryEvent)
+        } else {
+            // 12.49+ extracts the video-tab download and offline-save paths into separate helpers on
+            // the same controller class, invoked from the event dispatcher's respective event arms.
+            val offlineHelper = resolveExtractedVideoOfflineHelper(handler, classByType)
+            val helperFlow = DownloadFlow(offlineHelper)
+            helperFlow to helperFlow.instructions.indices
+        }
     val instructions = flow.instructions
-    val offlineEvent = requireExactlyOne("NewX offline save event in $handler", instructions.indices.filter {
-        instructions[it].getReference<StringReference>()?.string == "download_video_to_offline"
-    })
-    val ordinaryEvent = requireExactlyOne("NewX offline proof boundary in $handler", instructions.indices.filter {
-        instructions[it].getReference<StringReference>()?.string == if (hostField == null) "download_video" else "remove_video_from_offline"
-    })
-    if (ordinaryEvent <= offlineEvent) throw PatchException("Unexpected NewX download event layout in $handler")
 
     fun capturesHost(index: Int, register: Int): Boolean {
         if (hostField == null) return flow.origin(index, register) == -flow.receiver - 1
@@ -329,24 +401,24 @@ private fun proveDownstreamOfflinePremium(
         return source.second.toString() == hostField.toString() && flow.readsReceiver(source.first)
     }
     val hostType = hostField?.type ?: handler.definingClass
-    val constructors = (offlineEvent until ordinaryEvent).filter { index ->
+    val constructors = launchRange.filter { index ->
         if (timelineConstructor != null && index != timelineConstructor) return@filter false
         val reference = instructions[index].getReference<MethodReference>() ?: return@filter false
         reference.name == "<init>" &&
             classByType(reference.definingClass)?.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
             instructions[index].registersUsed.drop(1).any { capturesHost(index, it) }
     }
-    val constructorIndex = requireExactlyOne("NewX offline coroutine capturing $handler", constructors)
+    val constructorIndex = requireExactlyOne("NewX offline coroutine capturing ${flow.method}", constructors)
     val constructorCall = instructions[constructorIndex]
     val constructor = downloadMethod(constructorCall.getReference<MethodReference>()!!, classByType)
     val constructorFlow = DownloadFlow(constructor)
     val arguments = constructorCall.registersUsed
     val instance = flow.origin(constructorIndex, arguments[0])
-        ?: throw PatchException("Unproven NewX offline coroutine instance in $handler")
+        ?: throw PatchException("Unproven NewX offline coroutine instance in ${flow.method}")
     if (instance < 0 || instructions[instance].opcode != Opcode.NEW_INSTANCE ||
         instructions[instance].getReference<TypeReference>()?.type != constructor.definingClass
-    ) throw PatchException("NewX offline coroutine receiver is not its allocated instance in $handler")
-    requireExactlyOne("NewX offline coroutine launch in $handler", (constructorIndex + 1 until ordinaryEvent).filter { index ->
+    ) throw PatchException("NewX offline coroutine receiver is not its allocated instance in ${flow.method}")
+    requireExactlyOne("NewX offline coroutine launch in ${flow.method}", (constructorIndex + 1..launchRange.last).filter { index ->
         val reference = instructions[index].getReference<MethodReference>() ?: return@filter false
         if (instructions[index].opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) ||
             !reference.definingClass.startsWith("Lkotlinx/coroutines/")
@@ -463,16 +535,13 @@ internal fun resolveVideoDownloadSubscriptionResults(
     handler: MutableMethod,
     premium: MethodReference,
     offlinePremium: MethodReference,
-    offlineFeature: MethodReference?,
     classByType: (String) -> ClassDef?,
 ): List<Int> {
     val results = handler.subscriptionResults()
     val references = results.map { handler.instructions[it - 1].getReference<MethodReference>()!!.toString() }
-    val known = listOfNotNull(premium, offlinePremium, offlineFeature).map(MethodReference::toString)
+    val known = listOf(premium, offlinePremium).map(MethodReference::toString)
     if (references.any { it !in known }) throw PatchException("Unknown NewX video subscription gate in $handler: $references")
-    for (required in listOfNotNull(premium, offlineFeature)) {
-        requireExactlyOne("NewX video capability $required in $handler", references.filter { it == required.toString() })
-    }
+    requireExactlyOne("NewX video capability $premium in $handler", references.filter { it == premium.toString() })
     val directOffline = requireAtMostOne("NewX direct offline premium capability in $handler", references.filter { it == offlinePremium.toString() })
     if (directOffline == null) proveDownstreamOfflinePremium(handler, offlinePremium, classByType)
     return results
@@ -483,19 +552,15 @@ internal fun resolveTimelineDownloadSubscriptionResults(
     handler: MutableMethod,
     premium: MethodReference,
     offlinePremium: MethodReference,
-    offlineFeature: MethodReference?,
     classByType: (String) -> ClassDef?,
 ): List<Int> {
     val results = handler.subscriptionResults()
     val flow = DownloadFlow(handler)
     val instructions = flow.instructions
-    val known = listOfNotNull(premium, offlinePremium, offlineFeature).map(MethodReference::toString)
+    val known = listOf(premium, offlinePremium).map(MethodReference::toString)
     val references = results.associate { it - 1 to instructions[it - 1].getReference<MethodReference>()!!.toString() }
     if (references.values.any { it !in known }) throw PatchException("Unknown NewX timeline subscription gate in $handler: $references")
     requireExactlyOne("NewX timeline all-tier premium gate in $handler", references.filterValues { it == premium.toString() }.keys)
-    if (offlineFeature != null && references.values.none { it == offlineFeature.toString() }) {
-        throw PatchException("Missing NewX timeline offline feature capability in $handler")
-    }
 
     val hosts = references.keys.map { index ->
         val subscription = flow.fieldOrigin(index, instructions[index].registersUsed[0])
@@ -558,67 +623,63 @@ private fun forceBooleanResult(match: Match) {
     }
 }
 
-private fun forceMediaClassDownloadable(match: Match) {
-    val booleanFields =
-        match.method.instructions
-            .mapNotNull { it.getReference<FieldReference>() }
-            .filter { it.type == "Z" }
-            .distinctBy(FieldReference::toString)
-    if (booleanFields.size != 1) {
-        throw PatchException(
-            "Expected one NewX downloadable boolean field in ${match.originalMethod}, found " +
-                "${booleanFields.size}: ${booleanFields.joinToString()}",
-        )
-    }
-    val downloadableField = booleanFields.single()
-
-    forceBooleanResult(match)
-
-    val constructors = match.classDef.methods.filter { it.name == "<init>" }
-    if (constructors.isEmpty()) {
-        throw PatchException("NewX downloadable media class has no constructors: ${match.originalClassDef.type}")
-    }
-
-    var patchedConstructorWrites = 0
-    for (constructor in constructors) {
-        val matchingIputs =
-            constructor.instructions
-                .filter { instruction ->
-                    instruction.opcode == Opcode.IPUT_BOOLEAN &&
-                        instruction.getReference<FieldReference>()?.toString() == downloadableField.toString()
-                }.reversed()
-
-        for (iput in matchingIputs) {
-            val register =
-                (iput as? TwoRegisterInstruction)?.registerA
-                    ?: throw PatchException(
-                        "NewX downloadable field write has an unexpected instruction shape: $iput",
-                    )
-            // The old insertion left every label on the field write, so a branch that reaches it
-            // directly keeps skipping the hook, exactly as before.
-            constructor.insertHook(iput.location.index, relocateBranchTargets = false) {
-                constInt(register, 1)
-            }
-            patchedConstructorWrites++
+/** Forces every write of [field] in this constructor to `true`; returns the number of writes. */
+internal fun MutableMethod.forceBooleanFieldWrites(field: FieldReference): Int {
+    val indexes = fieldWriteIndexes(field)
+    for (index in indexes.sortedDescending()) {
+        val iput = instructions[index]
+        val register =
+            (iput as? TwoRegisterInstruction)?.registerA
+                ?: throw PatchException("NewX downloadable field write has an unexpected instruction shape: $iput")
+        // Kotlin's serialization constructor branches straight onto the present-value write
+        // (`if-nez mask, :cond` -> `iput-boolean p, this, field`). Relocate those labels onto the
+        // hook: once R8 inlines the getter (12.50 image), this write is the only gate.
+        insertHook(index, relocateBranchTargets = true) {
+            constInt(register, 1)
         }
     }
-    if (patchedConstructorWrites == 0) {
-        throw PatchException(
-            "NewX downloadable field is never initialized in a constructor: $downloadableField",
-        )
-    }
+    return indexes.size
 }
 
-private fun requireMatches(
-    label: String,
-    matches: Collection<Match>,
-    expectedCount: Int,
-): Collection<Match> {
-    if (matches.size == expectedCount) return matches
-    throw PatchException(
-        "Expected $expectedCount $label matches, found ${matches.size}: " +
-            matches.joinToString { it.originalMethod.toString() },
-    )
+private fun resolveMediaContentDownloadability(kind: NewXMediaContentKind): Pair<Match, MediaDownloadability> {
+    val toString =
+        requireExactlyOne(
+            "NewX ${kind.label} media-content toString()",
+            kind.toStringFingerprint.scopedMatchAll(),
+        )
+    return toString to resolveMediaDownloadability(toString.originalClassDef, toString.originalMethod)
+}
+
+private fun forceMediaClassDownloadable(
+    toString: Match,
+    target: MediaDownloadability,
+) {
+    val mutableClass = toString.classDef
+
+    target.getter?.let { getter ->
+        val mutableGetter =
+            requireExactlyOne(
+                "NewX downloadable accessor $getter",
+                mutableClass.methods.filter { MethodUtil.methodSignaturesMatch(it, getter) },
+            )
+        // The old insertion left every label on the method's first instruction, so a branch that
+        // reaches it directly keeps skipping the hook, exactly as before.
+        mutableGetter.insertHook(0, relocateBranchTargets = false) {
+            constInt(0, 1)
+            returnValue(0)
+        }
+    }
+
+    val patchedConstructorWrites =
+        mutableClass.methods
+            .filter { it.name == "<init>" }
+            .sumOf { constructor -> constructor.forceBooleanFieldWrites(target.field) }
+    if (patchedConstructorWrites != target.constructorWriteCount) {
+        throw PatchException(
+            "NewX downloadable constructor writes changed before mutation in ${target.classType}: " +
+                "proved ${target.constructorWriteCount}, patched $patchedConstructorWrites",
+        )
+    }
 }
 
 @Suppress("unused")
@@ -639,12 +700,6 @@ val newXDownloadPatch =
                 "NewX offline-video premium checker",
                 SubscriptionsFeaturesOfflinePremiumFingerprint.scopedMatchAll(),
             )
-            // Builds without the rollout switch dispatch offline saves directly. The handler
-            // resolvers still require proof of the downstream offline premium policy.
-            val offlineFeature = requireAtMostOne(
-                "NewX offline-video feature gate",
-                SubscriptionsFeaturesOfflineVideoEnabledFingerprint.scopedMatchAllOrNull().orEmpty(),
-            )
             val videoHandler = requireExactlyOne(
                 "NewX video download handler",
                 NewXVideoTabDownloadHandlerFingerprint.scopedMatchAll(),
@@ -653,7 +708,6 @@ val newXDownloadPatch =
                 videoHandler.method,
                 premium.originalMethod,
                 offlinePremium.originalMethod,
-                offlineFeature?.originalMethod,
                 { descriptor -> classDefByOrNull(descriptor) },
             )
 
@@ -665,28 +719,16 @@ val newXDownloadPatch =
                 timelineHandler.method,
                 premium.originalMethod,
                 offlinePremium.originalMethod,
-                offlineFeature?.originalMethod,
                 { descriptor -> classDefByOrNull(descriptor) },
             )
 
             videoHandler.method.forceSubscriptionFeatureResults(videoResults)
             timelineHandler.method.forceSubscriptionFeatureResults(timelineResults)
-            listOfNotNull(premium, offlinePremium, offlineFeature).forEach(::forceBooleanResult)
+            listOf(premium, offlinePremium).forEach(::forceBooleanResult)
 
-            requireMatches(
-                "NewX video media downloadability method",
-                MediaContentVideoIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX GIF media downloadability method",
-                MediaContentGifIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
-            requireMatches(
-                "NewX image media downloadability method",
-                MediaContentImageIsDownloadableFingerprint.scopedMatchAll(),
-                expectedCount = 1,
-            ).forEach(::forceMediaClassDownloadable)
+            // Resolve every media model before mutating any, so a drift fails without partial edits.
+            NewXMediaContentKind.entries
+                .map(::resolveMediaContentDownloadability)
+                .forEach { (toString, target) -> forceMediaClassDownloadable(toString, target) }
         }
     }

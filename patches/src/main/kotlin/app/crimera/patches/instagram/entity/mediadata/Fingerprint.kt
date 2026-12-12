@@ -6,11 +6,9 @@
 
 package app.crimera.patches.instagram.entity.mediadata
 
-import app.crimera.patches.instagram.entity.decoder.MEDIAEXT_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.crimera.patches.instagram.utils.Constants
-import app.crimera.patches.instagram.utils.Constants.EDIT_MEDIA_INFO_FRAGMENT_CLASS
 import app.crimera.patches.instagram.utils.Constants.MUSIC_INFO_CLASS
 import app.crimera.patches.instagram.utils.Constants.ORIGINAL_SOUND_DATA_INTF
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
@@ -18,23 +16,16 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.fieldAccess
-import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val AUDIO_SRC_KEY = "audio_src"
 internal const val EXTENSION_CLASS_DESCRIPTOR = "${Constants.ENTITY_CLASS}/MediaData;"
 internal object GetHelperClassExtensionFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS_DESCRIPTOR,
     name = "getHelperClass",
-)
-
-internal object GetMentionSetExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getMentionSet",
 )
 
 internal object GetImageVariantsExtensionFingerprint : Fingerprint(
@@ -47,36 +38,6 @@ internal object GetAdditionalImageCandidatesExtensionFingerprint : Fingerprint(
     name = "getAdditionalImageCandidates",
 )
 
-internal object GetVideoVariantsV1ExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getVideoVariantsV1",
-)
-
-internal object GetVideoVariantsV2ExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getVideoVariantsV2",
-)
-
-internal object IsVideoExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "isVideo",
-)
-
-internal object GetMediaListExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getMediaList",
-)
-
-internal object GetExtendedDataExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getExtendedData",
-)
-
-internal object GetUserDataWithoutUserSessionExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getUserDataWithoutUserSession",
-)
-
 internal object GetUserDataWithUserSessionExtensionFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS_DESCRIPTOR,
     name = "getUserDataWithUserSession",
@@ -85,16 +46,6 @@ internal object GetUserDataWithUserSessionExtensionFingerprint : Fingerprint(
 internal object GetMediaPkIdExtensionFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS_DESCRIPTOR,
     name = "getMediaPkId",
-)
-
-internal object GetTakenAtSecondsExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getTakenAtSeconds",
-)
-
-internal object GetDescriptionTextExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getDescriptionText",
 )
 
 internal object GetOriginalSoundDataIntfExtensionFingerprint : Fingerprint(
@@ -112,59 +63,30 @@ internal object GetMessageAudioUrlExtensionFingerprint : Fingerprint(
     name = "getMessageAudioUrl",
 )
 
-internal object GetMoreExtendedDataExtensionFingerprint : Fingerprint(
+internal object IsVideoExtensionFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getMoreExtendedData",
+    name = "isVideo",
 )
 
-internal object GetPostTypeKeyExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getPostTypeKey",
-)
-
-// -----------------------------------
-
-internal object InstagramMainActivityNotificationRelatedFingerprint : Fingerprint(
-    definingClass = "Lcom/instagram/mainactivity/InstagramMainActivity;",
-    filters = listOf(
-        string("nme_ig_post_post_creation_notif"),
-        // Mentioned user.
-        methodCall(returnType = USER_MODEL_CLASS_NAME, parameters = listOf(), opcode = Opcode.INVOKE_INTERFACE),
-        string("nme_ig_post_story_creation_notif"),
-    ),
-)
-
+// The carousel size calculation accepts a photo first, then tests the same item for video.
 internal object MediaIsVideoFingerprint : Fingerprint(
-    parameters = listOf(MEDIA_CLASS_NAME),
-    returnType = "V",
-    strings = listOf("is_carousel"),
-    filters = listOf(
-        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("L"), returnType = "Z"),
-        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-        string("is_video", location = MatchAfterImmediately()),
-    ),
-)
-
-internal fun mediaVideoGetterFingerprint(predicate: MethodReference) = Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    parameters = emptyList(),
-    returnType = "Z",
-    filters = listOf(
-        methodCall(reference = predicate),
-        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-        opcode(Opcode.RETURN, MatchAfterImmediately()),
-    ),
-)
-
-internal object EditMediaInfoFragmentMediaSizeFingerprint : Fingerprint(
-    parameters = listOf(EDIT_MEDIA_INFO_FRAGMENT_CLASS),
+    definingClass = Constants.EDIT_MEDIA_INFO_FRAGMENT_CLASS,
+    parameters = listOf(Constants.EDIT_MEDIA_INFO_FRAGMENT_CLASS),
     returnType = "F",
-    definingClass = EDIT_MEDIA_INFO_FRAGMENT_CLASS,
     filters = listOf(
-        // Carousel media list.
-        methodCall(definingClass = MEDIA_CLASS_NAME, parameters = listOf(), returnType = "Ljava/util/List;"),
+        methodCall(definingClass = MEDIA_CLASS_NAME, parameters = emptyList(), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, MatchAfterImmediately()),
+        methodCall(
+            definingClass = MEDIA_CLASS_NAME, parameters = emptyList(), returnType = "Z",
+            opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately(),
+        ),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
     ),
 )
+
+internal val mediaVideoGetter get() = MediaIsVideoFingerprint.instructionMatches[3].methodReference
 
 internal object FanClubContentPreviewInteractorImplFingerprint : Fingerprint(
     definingClass = "Lcom/instagram/fanclub/preview/impl/FanClubContentPreviewInteractorImpl;",
@@ -186,84 +108,12 @@ internal object AudioIntfMapperFingerprint : Fingerprint(
     ),
 )
 
-/**
- * Media's getter of a value of its media dict, under the dict key: it returns the dict's cached
- * field, or reads the value from the native tree when that field is still null.
- */
-internal fun mediaDictGetterFingerprint(key: String, type: String) = Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    returnType = type,
-    parameters = listOf(),
-    filters = listOf(
-        string(key),
-        // Extended media data.
-        fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-        fieldAccess(type = type, opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-    ),
-)
-
-internal val VideoVersionsGetterFingerprint = mediaDictGetterFingerprint("video_versions", "Ljava/util/List;")
-
-internal val VideoDashManifestGetterFingerprint = mediaDictGetterFingerprint("video_dash_manifest", "Ljava/lang/String;")
-
-/** Media's has_audio getter: the same shape, except its key is loaded after the two reads. */
-internal object HasAudioGetterFingerprint : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    returnType = "Ljava/lang/Boolean;",
-    parameters = listOf(),
-    filters = listOf(
-        // Extended media data.
-        fieldAccess(opcode = Opcode.IGET_OBJECT),
-        fieldAccess(type = "Ljava/lang/Boolean;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-        string("has_audio"),
-    ),
-)
-
-internal object GetVideoDashManifestExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "getVideoDashManifest",
-)
-
-internal object HasAudioTrackExtensionFingerprint : Fingerprint(
-    definingClass = EXTENSION_CLASS_DESCRIPTOR,
-    name = "hasAudioTrack",
-)
-
-internal object TakenAtGetterFingerprint : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    returnType = "Ljava/lang/Long;",
-    parameters = listOf(),
-    strings = listOf("taken_at"),
-)
-
-internal object ReelsMentionGetterFingerprint : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    returnType = "Ljava/util/List;",
-    strings = listOf("reel_mentions"),
-)
-
-internal object MediaGetUserFingerprint : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    returnType = USER_MODEL_CLASS_NAME,
-    strings = listOf("user"),
-)
-
 internal object ExtMediaDictImageInfoMapperFingerprint : Fingerprint(
     returnType = "Ljava/util/Map;",
     filters = listOf(
         string("igtv_shopping_info"),
         fieldAccess(type = "Lcom/instagram/model/mediasize/ImageInfo;", opcode = Opcode.IGET_OBJECT, location = MatchAfterWithin(2)),
         string("image_versions2"),
-    ),
-)
-
-internal object ProductInfoMapperFingerprint : Fingerprint(
-    returnType = "Ljava/util/Map;",
-    filters = listOf(
-        string("product_suggestions"),
-        string("product_tags"),
-        string("product_type"),
-        fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
     ),
 )
 
@@ -305,55 +155,32 @@ internal object AdditionalImageCandidatesMapperFingerprint : Fingerprint(
 )
 
 internal object GetOriginalSoundDataIntfFromMediaFingerprint : Fingerprint(
-    definingClass = MEDIAEXT_CLASS_NAME,
+    isStatic = true,
+    parameters = listOf(MEDIA_CLASS_NAME),
     returnType = ORIGINAL_SOUND_DATA_INTF,
 )
 
 internal object GetUserDataFromMediaFingerprint : Fingerprint(
-    definingClass = MEDIAEXT_CLASS_NAME,
+    classFingerprint = GetOriginalSoundDataIntfFromMediaFingerprint,
+    isStatic = true,
     parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME),
     returnType = USER_MODEL_CLASS_NAME,
 )
 
-internal object MediaCaptionGetterFingerprint : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    parameters = emptyList(),
-    returnType = "L",
+internal fun metadataFieldFingerprint(key: String) = Fingerprint(
+    classFingerprint = ExtMediaDictImageInfoMapperFingerprint,
+    returnType = "Ljava/util/Map;",
     filters = listOf(
-        string("caption"),
-        literal("caption".hashCode().toLong()),
-        opcode(Opcode.CONST_CLASS, MatchAfterImmediately()),
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
+        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+        methodCall(opcode = Opcode.INVOKE_STATIC, location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        string(key, location = MatchAfterImmediately()),
     ),
-)
-
-internal fun captionTextGetterFingerprint(captionClass: String) = Fingerprint(
-    definingClass = captionClass,
-    parameters = emptyList(),
-    returnType = "Ljava/lang/String;",
-    filters = listOf(
-        literal("text".hashCode().toLong()),
-        methodCall(name = "getStringValueByHashCode", location = MatchAfterImmediately()),
-    ),
-)
-
-internal fun mediaMetadataGetterFingerprint(key: String) = Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    parameters = emptyList(),
-    returnType = "L",
-    strings = listOf(key),
 )
 
 internal fun musicInfoGetterFingerprint(metadataClass: String) = Fingerprint(
     definingClass = metadataClass,
     parameters = emptyList(),
     returnType = MUSIC_INFO_CLASS,
-)
-
-/**
- * Media getter of the audio interface.
- */
-internal fun messageAudioGetterFingerprint(audioInterface: String) = Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    parameters = listOf(),
-    returnType = audioInterface,
 )

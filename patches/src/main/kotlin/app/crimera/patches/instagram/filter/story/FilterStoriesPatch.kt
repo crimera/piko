@@ -6,6 +6,7 @@
 
 package app.crimera.patches.instagram.filter.story
 
+import app.crimera.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.crimera.patches.instagram.entity.reelResponseItem.reelResponseItemEntity
 import app.crimera.patches.instagram.entity.userdata.userDataEntity
 import app.crimera.patches.instagram.misc.settings.settingsPatch
@@ -25,7 +26,7 @@ internal object PopulateStoryTrayFingerprint : Fingerprint(
         "Ljava/util/List;", "Ljava/util/List;", "Z", "Z",
     ),
     filters = listOf(string("ReelStore.maybeAddNewTrayReelResponseItemIntfs")),
-    custom = { method, _ -> method.parameterTypes.take(4).contains("Lcom/instagram/user/model/User;") },
+    custom = { method, _ -> method.parameterTypes.take(4).contains(USER_MODEL_CLASS_NAME) },
 )
 
 // Heavily based on @brosssh work.

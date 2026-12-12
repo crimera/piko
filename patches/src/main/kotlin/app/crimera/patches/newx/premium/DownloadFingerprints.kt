@@ -1,7 +1,8 @@
 package app.crimera.patches.newx.premium
 
 import app.crimera.patches.common.requireAtMostOne
-import app.crimera.patches.newx.models.fieldForToStringLabel
+import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.methodCall
@@ -12,6 +13,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 // Shared URT/Compose timeline media-action handler.
@@ -20,7 +22,7 @@ internal object NewXDownloadEventHandlerFingerprint : Fingerprint(
     filters = listOf(string("download_video_to_offline")),
 )
 
-/** Video-tab click handler that runs the media download/save path. */
+/** Video-tab handler or extracted helper that runs the media download/save path. */
 internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
     definingClass = "Lcom/x/video/tab/",
     filters = listOf(
@@ -30,7 +32,6 @@ internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
         methodCall(definingClass = "Lcom/x/models/", parameters = emptyList(), returnType = "Z"),
         string("subscriptions_watermarked_video_download_enabled"),
     ),
-    parameters = listOf("L"),
     returnType = "V",
 )
 
@@ -63,42 +64,105 @@ internal object SubscriptionsFeaturesOfflinePremiumFingerprint : Fingerprint(
     },
 )
 
-// Global feature flag used by every offline-video surface.
-internal object SubscriptionsFeaturesOfflineVideoEnabledFingerprint : Fingerprint(
-    definingClass = "Lcom/x/subscriptions/",
-    returnType = "Z",
-    parameters = emptyList(),
-    filters = listOf(string("subscriptions_feature_offline_video")),
-)
-
 private const val DOWNLOADABLE_TEXT = ", isDownloadable="
+private const val DOWNLOADABLE_ACCESSOR_NAME = "isDownloadable"
 
-// The model accessor is obfuscated, so derive its field from the semantic toString label. The
-// shared resolver handles both direct and helper-based StringBuilder layouts.
-private fun downloadableField(classDef: ClassDef): FieldReference {
-    val toStringMethods =
-        classDef.methods.filter { method ->
-            method.name == "toString" &&
-                method.parameterTypes.isEmpty() &&
-                method.returnType == "Ljava/lang/String;"
-        }
-    if (toStringMethods.size != 1) {
-        throw PatchException(
-            "Expected exactly one NewX media-content toString() while resolving '$DOWNLOADABLE_TEXT' " +
-                "in ${classDef.type}, found ${toStringMethods.size}: " +
-                toStringMethods.joinToString { it.toString() }.ifEmpty { "<none>" },
+/** Media-content models whose `isDownloadable` flag gates the native save actions. */
+internal enum class NewXMediaContentKind(
+    val label: String,
+    toStringPrefix: String,
+) {
+    VIDEO("video", "MediaContentVideo(mediaId="),
+    GIF("GIF", "MediaContentGif(mediaId="),
+    IMAGE("image", "MediaContentImage(mediaId="),
+    ;
+
+    // The data-class label is unique across the APK, so no package scope is needed; R8 may
+    // repackage the model.
+    internal val toStringFingerprint =
+        Fingerprint(
+            name = "toString",
+            returnType = "Ljava/lang/String;",
+            parameters = emptyList(),
+            filters = listOf(string(toStringPrefix)),
         )
+}
+
+/**
+ * The resolved downloadability contract of one media-content model.
+ *
+ * [field] and its constructor writes are required: callers may read the field directly once R8
+ * inlines the getter (12.50 removed `MediaContentImage.isDownloadable()`). [getter] is optional
+ * and is only patched when the model still declares it.
+ */
+internal class MediaDownloadability(
+    val classType: String,
+    val field: FieldReference,
+    val getter: Method?,
+    val constructorWriteCount: Int,
+) {
+    override fun toString(): String = "$classType field=$field getter=$getter"
+}
+
+internal fun resolveMediaDownloadability(
+    classDef: ClassDef,
+    toStringMethod: Method,
+    // Fixtures resolve outlined StringBuilder helpers without a patch context.
+    resolveMethod: ((MethodReference) -> Method?)? = null,
+): MediaDownloadability {
+    if (toStringMethod.definingClass != classDef.type) {
+        throw PatchException("NewX media toString() $toStringMethod is not declared by ${classDef.type}")
     }
 
-    val field = toStringMethods.single().fieldForToStringLabel(DOWNLOADABLE_TEXT)
+    val field =
+        if (resolveMethod == null) {
+            resolveToStringFieldFollowingLabel(toStringMethod, DOWNLOADABLE_TEXT)
+        } else {
+            resolveToStringFieldFollowingLabel(toStringMethod, DOWNLOADABLE_TEXT, resolveMethod)
+        }
     if (field.definingClass != classDef.type || field.type != "Z") {
         throw PatchException(
             "NewX '$DOWNLOADABLE_TEXT' resolved to an unexpected field in ${classDef.type}; " +
                 "expected local boolean, found $field",
         )
     }
-    return field
+    val declared =
+        requireExactlyOne(
+            "NewX instance field $field in ${classDef.type}",
+            classDef.fields.filter { candidate ->
+                candidate.name == field.name &&
+                    candidate.type == field.type &&
+                    !AccessFlags.STATIC.isSet(candidate.accessFlags)
+            },
+        )
+
+    val constructors = classDef.methods.filter { it.name == "<init>" }
+    val constructorWrites =
+        constructors
+            .associateWith { constructor -> constructor.fieldWriteIndexes(field) }
+            .filterValues { it.isNotEmpty() }
+    if (constructorWrites.isEmpty()) {
+        throw PatchException(
+            "NewX downloadable field $declared is not initialized by any constructor in ${classDef.type}; " +
+                "constructors: " + constructors.joinToString { it.toString() }.ifEmpty { "<none>" },
+        )
+    }
+
+    return MediaDownloadability(
+        classDef.type,
+        field,
+        classDef.downloadableGetter(field),
+        constructorWrites.values.sumOf { it.size },
+    )
 }
+
+internal fun Method.fieldWriteIndexes(field: FieldReference): List<Int> =
+    implementation?.instructions?.withIndex()
+        ?.filter { (_, instruction) ->
+            instruction.opcode == Opcode.IPUT_BOOLEAN &&
+                instruction.getReference<FieldReference>()?.toString() == field.toString()
+        }?.map { it.index }
+        .orEmpty()
 
 private fun Method.booleanFieldsRead(): List<FieldReference> =
     implementation?.instructions
@@ -107,109 +171,33 @@ private fun Method.booleanFieldsRead(): List<FieldReference> =
         ?.distinctBy(FieldReference::toString)
         .orEmpty()
 
-private fun Method.writesField(field: FieldReference): Boolean =
-    implementation?.instructions?.any { instruction ->
-        instruction.opcode == Opcode.IPUT_BOOLEAN &&
-            instruction.getReference<FieldReference>()?.toString() == field.toString()
-    } == true
-
-private fun ClassDef.hasNamedDownloadableAccessor(): Boolean =
-    methods.any { method ->
-        method.name == "isDownloadable" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "Z"
-    }
-
 /**
- * The obfuscated downloadable property is the only no-argument boolean method reading the field
- * rendered next to `isDownloadable=`; component methods are excluded from the structural match.
+ * A preserved `isDownloadable()Z` is preferred. Otherwise the obfuscated accessor is the only
+ * final no-argument boolean method whose sole boolean field read is [field]. Zero accessors is a
+ * valid R8 shape (callers read the field directly); two or more fail closed.
  */
-private fun isLegacyDownloadableAccessor(
-    method: Method,
-    classDef: ClassDef,
-): Boolean {
-    if (!AccessFlags.FINAL.isSet(method.accessFlags)) return false
+private fun ClassDef.downloadableGetter(field: FieldReference): Method? {
+    val noArgumentBooleans =
+        methods.filter { method ->
+            method.parameterTypes.isEmpty() &&
+                method.returnType == "Z" &&
+                !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                method.implementation != null
+        }
+    val named =
+        requireAtMostOne(
+            "NewX named downloadable accessor in $type",
+            noArgumentBooleans.filter { it.name == DOWNLOADABLE_ACCESSOR_NAME },
+        )
     // A preserved semantic accessor is already the preferred shape. Do not reinterpret a
     // generated component reader as a second legacy accessor in that shape.
-    if (classDef.hasNamedDownloadableAccessor()) return false
-    val methodFields = method.booleanFieldsRead()
-    if (methodFields.size != 1) return false
+    if (named != null) return named
 
-    val field = downloadableField(classDef)
-    if (methodFields.single().toString() != field.toString()) return false
-
-    val accessors =
-        classDef.methods.filter { candidate ->
-            candidate.returnType == "Z" &&
-                candidate.parameterTypes.isEmpty() &&
-                requireAtMostOne(
-                    label = "boolean fields read by NewX legacy downloadable accessor $candidate",
-                    candidates = candidate.booleanFieldsRead(),
-                )?.toString() == field.toString()
-        }
-    if (accessors.size != 1) {
-        throw PatchException(
-            "Expected exactly one NewX legacy downloadable accessor for $field in ${classDef.type}, " +
-                "found ${accessors.size}: " +
-                accessors.joinToString { it.toString() }.ifEmpty { "<none>" },
-        )
-    }
-
-    val constructors = classDef.methods.filter { it.name == "<init>" }
-    if (constructors.none { it.writesField(field) }) {
-        throw PatchException(
-            "NewX legacy downloadable field $field is not initialized by any constructor in ${classDef.type}; " +
-                "constructors: " +
-                constructors.joinToString { it.toString() }.ifEmpty { "<none>" },
-        )
-    }
-    return accessors.single().toString() == method.toString()
+    return requireAtMostOne(
+        "NewX legacy downloadable accessor for $field in $type",
+        noArgumentBooleans.filter { method ->
+            AccessFlags.FINAL.isSet(method.accessFlags) &&
+                method.booleanFieldsRead().map(FieldReference::toString) == listOf(field.toString())
+        },
+    )
 }
-
-private object MediaContentVideoClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
-    name = "toString",
-    filters = listOf(string("MediaContentVideo(mediaId=")),
-)
-
-// Resolve either a preserved property name or the structural obfuscated accessor.
-internal object MediaContentVideoIsDownloadableFingerprint : Fingerprint(
-    classFingerprint = MediaContentVideoClassFingerprint,
-    returnType = "Z",
-    parameters = emptyList(),
-    custom = { method, classDef ->
-        method.name == "isDownloadable" || isLegacyDownloadableAccessor(method, classDef)
-    },
-)
-
-private object MediaContentGifClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
-    name = "toString",
-    filters = listOf(string("MediaContentGif(mediaId=")),
-)
-
-// Resolve either a preserved property name or the structural obfuscated accessor.
-internal object MediaContentGifIsDownloadableFingerprint : Fingerprint(
-    classFingerprint = MediaContentGifClassFingerprint,
-    returnType = "Z",
-    parameters = emptyList(),
-    custom = { method, classDef ->
-        method.name == "isDownloadable" || isLegacyDownloadableAccessor(method, classDef)
-    },
-)
-
-private object MediaContentImageClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
-    name = "toString",
-    filters = listOf(string("MediaContentImage(mediaId=")),
-)
-
-// Resolve either a preserved property name or the structural obfuscated accessor.
-internal object MediaContentImageIsDownloadableFingerprint : Fingerprint(
-    classFingerprint = MediaContentImageClassFingerprint,
-    returnType = "Z",
-    parameters = emptyList(),
-    custom = { method, classDef ->
-        method.name == "isDownloadable" || isLegacyDownloadableAccessor(method, classDef)
-    },
-)

@@ -11,6 +11,8 @@ import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
+import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
@@ -122,6 +124,77 @@ private fun Method.seedFlowsIntoInvoke(
 }
 
 /**
+ * True when the value placed in [seedRegister] at [seedIndex] reaches an invoke argument accepted
+ * by [accepts] along at least one normal control-flow path (tolerating branch joins such as
+ * `cachedMode ?: Relevance` when R8 inlines a prefetch helper).
+ */
+private fun Method.seedFlowsIntoInvokeOnSomePath(
+    seedIndex: Int,
+    seedRegister: Int,
+    accepts: (MethodReference, Int) -> Boolean,
+): Boolean {
+    val code = implementation?.instructions?.toList() ?: return false
+    val successorTable = normalControlFlowSuccessors() ?: return false
+    val visited = HashSet<Pair<Int, Int>>()
+    val worklist = ArrayDeque<Pair<Int, Int>>()
+    val next = seedIndex + 1
+    if (next in code.indices) worklist.add(next to seedRegister)
+    while (worklist.isNotEmpty()) {
+        val state = worklist.removeFirst()
+        if (!visited.add(state)) continue
+        val (index, tracked) = state
+        val instruction = code[index]
+        val reference = instruction.getReference<MethodReference>()
+        if (reference != null) {
+            val matches = reference.parameterTypes.indices.any { parameterIndex ->
+                accepts(reference, parameterIndex) &&
+                    instruction.argumentRegister(reference, parameterIndex) == tracked
+            }
+            if (matches) return true
+        }
+        val successors = successorTable.getOrNull(index) ?: continue
+        val destination = instruction.destinationRegisterOrNull()
+        val movedTo =
+            if (instruction.opcode in OBJECT_MOVE_OPCODES &&
+                (instruction as? TwoRegisterInstruction)?.registerB == tracked
+            ) {
+                instruction.registerA
+            } else {
+                null
+            }
+        val nextTracked = buildList {
+            if (destination != tracked) add(tracked)
+            if (movedTo != null && movedTo != tracked) add(movedTo)
+        }
+        for (successor in successors) {
+            if (successor !in code.indices) continue
+            for (reg in nextTracked) {
+                worklist.add(successor to reg)
+            }
+        }
+    }
+    return false
+}
+
+internal fun Method.enumSeedsOnSomePath(
+    enumClass: String,
+    excludedIndices: Set<Int> = emptySet(),
+    accepts: (MethodReference, Int) -> Boolean,
+): List<ReplySortingSeed> {
+    val code = implementation?.instructions?.toList().orEmpty()
+    return code.withIndex().mapNotNull { (index, instruction) ->
+        if (index in excludedIndices ||
+            !isRelevanceSget(instruction) ||
+            instruction.getReference<FieldReference>()?.definingClass != enumClass
+        ) {
+            return@mapNotNull null
+        }
+        val register = (instruction as OneRegisterInstruction).registerA
+        ReplySortingSeed(index, register).takeIf { seedFlowsIntoInvokeOnSomePath(index, register, accepts) }
+    }
+}
+
+/**
  * Every `Relevance` read of [enumClass] in this method whose value is proven to reach an argument
  * accepted by [accepts]. Returns the seeds in instruction order; callers decide the cardinality.
  */
@@ -177,10 +250,9 @@ private fun Method.matchesMethodReference(reference: MethodReference): Boolean =
         parameterTypes.map(CharSequence::toString) ==
         reference.parameterTypes.map(CharSequence::toString)
 
-private fun resolveDefaultRepositorySeedCall(repositoryMethod: Method): DefaultRepositorySeedCall {
-    val instructions = repositoryMethod.implementation?.instructions?.toList()
-        ?: throw PatchException("NewX reply sorting repository initializer has no body: $repositoryMethod")
-    val candidates = buildList {
+private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<DefaultRepositorySeedCall> {
+    val instructions = repositoryMethod.implementation?.instructions?.toList() ?: return emptyList()
+    return buildList {
         for ((callIndex, instruction) in instructions.withIndex()) {
             if (instruction.opcode != Opcode.INVOKE_STATIC &&
                 instruction.opcode != Opcode.INVOKE_STATIC_RANGE
@@ -279,11 +351,13 @@ private fun resolveDefaultRepositorySeedCall(repositoryMethod: Method): DefaultR
             )
         }
     }
-    return requireExactlyOne(
-        label = "NewX reply sorting \$default repository seed call in $repositoryMethod",
-        candidates = candidates,
-    )
 }
+
+private fun resolveDefaultRepositorySeedCall(repositoryMethod: Method): DefaultRepositorySeedCall =
+    requireExactlyOne(
+        label = "NewX reply sorting \$default repository seed call in $repositoryMethod",
+        candidates = findDefaultRepositorySeedCalls(repositoryMethod),
+    )
 
 /**
  * Targets the synthetic FunctionReference that handles a reply-sorting choice from the sheet.
@@ -438,12 +512,46 @@ internal fun resolveReplySortingSelectionSite(
         }
     }
 
+    val resolvedSites =
+        sites.ifEmpty {
+            // 12.49+ keeps the timelineRepository ranking-mode setter outlined instead of inlining
+            // its IPUT_OBJECT into the selection handler.
+            sources.flatMap { (castIndex, sourceRegister) ->
+                instructions.withIndex().mapNotNull { (callIndex, instruction) ->
+                    if (callIndex >= defaultUrtIndex || castIndex != null && callIndex <= castIndex) {
+                        return@mapNotNull null
+                    }
+                    if (instruction.opcode !in setOf(
+                            Opcode.INVOKE_VIRTUAL,
+                            Opcode.INVOKE_VIRTUAL_RANGE,
+                            Opcode.INVOKE_INTERFACE,
+                            Opcode.INVOKE_INTERFACE_RANGE,
+                        )
+                    ) return@mapNotNull null
+                    val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+                    if (reference.parameterTypes.map(CharSequence::toString) != listOf(enumClass)) {
+                        return@mapNotNull null
+                    }
+                    if (defaultUrtIndex !in successors.reachableIndicesFrom(callIndex).orEmpty()) {
+                        return@mapNotNull null
+                    }
+                    val argRegister = instruction.argumentRegister(reference, 0) ?: return@mapNotNull null
+                    val passesSelection = if (castIndex == null) {
+                        method.provesParameterValue(callIndex, argRegister, sourceRegister)
+                    } else {
+                        method.provesValueFromInstruction(castIndex, sourceRegister, callIndex, argRegister)
+                    }
+                    ReplySortingSelectionSite(castIndex, callIndex, argRegister).takeIf { passesSelection }
+                }
+            }
+        }
+
     return requireExactlyOne(
         label = "reply sorting selection cast-to-store site for $enumClass",
-        candidates = sites,
+        candidates = resolvedSites,
         describe = { site ->
             "$method cast@${site.castIndex} store@${site.storeIndex} " +
-                "field=${instructions[site.storeIndex].getReference<FieldReference>()} v${site.register}"
+                "ref=${instructions[site.storeIndex].getReference<FieldReference>() ?: instructions[site.storeIndex].getReference<MethodReference>()} v${site.register}"
         },
     )
 }
@@ -507,36 +615,28 @@ val newXDefaultReplySortingPatch =
             // hook is planned against the untouched instruction indices and applied last.
             val hooks = mutableListOf<PlannedReplySortingHook>()
 
-            // Repository seed: either direct Relevance sget (12.45.1) or Kotlin $default call (12.46.1).
+            // Repository seed: either direct Relevance sget (12.45.1 / 12.49.0) or Kotlin $default call (12.46.1).
+            // Disambiguate by semantic behavior so unrelated postdetail SuspendLambdas mentioning
+            // "timelineRepository" do not cause cardinality failures.
             val match =
                 requireExactlyOne(
                     label = "NewX Compose reply sorting initializer",
-                    candidates = NewXComposeReplySortingFingerprint.scopedMatchAllOrNull().orEmpty(),
+                    candidates =
+                        NewXComposeReplySortingFingerprint.scopedMatchAllOrNull().orEmpty().filter { candidate ->
+                            val method = candidate.originalMethod
+                            method.implementation?.instructions?.any(::isRelevanceSget) == true ||
+                                findDefaultRepositorySeedCalls(method).isNotEmpty()
+                        },
                 )
             val repositoryMethod = match.method
-            val directSeeds =
-                repositoryMethod.instructions.withIndex().filter { (_, instruction) ->
-                    isRelevanceSget(instruction)
-                }
+            val defaultCalls = findDefaultRepositorySeedCalls(repositoryMethod)
             val enumClass: String
-            if (directSeeds.isNotEmpty()) {
-                val targetSget =
+            if (defaultCalls.isNotEmpty()) {
+                val defaultCall =
                     requireExactlyOne(
-                        label = "reply sorting initializer Relevance sget-object",
-                        candidates = directSeeds,
+                        label = "NewX reply sorting \$default repository seed call in $repositoryMethod",
+                        candidates = defaultCalls,
                     )
-                val targetSgetIndex = targetSget.index
-                val sgetInstruction = targetSget.value as? OneRegisterInstruction
-                    ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
-                val sortRegister = sgetInstruction.registerA
-                val fieldRef = targetSget.value.getReference<FieldReference>()
-                    ?: throw PatchException("Missing field reference in reply sorting sget-object")
-                enumClass = fieldRef.definingClass
-                hooks += PlannedReplySortingHook(targetSgetIndex) {
-                    repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
-                }
-            } else {
-                val defaultCall = resolveDefaultRepositorySeedCall(repositoryMethod)
                 enumClass = defaultCall.enumClass
                 hooks += PlannedReplySortingHook(defaultCall.callIndex) {
                     repositoryMethod.insertHook(
@@ -557,6 +657,26 @@ val newXDefaultReplySortingPatch =
                             defaultCall.maskValue and defaultCall.defaultBit.inv(),
                         )
                     }
+                }
+            } else {
+                val directSeeds =
+                    repositoryMethod.instructions.withIndex().filter { (_, instruction) ->
+                        isRelevanceSget(instruction)
+                    }
+                val targetSget =
+                    requireExactlyOne(
+                        label = "reply sorting initializer Relevance sget-object",
+                        candidates = directSeeds,
+                    )
+                val targetSgetIndex = targetSget.index
+                val sgetInstruction = targetSget.value as? OneRegisterInstruction
+                    ?: throw PatchException("Reply sorting initializer Relevance sget-object has no register")
+                val sortRegister = sgetInstruction.registerA
+                val fieldRef = targetSget.value.getReference<FieldReference>()
+                    ?: throw PatchException("Missing field reference in reply sorting sget-object")
+                enumClass = fieldRef.definingClass
+                hooks += PlannedReplySortingHook(targetSgetIndex) {
+                    repositoryMethod.insertReplySortingDefault(targetSgetIndex, sortRegister, enumClass)
                 }
             }
             val enumDefinition =
@@ -598,12 +718,26 @@ val newXDefaultReplySortingPatch =
                 )
             if (prefetchMatch != null) {
                 val prefetchMethod = prefetchMatch.method
+                val acceptsEnum: (MethodReference, Int) -> Boolean = { reference, parameterIndex ->
+                    reference.parameterTypes[parameterIndex].toString() == enumClass
+                }
+                val strictSeeds = prefetchMethod.enumSeeds(enumClass, acceptsEnum)
+                val excluded =
+                    if (prefetchMethod.signatureKey() == instanceKeeperMethod.signatureKey()) {
+                        setOf(instanceKeeperSeed.index)
+                    } else {
+                        emptySet()
+                    }
                 val prefetchSeed =
                     requireExactlyOne(
                         label = "NewX Compose reply sorting conversation prefetch seed for $enumClass",
-                        candidates = prefetchMethod.enumSeeds(enumClass) { reference, parameterIndex ->
-                            reference.parameterTypes[parameterIndex].toString() == enumClass
-                        },
+                        candidates =
+                            strictSeeds.ifEmpty {
+                                // 12.49+ inlines the prefetch helper into PostDetail.<init>, so the
+                                // default Relevance seed joins with the cached ranking mode before
+                                // reaching the prefetch coroutine constructor.
+                                prefetchMethod.enumSeedsOnSomePath(enumClass, excluded, acceptsEnum)
+                            },
                     )
                 hooks += PlannedReplySortingHook(prefetchSeed.index) {
                     prefetchMethod.insertReplySortingDefault(

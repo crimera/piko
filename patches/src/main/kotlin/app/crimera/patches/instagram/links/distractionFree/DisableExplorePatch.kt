@@ -14,10 +14,10 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.returnOfflineRequestIf
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -35,32 +35,47 @@ val disableExplorePatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            val prefetch = Fingerprint(
-                parameters = listOf(USER_SESSION_CLASS),
+            // Both startup prefetch and cache hydration set the endpoint directly.
+            val prefetches = Fingerprint(
                 returnType = "L",
                 filters = listOf(
                     string("discover/topical_explore/"),
                     fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IPUT_OBJECT),
-                    fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
                 ),
-            ).match()
-            val pathWrite = prefetch.instructionMatches[1]
-            if (prefetch.instructionMatches.first().instruction.registersUsed.single() != pathWrite.instruction.registersUsed.first()) {
-                throw PatchException("Explore prefetch does not write its endpoint")
+            ).matchAll(2..2)
+            val pathField = prefetches.first().instructionMatches.last().fieldReference
+            val requestType = prefetches.first().originalMethod.returnType
+            val directWrites = prefetches.map { request ->
+                val (endpoint, write) = request.instructionMatches
+                val path = endpoint.instruction.registersUsed.single()
+                if (write.fieldReference != pathField || request.originalMethod.returnType != requestType ||
+                    path != write.instruction.registersUsed.first()
+                ) {
+                    throw PatchException("Explore prefetch does not write its endpoint")
+                }
+                Triple(request, write.index, path)
             }
+            // The regular grid factory also builds reshare suggestions. Test the actual path.
+            val setter = Fingerprint(
+                definingClass = pathField.definingClass,
+                isStatic = false,
+                parameters = listOf("Ljava/lang/String;"),
+                returnType = "V",
+                filters = listOf(fieldAccess(reference = pathField, opcode = Opcode.IPUT_OBJECT)),
+            ).originalMethod
             val grid = Fingerprint(
-                returnType = prefetch.originalMethod.returnType,
+                returnType = requestType,
                 filters = listOf(
-                    fieldAccess(reference = pathWrite.fieldReference, opcode = Opcode.IPUT_OBJECT),
+                    methodCall(reference = setter),
                     string("is_nonpersonalized_explore"),
                     string("ExploreTopicalFeedNetworkHelper"),
                 ),
             ).match()
-            // The regular grid factory also builds reshare suggestions. Test the actual path.
-            for ((request, write) in listOf(prefetch to pathWrite, grid to grid.instructionMatches.first())) {
-                val path = write.instruction.registersUsed.first()
+            val call = grid.instructionMatches.first()
+            val gridWrite = Triple(grid, call.index, call.instruction.registersUsed.last())
+            for ((request, index, path) in directWrites + gridWrite) {
                 request.method.returnOfflineRequestIf(
-                    write.index,
+                    index,
                     "invoke-static/range {v$path .. v$path}, $PREF_DESCRIPTOR->disableExplorePath(Ljava/lang/String;)Z",
                 )
             }

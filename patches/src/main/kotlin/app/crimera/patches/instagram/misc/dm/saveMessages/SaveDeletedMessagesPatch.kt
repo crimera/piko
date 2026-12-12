@@ -40,8 +40,8 @@ val saveDeletedMessagesPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            val cacheInstance = UserCacheInstanceFingerprint.originalMethod
             val idMap = UserCacheIdMapFingerprint.instructionMatches.last().fieldReference
+            val cacheInstance = userCacheInstanceFingerprint(idMap.definingClass).originalMethod
             val cacheLookup = userCacheLookupFingerprint(idMap).originalMethod
             CachedUserLookupExtensionFingerprint.method.apply {
                 removeInstructions(0, instructions.size)

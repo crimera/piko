@@ -48,6 +48,8 @@
     <string name="piko_newx_hide_post_reply_bar_summary">Oculta la barra de respuesta permanente en los detalles de las publicaciones, pero mantiene disponible el botón para redactar</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">Ocultar las acciones del autor de la publicación</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">Oculta los botones «Seguir» y «Enviar mensaje» que aparecen junto a los autores de las publicaciones en la página de detalles de la publicación</string>
+    <string name="piko_newx_native_text_selection_menu_title">Menú de selección de texto nativo</string>
+    <string name="piko_newx_native_text_selection_menu_summary">Utiliza el menú de selección de texto flotante nativo de Android con acciones de texto del sistema y de terceros</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Ocultar publicaciones generadas por IA</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">Oculta las publicaciones generadas por IA seleccionadas de las líneas de tiempo de NewX</string>
     <string name="piko_newx_hide_grok_title">Ocultar los botones de Grok</string>
