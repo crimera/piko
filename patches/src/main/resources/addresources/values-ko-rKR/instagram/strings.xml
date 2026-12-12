@@ -185,7 +185,7 @@
     <string name="piko_unlimited_replays">일시적 미디어를 영구 보관</string>
     <string name="piko_unlimited_replays_desc">1~2 회만 볼 수 있는 미디어를 계속 볼 수 있게 변경합니다</string>
     <string name="piko_ephemeral_caption">임시 미디어 수신 방식 표시</string>
-    <string name="piko_ephemeral_caption_desc">임시 미디어로 전송된 사진과 동영상 아래에 해당 미디어의 전송 방식과 열람 가능 기간을 표시하는 문구를 추가합니다</string>
+    <string name="piko_ephemeral_caption_desc">임시 미디어로 전송된 사진과 동영상 하단에 해당 미디어의 전송 방식과 열람 가능 기간을 표시하는 문구를 추가합니다</string>
     <string name="piko_ephemeral_received_once">한 번 보기로 수신됨</string>
     <string name="piko_ephemeral_received_twice">두 번 보기로 수신됨</string>
     <string name="piko_ephemeral_received_chat">채팅에 보관하도록 수신됨</string>
@@ -541,15 +541,15 @@
     <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_name" formatted="false">"선택된 Instagram Plus 기능 및 엔트리 포인트"</string>
     <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_desc" formatted="false">"선택된 Instagram Plus 엔트리 포인트, 무료 미리보기, 무료 슈퍼 좋아요 및 채팅 폰트 렌더링을 비활성화합니다. 모든 Plus 기능이 비활성화되는 것은 아닙니다"</string>
     <string name="piko_rec_flag_126445_name" formatted="false">"게시된 스토리의 타임스탬프에 대한 새로운 스타일"</string>
-    <string name="piko_rec_flag_93316_name" formatted="false">"하이라이트에 스토리를 바로 게시"</string>
+    <string name="piko_rec_flag_93316_name" formatted="false">"하이라이트에 스토리 바로 게시"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"선택한 하이라이트로 연결되는 스티커를 추가합니다"</string>
     <string name="piko_rec_flag_59117_1_name" formatted="false">"하이라이트에 스토리 추가 비활성화"</string>
     <string name="piko_rec_flag_59117_1_desc" formatted="false">"이 플래그를 활성화하면 게시한 스토리 중 하이라이트 기능을 사용할 수 있는 스토리에서 하이라이트 버튼을 허용할 수 있습니다"</string>
-    <string name="piko_rec_flag_105130_name" formatted="false">"다른 사람의 스토리 친한 친구 목록에서 자신을 제거"</string>
+    <string name="piko_rec_flag_105130_name" formatted="false">"다른 사람의 스토리 친한 친구 목록에서 자신 제거"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"친한 친구 아이콘을 탭하면 나가는 버튼이 표시됩니다"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"스토리 비행기 버튼을 길게 탭하여 스토리 보내기"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"스토리 뷰어 목록 재디자인"</string>
-    <string name="piko_rec_flag_58803_name" formatted="false">"피드에서 Instagram 로고를 추천으로 바꾸기"</string>
+    <string name="piko_rec_flag_58803_name" formatted="false">"피드에서 Instagram 로고를 추천으로 변경하기"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"피드에서 릴스와 동영상을 2 배속으로 재생"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"모서리를 길게 눌러 피드에서 재생합니다"</string>
     <string name="piko_rec_flag_109947_name" formatted="false">"릴스에서 오버플로우 메뉴 재생 속도"</string>
@@ -558,7 +558,7 @@
     <string name="piko_rec_flag_82799_16_name" formatted="false">"짧은 릴스에서 재생바 숨기기"</string>
     <string name="piko_rec_flag_82799_16_desc" formatted="false">"모든 릴스에 재생바를 표시하려면 '재생바 최소 릴스 지속 시간'을 비활성화하고 1로 설정하세요"</string>
     <string name="piko_rec_flag_82799_41_name" formatted="false">"재생바 최소 릴스 지속 시간"</string>
-    <string name="piko_rec_flag_82799_41_desc" formatted="false">"1로 설정하고 \"짧은 릴스에서 재생바 숨기기\"를 비활성화하면 모든 릴에 시크바가 표시됩니다"</string>
+    <string name="piko_rec_flag_82799_41_desc" formatted="false">"1로 설정하고 '짧은 릴스에서 재생바 숨기기'를 비활성화하면 모든 릴스에 재생바가 표시됩니다"</string>
     <string name="piko_rec_flag_102504_0_name" formatted="false">"릴스 댓글에서 이모지바 숨기기"</string>
     <string name="piko_rec_flag_102504_0_desc" formatted="false">"릴스가 댓글 위에 계속 표시될 때 적용됩니다"</string>
     <string name="piko_rec_flag_98405_name" formatted="false">"다이렉트 메시지에서 임시 사진/동영상의 스포일러 표시"</string>
@@ -574,7 +574,7 @@
     <string name="piko_rec_flag_77064_name" formatted="false">"닉네임 대신 사용자 이름 표시"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"알림 및 다이렉트 메시지 전용입니다"</string>
     <string name="piko_rec_flag_91066_name" formatted="false">"알림 설정 재디자인"</string>
-    <string name="piko_rec_flag_127260_name" formatted="false">"스토리 좋아요 버튼을 길게 탭하여 빠른 이모지 반응을 보낼 수 있습니다"</string>
+    <string name="piko_rec_flag_127260_name" formatted="false">"스토리 좋아요 버튼을 길게 탭하여 빠른 이모지 반응 보내기"</string>
     <string name="piko_rec_flag_107892_3_name" formatted="false">"스토리 메뉴에 오디오 카드 표시"</string>
     <string name="piko_rec_flag_107892_3_desc" formatted="false">"이 플래그를 비활성화하면 스토리 메뉴에서 노래 제목, 아티스트 및 아트워크를 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"Meta AI 엔트리 포인트 및 프롬프트 표시"</string>
@@ -583,14 +583,14 @@
     <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_desc" formatted="false">"이 플래그를 활성화하면 추가 Meta AI 팝업, 검색 아이콘, 제안 및 공유 대상을 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_136724_7_name" formatted="false">"Muse 공유 바로가기 숨기기"</string>
     <string name="piko_rec_flag_136724_7_desc" formatted="false">"지원되는 버전의 Muse 앱이 설치된 경우 바로가기를 숨기지 않습니다"</string>
-    <string name="piko_rec_flag_66222_6_name" formatted="false">"릴스 아래 관심 버튼 숨기기"</string>
-    <string name="piko_rec_flag_66222_6_desc" formatted="false">"광고가 아닌 릴스 아래에 있는 '관심 있음' 및 '관심 없음' 버튼에 적용되며, 오버플로우 메뉴에는 영향을 주지 않습니다"</string>
+    <string name="piko_rec_flag_66222_6_name" formatted="false">"릴스 하단 관심 선택 버튼 숨기기"</string>
+    <string name="piko_rec_flag_66222_6_desc" formatted="false">"광고가 아닌 릴스 하단에 있는 '관심 있음' 및 '관심 없음' 버튼에 적용되며, 오버플로우 메뉴에는 영향을 주지 않습니다"</string>
     <string name="piko_rec_flag_101583_3_name" formatted="false">"릴스에서 사용자 이름 위에 제품 검색 추천 표시"</string>
     <string name="piko_rec_flag_101583_6_name" formatted="false">"댓글 상단에 제품 검색 추천 표시"</string>
-    <string name="piko_rec_flag_55922_2_name" formatted="false">"릴스 메뉴에 관심 옵션"</string>
-    <string name="piko_rec_flag_55922_2_desc" formatted="false">"이 플래그를 비활성화한 후 Reels 관심 옵션 레이아웃을 1로 설정하면, 새롭게 개편된 더보기 메뉴에서 '관심 있음'과 '관심 없음' 항목을 슘길 수 있습니다"</string>
-    <string name="piko_rec_flag_84236_0_name" formatted="false">"릴스 관심 옵션 레이아웃"</string>
-    <string name="piko_rec_flag_84236_0_desc" formatted="false">"릴 메뉴에서 관심 옵션을 1로 설정하고 비활성화하면 새롭게 디자인된 오버플로우 메뉴에서 두 가지 피드백 옵션이 모두 숨길 수 있습니다"</string>
+    <string name="piko_rec_flag_55922_2_name" formatted="false">"릴스 메뉴에 관심 선택 옵션"</string>
+    <string name="piko_rec_flag_55922_2_desc" formatted="false">"이 플래그를 비활성화한 후 Reels 관심 선택 옵션 레이아웃을 1로 설정하면, 새롭게 디자인된 오버플로우 메뉴에서 '관심 있음'과 '관심 없음' 항목을 슘길 수 있습니다"</string>
+    <string name="piko_rec_flag_84236_0_name" formatted="false">"릴스 관심 선택 옵션 레이아웃"</string>
+    <string name="piko_rec_flag_84236_0_desc" formatted="false">"릴스 메뉴에서 관심 선택 옵션을 1로 설정하고 비활성화하면 새롭게 디자인된 오버플로우 메뉴에서 두 가지 피드백 옵션이 모두 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR 코드 공유"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"게시물 메뉴의 QR 코드 옵션도 제어할 수 있습니다"</string>
     <string name="piko_rec_flag_97046_0_name" formatted="false">"메뉴에서 리믹스 및 시퀀스 숨기기"</string>
@@ -600,7 +600,7 @@
     <string name="piko_rec_flag_83371_0_name" formatted="false">"릴스 자동 스크롤"</string>
     <string name="piko_rec_flag_83371_0_desc" formatted="false">"이 플래그를 비활성화하면 ig_android_long_press에서 clips_tab이 auto_scroll로 설정되어 있지 않은 경우, 해당 메뉴 옵션도 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_94528_0_name" formatted="false">"간소화된 DM 받은 편지함 네비게이션"</string>
-    <string name="piko_rec_flag_94528_0_desc" formatted="false">"검색창을 헤더 검색 아이콘으로 바꾸기"</string>
+    <string name="piko_rec_flag_94528_0_desc" formatted="false">"검색창을 헤더 검색 아이콘으로 변경합니다"</string>
     <string name="piko_rec_flag_79665_16_name" formatted="false">"스와이프 가능한 탭 레이아웃"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"메인 탭 사이를 왼쪽 또는 오른쪽으로 스와이프하려면 '활성화'를 선택하세요. 홈 피드 오른쪽 상단에 메시지 버튼이 있는 기존 레이아웃을 사용하려면 '비활성화'를 선택하세요"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"플로팅 탭 바"</string>
@@ -625,7 +625,7 @@
     <string name="piko_rec_flag_111509_17_desc" formatted="false">"검색 기록에 보관되는 최근 프로필 수를 설정할 수 있습니다. 기본값은 25 입니다"</string>
     <string name="piko_rec_flag_111509_1_name" formatted="false">"표시되는 최근 검색 최대 개수"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"검색 기록에 보관되는 최근 프로필 수를 설정할 수 있습니다. 기본값은 25 입니다"</string>
-    <string name="piko_rec_flag_109125_name" formatted="false">"울트라 HDR 항상 켜기"</string>
+    <string name="piko_rec_flag_109125_name" formatted="false">"울트라 HDR 항상 활성화"</string>
     <string name="piko_rec_flag_109125_1_name" formatted="false">"울트라 HDR 디스플레이 여유 공간"</string>
     <string name="piko_rec_flag_109125_1_desc" formatted="false">"1-10000 사이의 값을 입력하거나, Instagram 기본 대체 설정을 사용하려면 0을 입력하세요. 값이 1이면 해당 창의 추가 밝기 기능이 비활성화됩니다"</string>
     <string name="piko_rec_flag_64571_4_name" formatted="false">"울트라 HDR 사진 표시 확률"</string>
@@ -638,12 +638,80 @@
     <string name="piko_rec_flag_68885_name" formatted="false">"HDR 콘텐츠에서 SDR 슈퍼 화이트"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"이 플래그를 비활성화하면 HDR 지원 화면에서 릴스 및 동영상의 밝기 향상을 제거할 수 있습니다"</string>
     <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision 동영상 재생"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"MCR 재생 설정, Dolby 코덱 재정의 및 Dolby Vision 구성 18을 적용합니다"</string>
     <string name="piko_rec_flag_45757_49_name" formatted="false">"AV1에 대한 HDR 캔버스 렌더링 비활성화"</string>
     <string name="piko_rec_flag_45757_49_desc" formatted="false">"dav1d 디코더로 재생되는 비디오에 적용됩니다"</string>
     <string name="piko_rec_flag_74463_20_name" formatted="false">"동영상 재생 시 HDR-to-SDR 밝기 비율 사용"</string>
     <string name="piko_rec_flag_78165_369_name" formatted="false">"SDR 비디오 재생을 위한 색 공간 설정 건너뛰기"</string>
     <string name="piko_rec_flag_120903_0_name" formatted="false">"인코딩 태그를 사용하여 슈퍼 화이트용 HDR 식별"</string>
     <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR 동영상 캡처"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"HDR 캡처 가능 여부, 카메라 미리보기, 색상 범위 지원 및 MediaTek HDR 인코더를 제어합니다"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"울트라 HDR 사진 캡쳐"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"잠금 화면에서 캡쳐한 사진을 포함하여 Instagram 카메라에 적용합니다"</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"피드용 울트라 HDR 사진 편집"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"사진 및 릴스에 대한 HDR 업로드"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"사진을 Ultra HDR (JPEG/R) 형식으로 업로드할 수 있고, 릴스는 HDR로 업로드할 수 있습니다"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"울트라 HDR 사진 호환성 수정"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"다이렉트 메시지에서 멀티플레인 사진, 이모지 렌더링, 재사용된 게인 맵 비트맵 및 퀵 스냅 사진을 지원합니다"</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"다이렉트 메시지에서 HDR 동영상을 SDR로 톤 매핑"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG HDR 동영상 트랜스코딩"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"편집 파이프라인에서 처리된 동영상 효과가 포함되어 있습니다"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR 동영상 트랜스코딩 수정"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Instagram 및 Edits 파이프라인에 대한 삼성 HLG 관련 수정 사항과 동적 미디어 그래프 관련 수정 사항을 적용합니다"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"HDR 동영상 편집기 창"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Instagram 및 Edits 동영상 편집기에서 HDR 창 속성을 설정합니다"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"울트라 HDR 사진 렌더링 옵션"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"소프트웨어 레이어, 정적 렌더링 및 비트맵 힌트를 제어합니다"</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"울트라 HDR 디스플레이의 최소 너비"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"사진 화면에서 울트라 HDR"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"사진 화면이 열릴 때 HDR을 활성화하고 해당 화면에서 활성화된 상태를 유지합니다"</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"울트라 HDR 활성화 지연 시간 (밀리초)"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"Vito 이미지 파이프라인에서 HDR 이미지 감지"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR 이미지 스캔 수정"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Instagram 및 Threads 이미지 파이프라인에 적용됩니다. Instagram 456에서는 Edits 이미지 파이프라인도 포함됩니다"</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"게인 맵 필터의 값 맵 구현 사용"</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"디코딩 중 동영상 썸네일 톤 맵"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"피드의 중복 HDR 콘텐츠에 대한 삼성 수정 사항 사용"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"버그 보고서에 HDR 스크린샷 포함"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"안경에서 라이브 동영상에 SDR 색상 전송 사용"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"베스트 스레드 잼에 HDR 반짝임 표시"</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"Edits 파이프라인에서 HDR 카메라 화질 선택기 표시"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"Edits에서 SDR-to-HDR 변환"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"미리보기 밝기를 높입니다. Instagram 456에서는 기기 내 초고해상도 필터도 활성화합니다"</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"Edits 파이프라인에서 HEVC로 SDR 비디오 녹화"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"Edits 파이프라인에서 HDR 프록시 미디어 사용"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"슬로우 모션 프레임 보간 중 HDR 허용 (Edits 파이프라인)"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"Edites 파이프라인에서 지원되지 않는 칩의 HDR HEVC 가져오기 건너뛰기"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"역톤 매핑 방식 (동영상 프로세서 호출)"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"I420 동영상에 대한 역톤 매핑 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"HDR 디스플레이 모드 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"HDR 호환 버퍼 모드 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"PiP에서 역톤 매핑 일시 중지 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"목표 최대 밝기 (니트) (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"배터리 부족 시 역톤 매핑 일시 중지 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"화면 공유 중 역톤 매핑 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"역톤 매핑 패스스루 모드 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"주변 조명에 맞춰 최대 밝기 조정 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"어두운 환경에서의 목표 최대 밝기 (니트) (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"밝은 환경에서의 강조 표시 임계값 (백분율) (통화 비디오 프로세서)"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"어두운 환경에서의 강조 상한 (백분율) (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"HD 지원 기기로 역톤 매핑 제한 (통화 동영상 프로세서)"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"배터리 부족 임계값 (백분율) (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"재개에 필요한 배터리 잔량 (백분율) (호출음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"HDR 디스플레이 모드 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"역톤 매핑 패스스루 모드 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"주변 조명에 맞춰 최대 밝기 조정 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"어두운 환경에서의 목표 최대 밝기 (니트) (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"I420 동영상에 대한 역톤 매핑 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"역톤 매핑 방식 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"HD 지원 기기로 역톤 매핑 제한 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"밝은 환경에서의 강조 임계값 (백분율) (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"어두운 환경에서의 강조 상한 (백분율) (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"화면 공유 중 역톤 매핑 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"배터리 부족 시 역톤 매핑 일시 중지 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"목표 최대 밝기 (니트) (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"PiP에서 역톤 매핑 일시 중지 (통화음 매퍼)"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"HDR 호환 버퍼 모드 (통화음 매퍼)"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"지도 메모"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"이 플래그를 비활성화하면 메모 지도 기능이 제거됩니다 (친구 지도도 제거됩니다)"</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF 메모"</string>
@@ -651,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"투표 메모"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"이 플래그를 활성화하면 메모 투표 기능을 사용할 수 있습니다 (작동이 보장되지 않습니다)"</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"블렌드"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"DM 카메라 버튼을 + 메뉴로 이동"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"DM 갤러리 버튼을 + 메뉴로 이동"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"특정 메시지에 답장할 때 메시지 필드에 갤러리 버튼이 계속 표시될 수 있습니다"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"DM 스티커 버튼을 + 메뉴로 이동"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"DM + 메뉴에 그리기 도구 표시"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"이 플래그를 비활성화하면 그리기 도구를 제거할 수 있습니다. 메뉴가 비어 있으면 + 버튼이 사라집니다"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse 버튼"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"쓰레드 버튼"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"세션별 ​​자동 스크롤"</string>

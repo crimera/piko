@@ -111,6 +111,22 @@
     <string name="piko_disable_double_tap_to_like">Wyłącz polubienie podwójnym dotknięciem</string>
     <!-- Miscellaneous Section -->
     <string name="piko_category_appearance">Wygląd</string>
+    <string name="piko_app_icon">Ikona aplikacji</string>
+    <string name="piko_app_icon_original">Oryginalna</string>
+    <string name="piko_app_icon_custom">Własna ikona</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">Kwiatowa</string>
+    <string name="piko_app_icon_flame">Ogień</string>
+    <string name="piko_app_icon_slime">Slime</string>
+    <string name="piko_app_icon_neon">Neon</string>
+    <string name="piko_app_icon_metal">Metal</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">Retro</string>
     <string name="piko_category_posts">Posty</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
@@ -286,6 +302,8 @@
     <string name="piko_navigation_startup_tab">Zakładka startowa aplikacji</string>
     <string name="piko_navigation_startup_tab_summary">Wybierz zakładkę otwieraną przy uruchomieniu aplikacji</string>
     <string name="piko_navigation_tab_home">Strona główna</string>
+    <string name="piko_navigation_tab_following">Obserwowane</string>
+    <string name="piko_navigation_tab_favorites">Ulubione</string>
     <string name="piko_navigation_tab_reels">Rolki</string>
     <string name="piko_navigation_tab_messages">Wiadomości</string>
     <string name="piko_navigation_tab_search">Szukaj</string>
@@ -391,11 +409,17 @@
     <string name="piko_rec_flags_modified">Zmodyfikowane flagi</string>
     <string name="piko_rec_flags_category_stories">Relacje i wyróżnione relacje</string>
     <string name="piko_rec_flags_category_reels">Rolki i filmy</string>
+    <string name="piko_rec_flags_category_feed_posts">Strona główna i posty</string>
     <string name="piko_rec_flags_category_messages">Wiadomości prywatne i notatki</string>
+    <string name="piko_rec_flags_category_search">Szukaj i Eksploruj</string>
+    <string name="piko_rec_flags_category_navigation">Wyświetlanie i nawigacja</string>
     <string name="piko_rec_flags_category_quality">Jakość i przesyłanie</string>
+    <string name="piko_rec_flags_category_video_calls">Wideorozmowy</string>
     <string name="piko_rec_flags_category_other">Inne</string>
     <string name="piko_rec_flags_download_hint">Pobierz zalecane flagi, aby je przeglądać i konfigurować. Dotknij opcji \"Odśwież flagi\", aby rozpocząć.</string>
     <string name="piko_rec_flags_invalid_number">Wprowadź liczbę całkowitą z zakresu od -9223372036854775808 do 9223372036854775807</string>
+    <string name="piko_rec_flags_invalid_decimal">Wprowadź skończoną liczbę dziesiętną</string>
+    <string name="piko_rec_flags_empty_list">Pusta lista</string>
     <string name="piko_rec_flags_no_file">Nie znaleziono pliku polecanych flag</string>
     <string name="piko_rec_flags_refresh_file">Odśwież flagi</string>
     <string name="piko_rec_flags_last_modified_at">Ostatnio zmodyfikowane: %s</string>
@@ -519,6 +543,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"Nowy styl znacznika czasu w opublikowanych relacjach"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"Publikuj relacje bezpośrednio w wyróżnionych"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"i dodaj naklejkę przekierowującą do wybranej wyróżnionej relacji"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"Wyłącz dodawanie relacji do wyróżnionych"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Wyłącz, aby umożliwić wyświetlanie przycisku \"Wyróżnij\" w kwalifikujących się opublikowanych relacjach"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Usuń siebie z czyjejś listy bliskich znajomych w relacjach"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Kliknij ikonę bliskich znajomych, aby zobaczyć przycisk opuszczenia listy."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Wysyłaj relacje przez przytrzymanie przycisku samolotu w relacjach"</string>
@@ -540,6 +566,10 @@
     <string name="piko_rec_flag_46551_desc" formatted="false">"Wyświetla nowy przycisk w sekcji ustawień \"Prywatność konta\", który pozwala użytkownikom włączyć lub wyłączyć przybliżanie ich zdjęcia profilowego."</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"Animacja powiększania w zakładce Eksploruj"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"Przycisk \"Zapisane\" w zakładce Eksploruj"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Pokazuj monit o kolekcję podczas zapisywania postów lub rolek"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Aby ukryć monit, gdy nie masz żadnych kolekcji, wyłącz tę opcję i ustaw limit monitu o kolekcję na 0, jeśli jest dostępny"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"Limit monitu o kolekcję, gdy nie masz żadnych kolekcji"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Ustaw na 0 i wyłącz monit o kolekcję, aby nie pojawiał się podczas zapisywania posta lub rolki"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Nowy wygląd zakładce Eksploruj"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Wyświetlaj nazwę użytkownika zamiast pseudonimu"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"w powiadomieniach i wiadomościach prywatnych"</string>
@@ -574,7 +604,10 @@
     <string name="piko_rec_flag_79665_16_name" formatted="false">"Przesuwany układ zakładek"</string>
     <string name="piko_rec_flag_79665_16_desc" formatted="false">"Wybierz \"Włącz\", aby przesuwać w lewo lub w prawo między głównymi zakładkami. Wybierz \"Wyłącz\", aby użyć klasycznego układu z przyciskiem wiadomości w prawym górnym rogu kanału głównego"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Pływający pasek zakładek"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Niedostępne, gdy rolki są Twoją stroną główną"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Tło w kształcie pastylki dla wybranej zakładki"</string>
+    <string name="piko_rec_flag_155747_0_name" formatted="false">"Wysoka ikona zakładki rolek"</string>
+    <string name="piko_rec_flag_155747_0_desc" formatted="false">"Dostępność zależy od układu nawigacji"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"Ukryj strzałkę sortowania w rolkach na profilu"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"Układ od krawędzi do krawędzi"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"Rozciąga ekran główny na obszar paska stanu i systemowego paska nawigacji w systemie Android 15 lub nowszym"</string>
@@ -593,9 +626,92 @@
     <string name="piko_rec_flag_111509_1_name" formatted="false">"Maks. liczba wyświetlanych ostatnich wyszukiwań"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"Liczba ostatnich profili zachowywanych w historii wyszukiwania. Klasyczna wartość wynosiła 25."</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR zawsze włączony"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"Zapas jasności wyświetlania Ultra HDR"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"Wprowadź od 1 do 10000 lub 0, aby użyć wartości zastępczej Instagrama. Wartość 1 wyłącza dodatkową jasność okna."</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"Prawdopodobieństwo wyświetlania zdjęć Ultra HDR"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"Prawdopodobieństwo atrapy mapy wzmocnienia Ultra HDR"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"Modele urządzeń z wymuszonym nagrywaniem w SDR"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"Wprowadź listę modeli w formacie Instagrama. Zapisz puste pole, aby utworzyć pustą listę, lub wybierz \"Domyślne\", aby użyć listy Instagrama."</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"Układy nieobsługujące importu filmów HDR HEVC"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"Wprowadź listę modeli układów w formacie Instagrama. Zapisz puste pole, aby utworzyć pustą listę, lub wybierz \"Domyślne\", aby użyć listy Instagrama."</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"Wyłącz, aby zapobiec wyświetlaniu zdjęć Ultra HDR z pełną jasnością."</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"Superbiel SDR w treściach HDR"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"Wyłącz, aby usunąć podbicie jasności w rolkach i filmach na ekranach obsługujących HDR."</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Odtwarzanie filmów Dolby Vision"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"Stosuje ustawienie odtwarzania MCR, nadpisanie kodeka Dolby oraz konfigurację Dolby Vision 18."</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"Wyłącz renderowanie płótna HDR dla AV1"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"Dotyczy filmów odtwarzanych za pomocą dekodera dav1d."</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"Używaj współczynnika jasności HDR do SDR przy odtwarzaniu filmów"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"Pomiń ustawianie przestrzeni barw przy odtwarzaniu filmów SDR"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"Rozpoznawaj HDR dla superbieli za pomocą tagu kodowania"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"Nagrywanie filmów HDR"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"Steruje dostępnością nagrywania HDR, podglądem aparatu, obsługą zakresu barw oraz koderem HDR MediaTek."</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Robienie zdjęć Ultra HDR"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Dotyczy aparatu Instagrama, w tym zdjęć robionych z ekranu blokady."</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"Edytuj zdjęcia Ultra HDR na stronę główną"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"Przesyłanie zdjęć i rolek w HDR"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Przesyłaj zdjęcia w Ultra HDR (JPEG/R) oraz rolki w HDR."</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Poprawki zgodności zdjęć Ultra HDR"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Obejmuje zdjęcia wielopłaszczyznowe, renderowanie emotikon, ponownie używane bitmapy mapy wzmocnienia oraz szybkie zdjęcia w wiadomościach prywatnych."</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"Mapuj tony filmów HDR do SDR w wiadomościach prywatnych"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"Transkodowanie filmów HLG HDR"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Obejmuje efekty filmowe przetwarzane przez potok Edits."</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"Poprawki transkodowania filmów HDR"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Stosuje poprawkę HLG dla urządzeń Samsung oraz poprawki dynamicznego grafu multimediów dla potoków Instagram i Edits."</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"Okna edytora filmów HDR"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Ustawia atrybuty okien HDR w edytorach filmów Instagram i Edits."</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Opcje renderowania zdjęć Ultra HDR"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Steruje warstwami programowymi, renderowaniem statycznym i wskazówkami dla bitmap."</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"Minimalna szerokość do wyświetlania Ultra HDR"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Ultra HDR na ekranach zdjęć"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Włącza HDR po otwarciu ekranu zdjęcia i utrzymuje go włączonego na tym ekranie."</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"Opóźnienie aktywacji Ultra HDR (milisekundy)"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"Wykrywaj obrazy HDR w potoku obrazów Vito"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"Poprawki skanowania obrazów HDR"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Dotyczy potoków obrazów Instagram i Threads. Na Instagramie 456 obejmuje także potok obrazów Edits."</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"Użyj implementacji mapy wartości dla filtra mapy wzmocnienia"</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"Mapuj tony miniatur filmów podczas dekodowania"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"Użyj poprawki Samsung dla duplikatów treści HDR na stronie głównej"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"Dołączaj zrzuty ekranu HDR do zgłoszeń błędów"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"Używaj transferu kolorów SDR dla transmisji na żywo z okularów"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"Pokazuj iskierki HDR na ikonie \"Najlepsze na Threads\""</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"Pokaż wybór jakości HDR aparatu w potoku Edits"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"Konwersja SDR do HDR w Edits"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Zwiększa jasność podglądu. Na Instagramie 456 włącza także filtr super-rozdzielczości na urządzeniu."</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"Nagrywaj filmy SDR w HEVC w potoku Edits"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"Używaj multimediów proxy HDR w potoku Edits"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"Zezwalaj na HDR podczas interpolacji klatek w zwolnionym tempie (potok Edits)"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"Pomijaj import HDR HEVC na nieobsługiwanych układach w potoku Edits"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"Metoda odwrotnego mapowania tonów (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"Odwrotne mapowanie tonów dla obrazu I420 (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"Tryb wyświetlania HDR (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"Tryb bufora zgodny z HDR (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"Wstrzymaj odwrotne mapowanie tonów w trybie obraz w obrazie (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"Docelowa jasność szczytowa (nity) (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"Wstrzymaj odwrotne mapowanie tonów przy niskim poziomie baterii (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"Odwrotne mapowanie tonów podczas udostępniania ekranu (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"Tryb przelotowy odwrotnego mapowania tonów (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"Dostosuj jasność szczytową do światła otoczenia (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"Docelowa jasność szczytowa w ciemności (nity) (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"Próg jasnych obszarów w jasnych warunkach (%) (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"Limit jasnych obszarów w ciemnych warunkach (%) (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"Ogranicz odwrotne mapowanie tonów do urządzeń obsługujących HD (procesor obrazu rozmów)"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"Próg niskiego poziomu baterii (%) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"Poziom baterii do wznowienia (%) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"Tryb wyświetlania HDR (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"Tryb przelotowy odwrotnego mapowania tonów (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"Dostosuj jasność szczytową do światła otoczenia (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"Docelowa jasność szczytowa w ciemności (nity) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"Odwrotne mapowanie tonów dla obrazu I420 (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"Metoda odwrotnego mapowania tonów (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"Ogranicz odwrotne mapowanie tonów do urządzeń obsługujących HD (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"Próg jasnych obszarów w jasnych warunkach (%) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"Limit jasnych obszarów w ciemnych warunkach (%) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"Odwrotne mapowanie tonów podczas udostępniania ekranu (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"Wstrzymaj odwrotne mapowanie tonów przy niskim poziomie baterii (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"Docelowa jasność szczytowa (nity) (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"Wstrzymaj odwrotne mapowanie tonów w trybie obraz w obrazie (maper tonów rozmów)"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"Tryb bufora zgodny z HDR (maper tonów rozmów)"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Notatki na mapie"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Wyłącz, aby usunąć funkcję mapy w notatkach (usuwa również mapę znajomych)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"Notatki GIF"</string>
@@ -603,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Ankiety w notatkach"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Włącz, aby uzyskać funkcję ankiet w notatkach (działanie nie jest gwarantowane)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Funkcja Blends"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"Przenieś przycisk aparatu w wiadomościach prywatnych do menu +"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"Przenieś przycisk galerii w wiadomościach prywatnych do menu +"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"Przycisk galerii może nadal pojawiać się w polu wiadomości podczas odpowiadania na konkretną wiadomość"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"Przenieś przycisk naklejek w wiadomościach prywatnych do menu +"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"Pokazuj narzędzie rysowania w menu + w wiadomościach prywatnych"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Wyłącz, aby usunąć narzędzie rysowania. Przycisk + znika, gdy menu jest puste"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Przycisk Muse"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Przycisk Threads"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Automatyczne przewijanie tylko dla bieżącej sesji"</string>
