@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">在 X 時間軸中隱藏特定的 AI 生成貼文</string>
     <string name="piko_newx_hide_grok_title">隱藏 Grok 按鈕</string>
     <string name="piko_newx_hide_grok_summary">從貼文、貼文詳細頁面與個人資料標頭中移除 Grok 按鈕</string>
+    <string name="piko_newx_hide_profile_grok_button_title">隱藏個人資料 Grok 按鈕</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">從個人資料頂部區域移除 Grok 按鈕</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">使用者標記</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">自動偵測</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">未標明 AI 來源</string>

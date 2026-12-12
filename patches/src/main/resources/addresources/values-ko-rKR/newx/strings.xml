@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">NewX 타임라인에서 선택한 AI 생성 게시물을 숨깅</string>
     <string name="piko_newx_hide_grok_title">Grok 버튼 숨기기</string>
     <string name="piko_newx_hide_grok_summary">게시물, 게시물 세부 정보 및 프로필 헤더에서 Grok 버튼을 제거합니다</string>
+    <string name="piko_newx_hide_profile_grok_button_title">프로필 Grok 버튼 숨기기</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">프로필 헤더에서 Grok 버튼을 제거합니다</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">사용자 표시</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">자동 감지</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI 소스를 식별할 수 없음</string>

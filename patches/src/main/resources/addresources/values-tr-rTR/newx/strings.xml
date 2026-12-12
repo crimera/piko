@@ -48,10 +48,14 @@
     <string name="piko_newx_hide_post_reply_bar_summary">Gönderi ayrıntılarında kalıcı yanıt çubuğunu gizlerken, yazma düğmesini kullanılabilir durumda tutar</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">Gönderi yazarının eylemlerini gizle</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">Gönderi ayrıntılarında gönderi yazarları için gösterilen Takip Et ve Mesaj Gönder düğmelerini gizler</string>
+    <string name="piko_newx_native_text_selection_menu_title">Yerel metin seçimi menüsü</string>
+    <string name="piko_newx_native_text_selection_menu_summary">Sistem ve üçüncü taraf metin eylemlerini içeren, Android\'in yerel kayan metin seçim menüsünü kullanır</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Yapay Zeka tarafından oluşturulan gönderileri gizle</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">NewX akışından seçilen, yapay zeka tarafından oluşturulan gönderileri gizler</string>
     <string name="piko_newx_hide_grok_title">Grok düğmelerini gizle</string>
     <string name="piko_newx_hide_grok_summary">Grok düğmelerini gönderilerden, gönderi ayrıntılarından ve profil başlıklarından kaldırır</string>
+    <string name="piko_newx_hide_profile_grok_button_title">Profildeki Grok düğmesini gizle</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">Profil başlıklarından Grok düğmesini kaldırır</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">Kullanıcı tarafından işaretlenmiş</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Otomatik olarak algılandı</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Yapay Zeka kaynağı belirlenemedi</string>
