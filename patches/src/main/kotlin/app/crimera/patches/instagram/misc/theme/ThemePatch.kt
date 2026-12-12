@@ -19,8 +19,9 @@ val themePatch =
     patch(
         name = "Theme",
         description =
-            "Adds Material You and AMOLED controls to Piko settings " +
-                "on Android 12 and later. On Android 8–11, it applies a fixed " +
+            "Adds Material You and AMOLED controls, plus an optional custom " +
+                "Material You color, to Piko settings on Android 12 and later. " +
+                "On Android 8–11, it applies a fixed " +
                 "Material You-style theme or an optional AMOLED theme.",
         default = true,
     ) {
@@ -58,6 +59,7 @@ val themePatch =
             writeMaterialYouOverlay(night = true)
             writeAmoledOverlay(originalApi31Base)
             writeAmoledMaterialYouOverlay()
+            writeSeedOverlays()
 
             enableSettings("theme")
             installComposePrismBlackRuntime(legacyAmoled = amoled == true)
