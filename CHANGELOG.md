@@ -1,3 +1,26 @@
+## [3.13.0-dev.2](https://github.com/crimera/piko/compare/v3.13.0-dev.1...v3.13.0-dev.2) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Prevent captions from opening comments when disabled ([0d56ba5](https://github.com/crimera/piko/commit/0d56ba54702390e0614b3fbb9cf018a28bfaa871))
+* **Instagram:** Save Focus Lock changes before restarting ([5fe52c6](https://github.com/crimera/piko/commit/5fe52c698d537327e5928a0fd7abe513a2b8a020))
+* **Instagram:** Save media while the download folder is still loading ([9bda6e5](https://github.com/crimera/piko/commit/9bda6e5611005d11018992c710261de0cde59a2a))
+* **Instagram:** Skip app icon changes when launcher aliases are missing ([2280761](https://github.com/crimera/piko/commit/22807615776c8e93b4a602272e2e38b8d1ee169a))
+
+### ✨ New Features
+
+* **Instagram:** Add Copy media comment patch ([#2501](https://github.com/crimera/piko/issues/2501)) ([e0489d7](https://github.com/crimera/piko/commit/e0489d7e18b9e6542e6054b68af20afe1785a04c))
+* **Instagram:** Add Saved shortcut to the navigation bar ([#2524](https://github.com/crimera/piko/issues/2524)) ([ce88017](https://github.com/crimera/piko/commit/ce880176faba73b1b643e3942db7d6aa8d40aa63))
+* **Instagram:** Custom Material You seed color ([#2503](https://github.com/crimera/piko/issues/2503)) ([381d7ca](https://github.com/crimera/piko/commit/381d7ca82d5c15b0b43677ee4346912ccb3f6df7))
+
+### 🚀 Updated App Support
+
+* **Instagram:** Add support for 458.0.0.58.163 ([3be580e](https://github.com/crimera/piko/commit/3be580e8d1f0fa1dab3d5d4b25d80031f08e049a))
+
+### 🔧 Improvements
+
+* **Instagram:** Shorten the Copy media comment description ([2b610ab](https://github.com/crimera/piko/commit/2b610ab37fdcb58ef442c3f3206665dd97bebf10))
+
 ## [3.13.0-dev.1](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0-dev.1) (2026-12-12)
 
 ### 🐛 Bug Fixes
