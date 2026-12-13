@@ -349,6 +349,7 @@
     <string name="piko_navigation_tab_profile">Profile</string>
     <string name="piko_navigation_tab_notifications">Notifications</string>
     <string name="piko_navigation_tab_create">Create</string>
+    <string name="piko_navigation_saved_shortcut_label">Saved</string>
     <string name="piko_navigation_settings_lockout_title">No Piko settings button</string>
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
 
