@@ -758,6 +758,12 @@ public class ScreenBuilder {
                             Settings.MATERIAL_YOU_THEME
                     )
             );
+            addPreference(
+                    helper.availableWhen(
+                            new SeedColorPreference(context, str("piko_material_you_seed_title")),
+                            MaterialYouTheme::isMaterialYouEnabled
+                    )
+            );
         }
         if (SettingsStatus.fontSection()) {
             addPreference(

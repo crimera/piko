@@ -13,6 +13,14 @@ public class Settings {
     public static final BooleanSetting PIKO_DEBUG = new BooleanSetting("piko_debug", false, REQUIRED);
     public static final BooleanSetting MATERIAL_YOU_THEME = new BooleanSetting("material_you_theme", false, NOT_REQUIRED);
     public static final BooleanSetting AMOLED_THEME = new BooleanSetting("amoled_theme", false, NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_SEED_COLOR =
+            new StringSetting("material_you_seed_color", "", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_LIGHT_COLOR =
+            new StringSetting("material_you_seed_color_light", "common", NOT_REQUIRED);
+    public static final StringSetting MATERIAL_YOU_DARK_COLOR =
+            new StringSetting("material_you_seed_color_dark", "common", NOT_REQUIRED);
+    public static final BooleanSetting MATERIAL_YOU_WHITE_BACKGROUND =
+            new BooleanSetting("material_you_white_background", false, NOT_REQUIRED);
     public static final StringSetting INSTAGRAM_THEME_MODE =
             new StringSetting("instagram_theme_mode", "-1", NOT_REQUIRED);
     public static final BooleanSetting INSTAGRAM_THEME_MODE_SYNCHRONIZED =
