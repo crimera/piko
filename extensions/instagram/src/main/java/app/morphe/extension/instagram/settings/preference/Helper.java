@@ -170,12 +170,6 @@ public class Helper {
         return preference;
     }
 
-    public Preference editTextNumPreference(String title, String summary, StringSetting setting) {
-        EditTextPref preference = (EditTextPref)editTextPreference(title,summary,setting);
-        preference.setNumericOnly(true);
-        return preference;
-    }
-
     public Preference downloadFileNameTemplatePreference(
             String title,
             String summary,
@@ -192,12 +186,11 @@ public class Helper {
 
     public Preference multiSelectListPref(String title, String summary, StringSetting setting) {
         MultiSelectListPref preference = new MultiSelectListPref(context);
-        String key = setting.key;
         preference.setTitle(title);
         preference.setDialogTitle(title);
         preference.setSummary(summary);
-        preference.setKey(key);
-        preference.setInitialValue(key);
+        preference.setKey(setting.key);
+        preference.setInitialValue(setting);
         return preference;
     }
 
@@ -235,8 +228,8 @@ public class Helper {
                     }else{
                         saved = FlagsSharedPref.setStringPref(key, val);
                     }
-                } else if (newValClass.equals("HashSet")) {
-                    saved = SharedPref.setSetPref(key, (Set) newValue);
+                } else if (preference instanceof MultiSelectListPref && newValue instanceof Set<?>) {
+                    saved = ((MultiSelectListPref) preference).saveSelection((Set<String>) newValue);
                 }
 
                 if (saved) {

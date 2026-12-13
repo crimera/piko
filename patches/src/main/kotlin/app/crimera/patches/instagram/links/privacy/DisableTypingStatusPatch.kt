@@ -6,15 +6,13 @@
 
 package app.crimera.patches.instagram.links.privacy
 
-import app.crimera.patches.instagram.misc.actionBar.chatActionBarButton.chatActionBarButtonPatch
-import app.crimera.patches.instagram.misc.actionBar.inboxActionBarButton.inboxActionBarButtonPatch
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
@@ -48,7 +46,7 @@ val disableTypingStatusPatch =
     patch(
         name = "Disable typing status",
     ) {
-        dependsOn(settingsPatch, chatActionBarButtonPatch, inboxActionBarButtonPatch)
+        dependsOn(settingsPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
@@ -57,7 +55,7 @@ val disableTypingStatusPatch =
                 val index = it.instructionMatches.first().index
                 val originalInstruction = it.method.getInstruction<OneRegisterInstruction>(index)
                 val register = originalInstruction.registerA
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     index,
                     """
                     $PREF_CALL_DESCRIPTOR->disableTypingStatus()Z

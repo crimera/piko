@@ -12,7 +12,7 @@ import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.crimera.utils.extractDescriptors
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -46,7 +46,7 @@ val hideCommunityBadge =
             val reg = iputObjIns.registerA
             val index = iputObj.location.index
 
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 index,
                 """
                 sget-boolean v0, $PREF_DESCRIPTOR;->HIDE_COMM_BADGE:Z

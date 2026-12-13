@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.entity.decoder.decoderEntity
 import app.crimera.patches.twitter.misc.shareMenu.fingerprints.ShareMenuButtonFuncCallFingerprint
 import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.NATIVE_DESCRIPTOR
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -54,7 +54,7 @@ val shareMenuButtonOnClickHook =
                     val nextInstruction = getInstruction(nextInstructionIndex)
                     val freeRegister = nextInstruction.registersUsed[0]
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         nextInstructionIndex,
                         """
                         invoke-static {v$buttonPressedRegister}, ${EXTENSION_CLASS_NAME}isButtonPressed(Ljava/lang/Object;)Z

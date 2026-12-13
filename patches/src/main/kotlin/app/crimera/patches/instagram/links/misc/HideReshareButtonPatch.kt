@@ -6,34 +6,43 @@
 
 package app.crimera.patches.instagram.links.misc
 
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.hideFeedUfiStates
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.smali.ExternalLabel
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 
 // Credits: brosssh
 // https://github.com/brosssh/morphe-patches/commit/6a781ef8e0951ad5aa898fa17d094cfbfa5dd9fb
 
-// The hash code of the field of interest. It is used as the key of a hashmap
-internal const val notesTag = "enable_media_notes_production"
-internal val hashedFieldInteger = notesTag.hashCode()
+private val mediaNotesFlagHash = "enable_media_notes_production".hashCode()
 
-internal object FeedResponseMediaParserFingerprint : Fingerprint(
-    filters =
-        listOf(
-            string(notesTag),
-            literal(hashedFieldInteger),
-        ),
-    returnType = "Ljava/lang/Boolean;",
+private object MediaNotesFlagReadFingerprint : Fingerprint(
+    definingClass = MEDIA_CLASS_NAME,
+    isStatic = false,
+    parameters = listOf("I"),
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        literal(mediaNotesFlagHash),
+        opcode(Opcode.IF_NE, location = MatchAfterImmediately()),
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        fieldAccess(type = "Ljava/lang/Boolean;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+    ),
 )
 
 internal object LiveTreeGetOptionalBooleanFingerprint : Fingerprint(
@@ -45,26 +54,30 @@ internal object LiveTreeGetOptionalBooleanFingerprint : Fingerprint(
 val hideReshareButtonPatch =
     patch(
         name = "Hide reshare button",
-        description = "Hides the reshare button from both posts and reels.",
+        description = "Hides the reshare button on posts and reels",
     ) {
         dependsOn(settingsPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
 
-            val PREF_CALL = "$PREF_CALL_DESCRIPTOR->hideReshareButton()Z"
+            // Shared media capabilities also control repost actions in the long-press preview.
+            // Keep that behavior when both locations are selected.
+            val hideEverywhere = "$PREF_CALL_DESCRIPTOR->hideReshareOnAllSurfaces()Z"
 
-            FeedResponseMediaParserFingerprint.method.apply {
-                addInstructionsWithLabels(
-                    0,
+            // The model accessor serves every key. Only intercept the matched notes branch.
+            MediaNotesFlagReadFingerprint.match().let { match ->
+                val read = match.instructionMatches[2].index
+                match.method.addInstructions(
+                    read,
                     """
-                    $PREF_CALL
-                    move-result v0
-                    if-eqz v0, :piko
-                    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
-                    return-object v0
-                    """.trimMargin(),
-                    ExternalLabel("piko", getInstruction(0)),
+                    $hideEverywhere
+                    move-result t0
+                    if-eqz t0, :piko
+                    sget-object t0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+                    return-object t0
+                    """.trimIndent(),
+                    ExternalLabel("piko", match.method.getInstruction(read)),
                 )
             }
 
@@ -73,9 +86,9 @@ val hideReshareButtonPatch =
             LiveTreeGetOptionalBooleanFingerprint.method.addInstructions(
                 0,
                 """
-                const v0, $hashedFieldInteger
+                const v0, $mediaNotesFlagHash
                 if-ne p1, v0, :nopatch
-                $PREF_CALL
+                $hideEverywhere
                 move-result v0
                 if-eqz v0, :nopatch
                 sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
@@ -87,8 +100,37 @@ val hideReshareButtonPatch =
 
             // The ALV2 feed state bypasses the Media/Pando getters above. Feed renderers
             // use this state field to hide the entire repost control, including its count.
-            hideFeedUfiStates(PREF_CALL, ", isRepostButtonEnabled=")
+            hideFeedUfiStates("$PREF_CALL_DESCRIPTOR->hideFeedReshareButton()Z", ", isRepostButtonEnabled=")
+            hideReelReshareButton()
 
             enableSettings("hideReshareButton")
         }
     }
+
+private fun hideReelReshareButton() {
+    val reelState = Fingerprint(
+        name = "invoke",
+        parameters = emptyList(),
+        returnType = "Ljava/lang/Object;",
+        filters = listOf(
+            literal(mediaNotesFlagHash),
+            methodCall(smali = "Ljava/lang/Boolean;->booleanValue()Z"),
+            opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+            string("itas-android"),
+        ),
+    ).match()
+    val gate = reelState.instructionMatches[3].index
+    val method = reelState.method
+    val hidden = method.getInstruction<BuilderOffsetInstruction>(gate).target.location.index
+    // All Reels layouts derive the repost button and count from this state, including the server fallback.
+    method.addInstructions(
+        gate + 1,
+        """
+        $PREF_CALL_DESCRIPTOR->hideReelReshareButton()Z
+        move-result t0
+        if-nez t0, :hidden
+        """.trimIndent(),
+        ExternalLabel("hidden", method.getInstruction(hidden)),
+    )
+}

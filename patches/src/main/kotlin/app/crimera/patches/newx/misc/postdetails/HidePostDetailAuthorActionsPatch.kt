@@ -1,295 +1,288 @@
 package app.crimera.patches.newx.misc.postdetails
 
-import app.crimera.patches.newx.utils.unsupportedOnMount
-import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
+import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.resolveIntegerLiteralOnCurrentPath
 import app.crimera.patches.common.valueReachesRegister
-import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.Constants.SETTINGS_REGISTRY_DESCRIPTOR
-import app.crimera.patches.settings.ToggleSettingDefinition
+import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.settings.settingStrings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.resource.ResourceType
-import app.morphe.patcher.resource.resourceId
+import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.registersUsed
-import com.android.tools.smali.dexlib2.AccessFlags
+import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
-import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val POST_ITEM_SCOPE = "Lcom/x/urt/items/post/"
-private const val FRIENDSHIP_SCOPE = "Lcom/x/subsystem/friendship/"
-private const val BUTTON_SCOPE = "Lcom/x/ui/common/ports/buttons/"
-private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
-private const val MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
-private const val FUNCTION_ZERO_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
-private const val MESSAGE_BUTTON_RESOURCE_NAME = "xchat_bottom_sheet_message_button"
-private const val FOLLOW_RESOURCE_NAME = "follow"
+private const val FOCAL_POST_STATE_PREFIX = "FocalPostState(timelinePostState="
+private const val FOLLOW_BUTTON_STATE_LABEL = ", followButtonState="
+private const val SHOW_MESSAGE_BUTTON_LABEL = ", showMessageButton="
+private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
+private const val STRING_BUILDER_DESCRIPTOR = "Ljava/lang/StringBuilder;"
 
 private val STATIC_INVOKE_OPCODES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
-private val INVOKE_OPCODES = STATIC_INVOKE_OPCODES + setOf(
-    Opcode.INVOKE_VIRTUAL,
-    Opcode.INVOKE_VIRTUAL_RANGE,
-    Opcode.INVOKE_INTERFACE,
-    Opcode.INVOKE_INTERFACE_RANGE,
-    Opcode.INVOKE_DIRECT,
-    Opcode.INVOKE_DIRECT_RANGE,
-    Opcode.INVOKE_SUPER,
-    Opcode.INVOKE_SUPER_RANGE,
-)
-private object NewXPostDetailAuthorActionRendererFingerprint : Fingerprint(
-    definingClass = POST_ITEM_SCOPE,
-    returnType = "V",
-    filters = listOf(
-        literal({ resourceId(ResourceType.STRING, MESSAGE_BUTTON_RESOURCE_NAME) }),
-    ),
-    custom = { method, _ -> method.isPostDetailAuthorActionRendererContract() },
-)
-
-internal fun Method.isPostDetailAuthorActionRendererContract(): Boolean {
-    val parameters = parameterTypes.map(CharSequence::toString)
-    return returnType == "V" &&
-        AccessFlags.STATIC.isSet(accessFlags) &&
-        parameters.count { it == COMPOSER_DESCRIPTOR } == 1 &&
-        parameters.any { it.startsWith(FRIENDSHIP_SCOPE) }
-}
-
-private data class MessageButtonLocation(val buttonCallIndex: Int)
-
-/** Resolves the Message label through its resource lookup to the button composable that consumes it. */
-private fun resolveMessageButtonLocation(method: Method): MessageButtonLocation {
-    val instructions = method.implementation?.instructions?.toList()
-        ?: throw PatchException("NewX post-detail author action renderer has no body: $method")
-    val messageResourceId = resourceId(ResourceType.STRING, MESSAGE_BUTTON_RESOURCE_NAME).toInt()
-    val resourceLiteralIndex = requireExactlyOne(
-        label = "NewX post-detail Message resource in $method",
-        candidates = instructions.withIndex().filter { (_, instruction) ->
-            (instruction as? NarrowLiteralInstruction)?.narrowLiteral == messageResourceId
-        }.map { (index, _) -> index },
+private val ALL_INVOKE_OPCODES =
+    STATIC_INVOKE_OPCODES +
+        setOf(
+            Opcode.INVOKE_VIRTUAL,
+            Opcode.INVOKE_VIRTUAL_RANGE,
+            Opcode.INVOKE_INTERFACE,
+            Opcode.INVOKE_INTERFACE_RANGE,
+            Opcode.INVOKE_DIRECT,
+            Opcode.INVOKE_DIRECT_RANGE,
+            Opcode.INVOKE_SUPER,
+            Opcode.INVOKE_SUPER_RANGE,
+        )
+private val IGET_OPCODES =
+    setOf(
+        Opcode.IGET,
+        Opcode.IGET_WIDE,
+        Opcode.IGET_OBJECT,
+        Opcode.IGET_BOOLEAN,
+        Opcode.IGET_BYTE,
+        Opcode.IGET_CHAR,
+        Opcode.IGET_SHORT,
     )
-    val stringLookup = resolveStringResourceLookup(
-        method = method,
-        instructions = instructions,
-        resourceLiteralIndex = resourceLiteralIndex,
-        resourceId = messageResourceId,
-    )
-    val buttonCallIndex = resolveStringButtonCall(
-        method = method,
-        instructions = instructions,
-        stringLookup = stringLookup,
-    )
-    return MessageButtonLocation(buttonCallIndex)
-}
 
-private data class StringResourceLookup(
-    val resultIndex: Int,
-    val resultRegister: Int,
+private val focalPostStateToStringFingerprint =
+    Fingerprint(
+        name = "toString",
+        returnType = STRING_DESCRIPTOR,
+        parameters = emptyList(),
+        filters = listOf(string(FOCAL_POST_STATE_PREFIX)),
+    )
+
+private data class StringBuilderAppend(
+    val index: Int,
+    val receiverRegister: Int,
+    val argumentRegister: Int,
+    val parameterType: String,
 )
 
-private fun resolveStringResourceLookup(
-    method: Method,
-    instructions: List<Instruction>,
-    resourceLiteralIndex: Int,
-    resourceId: Int,
-): StringResourceLookup {
-    val candidates = buildList {
-        for (index in resourceLiteralIndex + 1 until instructions.size) {
-            val instruction = instructions[index]
-            if (!instruction.isStaticInvocation()) continue
-            val reference = instruction.getReference<MethodReference>() ?: continue
-            if (reference.returnType != "Ljava/lang/String;") continue
-            val parameters = reference.parameterTypes.map(CharSequence::toString)
-            if (parameters.count { it == COMPOSER_DESCRIPTOR } != 1) continue
-
-            val resourceArguments = buildList {
-                for (parameterIndex in parameters.indices) {
-                    if (parameters[parameterIndex] != "I") continue
-                    val register = instruction.argumentRegister(reference, parameterIndex) ?: continue
-                    add(register)
-                }
+private fun callArgumentRegisters(
+    instruction: Instruction,
+    parameterTypes: List<CharSequence>,
+    hasReceiver: Boolean,
+): List<Int>? {
+    val widths = parameterTypes.map { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
+    val receiverWidth = if (hasReceiver) 1 else 0
+    return when (instruction) {
+        is FiveRegisterInstruction -> {
+            val regs =
+                listOf(
+                    instruction.registerC,
+                    instruction.registerD,
+                    instruction.registerE,
+                    instruction.registerF,
+                    instruction.registerG,
+                )
+            val result = mutableListOf<Int>()
+            var pos = receiverWidth
+            for (width in widths) {
+                if (pos >= instruction.registerCount || pos >= regs.size) return null
+                result += regs[pos]
+                pos += width
             }
-            if (resourceArguments.none { argumentRegister ->
-                    instructions.resolveIntegerLiteralOnCurrentPath(index, argumentRegister) == resourceId
-                }
-            ) {
-                continue
+            result
+        }
+        is RegisterRangeInstruction -> {
+            val result = mutableListOf<Int>()
+            var reg = instruction.startRegister + receiverWidth
+            val end = instruction.startRegister + instruction.registerCount
+            for (width in widths) {
+                if (reg + width > end) return null
+                result += reg
+                reg += width
             }
-
-            val resultIndex = index + 1
-            val result = instructions.getOrNull(resultIndex)
-            if (result?.opcode != Opcode.MOVE_RESULT_OBJECT) continue
-            val resultRegister = (result as? OneRegisterInstruction)?.registerA ?: continue
-            add(StringResourceLookup(resultIndex, resultRegister))
+            result
         }
+        else -> null
     }
-    return requireExactlyOne("NewX post-detail Message string lookup in $method", candidates)
 }
 
-private fun resolveStringButtonCall(
-    method: Method,
-    instructions: List<Instruction>,
-    stringLookup: StringResourceLookup,
-): Int {
-    val candidates = buildList {
-        for (index in stringLookup.resultIndex + 1 until instructions.size) {
-            val instruction = instructions[index]
-            if (!instruction.isStaticInvocation()) continue
-            val reference = instruction.getReference<MethodReference>() ?: continue
-            if (reference.returnType != "V") continue
-            val parameters = reference.parameterTypes.map(CharSequence::toString)
-            if (
-                parameters.none { it == "Ljava/lang/String;" } ||
-                    parameters.count { it == COMPOSER_DESCRIPTOR } != 1 ||
-                    !parameters.contains(MODIFIER_DESCRIPTOR)
-            ) {
-                continue
-            }
-
-            val consumesMessageLabel = parameters.indices
-                .filter { parameterIndex -> parameters[parameterIndex] == "Ljava/lang/String;" }
-                .any { parameterIndex ->
-                    val argumentRegister = instruction.argumentRegister(reference, parameterIndex)
-                        ?: return@any false
-                    instructions.valueReachesRegister(
-                        valueIndex = stringLookup.resultIndex,
-                        valueRegister = stringLookup.resultRegister,
-                        targetIndex = index,
-                        targetRegister = argumentRegister,
-                    )
-                }
-            if (!consumesMessageLabel) continue
-            add(index)
-        }
+private fun staticParameterRegisters(
+    registerCount: Int,
+    parameterTypes: List<CharSequence>,
+): List<Int> {
+    val totalWords = parameterTypes.sumOf { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
+    var reg = registerCount - totalWords
+    return parameterTypes.map { type ->
+        val current = reg
+        reg += if (type.toString() == "J" || type.toString() == "D") 2 else 1
+        current
     }
-    return requireExactlyOne("NewX post-detail Message button composable in $method", candidates)
-}
-
-private fun resolveFollowButtonCall(method: Method): Int {
-    val followResourceId = resourceId(ResourceType.STRING, FOLLOW_RESOURCE_NAME).toInt()
-    val instructions = method.implementation?.instructions?.toList()
-        ?: throw PatchException("NewX post-detail author action renderer has no body: $method")
-    val candidates = buildList {
-        for ((index, instruction) in instructions.withIndex()) {
-            if (!instruction.isStaticInvocation()) continue
-            val reference = instruction.getReference<MethodReference>() ?: continue
-            if (!reference.isFollowActionComposable()) continue
-            if (!reference.rendersFollowResource(followResourceId)) continue
-            add(index)
-        }
-    }
-    return requireExactlyOne("NewX post-detail Follow button composable in $method", candidates)
-}
-
-internal fun MethodReference.isFollowActionComposable(): Boolean {
-    if (returnType != "V") return false
-    val parameters = parameterTypes.map(CharSequence::toString)
-    return parameters.count { it.startsWith(FRIENDSHIP_SCOPE) } == 1 &&
-        parameters.count { it == MODIFIER_DESCRIPTOR } == 1 &&
-        parameters.count { it.startsWith(BUTTON_SCOPE) } >= 1 &&
-        parameters.count { it == COMPOSER_DESCRIPTOR } == 1 &&
-        parameters.any { it == FUNCTION_ZERO_DESCRIPTOR }
-}
-
-private fun MethodReference.rendersFollowResource(resourceId: Int): Boolean {
-    val renderer = methodByOrNull(this) ?: return false
-    if (renderer.containsResourceLiteral(resourceId)) return true
-
-    val labelHelpers = buildList {
-        for (callee in renderer.outgoingMethodReferences()) {
-            val helper = methodByOrNull(callee) ?: continue
-            if (helper.containsResourceLiteral(resourceId)) add(helper)
-        }
-    }
-    return requireAtMostOne("NewX Follow label helper for $this", labelHelpers) != null
 }
 
 private fun methodByOrNull(reference: MethodReference): Method? {
     val owner = classDefByOrNull(reference.definingClass) ?: return null
-    val candidates = owner.methods.filter { method -> method.matches(reference) }
+    val expectedParams = reference.parameterTypes.map(CharSequence::toString)
+    val candidates =
+        owner.methods.filter { method ->
+            method.definingClass == reference.definingClass &&
+                method.name == reference.name &&
+                method.returnType == reference.returnType &&
+                method.parameterTypes.map(CharSequence::toString) == expectedParams
+        }
     return requireAtMostOne("NewX method reference $reference", candidates)
 }
 
-private fun Method.matches(reference: MethodReference): Boolean =
-    definingClass == reference.definingClass &&
-        name == reference.name &&
-        returnType == reference.returnType &&
-        parameterTypes.map(CharSequence::toString) == reference.parameterTypes.map(CharSequence::toString)
+internal fun resolveToStringFieldFollowingLabel(
+    toStringMethod: Method,
+    label: String,
+    resolveMethod: (MethodReference) -> Method? = ::methodByOrNull,
+): FieldReference {
+    val instructions =
+        toStringMethod.implementation?.instructions?.toList()
+            ?: throw PatchException("toString method has no implementation: $toStringMethod")
+    val labelIndex =
+        requireExactlyOne(
+            "Model label '$label' in $toStringMethod",
+            instructions.indices.filter { index ->
+                val insn = instructions[index]
+                (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                    (insn as? ReferenceInstruction)?.reference?.toString() == label
+            },
+        ) { "index=$it" }
+    val labelRegister = (instructions[labelIndex] as OneRegisterInstruction).registerA
 
-private fun Method.containsResourceLiteral(resourceId: Int): Boolean =
-    implementation?.instructions?.any { instruction ->
-        (instruction as? NarrowLiteralInstruction)?.narrowLiteral == resourceId
-    } == true
+    data class LabelConsumerCall(
+        val callIndex: Int,
+        val method: MethodReference,
+        val isStatic: Boolean,
+        val argumentRegisters: List<Int>,
+        val matchedLabelParamIndices: List<Int>,
+    )
 
-private fun Method.outgoingMethodReferences(): List<MethodReference> = buildList {
-    val methodImplementation = implementation ?: return@buildList
-    for (instruction in methodImplementation.instructions) {
-        if (instruction.opcode !in INVOKE_OPCODES) continue
-        val reference = instruction.getReference<MethodReference>() ?: continue
-        if (none { candidate -> candidate.matches(reference) }) add(reference)
+    val consumerCalls =
+        (labelIndex + 1 until instructions.size).mapNotNull { callIndex ->
+            val insn = instructions[callIndex]
+            if (insn.opcode !in ALL_INVOKE_OPCODES) return@mapNotNull null
+            val called = insn.getReference<MethodReference>() ?: return@mapNotNull null
+            val isStatic = insn.opcode in STATIC_INVOKE_OPCODES
+            val argRegs = callArgumentRegisters(insn, called.parameterTypes, hasReceiver = !isStatic) ?: return@mapNotNull null
+            val matchedParams =
+                called.parameterTypes.indices.filter { paramIndex ->
+                    called.parameterTypes[paramIndex].toString() == STRING_DESCRIPTOR &&
+                        instructions.valueReachesRegister(labelIndex, labelRegister, callIndex, argRegs[paramIndex])
+                }
+            if (matchedParams.isEmpty()) return@mapNotNull null
+            LabelConsumerCall(callIndex, called, isStatic, argRegs, matchedParams)
+        }
+    val consumer =
+        requireExactlyOne("Model label '$label' consumer in $toStringMethod", consumerCalls) {
+            "index=${it.callIndex} (${it.method})"
+        }
+
+    // Direct StringBuilder.append(String) pattern is handled by the shared library helper.
+    if (consumer.method.definingClass == STRING_BUILDER_DESCRIPTOR && consumer.method.name == "append") {
+        return toStringMethod.fieldForToStringLabel(label)
     }
-}
 
-private fun MethodReference.matches(reference: MethodReference): Boolean =
-    definingClass == reference.definingClass &&
-        name == reference.name &&
-        returnType == reference.returnType &&
-        parameterTypes.map(CharSequence::toString) == reference.parameterTypes.map(CharSequence::toString)
+    // R8 outlines consecutive StringBuilder label+field appends (including paired booleans via d4.z).
+    if (!consumer.isStatic) {
+        throw PatchException("Unsupported non-static toString helper consumer for '$label': ${consumer.method}")
+    }
+    val labelParamIndex =
+        requireExactlyOne("Helper parameter index for '$label' in ${consumer.method}", consumer.matchedLabelParamIndices)
+    val helper =
+        resolveMethod(consumer.method)
+            ?: throw PatchException("Could not resolve R8 toString helper ${consumer.method}")
+    val helperImpl =
+        helper.implementation
+            ?: throw PatchException("R8 toString helper has no implementation: ${consumer.method}")
+    val helperInstructions = helperImpl.instructions.toList()
+    val helperParams = staticParameterRegisters(helperImpl.registerCount, consumer.method.parameterTypes)
+    val labelParamRegister = helperParams[labelParamIndex]
 
-private fun String.registerWidth(): Int = if (this == "J" || this == "D") 2 else 1
+    val appends =
+        helperInstructions.indices.mapNotNull { index ->
+            val insn = helperInstructions[index]
+            if (insn.opcode != Opcode.INVOKE_VIRTUAL && insn.opcode != Opcode.INVOKE_VIRTUAL_RANGE) {
+                return@mapNotNull null
+            }
+            val ref = insn.getReference<MethodReference>() ?: return@mapNotNull null
+            if (ref.definingClass != STRING_BUILDER_DESCRIPTOR ||
+                ref.name != "append" ||
+                ref.returnType != STRING_BUILDER_DESCRIPTOR ||
+                ref.parameterTypes.size != 1
+            ) {
+                return@mapNotNull null
+            }
+            val receiverReg =
+                when (insn) {
+                    is FiveRegisterInstruction -> insn.registerC
+                    is RegisterRangeInstruction -> insn.startRegister
+                    else -> return@mapNotNull null
+                }
+            val appendArgs = callArgumentRegisters(insn, ref.parameterTypes, hasReceiver = true) ?: return@mapNotNull null
+            val argReg = requireExactlyOne("StringBuilder.append argument register in ${consumer.method}", appendArgs)
+            StringBuilderAppend(index, receiverReg, argReg, ref.parameterTypes[0].toString())
+        }
 
-private fun Instruction.argumentRegister(
-    reference: MethodReference,
-    parameterIndex: Int,
-): Int? {
-    if (!isStaticInvocation()) return null
-    val registerOffset = reference.parameterTypes
-        .take(parameterIndex)
-        .sumOf { parameter -> parameter.toString().registerWidth() }
-    return registersUsed.getOrNull(registerOffset)
-}
+    val labelAppendPos =
+        requireExactlyOne(
+            "StringBuilder.append for '$label' in ${consumer.method}",
+            appends.indices.filter { pos ->
+                appends[pos].parameterType == STRING_DESCRIPTOR &&
+                    helper.provesParameterValue(appends[pos].index, appends[pos].argumentRegister, labelParamRegister)
+            },
+        ) { "append[${appends[it].index}]" }
 
-private fun Instruction.isStaticInvocation(): Boolean = opcode in STATIC_INVOKE_OPCODES
-
-internal fun applyPostDetailAuthorActionSkip(
-    setting: ToggleSettingDefinition,
-    method: MutableMethod,
-    callIndex: Int,
-) {
-    method.insertHook(
-        index = callIndex,
-        // Incoming branches to a Compose child must execute the setting gate; cleanup after the
-        // child remains the branch destination so the caller's Composer group stays balanced.
-        relocateBranchTargets = true,
-    ) {
-        val settingRegister = scratchRegister(RegisterLimit.BYTE)
-        constString(settingRegister, setting.id)
-        invokeStatic(
-            methodReference(
-                "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
-            ),
-            settingRegister,
+    if (labelAppendPos + 1 >= appends.size) {
+        throw PatchException("No value append follows '$label' in ${consumer.method}")
+    }
+    val labelAppend = appends[labelAppendPos]
+    val valueAppend = appends[labelAppendPos + 1]
+    if (valueAppend.receiverRegister != labelAppend.receiverRegister) {
+        throw PatchException(
+            "Value append after '$label' targets different StringBuilder register in ${consumer.method}",
         )
-        moveResult(settingRegister, "Z")
-        ifEqz(settingRegister, Target.Original)
-        goto(Target.AfterOriginal(1))
+    }
+
+    val valueParamIndex =
+        requireExactlyOne(
+            "Helper value parameter for '$label' in ${consumer.method}",
+            helperParams.indices.filter { paramIndex ->
+                helper.provesParameterValue(valueAppend.index, valueAppend.argumentRegister, helperParams[paramIndex])
+            },
+        ) { "p$it" }
+    val valueCallArgRegister = consumer.argumentRegisters[valueParamIndex]
+
+    val candidateFields =
+        (0 until consumer.callIndex).mapNotNull { igetIndex ->
+            val insn = instructions[igetIndex]
+            if (insn.opcode !in IGET_OPCODES) return@mapNotNull null
+            val field = insn.getReference<FieldReference>() ?: return@mapNotNull null
+            if (field.definingClass != toStringMethod.definingClass) return@mapNotNull null
+            val dstReg = (insn as TwoRegisterInstruction).registerA
+            field.takeIf {
+                instructions.valueReachesRegister(igetIndex, dstReg, consumer.callIndex, valueCallArgRegister)
+            }
+        }.distinctBy(FieldReference::toString)
+
+    return requireExactlyOne("Model field for '$label' via ${consumer.method}", candidateFields) {
+        "${it.name}:${it.type}"
     }
 }
 
@@ -314,16 +307,91 @@ val newXHidePostDetailAuthorActionsPatch =
             )
 
         execute {
-            val renderer = requireExactlyOne(
-                label = "NewX post-detail author action renderer",
-                candidates = NewXPostDetailAuthorActionRendererFingerprint.scopedMatchAll(),
-            ).method
-            val messageButton = resolveMessageButtonLocation(renderer)
-            val followButtonCallIndex = resolveFollowButtonCall(renderer)
-            val calls = listOf(messageButton.buttonCallIndex, followButtonCallIndex).sortedDescending()
+            val stateMatch =
+                requireExactlyOne(
+                    "NewX FocalPostState.toString",
+                    focalPostStateToStringFingerprint.matchAllOrNull().orEmpty(),
+                ) { it.classDef.type }
+            val stateType = stateMatch.classDef.type
+            val followButtonStateField =
+                resolveToStringFieldFollowingLabel(stateMatch.originalMethod, FOLLOW_BUTTON_STATE_LABEL)
+            if (!followButtonStateField.type.startsWith("L")) {
+                throw PatchException(
+                    "Expected object field for '$FOLLOW_BUTTON_STATE_LABEL', got $followButtonStateField",
+                )
+            }
+            val showMessageButtonField =
+                resolveToStringFieldFollowingLabel(stateMatch.originalMethod, SHOW_MESSAGE_BUTTON_LABEL)
+            if (showMessageButtonField.type != "Z") {
+                throw PatchException(
+                    "Expected boolean field for '$SHOW_MESSAGE_BUTTON_LABEL', got $showMessageButtonField",
+                )
+            }
 
-            calls.forEach { callIndex ->
-                applyPostDetailAuthorActionSkip(hidePostDetailAuthorActions, renderer, callIndex)
+            val mutableStateClass = mutableClassDefBy(stateType)
+            val constructor =
+                requireExactlyOne(
+                    "NewX FocalPostState constructor",
+                    mutableStateClass.methods.filter { method ->
+                        if (method.name != "<init>") return@filter false
+                        val insns = method.implementation?.instructions.orEmpty()
+                        insns.any {
+                            it.opcode == Opcode.IPUT_OBJECT &&
+                                it.getReference<FieldReference>()?.toString() == followButtonStateField.toString()
+                        } &&
+                            insns.any {
+                                it.opcode == Opcode.IPUT_BOOLEAN &&
+                                    it.getReference<FieldReference>()?.toString() == showMessageButtonField.toString()
+                            }
+                    },
+                ) { it.toString() }
+
+            val implementation =
+                constructor.implementation
+                    ?: throw PatchException("FocalPostState constructor has no implementation: $constructor")
+            if (implementation.registerCount < 2) {
+                throw PatchException(
+                    "FocalPostState constructor needs at least 2 registers: ${implementation.registerCount}",
+                )
+            }
+            val thisRegister = constructor.p0Register
+            val constructorInstructions = constructor.instructions.toList()
+            if (constructorInstructions.any { it.destinationRegisterOrNull() == thisRegister }) {
+                throw PatchException(
+                    "FocalPostState constructor overwrites receiver register v$thisRegister: $constructor",
+                )
+            }
+            val returnIndices =
+                constructorInstructions.indices
+                    .filter { constructorInstructions[it].opcode == Opcode.RETURN_VOID }
+                    .sortedDescending()
+            if (returnIndices.isEmpty()) {
+                throw PatchException("FocalPostState constructor has no return-void instruction: $constructor")
+            }
+
+            // FocalPostState.<init> leaves locals = 0, so parameter registers above v0..v1 are dead
+            // right before return-void. Use explicit low registers instead of ScratchPool.
+            val receiverReg = if (thisRegister <= 15) thisRegister else 0
+            val scratchReg = if (thisRegister <= 15) (if (thisRegister == 0) 1 else 0) else 1
+
+            returnIndices.forEach { returnIndex ->
+                constructor.insertHook(index = returnIndex, relocateBranchTargets = true) {
+                    constString(scratchReg, hidePostDetailAuthorActions.id)
+                    invokeStatic(
+                        methodReference(
+                            "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
+                        ),
+                        scratchReg,
+                    )
+                    moveResult(scratchReg, "Z")
+                    ifEqz(scratchReg, Target.Original)
+                    if (thisRegister > 15) {
+                        move(receiverReg, thisRegister, stateType)
+                    }
+                    constInt(scratchReg, 0)
+                    iput(scratchReg, receiverReg, followButtonStateField)
+                    iput(scratchReg, receiverReg, showMessageButtonField)
+                }
             }
         }
     }

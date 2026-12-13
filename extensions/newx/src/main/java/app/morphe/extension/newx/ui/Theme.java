@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.os.Build;
 import android.util.TypedValue;
 
+import app.morphe.extension.crimera.sheet.SheetTheme;
 import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.newx.theme.TwitterTheme;
 
@@ -327,7 +328,7 @@ public final class Theme {
         return accent.primaryColor();
     }
 
-    public static final class SettingsSnapshot {
+    public static final class SettingsSnapshot implements SheetTheme.Palette {
         private final boolean dynamicColors;
         private final String theme;
 
@@ -336,6 +337,12 @@ public final class Theme {
             this.theme = theme;
         }
 
+        @Override
+        public boolean isDark(Context context) {
+            return Theme.isDark(context);
+        }
+
+        @Override
         public boolean usesDynamicColors() {
             return dynamicColors;
         }

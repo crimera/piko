@@ -8,8 +8,13 @@ package app.crimera.patches.instagram.misc.reels
 
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.string
@@ -30,11 +35,11 @@ private val Method.calls get() = implementation!!.instructions.mapNotNull { it.g
 private fun scrollInReason(resume: MethodReference): StringReference {
     val caller = Fingerprint(
         definingClass = resume.definingClass, returnType = "V",
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayerController_maybeResumeScrolledInPlayer")),
+        filters = listOf(string("currentItemStateIsPausedByUser")),
     ).method
     val code = caller.implementation!!.instructions
     val call = code.indices.single { code[it].getReference<MethodReference>() == resume }
-    val (_, _, _, reason) = code[call].registersUsed // receiver, item, holder, reason
+    val (_, _, _, reason) = code[call].registersUsed // item, holder, controller, reason
     for (index in call - 1 downTo 0) {
         val instruction = code[index]
         if (code[index + 1].location.labels.isNotEmpty() || !instruction.opcode.canContinue()) break
@@ -46,34 +51,41 @@ private fun scrollInReason(resume: MethodReference): StringReference {
     throw PatchException("Unable to identify the scroll-in reason passed to the Reels player")
 }
 
-internal fun hookReelReattach(start: ReelStartPosition) {
+internal class ReelStateReader(val provider: MethodReference, val snapshot: MethodReference, val seek: MethodReference)
+
+internal fun hookReelReattach(start: ReelStartPosition): ReelStateReader {
     val explicitStart = start.explicit
     val resume = Fingerprint(
         returnType = "V",
         definingClass = explicitStart.definingClass,
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayerController_maybeResumePlayer")),
+        filters = listOf(string("ClipsVideoPlayerController.maybeResumePlayer playVideoInZeroMode: ")),
     ).method
-    val snapshot = ReelItemSnapshot.originalMethod
-    val item = snapshot.parameterTypes.single().toString()
-    require(snapshot.returnType == start.stopped.definingClass)
+    val item = explicitStart.parameterTypes.single().toString()
+    val prepare = ReelPlayerPrepare.method
+    val player = prepare.definingClass
+    // The viewer now seeks directly on the core player stored by the Reels wrapper.
     val seek = Fingerprint(
-        parameters = listOf("I", "Z", "Z"), returnType = "V",
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayer_seekTo")),
-    ).method
-    val player = seek.definingClass
+        definingClass = explicitStart.definingClass, parameters = listOf("I", "Z", "Z"), returnType = "Z",
+        filters = listOf(
+            checkCast(player),
+            fieldAccess(definingClass = player, opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+            methodCall(parameters = listOf("I", "Z", "Z"), returnType = "V",
+                opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately()),
+        ),
+    ).instructionMatches
+    val core = seek[1].fieldReference
+    val nativeSeek = seek[3].methodReference
+    require(core.type == nativeSeek.definingClass &&
+        seek[1].instruction.registersUsed.first() == seek[3].instruction.registersUsed.first())
     val pause = Fingerprint(
         definingClass = player, returnType = "I", parameters = listOf("Ljava/lang/String;"),
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayer_pause")),
+        filters = listOf(string("ClipsVideoPlayer.pause")),
     ).method
-    val prepare = ReelPlayerPrepare.method
-    require(prepare.definingClass == player)
     val wrapperResume = Fingerprint(
         definingClass = player, returnType = "Z", parameters = listOf("Ljava/lang/String;", "Z"),
-        filters = listOf(string("android_purge_26_q3_ClipsVideoPlayer_resume")),
+        filters = listOf(string("ClipsVideoPlayer.resume")),
     ).method
-    val nativeSeek = seek.calls.single { it.parameterTypes == seek.parameterTypes && it.returnType == "V" }
-    val core = seek.implementation!!.instructions.mapNotNull { it.getReference<FieldReference>() }
-        .single { it.definingClass == player && it.type == nativeSeek.definingClass }
     val position = pause.calls.single { it.definingClass == core.type && it.parameterTypes.isEmpty() && it.returnType == "I" }
     val coreMethods = classDefBy(core.type).methods
     val positionGetter = coreMethods.single { it == position }
@@ -88,14 +100,15 @@ internal fun hookReelReattach(start: ReelStartPosition) {
     }
 
     val instructions = resume.implementation!!.instructions
-    val setStart = instructions.indexOfFirst {
-        it.getReference<StringReference>()?.string == "android_purge_26_q2_ClipsStandaloneAdapterDataSource_setCustomStartTimeMs"
+    val setStart = instructions.indices.single { index ->
+        instructions[index].opcode == Opcode.IPUT &&
+            instructions[index].getReference<FieldReference>()?.let { it.definingClass == item && it.type == "I" } == true
     }
-    val customStart = instructions.getOrNull(setStart + 2)?.takeIf { setStart >= 0 && it.opcode == Opcode.IPUT }
-        ?.getReference<FieldReference>()?.takeIf { it.definingClass == item && it.type == "I" }
-        ?: throw PatchException("Missing Reels custom start time in the resume path")
+    val customStart = instructions[setStart].getReference<FieldReference>()!!
     val applyIndex = instructions.indices.single { index ->
-        instructions[index].getReference<MethodReference>() == snapshot &&
+        instructions[index].opcode == Opcode.INVOKE_INTERFACE && instructions[index].getReference<MethodReference>()?.let {
+            it.parameterTypes == listOf(item) && it.returnType == start.stopped.definingClass
+        } == true &&
             instructions[index + 1].opcode == Opcode.MOVE_RESULT_OBJECT &&
             instructions[index + 2].opcode == Opcode.IGET_BOOLEAN &&
             instructions[index + 2].getReference<FieldReference>()?.definingClass == item
@@ -113,14 +126,16 @@ internal fun hookReelReattach(start: ReelStartPosition) {
             instructions[index + 1].registersUsed.single() == playerRegister
     }
     val itemRegister = instructions[applyIndex].registersUsed.last()
-    val controllerGetter = instructions[applyIndex - 3]
+    val snapshot = instructions[applyIndex].getReference<MethodReference>()!!
+    val controllerGetter = instructions[applyIndex - 2]
     val controllerRegister = controllerGetter.registersUsed.single()
     val provider = controllerGetter.getReference<MethodReference>()
-    val adapter = instructions[applyIndex - 1].getReference<FieldReference>()
     if (provider?.definingClass != resume.definingClass || provider.parameterTypes.isNotEmpty() ||
-        adapter?.definingClass != provider.returnType || adapter.type != snapshot.definingClass ||
+        provider.returnType != snapshot.definingClass || instructions[applyIndex - 1].opcode != Opcode.MOVE_RESULT_OBJECT ||
+        instructions[applyIndex - 1].registersUsed.single() != instructions[applyIndex].registersUsed.first() ||
         instructions[applyIndex + 2].registersUsed.last() != itemRegister ||
-        resume.parameterTypes[0] != item || resume.parameterTypes[2] != "Ljava/lang/String;" ||
+        resume.parameterTypes[0] != item || resume.parameterTypes[2] != resume.definingClass ||
+        resume.parameterTypes[3] != "Ljava/lang/String;" ||
         instructions[playerLookup].getReference<MethodReference>()!!.parameterTypes != listOf(resume.parameterTypes[1]) ||
         instructions[playerLookup + 2].opcode != Opcode.IF_NEZ ||
         instructions[playerLookup + 2].registersUsed != listOf(playerRegister) ||
@@ -144,8 +159,7 @@ internal fun hookReelReattach(start: ReelStartPosition) {
             if-eqz v0, :done
             invoke-virtual {p0}, $provider
             move-result-object v3
-            iget-object v3, v3, $adapter
-            invoke-virtual {v3, p2}, $snapshot
+            invoke-interface {v3, p2}, $snapshot
             move-result-object v3
             iget-object v0, v3, ${start.paused}
             if-nez v0, :done
@@ -164,14 +178,14 @@ internal fun hookReelReattach(start: ReelStartPosition) {
             invoke-virtual {v2}, $backendPosition
             move-result v2
             invoke-virtual {v1}, $duration
-            move-result v1
-            invoke-static {v0, v2, v1, v4}, $PLAYBACK->reattachPosition(Ljava/lang/Integer;III)I
+            move-result v3
+            invoke-static {v0, v2, v3, v4}, $PLAYBACK->reattachPosition(Ljava/lang/Integer;III)I
             move-result v0
             if-lez v0, :done
-            const/4 v1, 0x0
+            const/4 v2, 0x0
             # Request an exact seek so a short stop cannot round back to the first keyframe.
-            const/4 v2, 0x1
-            invoke-virtual {p1, v0, v1, v2}, $seek
+            const/4 v3, 0x1
+            invoke-virtual {v1, v0, v2, v3}, $nativeSeek
             :done
             return-void
         """,
@@ -181,7 +195,7 @@ internal fun hookReelReattach(start: ReelStartPosition) {
     // The earlier snapshot is also read on paths that reject playback. Only correct an actual resume.
     resume.addInstructions(resumeCall, "invoke-direct {v$controllerRegister, v$playerRegister, v$itemRegister, v$reasonRegister}, $helper")
     // Native explicit seeks reset the custom start field before the resume call.
-    resume.addInstructions(setStart + 3, "invoke-static/range {v$playerRegister .. v$playerRegister}, $PLAYBACK->discardReattach(Ljava/lang/Object;)V")
+    resume.addInstructions(setStart + 1, "invoke-static/range {v$playerRegister .. v$playerRegister}, $PLAYBACK->discardReattach(Ljava/lang/Object;)V")
     // prepareVideo can return before binding anything when its fragment is paused.
     val bindItem = prepare.implementation!!.instructions.withIndex().single { (_, instruction) ->
         instruction.opcode == Opcode.IPUT_OBJECT && instruction.getReference<FieldReference>()?.let {
@@ -189,5 +203,5 @@ internal fun hookReelReattach(start: ReelStartPosition) {
         } == true
     }.index
     prepare.addInstructions(bindItem + 1, discard)
-    seek.addInstructions(0, discard)
+    return ReelStateReader(provider, snapshot, nativeSeek)
 }

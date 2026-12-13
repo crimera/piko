@@ -30,6 +30,7 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Ghost</string>
     <string name="piko_view_stories_anonymously">View stories anonymously</string>
+    <string name="piko_pause_reels_watch_history">Pause Reels watch history</string>
     <string name="piko_view_live_anonymously">View live anonymously</string>
     <string name="piko_disable_typing_status">Disable typing status</string>
     <string name="piko_disable_screenshot_detection">Disable screenshot detection</string>
@@ -114,7 +115,24 @@
     <string name="piko_disable_double_tap_to_like">Disable double tap to like</string>
 
     <!-- Miscellaneous Section -->
-    <string name="piko_category_misc">Misc</string>
+    <string name="piko_category_appearance">Appearance</string>
+    <string name="piko_app_icon">App icon</string>
+    <string name="piko_app_icon_original">Original</string>
+    <string name="piko_app_icon_custom">Custom icon</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">Floral</string>
+    <string name="piko_app_icon_flame">Fire</string>
+    <string name="piko_app_icon_slime">Slime</string>
+    <string name="piko_app_icon_neon">Neon</string>
+    <string name="piko_app_icon_metal">Metal</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">Throwback</string>
+    <string name="piko_category_posts">Posts</string>
     <string name="piko_material_you_title">Material You</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Enable friendship status indicator</string>
@@ -126,8 +144,10 @@
     <string name="piko_friendship_status">Friendship status</string>
     <string name="piko_follow_list_non_follower_badge">Show non-followers in Following list</string>
     <string name="piko_follow_list_non_follower_badge_desc">Adds a badge to rows in your own Following list for accounts that don\'t follow you back</string>
-    <string name="piko_resume_reels_after_scrolling">Resume Reels after scrolling</string>
-    <string name="piko_resume_reels_after_scrolling_desc">Continue a Reel from where you left off when you scroll back to it</string>
+    <string name="piko_resume_reels_after_scrolling">Remember playback position in Reels</string>
+    <string name="piko_resume_reels_after_scrolling_desc">Remembers your playback position when you scroll to another Reel</string>
+    <string name="piko_hide_reels_comment_bar">Hide Reels comment bar</string>
+    <string name="piko_hide_reels_comment_bar_desc">Hides the comment bar at the bottom of Reels</string>
     <string name="piko_improve_image_viewing">Improve image viewing</string>
     <string name="piko_improve_image_viewing_desc">Fetches max resolution images from server. May reduce performance, increase app data size, or cause the app to switch to an older layout</string>
     <string name="piko_copy_comment">Copy comment</string>
@@ -157,12 +177,10 @@
     <string name="piko_hidden_chats_desc">Adds a hide option to the chat long-press menu that moves the chat to a private inbox, separate for each account.</string>
     <string name="piko_hidden_chats_hidden">Chat hidden</string>
     <string name="piko_hidden_chats_unhidden">Chat unhidden</string>
-    <string name="piko_hidden_chats_opened">Hidden chats</string>
-    <string name="piko_hidden_chats_closed">Back to your inbox</string>
+    <string name="piko_hidden_chats_unavailable">Could not open hidden chats</string>
+    <string name="piko_view_hidden_chats">View hidden chats</string>
     <string name="piko_hidden_chats_mute">Mute hidden chats</string>
     <string name="piko_hidden_chats_mute_desc">Don\'t show notifications for messages from chats you have hidden</string>
-    <string name="piko_hidden_chats_taps">Taps to open hidden chats</string>
-    <string name="piko_hidden_chats_taps_desc">Tap the messages button this many times in a row to switch between your inbox and your hidden chats</string>
 
     <!-- DM Section -->
     <string name="piko_category_dm">DM</string>
@@ -194,9 +212,10 @@
     <string name="piko_customise_story_timestamp">Customise story timestamp</string>
     <string name="piko_customise_story_timestamp_desc">Customise the timestamp that shows when the story was posted</string>
     <string name="piko_customise_story_ring_size">Customise story ring size</string>
-    <string name="piko_customise_story_ring_size_desc">Change the size of story ring by a percentage (Default: 100)</string>
+    <string name="piko_customise_story_ring_size_desc">Change the size of story ring by a percentage</string>
     <string name="piko_disable_story_flipping">Disable story flipping</string>
     <string name="piko_disable_story_flipping_desc">Disable automatic flipping/moving to next story</string>
+    <string name="piko_disable_story_swipe_up_reply">Disable swipe-up quick reactions</string>
     <string name="piko_loop_story">Loop story</string>
     <string name="piko_loop_story_desc">Replay the current story when it ends</string>
     <string name="piko_hide_story_follow_button">Hide story follow button</string>
@@ -235,7 +254,6 @@
     <string name="piko_download_conflict_skip">Skip already-downloaded media</string>
     <string name="piko_download_conflict_overwrite">Overwrite the existing file</string>
     <string name="piko_download_media_exists">Media already exists</string>
-    <string name="piko_download_media_in_progress">Media is already downloading</string>
     <string name="piko_download_file_name_template">Filename format</string>
     <string name="piko_download_file_name_template_invalid">Invalid filename</string>
     <string name="piko_download_file_name_insert_token">Insert %1$s</string>
@@ -243,10 +261,15 @@
     <string name="piko_download_file_name_token_username">Username</string>
     <string name="piko_download_file_name_token_media_id">Media ID</string>
     <string name="piko_download_file_name_token_shortcode">Shortcode</string>
-    <string name="piko_download_file_name_token_upload_date">Date</string>
-    <string name="piko_download_file_name_token_upload_time">Time</string>
-    <string name="piko_download_file_name_token_upload_timestamp">Timestamp</string>
-    <string name="piko_download_file_name_token_type">Type</string>
+    <string name="piko_download_file_name_token_upload_date">Post date</string>
+    <string name="piko_download_file_name_token_upload_time">Post time</string>
+    <string name="piko_download_file_name_token_upload_timestamp">Post timestamp</string>
+    <string name="piko_download_file_name_token_download_date">Download date</string>
+    <string name="piko_download_file_name_token_download_time">Download time</string>
+    <string name="piko_download_file_name_token_download_timestamp">Download timestamp</string>
+    <string name="piko_download_file_name_token_type">Media type</string>
+    <string name="piko_download_file_name_token_post_type">Post type</string>
+    <string name="piko_download_file_name_token_caption">Caption</string>
     <string name="piko_download_file_name_token_carousel_index">Carousel</string>
     <string name="piko_download_file_name_token_variant_suffix">Variant</string>
     <string name="piko_download_current_media">Download current media</string>
@@ -289,6 +312,8 @@
     <string name="piko_navigation_startup_tab">App startup tab</string>
     <string name="piko_navigation_startup_tab_summary">Choose which tab opens when the app starts</string>
     <string name="piko_navigation_tab_home">Home</string>
+    <string name="piko_navigation_tab_following">Following</string>
+    <string name="piko_navigation_tab_favorites">Favorites</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">Messages</string>
     <string name="piko_navigation_tab_search">Search</string>
@@ -372,9 +397,6 @@
     <string name="piko_action_bar_button_settings_icon">Settings icon</string>
     <string name="piko_action_bar_button_ghost_mode_icon">Ghost mode icon</string>
     <string name="piko_action_bar_button_jump_oldest_icon">Jump to oldest message icon</string>
-    <string name="piko_jump_oldest_started">Jumping to the oldest message, tap again to cancel</string>
-    <string name="piko_jump_oldest_cancelled">Cancelled</string>
-    <string name="piko_jump_oldest_stopped">Stopped waiting for older messages. Tap again to retry.</string>
     <string name="piko_action_bar_button_profile_info_icon">Profile info icon</string>
     <string name="piko_action_bar_button_create_icon">Create icon</string>
     <string name="piko_action_bar_button_notifications_icon">Notifications icon</string>
@@ -396,6 +418,9 @@
     <string name="piko_pref_delete_font_success">Font deleted successfully</string>
     <string name="piko_pref_delete_font_fail">Failed to delete the font</string>
     <string name="piko_pref_delete_font_warn">No custom font found to be deleted</string>
+    <string name="piko_emoji_font">Emoji font</string>
+    <string name="piko_pref_add_emoji">Add emoji</string>
+    <string name="piko_pref_delete_emoji">Delete emoji</string>
     <string name="piko_use_system_font">Use system font</string>
     <string name="piko_use_system_font_desc">Only applies when no font file is added below, adding one overrides this switch.</string>
 
@@ -406,13 +431,17 @@
     <string name="piko_rec_flags_modified">Modified flags</string>
     <string name="piko_rec_flags_category_stories">Stories and highlights</string>
     <string name="piko_rec_flags_category_reels">Reels and videos</string>
-    <string name="piko_rec_flags_category_feed">Feed and Explore</string>
+    <string name="piko_rec_flags_category_feed_posts">Feed and posts</string>
     <string name="piko_rec_flags_category_messages">DMs and notes</string>
-    <string name="piko_rec_flags_category_profile">Profile and navigation</string>
+    <string name="piko_rec_flags_category_search">Search and Explore</string>
+    <string name="piko_rec_flags_category_navigation">Display and navigation</string>
     <string name="piko_rec_flags_category_quality">Quality and uploads</string>
+    <string name="piko_rec_flags_category_video_calls">Video calls</string>
     <string name="piko_rec_flags_category_other">Other</string>
     <string name="piko_rec_flags_download_hint">Download the recommended flags to browse and configure them. Tap Refresh flags to get started.</string>
     <string name="piko_rec_flags_invalid_number">Enter a whole number between -9223372036854775808 and 9223372036854775807</string>
+    <string name="piko_rec_flags_invalid_decimal">Enter a finite decimal number</string>
+    <string name="piko_rec_flags_empty_list">Empty list</string>
     <string name="piko_rec_flags_no_file">Recommended flags file not found</string>
     <string name="piko_rec_flags_refresh_file">Refresh flags</string>
     <string name="piko_rec_flags_last_modified_at">Last modified: %s</string>
@@ -477,9 +506,9 @@
     <string name="piko_user_type_verified">Verified users</string>
 
     <string name="piko_filter_story_minimum_item_count">Minimum story items</string>
-    <string name="piko_filter_story_minimum_item_count_desc">Stories having less than x items will be hidden (default 1)</string>
+    <string name="piko_filter_story_minimum_item_count_desc">Stories having less than x items will be hidden</string>
     <string name="piko_filter_story_maximum_item_count">Maximum story items</string>
-    <string name="piko_filter_story_maximum_item_count_desc">Stories having more than x items will be hidden (default 9999)</string>
+    <string name="piko_filter_story_maximum_item_count_desc">Stories having more than x items will be hidden</string>
 
     <!-- Save Instants -->
     <string name="piko_instants_download">Save Instants</string>
@@ -536,6 +565,7 @@
     <string name="piko_rec_flag_85030_name" formatted="false">"New fonts and animations for Stories"</string>
     <string name="piko_rec_flag_125004_name" formatted="false">"New Instagram Plus fonts for Stories"</string>
     <string name="piko_rec_flag_125004_desc" formatted="false">"Make sure to enable the option to access Instagram Plus features."</string>
+    <string name="piko_rec_flag_117613_0_name" formatted="false">"Use a lined icon for the options menu"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_name" formatted="false">"Show Instagram Plus upsells"</string>
     <string name="piko_rec_flag_group_98ff88f597bb114beb0a03ab4b62049d_desc" formatted="false">"Disable to hide Instagram Plus upgrade prompts and introductory tips"</string>
     <string name="piko_rec_flag_group_65cac12ba706136a11ae80962a10fc13_name" formatted="false">"Selected Instagram Plus features and entry points"</string>
@@ -543,6 +573,8 @@
     <string name="piko_rec_flag_126445_name" formatted="false">"New style for the timestamp on the posted Stories"</string>
     <string name="piko_rec_flag_93316_name" formatted="false">"Post a Stories directly to Highlights"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"and add a sticker redirecting to the selected highlight"</string>
+    <string name="piko_rec_flag_59117_1_name" formatted="false">"Disable adding stories to highlights"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Disable to allow the Highlight button on eligible stories you have posted"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Remove yourself from someone's Stories Close Friends list"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Click the Close Friends icon, and you'll see a button to leave."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Send Stories by pressing and holding the Stories airplane button"</string>
@@ -557,16 +589,24 @@
     <string name="piko_rec_flag_82799_16_desc" formatted="false">"Disable and set \"Minimum Reel duration for the seekbar\" to 1 to show the seekbar on all Reels"</string>
     <string name="piko_rec_flag_82799_41_name" formatted="false">"Minimum Reel duration for the seekbar"</string>
     <string name="piko_rec_flag_82799_41_desc" formatted="false">"Set to 1 and disable \"Hide the seekbar on short Reels\" to show the seekbar on all Reels"</string>
+    <string name="piko_rec_flag_102504_0_name" formatted="false">"Hide the emoji bar in Reels comments"</string>
+    <string name="piko_rec_flag_102504_0_desc" formatted="false">"Applies when the Reel stays visible above the comments"</string>
     <string name="piko_rec_flag_98405_name" formatted="false">"Show a spoiler of the temporary photo/video in direct"</string>
     <string name="piko_rec_flag_46551_name" formatted="false">"Allow profile photo expansion"</string>
     <string name="piko_rec_flag_46551_desc" formatted="false">"Display a new button in the 'Account Privacy' settings section that allows users to enable or disable zooming on their profile picture."</string>
     <string name="piko_rec_flag_93842_name" formatted="false">"Explore zoom animation"</string>
     <string name="piko_rec_flag_group_5a4e2edc04c51be62a40ece694ccdd82_name" formatted="false">"Saved button in Explore"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Show the collection prompt when saving posts or Reels"</string>
+    <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"To hide the prompt when you have no collections, disable this and set the collection prompt limit to 0 if available"</string>
+    <string name="piko_rec_flag_146812_1_name" formatted="false">"Collection prompt limit when you have no collections"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Set to 0 and disable the collection prompt to stop it appearing when you save a post or Reel"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Redesign in the explore tab"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Display the user's username instead of the nickname"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"for notifications and in direct"</string>
     <string name="piko_rec_flag_91066_name" formatted="false">"Redesign for notification settings"</string>
     <string name="piko_rec_flag_127260_name" formatted="false">"Send quick emoji reactions by long-pressing the Story Like button"</string>
+    <string name="piko_rec_flag_107892_3_name" formatted="false">"Show the audio card in the story menu"</string>
+    <string name="piko_rec_flag_107892_3_desc" formatted="false">"Disable to hide the song title, artist and artwork in the story menu"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_name" formatted="false">"Show Meta AI entry points and prompts"</string>
     <string name="piko_rec_flag_group_aa5ee1635c3d9669b9fc4b82e2cf511b_desc" formatted="false">"Disable to hide Meta AI entry points and prompts"</string>
     <string name="piko_rec_flag_group_07c8e3234c2abbfa9b05d389252b1e48_name" formatted="false">"Hide additional Meta AI prompts and entry points"</string>
@@ -575,14 +615,15 @@
     <string name="piko_rec_flag_136724_7_desc" formatted="false">"Does not hide the shortcut when a supported version of the Muse app is installed"</string>
     <string name="piko_rec_flag_66222_6_name" formatted="false">"Hide interest buttons below reels"</string>
     <string name="piko_rec_flag_66222_6_desc" formatted="false">"Applies to the Interested and Not interested buttons below reels that are not ads, without affecting the overflow menu"</string>
+    <string name="piko_rec_flag_101583_3_name" formatted="false">"Show product search suggestions above the username in reels"</string>
+    <string name="piko_rec_flag_101583_6_name" formatted="false">"Show product search suggestions at the top of comments"</string>
     <string name="piko_rec_flag_55922_2_name" formatted="false">"Interested option in the reels menu"</string>
     <string name="piko_rec_flag_55922_2_desc" formatted="false">"Disable and set Reels interest option layout to 1 to hide both Interested and Not interested in the redesigned overflow menu"</string>
     <string name="piko_rec_flag_84236_0_name" formatted="false">"Reels interest option layout"</string>
     <string name="piko_rec_flag_84236_0_desc" formatted="false">"Set to 1 and disable Interested option in the reels menu to hide both feedback options in the redesigned overflow menu"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR code sharing"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Also controls the QR code option in the post menu"</string>
-    <string name="piko_rec_flag_97046_1_name" formatted="false">"Hide the See all remixes option"</string>
-    <string name="piko_rec_flag_97046_1_desc" formatted="false">"May also hide grouped remix options on eligible original posts"</string>
+    <string name="piko_rec_flag_97046_0_name" formatted="false">"Hide Remix and Sequence in the reels menu"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Hide the unfollow option in the post menu"</string>
     <string name="piko_rec_flag_40597_31_name" formatted="false">"Favorites option in the post menu"</string>
     <string name="piko_rec_flag_72006_9_name" formatted="false">"Fullscreen option in the redesigned reels menu"</string>
@@ -590,12 +631,13 @@
     <string name="piko_rec_flag_83371_0_desc" formatted="false">"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll"</string>
     <string name="piko_rec_flag_94528_0_name" formatted="false">"Simplified DM inbox navigation"</string>
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"Replaces the search bar with a header search icon"</string>
-    <string name="piko_rec_flag_75196_8_name" formatted="false">"DM inbox suggestions"</string>
-    <string name="piko_rec_flag_75196_8_desc" formatted="false">"Set to 9000000000 to hide suggestions in the DM inbox"</string>
+    <string name="piko_rec_flag_79665_16_name" formatted="false">"Swipeable tab layout"</string>
+    <string name="piko_rec_flag_79665_16_desc" formatted="false">"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"Floating tab bar"</string>
-    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable with the Homecoming navigation layout"</string>
+    <string name="piko_rec_flag_126024_12_desc" formatted="false">"Unavailable when Reels is your home feed"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"Pill background for the selected tab"</string>
-    <string name="piko_rec_flag_33903_2_name" formatted="false">"Suggested accounts on your profile"</string>
+    <string name="piko_rec_flag_155747_0_name" formatted="false">"Tall Reels tab icon"</string>
+    <string name="piko_rec_flag_155747_0_desc" formatted="false">"Availability depends on the navigation layout"</string>
     <string name="piko_rec_flag_78393_3_name" formatted="false">"Hide the sort arrow on profile reels"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_name" formatted="false">"Edge-to-edge layout"</string>
     <string name="piko_rec_flag_group_3ea1d8e866d3fdcf760c8dcb56c0876b_desc" formatted="false">"Extends the main screen into the status bar and system navigation bar areas on Android 15 or later"</string>
@@ -609,16 +651,97 @@
     <string name="piko_rec_flag_111509_21_desc" formatted="false">"Disable to show recent searches in a vertical list instead."</string>
     <string name="piko_rec_flag_111509_25_name" formatted="false">"Search bar hint carousel"</string>
     <string name="piko_rec_flag_111509_26_name" formatted="false">"Search bar hint carousel (dynamic)"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_name" formatted="false">"Suggested users in search null state"</string>
-    <string name="piko_rec_flag_group_cb40d6eb2313fdb53365bfcf626bd4ab_desc" formatted="false">"Disable to hide suggested accounts from the search screen."</string>
     <string name="piko_rec_flag_111509_17_name" formatted="false">"Max recent searches shown (Android)"</string>
     <string name="piko_rec_flag_111509_17_desc" formatted="false">"Number of recent profiles kept in search history. Classic value was 25."</string>
     <string name="piko_rec_flag_111509_1_name" formatted="false">"Max recent searches shown"</string>
     <string name="piko_rec_flag_111509_1_desc" formatted="false">"Number of recent profiles kept in search history. Classic value was 25."</string>
     <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR always on"</string>
+    <string name="piko_rec_flag_109125_1_name" formatted="false">"Ultra HDR display headroom"</string>
+    <string name="piko_rec_flag_109125_1_desc" formatted="false">"Enter 1 to 10000, or 0 for the Instagram fallback. A value of 1 disables extra brightness for the window."</string>
+    <string name="piko_rec_flag_64571_4_name" formatted="false">"Ultra HDR photo display probability"</string>
+    <string name="piko_rec_flag_64571_9_name" formatted="false">"Ultra HDR dummy gain map probability"</string>
+    <string name="piko_rec_flag_90917_0_name" formatted="false">"Device models forced to record in SDR"</string>
+    <string name="piko_rec_flag_90917_0_desc" formatted="false">"Enter the model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list."</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"Chips that cannot import HDR HEVC video"</string>
+    <string name="piko_rec_flag_141766_2_desc" formatted="false">"Enter the chip model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list."</string>
     <string name="piko_rec_flag_109125_desc" formatted="false">"Disable to prevent rendering Ultra HDR photos at full brightness."</string>
     <string name="piko_rec_flag_68885_name" formatted="false">"SDR super white on HDR content"</string>
     <string name="piko_rec_flag_68885_desc" formatted="false">"Disable to remove the brightness boost on Reels and videos on HDR-capable screens."</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_name" formatted="false">"Dolby Vision video playback"</string>
+    <string name="piko_rec_flag_group_f11568212b872826d9cebbefcfa5f38c_desc" formatted="false">"Applies the MCR playback setting, the Dolby codec override and Dolby Vision configuration 18."</string>
+    <string name="piko_rec_flag_45757_49_name" formatted="false">"Disable HDR canvas rendering for AV1"</string>
+    <string name="piko_rec_flag_45757_49_desc" formatted="false">"Applies to videos played with the dav1d decoder."</string>
+    <string name="piko_rec_flag_74463_20_name" formatted="false">"Use the HDR-to-SDR brightness ratio for video playback"</string>
+    <string name="piko_rec_flag_78165_369_name" formatted="false">"Skip setting the color space for SDR video playback"</string>
+    <string name="piko_rec_flag_120903_0_name" formatted="false">"Identify HDR for super white using the encoding tag"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_name" formatted="false">"HDR video capture"</string>
+    <string name="piko_rec_flag_group_d62708ec79247d5f0855b9a77d8442b1_desc" formatted="false">"Controls HDR capture availability, the camera preview, color range support and the MediaTek HDR encoder."</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_name" formatted="false">"Ultra HDR photo capture"</string>
+    <string name="piko_rec_flag_group_ce76bbf8fdc932d7b70b3d081d3d67c9_desc" formatted="false">"Applies to the Instagram camera, including photos taken from the lock screen."</string>
+    <string name="piko_rec_flag_64894_3_name" formatted="false">"Edit Ultra HDR photos for the feed"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_name" formatted="false">"HDR uploads for photos and reels"</string>
+    <string name="piko_rec_flag_group_d5aff2327474317185ba79432cc94ffe_desc" formatted="false">"Upload photos in Ultra HDR (JPEG/R) and reels in HDR."</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_name" formatted="false">"Ultra HDR photo compatibility fixes"</string>
+    <string name="piko_rec_flag_group_086a5b4fe7c47bdbaee6075eba4db23d_desc" formatted="false">"Covers multi-plane photos, emoji rendering, recycled gain map bitmaps and quick-snap photos in direct messages."</string>
+    <string name="piko_rec_flag_63277_7_name" formatted="false">"Tone map HDR video to SDR in direct messages"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_name" formatted="false">"HLG HDR video transcoding"</string>
+    <string name="piko_rec_flag_group_a7404999d3f9e3432f48410deec8ae8e_desc" formatted="false">"Includes video effects processed by the Edits pipeline."</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_name" formatted="false">"HDR video transcoding fixes"</string>
+    <string name="piko_rec_flag_group_7437da35180a46ed482a0d25ba7cfa2b_desc" formatted="false">"Applies the Samsung HLG fix and the dynamic media graph fixes for the Instagram and Edits pipelines."</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_name" formatted="false">"HDR video editor windows"</string>
+    <string name="piko_rec_flag_group_60aba517edc6341709e2c87d65044295_desc" formatted="false">"Sets HDR window attributes in the Instagram and Edits video editors."</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_name" formatted="false">"Ultra HDR photo rendering options"</string>
+    <string name="piko_rec_flag_group_fb256aade635b054270670b4545cc6ca_desc" formatted="false">"Controls software layers, static rendering and bitmap hints."</string>
+    <string name="piko_rec_flag_64571_5_name" formatted="false">"Minimum width for Ultra HDR display"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_name" formatted="false">"Ultra HDR on photo screens"</string>
+    <string name="piko_rec_flag_group_42a37decbb8f9593f0ca41ab4db4926b_desc" formatted="false">"Enables HDR when a photo screen opens and keeps it enabled on that screen."</string>
+    <string name="piko_rec_flag_64571_14_name" formatted="false">"Ultra HDR activation delay (milliseconds)"</string>
+    <string name="piko_rec_flag_110796_92_name" formatted="false">"Detect HDR images in the Vito image pipeline"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_name" formatted="false">"HDR image scan fixes"</string>
+    <string name="piko_rec_flag_group_a7f6832da85ebe18ab72ae4c7cdfff82_desc" formatted="false">"Applies to the Instagram and Threads image pipelines. On Instagram 456 it also covers the Edits image pipeline."</string>
+    <string name="piko_rec_flag_84843_1_name" formatted="false">"Use the value map implementation of the gain map filter"</string>
+    <string name="piko_rec_flag_97246_11_name" formatted="false">"Tone map video thumbnails during decoding"</string>
+    <string name="piko_rec_flag_107411_1_name" formatted="false">"Use the Samsung fix for duplicate HDR content in the feed"</string>
+    <string name="piko_rec_flag_107732_12_name" formatted="false">"Include HDR screenshots in bug reports"</string>
+    <string name="piko_rec_flag_50359_55_name" formatted="false">"Use SDR color transfer for live video from glasses"</string>
+    <string name="piko_rec_flag_127939_11_name" formatted="false">"Show HDR sparkles on the Best of Threads gem"</string>
+    <string name="piko_rec_flag_77821_42_name" formatted="false">"Show the HDR camera quality selector in the Edits pipeline"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_name" formatted="false">"SDR-to-HDR conversion in Edits"</string>
+    <string name="piko_rec_flag_group_b51e67327035337c27ccf12cba53c1b3_desc" formatted="false">"Boosts preview brightness. On Instagram 456 it also enables the on-device super-resolution filter."</string>
+    <string name="piko_rec_flag_87564_59_name" formatted="false">"Record SDR video with HEVC in the Edits pipeline"</string>
+    <string name="piko_rec_flag_101178_102_name" formatted="false">"Use HDR proxy media in the Edits pipeline"</string>
+    <string name="piko_rec_flag_117873_23_name" formatted="false">"Allow HDR during slow-motion frame interpolation (Edits pipeline)"</string>
+    <string name="piko_rec_flag_141766_3_name" formatted="false">"Skip HDR HEVC imports on unsupported chips in the Edits pipeline"</string>
+    <string name="piko_rec_flag_106214_41_name" formatted="false">"Inverse tone mapping method (call video processor)"</string>
+    <string name="piko_rec_flag_106214_43_name" formatted="false">"Inverse tone mapping for I420 video (call video processor)"</string>
+    <string name="piko_rec_flag_106214_48_name" formatted="false">"HDR display mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_49_name" formatted="false">"HDR-compatible buffer mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_51_name" formatted="false">"Pause inverse tone mapping in picture-in-picture (call video processor)"</string>
+    <string name="piko_rec_flag_106214_53_name" formatted="false">"Target peak brightness (nits) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_54_name" formatted="false">"Suspend inverse tone mapping on low battery (call video processor)"</string>
+    <string name="piko_rec_flag_106214_55_name" formatted="false">"Inverse tone mapping during screen sharing (call video processor)"</string>
+    <string name="piko_rec_flag_106214_59_name" formatted="false">"Inverse tone mapping passthrough mode (call video processor)"</string>
+    <string name="piko_rec_flag_106214_64_name" formatted="false">"Adjust peak brightness to ambient light (call video processor)"</string>
+    <string name="piko_rec_flag_106214_65_name" formatted="false">"Target peak brightness in the dark (nits) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_67_name" formatted="false">"Highlight threshold in bright conditions (%) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_68_name" formatted="false">"Highlight ceiling in dark conditions (%) (call video processor)"</string>
+    <string name="piko_rec_flag_106214_77_name" formatted="false">"Limit inverse tone mapping to HD-capable devices (call video processor)"</string>
+    <string name="piko_rec_flag_159126_0_name" formatted="false">"Low battery threshold (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_1_name" formatted="false">"Battery level to resume (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_2_name" formatted="false">"HDR display mode (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_3_name" formatted="false">"Inverse tone mapping passthrough mode (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_4_name" formatted="false">"Adjust peak brightness to ambient light (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_5_name" formatted="false">"Target peak brightness in the dark (nits) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_6_name" formatted="false">"Inverse tone mapping for I420 video (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_7_name" formatted="false">"Inverse tone mapping method (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_8_name" formatted="false">"Limit inverse tone mapping to HD-capable devices (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_9_name" formatted="false">"Highlight threshold in bright conditions (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_10_name" formatted="false">"Highlight ceiling in dark conditions (%) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_11_name" formatted="false">"Inverse tone mapping during screen sharing (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_12_name" formatted="false">"Suspend inverse tone mapping on low battery (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_13_name" formatted="false">"Target peak brightness (nits) (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_14_name" formatted="false">"Pause inverse tone mapping in picture-in-picture (call tone mapper)"</string>
+    <string name="piko_rec_flag_159126_15_name" formatted="false">"HDR-compatible buffer mode (call tone mapper)"</string>
     <string name="piko_rec_flag_65057_0_name" formatted="false">"Maps notes"</string>
     <string name="piko_rec_flag_65057_0_desc" formatted="false">"Disable to remove the notes maps feature (Also remove the friends maps)."</string>
     <string name="piko_rec_flag_75711_0_name" formatted="false">"GIF notes"</string>
@@ -626,17 +749,18 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Poll notes"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Enable to have the notes Poll feature (Not guaranted to work)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Blends"</string>
-    <string name="piko_rec_flag_76757_0_desc" formatted="false">"Disable to hide the Blends button in the header of eligible chats."</string>
-    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse profile button"</string>
-    <string name="piko_rec_flag_140592_0_desc" formatted="false">"Disable to hide the Muse button in your profile navigation bar"</string>
-    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads profile button"</string>
-    <string name="piko_rec_flag_58467_20_desc" formatted="false">"Disable to remove the threads button in profiles."</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"Move the DM camera button to the + menu"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"Move the DM gallery button to the + menu"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"The gallery button can still appear in the message field when you reply to a specific message"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"Move the DM sticker button to the + menu"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"Show the drawing tool in the DM + menu"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Disable to remove the drawing tool. The + button disappears if the menu is empty"</string>
+    <string name="piko_rec_flag_140592_0_name" formatted="false">"Muse button"</string>
+    <string name="piko_rec_flag_58467_20_name" formatted="false">"Threads button"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Per-session auto-scroll"</string>
     <string name="piko_rec_flag_83371_10_desc" formatted="false">"Disable to keep auto-scroll in the state you left it, instead of resetting to off every time Instagram is closed."</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"High quality uploads"</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_desc" formatted="false">"Enable to improve the quality of uploads."</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_name" formatted="false">"Video super resolution (Machine learning) uploads"</string>
-    <string name="piko_rec_flag_group_d635982bb65ea560b908003df98afb8c_desc" formatted="false">"Enable to upscales all video to 1080p (if the resolution if below 1080p) using on device machine learning."</string>
     <string name="piko_rec_flag_80122_1_name" formatted="false">"Webp gallery compression"</string>
     <string name="piko_rec_flag_80122_1_desc" formatted="false">"Set this to 100 for the highest webp quality when instagram creates a temporary copy of a gallery photo for a direct message. this setting only applies when igd_webp_device_gallery is enabled."</string>
     <string name="piko_rec_flag_55416_1_name" formatted="false">"Heic uploads compression"</string>

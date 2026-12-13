@@ -17,7 +17,14 @@ import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen
 @SuppressWarnings("deprecation")
 public class FragmentHook {
 
-    public static void startFragment(String key){
+    public static void startFragment(String key) {
+        String titleKey = titleKeyForFragment(key);
+        if (titleKey != null) {
+            ActivityHook.startPikoActivity(key, titleKey);
+        }
+    }
+
+    public static String titleKeyForFragment(String key) {
         String actionBarTitleKey = null;
 
         if(key.equals(Constants.PIKO_FRAGMENT_ADS)){
@@ -32,8 +39,14 @@ public class FragmentHook {
             actionBarTitleKey = "piko_category_distraction_free";
         }else if(key.equals(Constants.PIKO_FRAGMENT_FOCUS_LOCK)){
             actionBarTitleKey = "piko_focus_lock";
-        }else if(key.equals(Constants.PIKO_FRAGMENT_MISC)){
-            actionBarTitleKey = "piko_category_misc";
+        }else if(key.equals(Constants.PIKO_FRAGMENT_APPEARANCE)){
+            actionBarTitleKey = "piko_category_appearance";
+        }else if(key.equals(Constants.PIKO_FRAGMENT_PROFILE)){
+            actionBarTitleKey = "piko_navigation_tab_profile";
+        }else if(key.equals(Constants.PIKO_FRAGMENT_POSTS)){
+            actionBarTitleKey = "piko_category_posts";
+        }else if(key.equals(Constants.PIKO_FRAGMENT_REELS)){
+            actionBarTitleKey = "piko_navigation_tab_reels";
         }else if(key.equals(Constants.PIKO_FRAGMENT_DOWNLOAD_MEDIA)){
             actionBarTitleKey = "piko_category_downloads";
         }else if(key.equals(Constants.PIKO_FRAGMENT_NAV_BTNS)){
@@ -56,9 +69,7 @@ public class FragmentHook {
             actionBarTitleKey = "piko_category_font";
         }
 
-        if(actionBarTitleKey!=null){
-            ActivityHook.startPikoActivity(key,actionBarTitleKey);
-        }
+        return actionBarTitleKey;
     }
 
     public static void startSettings(){

@@ -8,13 +8,12 @@ package app.crimera.patches.instagram.utils
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -71,20 +70,21 @@ internal fun hideFeedUfiStates(preferenceCall: String, vararg labels: String) {
     labels.forEach { label ->
         val field = feedUfiStateField(label)
         val stateBuilderMatch = Fingerprint(
-            returnType = field.definingClass,
+            definingClass = field.definingClass,
+            name = "<init>",
+            returnType = "V",
             filters = listOf(fieldAccess(reference = field, opcode = Opcode.IPUT_BOOLEAN)),
         ).match()
         val stateBuilder = stateBuilderMatch.method
         val writeIndex = stateBuilderMatch.instructionMatches.first().index
         val write = stateBuilder.getInstruction(writeIndex)
         val registers = write.registersUsed
-        val scratch = stateBuilder.findFreeRegister(writeIndex, registers)
-        stateBuilder.addInstructionsWithLabels(
+        stateBuilder.addInstructions(
             writeIndex,
             """
             $preferenceCall
-            move-result v$scratch
-            if-eqz v$scratch, :original
+            move-result t0
+            if-eqz t0, :original
             const/4 v${registers[0]}, 0x0
             """.trimIndent(),
             ExternalLabel("original", write),

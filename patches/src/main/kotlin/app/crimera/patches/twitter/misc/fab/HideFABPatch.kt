@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
@@ -40,7 +40,7 @@ val hideFABPatch =
             val instructions = method.instructions
             val constObj = instructions.last { it.opcode == Opcode.CONST_4 }
 
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 0,
                 """
                 invoke-static {}, $PREF_DESCRIPTOR;->hideFAB()Z

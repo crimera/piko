@@ -6,6 +6,7 @@
 
 package app.crimera.patches.instagram.links.privacy
 
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -19,10 +20,8 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val REEL_ITEM_CLASS = "Lcom/instagram/model/reels/ReelItem;"
-internal const val MEDIA_CLASS = "Lcom/instagram/feed/media/Media;"
 internal const val VIEW_CLASS = "Landroid/view/View;"
 internal const val STRING_CLASS = "Ljava/lang/String;"
-internal const val STORY_HEADER_BIND_TRACE = "ReelViewerItemBinder.bindHeaderViews"
 internal const val STORY_SEEN_BRIDGE_DESCRIPTOR =
     "Lapp/morphe/extension/instagram/patches/story/StorySeenBridge;"
 internal const val STORY_SEEN_BUTTON_DESCRIPTOR =
@@ -48,22 +47,6 @@ internal object StorySeenUriBuilderFingerprint : Fingerprint(
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
     ),
-)
-
-/**
- * Whether no stories are pending to be marked as seen.
- * Must be matched against with [StorySeenUriBuilderFingerprint].
- */
-internal object PendingStoriesEmptyFingerprint : Fingerprint(
-    returnType = "Z",
-    parameters = listOf(),
-    filters = List(3) {
-        listOf(
-            methodCall(name = "isEmpty", parameters = listOf(), returnType = "Z"),
-            opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-            opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
-        )
-    }.flatten() + opcode(Opcode.RETURN),
 )
 
 /**
@@ -94,10 +77,10 @@ internal fun storySeenScheduleFingerprint(pendingSeenClass: String, requestBuild
     returnType = "V",
     parameters = listOf(pendingSeenClass),
     filters = listOf(
-        // Request manager.
-        methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "L", opcode = Opcode.INVOKE_STATIC),
+        methodCall(reference = requestBuilder),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        methodCall(reference = requestBuilder, location = MatchAfterImmediately()),
+        // The callback is registered before the request manager is obtained.
+        methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "L", opcode = Opcode.INVOKE_STATIC),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
         // Schedule the request.
         methodCall(parameters = listOf("L"), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately()),
@@ -107,7 +90,7 @@ internal fun storySeenScheduleFingerprint(pendingSeenClass: String, requestBuild
 /**
  * Marks the selected story as seen.
  */
-internal object ConsumedStoryFingerprint : Fingerprint(
+internal fun consumedStoryFingerprint(pendingSeenClass: String) = Fingerprint(
     returnType = "V",
     parameters = listOf(REEL_ITEM_CLASS, "L"),
     filters = listOf(
@@ -120,41 +103,44 @@ internal object ConsumedStoryFingerprint : Fingerprint(
         methodCall(parameters = listOf(USER_SESSION_CLASS, REEL_ITEM_CLASS), returnType = "I"),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
         fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-        // 7: Local seen state, updated with the item seen timestamp.
-        methodCall(definingClass = REEL_ITEM_CLASS, parameters = listOf(), returnType = "J"),
-        opcode(Opcode.MOVE_RESULT_WIDE, location = MatchAfterImmediately()),
-        methodCall(parameters = listOf(USER_SESSION_CLASS, "J"), returnType = "V", location = MatchAfterImmediately()),
-        // 10: Regular story predicate.
+        // 7: Regular story predicate.
         methodCall(definingClass = REEL_ITEM_CLASS, parameters = listOf(), returnType = "Z"),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
         opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
-        // 13: Excluded reel predicate.
+        // 10: Excluded reel predicate.
         methodCall(parameters = listOf(), returnType = "Z", location = MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
         opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
-        // 16: Reel owner id.
+        // 13: Reel owner id.
         fieldAccess(type = STRING_CLASS, opcode = Opcode.IGET_OBJECT),
-        // 17: Story media.
+        // 14: Story media.
         fieldAccess(
             definingClass = REEL_ITEM_CLASS,
-            type = MEDIA_CLASS,
+            type = MEDIA_CLASS_NAME,
             opcode = Opcode.IGET_OBJECT,
             location = MatchAfterImmediately(),
         ),
-        // 18: Story media conversion.
+        // 15: Story media conversion with the native caller id.
         string("itas-android"),
-        methodCall(definingClass = MEDIA_CLASS, parameters = listOf(STRING_CLASS, "I")),
-        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        // 21: Typed story media metadata and wrapper.
-        methodCall(name = "<init>", parameters = listOf("Ljava/util/List;", "I", STRING_CLASS)),
-        opcode(Opcode.NEW_INSTANCE, location = MatchAfterImmediately()),
-        methodCall(name = "<init>", location = MatchAfterImmediately()),
-        // 24: Adds the story to the pending seen stories.
+        opcode(Opcode.CONST, location = MatchAfterImmediately()),
         methodCall(
-            parameters = listOf(USER_SESSION_CLASS, "L", STRING_CLASS),
-            returnType = "V",
+            definingClass = MEDIA_CLASS_NAME,
+            parameters = listOf("I", STRING_CLASS),
+            opcode = Opcode.INVOKE_VIRTUAL,
             location = MatchAfterImmediately(),
         ),
+        opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        // 19: Adds the story to the pending seen stories.
+        methodCall(
+            definingClass = pendingSeenClass,
+            parameters = listOf("L", USER_SESSION_CLASS, pendingSeenClass, STRING_CLASS),
+            returnType = "V",
+            opcode = Opcode.INVOKE_STATIC,
+        ),
+        // 20: Local seen state, updated with the item seen timestamp.
+        methodCall(definingClass = REEL_ITEM_CLASS, parameters = listOf(), returnType = "J"),
+        opcode(Opcode.MOVE_RESULT_WIDE, location = MatchAfterImmediately()),
+        methodCall(parameters = listOf(USER_SESSION_CLASS, "J"), returnType = "V", location = MatchAfterImmediately()),
     ),
 )
 
@@ -162,19 +148,21 @@ internal object ConsumedStoryFingerprint : Fingerprint(
 internal const val STORY_HEADER_SESSION_PARAMETER = 1
 internal const val STORY_HEADER_ITEM_PARAMETER = 2
 internal const val STORY_HEADER_REEL_PARAMETER = 3
-internal const val STORY_HEADER_HOLDER_PARAMETER = 8
+internal const val STORY_HEADER_HOLDER_PARAMETER = 9
 
-internal object StoryHeaderBindingFingerprint : Fingerprint(
-    returnType = "V",
-    parameters = listOf("L", USER_SESSION_CLASS, REEL_ITEM_CLASS, "L", "L", "L", "L", "L", "L", "Z"),
-    strings = listOf(STORY_HEADER_BIND_TRACE),
-)
-
-internal object StoryToolbarBindingFingerprint : Fingerprint(
+internal fun storyHeaderBindingFingerprint(holderClass: String, reelClass: String) = Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",
-    parameters = listOf("L", USER_SESSION_CLASS, REEL_ITEM_CLASS, "L", "L", "L", "L", "L", "L", "I", "Z"),
-    filters = listOf(string("ReelViewerItemBinder.bindToolbarViews")),
+    parameters = listOf("L", USER_SESSION_CLASS, REEL_ITEM_CLASS, reelClass, "L", "L", "L", "L", "L", holderClass, "L"),
+    filters = listOf(
+        string("ReelViewerItemBinder.bindToolbarViews"),
+        fieldAccess(definingClass = holderClass, opcode = Opcode.IGET_OBJECT),
+        methodCall(
+            parameters = listOf(USER_SESSION_CLASS, REEL_ITEM_CLASS, reelClass, "L", "L", "L", "L", "Z", "Z"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_STATIC_RANGE,
+        ),
+    ),
 )
 
 /**
@@ -184,6 +172,15 @@ internal fun constructorRootViewFingerprint(classType: String) = Fingerprint(
     definingClass = classType,
     name = "<init>",
     filters = listOf(fieldAccess(definingClass = "this", type = VIEW_CLASS, opcode = Opcode.IPUT_OBJECT)),
+)
+
+internal fun storyHolderFactoryFingerprint(holderType: String) = Fingerprint(
+    returnType = "Landroid/view/ViewGroup;",
+    filters = listOf(
+        newInstance(holderType),
+        methodCall(smali = "Ljava/lang/Object;-><init>()V", location = MatchAfterImmediately()),
+        fieldAccess(definingClass = holderType, type = VIEW_CLASS, opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
+    ),
 )
 
 internal object PromptStoryProgressFingerprint : Fingerprint(
@@ -202,27 +199,8 @@ internal object StandardStoryProgressFingerprint : Fingerprint(
     returnType = "V",
     parameters = listOf("L", "I"),
     filters = listOf(
-        methodCall(smali = SET_STORY_PROGRESS),
-        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately()),
-        // Story consumption is handled by a private helper.
-        methodCall(
-            definingClass = "this",
-            parameters = listOf("L"),
-            returnType = "V",
-            opcode = Opcode.INVOKE_DIRECT,
-            location = MatchAfterImmediately(),
-        ),
-    ),
-)
-
-internal object DelegatedStoryProgressFingerprint : Fingerprint(
-    returnType = "V",
-    parameters = listOf("L", "I"),
-    filters = listOf(
-        methodCall(definingClass = "this", parameters = listOf("F"), returnType = "V", opcode = Opcode.INVOKE_DIRECT),
-        // The segmented progress update is delegated to a separate holder.
-        methodCall(parameters = listOf("L", "L"), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL),
-        opcode(Opcode.RETURN_VOID, location = MatchAfterImmediately()),
+        opcode(Opcode.PACKED_SWITCH),
+        fieldAccess(definingClass = "this", type = REEL_ITEM_CLASS, opcode = Opcode.IGET_OBJECT),
         methodCall(parameters = listOf(REEL_ITEM_CLASS, "L", "Z"), returnType = "V", opcode = Opcode.INVOKE_INTERFACE),
         methodCall(definingClass = "this", parameters = listOf("L"), returnType = "V", opcode = Opcode.INVOKE_DIRECT),
     ),

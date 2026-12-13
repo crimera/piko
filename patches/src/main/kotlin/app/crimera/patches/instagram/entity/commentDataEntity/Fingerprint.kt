@@ -74,8 +74,9 @@ internal object RandomGetCommentObjectMediaFingerprint : Fingerprint(
 /**
  * Converts the comment GIF, assigning the GIF fields in order.
  */
-internal object CommentGifConverterFingerprint : Fingerprint(
+internal object CommentGifFieldsFingerprint : Fingerprint(
     classFingerprint = RandomGetCommentObjectMediaFingerprint,
+    isStatic = true,
     parameters = listOf("L"),
     filters = listOf(
         // GIF tag.

@@ -6,16 +6,13 @@
 
 package app.crimera.patches.instagram.misc.dm
 
-import app.crimera.patches.instagram.misc.extension.hooks.instagramInitHook
-import app.crimera.patches.instagram.misc.settings.settingsPatch
+import app.crimera.patches.instagram.misc.settings.ModalActivityOnCreate
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -27,14 +24,16 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
+import app.morphe.util.cloneMutable
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
+private const val THREAD_KEY = "Lcom/instagram/model/direct/DirectThreadKey;"
+private const val LIST = "Ljava/util/List;"
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/dm/HiddenChats;"
 
 // Builds and shows the notification of a message push; it gets the account session, a callback and the chat id.
@@ -72,25 +71,19 @@ private object BadgeSetterFingerprint : Fingerprint(
 private var badgeType = ""
 private var stateType = ""
 
-// Builds the badge state from the sorted chats; it cuts the list, drops the muted chats and caps the count.
-private object BadgeStateBuilderFingerprint : Fingerprint(
-    returnType = stateType,
-    parameters = emptyList(),
-    filters =
-        listOf(
-            methodCall(definingClass = "Ljava/lang/Math;", name = "min"),
-            methodCall(definingClass = "Ljava/lang/Math;", name = "min"),
-        ),
-)
-
 // Works the badge state out from a message event, with a list of its own: it makes a state and a badge from it.
 private object BadgeEventFingerprint : Fingerprint(
+    isStatic = false,
     returnType = "V",
-    parameters = listOf("Ljava/lang/String;"),
     filters = listOf(
         newInstance(stateType),
         newInstance(badgeType),
     ),
+    custom = { method, _ ->
+        val parameters = method.parameterTypes
+        parameters == listOf("Ljava/lang/String;") ||
+            parameters == listOf("Ljava/lang/Long;", "Ljava/lang/String;")
+    },
 )
 
 // The job that works out the badge state again and posts it to the screen.
@@ -99,7 +92,7 @@ private object BadgeJobFingerprint : Fingerprint(
     name = "run",
     parameters = emptyList(),
     filters = listOf(
-        methodCall(returnType = stateType),
+        methodCall(returnType = stateType, parameters = emptyList()),
         newInstance(badgeType),
         methodCall(name = "post"),
     ),
@@ -111,16 +104,6 @@ private object RowsJobFingerprint : Fingerprint(
     name = "run",
     parameters = emptyList(),
     filters = listOf(string("DirectThreadRowViewModelFactory.createList")),
-)
-
-// The buttons of the chat menu are constants of an enum, found by the names of three of them.
-private object MenuButtonsEnumFingerprint : Fingerprint(
-    filters =
-        listOf(
-            string("MARK_AS_READ"),
-            string("LEAVE"),
-            string("NFB_SETTINGS"),
-        ),
 )
 
 // Opens the menu of a chat; the other opener of the labels (bulk actions) lives elsewhere and has no such call.
@@ -140,16 +123,6 @@ private object MenuButtonsLabelsFingerprint : Fingerprint(
     filters = listOf(string("[DEBUG] Thread info")),
 )
 
-// Handles the press of a chat menu button.
-private object MenuButtonActionFingerprint : Fingerprint(
-    classFingerprint = MenuButtonsLabelsFingerprint,
-    filters =
-        listOf(
-            string("direct_inbox_action"),
-            string("thread_unflag"),
-        ),
-)
-
 // The badge object holds the count and the state of the unread chats; the state is the field that is not a number or text.
 private fun badgeStateType(badgeType: String): String =
     classDefBy(badgeType)
@@ -157,81 +130,80 @@ private fun badgeStateType(badgeType: String): String =
         .first { it.type != "I" && it.type != "Ljava/lang/String;" }
         .type
 
-// The state keeps several lists of chats; the counted one is the second list its constructor receives.
-private fun countedListOf(stateType: String): String {
-    val constructor = classDefBy(stateType).methods.first { it.name == "<init>" }
-    val implementation = constructor.implementation!!
-    // Parameters sit in the last registers (longs take two), so the register of the list is counted from there.
-    fun width(type: String) = if (type == "J" || type == "D") 2 else 1
-    val parameters = constructor.parameters.map { it.type }
-    val second = parameters.indices.filter { parameters[it] == "Ljava/util/List;" }[1]
-    val register = implementation.registerCount - parameters.sumOf(::width) + parameters.take(second).sumOf(::width)
-    return implementation.instructions
-        .first { it.opcode == Opcode.IPUT_OBJECT && (it as TwoRegisterInstruction).registerA == register }
-        .getReference<FieldReference>()!!
-        .name
-}
-
 @Suppress("unused")
 val hiddenChatsPatch =
     patch(
         name = "Hidden chats",
-        description = "Adds an option to the chat menu that moves the chat to a private inbox, opened by tapping the messages button several times.",
+        description = "Adds an option to the chat menu that moves the chat to a private inbox, opened from Piko settings.",
         default = true,
     ) {
-        dependsOn(settingsPatch)
+        dependsOn(chatMenuActionPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            // The job's register for itself is above v15, so the call takes it as a range.
-            RowsJobFingerprint.method.addInstruction(
+            val extension = mutableClassDefBy(EXTENSION_CLASS)
+            val settingsHost = ModalActivityOnCreate.classDef
+            val sessionType = classDefBy(USER_SESSION_CLASS).superclass
+            val settingsSession = settingsHost.fields.single { it.type == sessionType }
+            extension.methods.single { it.name == "settingsSession" }.addInstructions(
                 0,
-                "invoke-static/range {p0 .. p0}, $EXTENSION_CLASS->filterRows(Ljava/lang/Object;)V",
+                """
+                check-cast p0, ${settingsHost.type}
+                iget-object p0, p0, $settingsSession
+                return-object p0
+                """.trimIndent(),
             )
 
+            RowsJobFingerprint.method.apply {
+                val listCast = instructions.indexOfFirst {
+                    it.opcode == Opcode.CHECK_CAST && it.getReference<TypeReference>()?.type == LIST
+                }
+                if (listCast < 0) throw PatchException("Inbox row list not found")
+                val ownerIndex = instructions.indices.first { it > listCast && instructions[it].opcode == Opcode.IGET_OBJECT }
+                val ownerField = instructions[ownerIndex].getReference<FieldReference>()!!
+                val session = instructions.mapNotNull { it.getReference<FieldReference>() }
+                    .distinct().single { it.type == USER_SESSION_CLASS }
+                val factory = classDefBy(ownerField.type).fields.single { it.type == session.definingClass }
+                val context = classDefBy(factory.type).fields.single { it.type == "Landroid/content/Context;" }
+                val list = instructions[listCast].registersUsed.single()
+                val owner = instructions[ownerIndex].registersUsed.first()
+                val site = ownerIndex + 1
+                addInstructions(
+                    site,
+                    """
+                    move-object/from16 t0, p0
+                    iget-object t1, v$owner, $factory
+                    iget-object t2, t1, $context
+                    iget-object t1, t1, $session
+                    invoke-static {t0, v$list, t1, t2}, $EXTENSION_CLASS->filterRows(Ljava/lang/Runnable;$LIST${USER_SESSION_CLASS}Landroid/content/Context;)$LIST
+                    move-result-object v$list
+                    """.trimIndent(),
+                )
+            }
+
+            val menuSession = MenuButtonsLabelsFingerprint.classDef.fields.single { it.type == USER_SESSION_CLASS }
             MenuOpenFingerprint.method.apply {
                 // The method is static; its list is replaced by one with the extra button before anything uses it.
                 val list = parameters.indexOfFirst { it.type == "Ljava/util/List;" }
                 val menu = parameters.indexOfFirst { it.type == MenuButtonsLabelsFingerprint.classDef.type }
-                // The registers are far from v0, so they are copied to the free v0 and v1 to be passed on.
+                val key = parameters.indices.single { parameters[it].type == THREAD_KEY }
+                // Copy the high parameter registers before reading the menu owner.
                 addInstructions(
                     0,
                     """
                     move-object/from16 v0, p$list
                     move-object/from16 v1, p$menu
-                    invoke-static {v0, v1}, $EXTENSION_CLASS->menuOpening(Ljava/util/List;Ljava/lang/Object;)Ljava/util/List;
+                    move-object/from16 v2, p$key
+                    iget-object v1, v1, $menuSession
+                    invoke-static {v0, v1, v2}, $EXTENSION_CLASS->menuOpening($LIST$USER_SESSION_CLASS$THREAD_KEY)$LIST
                     move-result-object v0
                     move-object/from16 p$list, v0
                     """.trimIndent(),
                 )
             }
 
-            val buttonEnum = MenuButtonsEnumFingerprint.classDef.type
-            MenuButtonActionFingerprint.apply {
-                val session = classDef.fields.first { it.type == USER_SESSION_CLASS }
-                method.apply {
-                    val button = parameters.indexOfFirst { it.type == buttonEnum } + 1
-                    val key = parameters.indexOfFirst { it.type == "Lcom/instagram/model/direct/DirectThreadKey;" } + 1
-                    // Registers are fixed because the code goes first and nothing is live yet.
-                    addInstructionsWithLabels(
-                        0,
-                        """
-                        move-object/from16 v0, p0
-                        iget-object v1, v0, $session
-                        move-object/from16 v2, p$button
-                        move-object/from16 v3, p$key
-                        invoke-static {v1, v2, v3}, $EXTENSION_CLASS->onMenuButton(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Z
-                        move-result v0
-                        if-eqz v0, :piko_menu
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("piko_menu", getInstruction(0)),
-                    )
-                }
-            }
-
             MessageNotificationFingerprint.method.apply {
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
                     invoke-static/range {p1 .. p3}, $EXTENSION_CLASS->shouldMuteNotification(Ljava/lang/Object;Ljava/lang/Runnable;Ljava/lang/String;)Z
@@ -246,11 +218,18 @@ val hiddenChatsPatch =
             BadgeSetterFingerprint.method.apply {
                 badgeType = parameters.first().type
                 stateType = badgeStateType(badgeType)
+                val session = BadgeSetterFingerprint.classDef.fields.single { it.type == USER_SESSION_CLASS }
+                val count = classDefBy(badgeType).fields.single { it.type == "I" }
                 val first = instructions.first()
-                addInstructionsWithLabels(
+                addInstructions(
                     0,
                     """
-                    invoke-static {p0, p1}, $EXTENSION_CLASS->onBadge(Ljava/lang/Object;Ljava/lang/Object;)Z
+                    const/4 v0, -0x1
+                    if-eqz p1, :piko_count
+                    iget v0, p1, $count
+                    :piko_count
+                    iget-object v1, p0, $session
+                    invoke-static {v1, v0}, $EXTENSION_CLASS->onBadge(${USER_SESSION_CLASS}I)Z
                     move-result v0
                     if-eqz v0, :piko_badge
                     return-void
@@ -259,67 +238,103 @@ val hiddenChatsPatch =
                 )
             }
 
-            BadgeStateBuilderFingerprint.method.apply {
-                val session = instructions.first { it.getReference<FieldReference>()?.type == USER_SESSION_CLASS }
-                    .let { (it as OneRegisterInstruction).registerA }
-                // The hidden chats are taken out of the two lists the state is made from, right after each is read.
-                val sites = mutableListOf<Int>()
-                instructions.forEachIndexed { index, instruction ->
-                    val call = instruction.getReference<MethodReference>() ?: return@forEachIndexed
-                    val chats = (instruction.opcode == Opcode.INVOKE_VIRTUAL &&
-                        call.returnType == "Ljava/util/List;" &&
-                        call.parameterTypes.size == 4 &&
-                        call.parameterTypes.last() == "Z") ||
-                        (call.definingClass == "Ljava/util/Collections;" && call.name == "unmodifiableList")
-                    if (chats && instructions[index + 1].opcode == Opcode.MOVE_RESULT_OBJECT) sites += index + 1
+            val builder = BadgeJobFingerprint.instructionMatches.first().methodReference
+            val builderSession = classDefBy(builder.definingClass).fields.single { it.type == USER_SESSION_CLASS }
+            mutableClassDefBy(builder.definingClass).methods.single { it == builder }.apply {
+                val session = instructions.first { it.getReference<FieldReference>() == builderSession }.registersUsed.first()
+                // Filter the store's chat list before Instagram applies its unread-count cap.
+                val query = instructions.indices.single { index ->
+                    val call = instructions[index].getReference<MethodReference>()
+                    instructions[index].opcode == Opcode.INVOKE_VIRTUAL && call?.returnType == LIST &&
+                        call.parameterTypes.size == 3 && call.parameterTypes.last() == LIST
                 }
-                if (sites.isEmpty()) throw PatchException("Chat lists of the badge state not found")
-                for (site in sites.sortedDescending()) {
-                    val list = (instructions[site] as OneRegisterInstruction).registerA
-                    addInstructions(
-                        site + 1,
-                        """
-                        invoke-static {v$list, v$session}, $EXTENSION_CLASS->filterThreads(Ljava/util/List;Ljava/lang/Object;)Ljava/util/List;
-                        move-result-object v$list
-                        """.trimIndent(),
-                    )
-                }
-            }
-
-            BadgeJobFingerprint.method.addInstruction(0, "invoke-static {p0}, $EXTENSION_CLASS->badgeJob(Ljava/lang/Object;)V")
-            BadgeEventFingerprint.method.apply {
-                // The chats it counts come from a list of its own: the hidden ones are taken out of it right where it is read.
-                val session = instructions.first { it.getReference<FieldReference>()?.type == USER_SESSION_CLASS }
-                    .let { (it as OneRegisterInstruction).registerA }
-                val cast = instructions.indexOfFirst {
-                    it.opcode == Opcode.CHECK_CAST && it.getReference<TypeReference>()?.type == "Ljava/util/List;"
-                }
-                if (cast < 0) throw PatchException("Chat list of the badge event not found")
-                val list = (instructions[cast] as OneRegisterInstruction).registerA
+                val result = instructions[query + 1]
+                if (result.opcode != Opcode.MOVE_RESULT_OBJECT) throw PatchException("Badge thread list result not found")
+                val list = result.registersUsed.single()
                 addInstructions(
-                    cast + 1,
+                    query + 2,
                     """
-                    invoke-static {v$list, v$session}, $EXTENSION_CLASS->filterThreads(Ljava/util/List;Ljava/lang/Object;)Ljava/util/List;
+                    move-object/from16 t0, v$list
+                    invoke-static {t0, v$session}, $EXTENSION_CLASS->filterThreads($LIST$USER_SESSION_CLASS)$LIST
                     move-result-object v$list
                     """.trimIndent(),
                 )
-                // The registers of this method go past v15, so the call takes its argument as a range.
-                addInstruction(0, "invoke-static/range {p0 .. p0}, $EXTENSION_CLASS->badgeEvent(Ljava/lang/Object;)V")
             }
 
-            // Every badge state goes through the constructor of the badge, whoever built it, so it is cleaned there.
-            val counted = countedListOf(stateType)
-            mutableClassDefBy(badgeType).methods.first { it.name == "<init>" }.addInstructions(
-                0,
-                """
-                const-string v0, "$counted"
-                invoke-static {p1, v0}, $EXTENSION_CLASS->filterState(Ljava/lang/Object;Ljava/lang/String;)V
-                """.trimIndent(),
-            )
+            BadgeEventFingerprint.method.apply {
+                val cast = instructions.indexOfFirst {
+                    it.opcode == Opcode.CHECK_CAST && it.getReference<TypeReference>()?.type == LIST
+                }
+                if (cast < 0) throw PatchException("Chat list of the badge event not found")
+                val session = instructions.take(cast).last {
+                    it.opcode == Opcode.IGET_OBJECT && it.getReference<FieldReference>()?.type == USER_SESSION_CLASS
+                }.registersUsed.first()
+                val list = instructions[cast].registersUsed.single()
+                addInstructions(
+                    cast + 1,
+                    """
+                    invoke-static {v$list, v$session}, $EXTENSION_CLASS->filterThreads($LIST$USER_SESSION_CLASS)$LIST
+                    move-result-object v$list
+                    """.trimIndent(),
+                )
 
-            instagramInitHook.fingerprint.method.apply {
-                val superIndex = instructions.indexOfFirst { it.opcode == Opcode.INVOKE_SUPER }
-                addInstruction(superIndex + 1, "invoke-static {}, $EXTENSION_CLASS->init()V")
+                val eventInterface = BadgeEventFingerprint.classDef.interfaces.single()
+                val (dispatcher, home, notifyHome, manager, updateInbox) = Fingerprint(
+                    name = "run",
+                    parameters = emptyList(),
+                    returnType = "V",
+                    filters = listOf(
+                        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf(USER_SESSION_CLASS)),
+                        fieldAccess(opcode = Opcode.SGET_OBJECT),
+                        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("L"), returnType = "V"),
+                        methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = emptyList(), returnType = eventInterface),
+                        methodCall(definingClass = eventInterface, name = name, parameters = parameterTypes.map { it.toString() }),
+                    ),
+                ).instructionMatches
+                val refreshStub = extension.methods.single { it.name == "refreshBadgeEvent" }
+                val refresh = refreshStub.cloneMutable(additionalRegisters = 1)
+                extension.methods.remove(refreshStub)
+                extension.methods.add(refresh)
+                refresh.addInstructions(
+                    0,
+                    """
+                    invoke-static {p0}, ${dispatcher.methodReference}
+                    move-result-object p0
+                    sget-object v0, ${home.fieldReference}
+                    invoke-virtual {p0, v0}, ${notifyHome.methodReference}
+                    invoke-virtual {p0}, ${manager.methodReference}
+                    move-result-object p0
+                    const/4 v0, 0x0
+                    invoke-interface {p0, v0, p1}, ${updateInbox.methodReference}
+                    """.trimIndent(),
+                )
+
+                // The store and inbox use thread models. A received-message badge stores the key in a field.
+                val keyField = instructions.mapNotNull { it.getReference<FieldReference>() }.distinct().single { it.type == THREAD_KEY }
+                val keyGetter = classDefBy(builder.definingClass).methods.single { it == builder }.implementation!!
+                    .instructions.filter { it.opcode == Opcode.INVOKE_INTERFACE }
+                    .mapNotNull { it.getReference<MethodReference>() }.distinct()
+                    .single { it.returnType == THREAD_KEY && it.parameterTypes.isEmpty() }
+                extension.methods.single { it.name == "threadKeyOf" }.apply {
+                    addInstructions(
+                        0,
+                        """
+                        instance-of t0, p0, ${keyGetter.definingClass}
+                        if-eqz t0, :piko_entry
+                        check-cast p0, ${keyGetter.definingClass}
+                        invoke-interface {p0}, $keyGetter
+                        move-result-object p0
+                        return-object p0
+                        :piko_entry
+                        instance-of t0, p0, ${keyField.definingClass}
+                        if-eqz t0, :piko_unknown
+                        check-cast p0, ${keyField.definingClass}
+                        iget-object p0, p0, $keyField
+                        return-object p0
+                        """.trimIndent(),
+                        ExternalLabel("piko_unknown", getInstruction(0)),
+                    )
+                }
             }
 
             enableSettings("hiddenChats")

@@ -7,7 +7,7 @@
 package app.crimera.patches.instagram.misc.comment
 
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -27,7 +27,7 @@ val commentButtonClickCheckPatch =
                 val arrayListRegister = it.instructionMatches[1].getInstruction<OneRegisterInstruction>().registerA
                 val freeRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
 
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     arrayListIndex + 1,
                     """
                     move-object/from16 v$freeRegister, p1

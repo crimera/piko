@@ -7,6 +7,7 @@
 package app.crimera.patches.instagram.misc.download
 
 import app.crimera.patches.instagram.entity.decoder.CURRENT_MEDIA_FIELD
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.misc.overflowMenuButton.reels.ClipsItemStateToStringFingerprint
@@ -17,7 +18,6 @@ import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.PatchException
@@ -57,7 +57,6 @@ private const val DRAWABLE_DESCRIPTOR = "Landroid/graphics/drawable/Drawable;"
 private const val SCALE_TYPE_DESCRIPTOR = "Landroid/widget/ImageView\$ScaleType;"
 private const val CHAR_SEQUENCE_DESCRIPTOR = "Ljava/lang/CharSequence;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
-private const val MEDIA_DESCRIPTOR = "Lcom/instagram/feed/media/Media;"
 
 /** Names of the view properties the tap and long press handlers are stored under. */
 private const val ON_CLICK_PROPERTY = "ON_CLICK"
@@ -209,7 +208,7 @@ private fun reelMediaPath(componentClass: ClassDef): ReelMediaPath =
             val stateClass = classDefByOrNull(state.type) ?: return@flatMap emptyList()
             stateClass.instanceFields.flatMap { model ->
                 val modelClass = classDefByOrNull(model.type) ?: return@flatMap emptyList()
-                modelClass.fieldsOfType(MEDIA_DESCRIPTOR).map { media -> ReelMediaPath(state, model, media) }
+                modelClass.fieldsOfType(MEDIA_CLASS_NAME).map { media -> ReelMediaPath(state, model, media) }
             }
         },
         describe = { "${it.state}.${it.model}.${it.media}" },
@@ -303,7 +302,7 @@ private fun hookBuilderCallSites(
         val show = mutableCaller.reserveFreeRegisters(
             addIndex, 1, 255, mutableCaller.parameterBlock() + addRegisters,
         ).single()
-        mutableCaller.addInstructionsWithLabels(
+        mutableCaller.addInstructions(
             addIndex,
             """
                 const/16 v$show, 1
@@ -320,7 +319,7 @@ private fun hookBuilderCallSites(
         )
         val copy = registers[0]
         val list = registers[1]
-        mutableCaller.addInstructionsWithLabels(
+        mutableCaller.addInstructions(
             site.index,
             """
                 invoke-static {}, $IS_ENABLED
@@ -474,30 +473,53 @@ private fun hookSaveRender(
             },
         )
 
-    val hooks = mutableListOf<Pair<Int, String>>()
+    val hooks = mutableListOf<Pair<Int, () -> Unit>>()
+    fun insert(index: Int, body: String) {
+        hooks += index to { render.addInstructions(index, body.trimIndent()) }
+    }
+
     if (composerRegister != thisRegister + 1) throw PatchException("Unexpected render parameters")
-    hooks += 0 to "invoke-static/range {v$thisRegister .. v$composerRegister}, $BEGIN"
+    insert(0, "invoke-static/range {v$thisRegister .. v$composerRegister}, $BEGIN")
 
     fun replace(index: Int, register: Int, reference: String, objectResult: Boolean) {
         if (register > 255) throw PatchException("Result register too high in $render")
-        hooks += index to """
+        insert(index, """
             invoke-static/range {v$register .. v$register}, $reference
             ${if (objectResult) "move-result-object" else "move-result"} v$register
-        """.trimIndent()
+        """)
     }
 
     replace(iconConstructor, instructions[iconConstructor].registersUsed[2], ICON, true)
     clickSetters.forEach { replace(it, instructions[it].registersUsed[1], CLICK, true) }
-    longClickSetters.forEach { replace(it, instructions[it].registersUsed[1], LONG_CLICK, true) }
+    for (index in longClickSetters) {
+        val (modifier, handler) = instructions[index].registersUsed
+        val result = instructions[index + 1]
+        if (handler > 255 || result.opcode != Opcode.MOVE_RESULT_OBJECT) {
+            throw PatchException("Unexpected long press setter in $render")
+        }
+        // The native setter requires a handler. Without one, pass the incoming modifier through.
+        hooks += index to {
+            render.addInstructions(
+                index,
+                """
+                    invoke-static/range {v$handler .. v$handler}, $LONG_CLICK
+                    move-result-object v$handler
+                    if-nez v$handler, :set_handler
+                    move-object/16 v${result.registersUsed.single()}, v$modifier
+                    goto :after_setter
+                """.trimIndent(),
+                ExternalLabel("set_handler", render.getInstruction(index)),
+                ExternalLabel("after_setter", render.getInstruction(index + 2)),
+            )
+        }
+    }
     idSetters.forEach { replace(it, instructions[it].registersUsed[1], VIEW_ID, false) }
     replace(descriptionSetter, instructions[descriptionSetter].registersUsed[1], DESCRIPTION, true)
     replace(savedFlagRead + 1, instructions[savedFlagRead].registersUsed[0], SELECTED, false)
 
     // Clear the rendering context on every normal exit, so the thread cannot retain an Activity.
     instructions.indices.filter { instructions[it].opcode == Opcode.RETURN_OBJECT }.forEach {
-        hooks += it to "invoke-static {}, $REEL_DOWNLOAD_DESCRIPTOR->end()V"
+        insert(it, "invoke-static {}, $REEL_DOWNLOAD_DESCRIPTOR->end()V")
     }
-    hooks.sortedByDescending { it.first }.forEach { (index, body) ->
-        render.addInstructions(index, body)
-    }
+    hooks.sortedByDescending { it.first }.forEach { (_, applyHook) -> applyHook() }
 }

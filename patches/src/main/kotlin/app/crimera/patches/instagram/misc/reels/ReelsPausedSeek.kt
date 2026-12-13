@@ -6,14 +6,14 @@
 
 package app.crimera.patches.instagram.misc.reels
 
+import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
-import app.morphe.patcher.string
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -21,7 +21,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 internal fun syncPausedReelSeek(
     eligible: MethodReference,
     stateStore: FieldReference,
-    getState: MethodReference,
+    reader: ReelStateReader,
+    playerItem: FieldReference,
     pausedField: FieldReference,
     pauseSetter: MethodReference,
 ) {
@@ -30,37 +31,51 @@ internal fun syncPausedReelSeek(
         definingClass = eligible.definingClass,
         parameters = listOf("I", "Z", "Z"), returnType = "Z",
         filters = listOf(
-            string("android_purge_26_q3_ClipsVideoPlayerController_seekToCurrentPlayer"),
-            string("android_purge_26_q2_ClipsStandaloneAdapterDataSource_setCustomStartTimeMs"),
+            methodCall(definingClass = reader.provider.returnType, parameters = emptyList(), returnType = itemType),
             fieldAccess(definingClass = itemType, type = "I", opcode = Opcode.IPUT),
-            methodCall(parameters = listOf("I", "Z", "Z"), returnType = "V", opcode = Opcode.INVOKE_INTERFACE),
+            fieldAccess(definingClass = playerItem.definingClass, type = reader.seek.definingClass, opcode = Opcode.IGET_OBJECT),
+            methodCall(reference = reader.seek),
             fieldAccess(definingClass = eligible.definingClass, opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
         ),
     ).match()
-    val (_, _, write, seek, next) = match.instructionMatches
-    val (position, item) = write.instruction.registersUsed
-    val (player, target, flag) = seek.instruction.registersUsed
-    val (scratch, viewer) = next.instruction.registersUsed
-    val instructions = match.method.implementation!!.instructions
-    val registers = setOf(scratch, flag, viewer, item, target)
-    // The seek's receiver is overwritten next, and its first flag is dead after this call.
-    require(scratch == player && target == position && registers.size == 5 && registers.all { it in 0..15 } &&
-        (write.index + 1 until seek.index).none { item in instructions[it].registersUsed } &&
-        instructions.drop(seek.index + 1).none { flag in it.registersUsed } &&
+    val (currentItem, write, core, seek, next) = match.instructionMatches
+    val (receiver, player) = core.instruction.registersUsed
+    val (seekReceiver, target) = seek.instruction.registersUsed
+    val viewer = next.instruction.registersUsed.last()
+    require(receiver == seekReceiver &&
+        target == write.instruction.registersUsed.first() && listOf(viewer, player, target).all { it in 0..15 } &&
         pauseSetter.definingClass == stateStore.type && pauseSetter.parameterTypes == listOf(itemType, pausedField.type))
 
     // Seeking while paused updates the custom start, but leaves the original pause time in the snapshot.
-    match.method.addInstructionsWithLabels(next.index, """
-        invoke-direct {v$viewer, v$item}, $eligible
-        move-result v$scratch
-        if-eqz v$scratch, :done
-        iget-object v$flag, v$viewer, $stateStore
-        invoke-virtual {v$flag, v$item}, $getState
-        move-result-object v$scratch
-        iget-object v$scratch, v$scratch, $pausedField
-        if-eqz v$scratch, :done
-        invoke-static {v$target}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-        move-result-object v$scratch
-        invoke-virtual {v$flag, v$item, v$scratch}, $pauseSetter
-    """, ExternalLabel("done", instructions[next.index]))
+    val sync = addReelMethod(eligible.definingClass, "pikoUpdatePausedSeek", listOf(playerItem.definingClass, "I"),
+        "V", registers = 6, instructions = """
+            $PREF_CALL_DESCRIPTOR->resumeReelsAfterScrolling()Z
+            move-result v2
+            if-eqz v2, :done
+            invoke-virtual {p0}, ${reader.provider}
+            move-result-object v0
+            invoke-interface {v0}, ${currentItem.methodReference}
+            move-result-object v1
+            if-eqz v1, :done
+            iget-object v2, p1, $playerItem
+            if-ne v1, v2, :done
+            invoke-direct {p0, v1}, $eligible
+            move-result v2
+            if-eqz v2, :done
+            invoke-interface {v0, v1}, ${reader.snapshot}
+            move-result-object v2
+            iget-object v2, v2, $pausedField
+            if-eqz v2, :done
+            invoke-static {p2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+            move-result-object v2
+            iget-object v0, p0, $stateStore
+            invoke-interface {v0, v1, v2}, $pauseSetter
+            :done
+            return-void
+        """)
+    // Reading the core replaces the wrapper register used to track this player.
+    match.method.addInstructions(core.index, """
+        invoke-static {v$player}, $PATCHES_DESCRIPTOR/ReelsPlayback;->discardReattach(Ljava/lang/Object;)V
+        invoke-direct {v$viewer, v$player, v$target}, $sync
+    """)
 }

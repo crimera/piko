@@ -9,7 +9,6 @@ package app.crimera.patches.instagram.links.misc
 import app.crimera.patches.common.parameterRegisterStart
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.opcode
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -61,8 +60,8 @@ internal fun hideActivityFeedSuggestions() {
         },
     ).registerA
 
-    // Keep the pinned request row above, and skip only recommendations and their footer.
-    method.addInstructionsWithLabels(
+    // Branches that skip the pinned request row jump directly to the recommendation iterator.
+    method.addInstructionsAtControlFlowLabel(
         iteratorIndex,
         """
         invoke-static/range {v$categoryRegister .. v$categoryRegister}, $SUGGESTIONS->hideActivityFeedSuggestions(Ljava/lang/String;)Z

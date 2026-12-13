@@ -12,7 +12,7 @@ import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.opcode
@@ -52,7 +52,7 @@ val removeEmptyBottomSpacePatch =
                     val freeRegister = getInstruction<OneRegisterInstruction>(index + 1).registerA
                     val firstSPutIndexAfterStr = instructionMatches.last().index
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         index + 1,
                         """
                         invoke-static {}, $PREF_DESCRIPTOR->removeEmptyBottomSpace()Z

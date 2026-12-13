@@ -460,7 +460,6 @@ private fun resolveInlineActionBarModels(
         listOf(
             Fingerprint(
                 definingClass = INLINE_ACTION_BAR_SCOPE,
-                parameters = listOf(COMPOSER_DESCRIPTOR),
                 filters = listOf(
                     methodCall(
                         definingClass = canonicalPostInterfaceDescriptor,
@@ -470,16 +469,17 @@ private fun resolveInlineActionBarModels(
                     methodCall(smali = "Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"),
                 ),
                 custom = { method, _ ->
-                    method.hasInlineActionCollectionResultFlow(
-                        definingClass = canonicalPostInterfaceDescriptor,
-                        collectionType = canonicalPostInlineActionEntryField.type,
-                        elementType = inlineActionModels.inlineActionEntryDescriptor,
-                    )
+                    method.parameterTypes.firstOrNull()?.toString() == COMPOSER_DESCRIPTOR &&
+                        method.parameterTypes.drop(1).all { it.toString() == "I" } &&
+                        method.hasInlineActionCollectionResultFlow(
+                            definingClass = canonicalPostInterfaceDescriptor,
+                            collectionType = canonicalPostInlineActionEntryField.type,
+                            elementType = inlineActionModels.inlineActionEntryDescriptor,
+                        )
                 },
             ).scopedMatchAllOrNull().orEmpty(),
             Fingerprint(
                 definingClass = INLINE_ACTION_BAR_SCOPE,
-                parameters = listOf(COMPOSER_DESCRIPTOR),
                 filters = listOf(
                     methodCall(
                         definingClass = anchors.contextualPostDescriptor,
@@ -489,10 +489,12 @@ private fun resolveInlineActionBarModels(
                     methodCall(smali = "Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"),
                 ),
                 custom = { method, _ ->
-                    method.hasInlineActionResultFlow(
-                        definingClass = anchors.contextualPostDescriptor,
-                        returnType = inlineActionModels.inlineActionEntryDescriptor,
-                    )
+                    method.parameterTypes.firstOrNull()?.toString() == COMPOSER_DESCRIPTOR &&
+                        method.parameterTypes.drop(1).all { it.toString() == "I" } &&
+                        method.hasInlineActionResultFlow(
+                            definingClass = anchors.contextualPostDescriptor,
+                            returnType = inlineActionModels.inlineActionEntryDescriptor,
+                        )
                 },
             ).scopedMatchAllOrNull().orEmpty(),
         ).flatten()
@@ -1070,8 +1072,8 @@ private fun resolveInlineActionKindLayoutLambda(
             definingClass = INLINE_ACTION_BAR_SCOPE,
             name = "invoke",
             returnType = "Ljava/lang/Object;",
-            // The lambda may acquire a layout receiver. Consumers depend on the entry field
-            // read and the uniquely validated kind construction below, not its erased arity.
+            // The lambda may acquire a layout receiver. Resolve it by the entry field read
+            // and the kind model it constructs, independently of erased arity.
             filters = listOf(
                 fieldAccess(
                     opcode = Opcode.IGET_OBJECT,
@@ -1080,20 +1082,28 @@ private fun resolveInlineActionKindLayoutLambda(
             ),
         ).scopedMatchAll().map { it.originalMethod },
         entryModels.inlineActionTypeField,
-    )
+    ) { descriptor ->
+        classDefByOrNull(descriptor)?.let { kindClass ->
+            AccessFlags.ENUM.isSet(kindClass.accessFlags) &&
+                kindClass.fields.any { it.name == "IconOnly" && it.type == descriptor }
+        } == true
+    }
 
 internal fun resolveInlineActionKindLayoutMethod(
     methods: Collection<Method>,
     actionTypeField: FieldReference,
+    isKindEnum: (String) -> Boolean,
 ): Method = requireExactlyOne(
     "NewX inline-action kind layout lambda",
     methods.filter { method ->
+        val instructions = method.implementation?.instructions?.toList().orEmpty()
         method.definingClass.startsWith(INLINE_ACTION_BAR_SCOPE) &&
             method.name == "invoke" && method.returnType == "Ljava/lang/Object;" &&
-            method.implementation?.instructions?.any { instruction ->
+            instructions.any { instruction ->
                 instruction.opcode == Opcode.IGET_OBJECT &&
                     instruction.getReference<FieldReference>()?.toString() == actionTypeField.toString()
-            } == true
+            } &&
+            instructions.any { isInlineActionKindModelConstructor(it, isKindEnum) }
     },
 )
 

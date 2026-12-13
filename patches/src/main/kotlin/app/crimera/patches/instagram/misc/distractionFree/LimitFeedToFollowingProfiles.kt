@@ -9,34 +9,49 @@ package app.crimera.patches.instagram.misc.distractionFree
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
+import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.findFreeRegister
+import app.morphe.patcher.util.getMutableMethod
+import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val EXTENSION_CLASS_DESCRIPTOR =
     "$PATCHES_DESCRIPTOR/feed/LimitFeedToFollowingProfiles;"
 
-private object MainFeedHeaderMapFinderFingerprint : Fingerprint(
-    strings = listOf("pagination_source", "FEED_REQUEST_SENT"),
+private object FeedCacheWriterCallFingerprint : Fingerprint(
+    isStatic = true,
     filters = listOf(
-        // Main feed request headers.
-        fieldAccess(type = "Ljava/util/Map;", opcode = Opcode.IGET_OBJECT),
+        string("feed/timeline/"),
+        string("pagination_source"),
+        methodCall(smali = "Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;", location = MatchAfterImmediately()),
+        methodCall(parameters = listOf(USER_SESSION_CLASS, "Z"), returnType = "L", opcode = Opcode.INVOKE_STATIC),
     ),
 )
 
-/**
- * Main feed request constructor, where the request headers are set.
- */
-private fun initMainFeedRequestFingerprint(headerField: FieldReference) = Fingerprint(
-    definingClass = headerField.definingClass,
-    name = "<init>",
-    filters = listOf(fieldAccess(reference = headerField, opcode = Opcode.IPUT_OBJECT)),
+private object MainFeedRequestParametersFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("pagination_source"),
+        methodCall(
+            parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_VIRTUAL,
+            location = MatchAfterImmediately(),
+        ),
+        fieldAccess(type = "Ljava/util/Map;", opcode = Opcode.IGET_OBJECT),
+        string("is_retry_request", location = MatchAfterImmediately()),
+    ),
 )
 
 @Suppress("unused")
@@ -49,22 +64,37 @@ val limitFeedToFollowingProfiles =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            // The header field is obfuscated and there is no easy way to identify it among all the class fields,
-            // so it is found from a method that uses the map.
-            val headerField = MainFeedHeaderMapFinderFingerprint.instructionMatches.first().fieldReference
-
-            initMainFeedRequestFingerprint(headerField).let {
-                val getHeaderIndex = it.instructionMatches.first().index
-                val paramHeaderRegister = it.instructionMatches.first().getInstruction<TwoRegisterInstruction>().registerA
-
-                it.method.addInstructions(
-                    getHeaderIndex,
-                    """
-                    invoke-static { v$paramHeaderRegister }, $EXTENSION_CLASS_DESCRIPTOR->setFollowingHeader(Ljava/util/Map;)Ljava/util/Map;
-                    move-result-object v$paramHeaderRegister
+            val writer = FeedCacheWriterCallFingerprint.instructionMatches.last().methodReference.getMutableMethod()
+            writer.addInstructions(
+                0,
+                """
+                invoke-static/range {p1 .. p1}, $EXTENSION_CLASS_DESCRIPTOR->allowHomeFeedCache(Z)Z
+                move-result p1
                 """,
-                )
+            )
+
+            val match = MainFeedRequestParametersFingerprint.match()
+            val method = match.method
+            val (_, sourceWrite, requestParams) = match.instructionMatches
+            val source = sourceWrite.instruction.registersUsed.last()
+            val overrides = requestParams.instruction.registersUsed.first()
+            // Keep the resolved feed until Instagram reads the parameters that can override it.
+            val occupied = (sourceWrite.index..requestParams.index).flatMap { index ->
+                // Reserve the second word too, so a native wide operand cannot clobber the saved source.
+                method.getInstruction(index).registersUsed.flatMap { listOf(it, it + 1) }
             }
+            val savedFeed = method.findFreeRegister(sourceWrite.index, occupied)
+            if (savedFeed !in 0..15 || overrides !in 0..15) {
+                throw PatchException("No encodable registers for the main feed parameters")
+            }
+            method.addInstructions(
+                requestParams.index + 1,
+                """
+                invoke-static {v$savedFeed, v$overrides}, $EXTENSION_CLASS_DESCRIPTOR->filterRequestParameters(Ljava/lang/String;Ljava/util/Map;)Ljava/util/Map;
+                move-result-object v$overrides
+                """,
+            )
+            method.addInstructionsAtControlFlowLabel(sourceWrite.index, "move-object/from16 v$savedFeed, v$source")
 
             enableSettings("limitFollowingFeed")
         }

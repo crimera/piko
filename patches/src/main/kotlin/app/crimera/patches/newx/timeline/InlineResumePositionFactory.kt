@@ -7,6 +7,8 @@
 package app.crimera.patches.newx.timeline
 
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.isAssignableTo
+import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -48,6 +50,7 @@ internal fun resolveInlineResumePositionFactory(
     resumeType: String,
     itemsField: FieldReference,
     holderRegister: Int,
+    isListType: (String) -> Boolean = { type -> isAssignableTo(type, "Ljava/util/List;") },
 ): InlineResumePositionFactory {
     val code = source.instructions.toList()
     val constructorIndex = requireExactlyOne(
@@ -89,21 +92,34 @@ internal fun resolveInlineResumePositionFactory(
 
     var body = code.subList(start, end) + ImmutableInstruction11x(Opcode.RETURN_OBJECT, resultMove.registerA)
     var inputs = resumeFactoryInputs(body)
-    fun fieldInput(fieldMatches: (FieldReference) -> Boolean): Int = requireExactlyOne(
-        "NewX inline resume-position field input",
-        inputs.filter { register ->
-            (0 until start).any { index ->
-                val instruction = code[index]
-                val field = instruction.getReference<FieldReference>() ?: return@any false
-                val read = instruction as? TwoRegisterInstruction ?: return@any false
-                instruction.opcode == Opcode.IGET_OBJECT && fieldMatches(field) &&
-                    code.valueReachesRegister(index, read.registerA, start, register)
+    fun fieldInput(fieldMatches: (FieldReference) -> Boolean): Pair<Int, FieldReference> {
+        val matched =
+            inputs.mapNotNull { register ->
+                val fields =
+                    (0 until start).mapNotNull { index ->
+                        val instruction = code[index]
+                        val field = instruction.getReference<FieldReference>() ?: return@mapNotNull null
+                        val read = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
+                        field.takeIf {
+                            instruction.opcode == Opcode.IGET_OBJECT &&
+                                fieldMatches(field) &&
+                                code.valueReachesRegister(index, read.registerA, start, register)
+                        }
+                    }.distinctBy(FieldReference::toString)
+                val field =
+                    requireAtMostOne(
+                        label = "NewX inline resume-position input v$register field",
+                        candidates = fields,
+                    ) ?: return@mapNotNull null
+                register to field
             }
-        },
-    )
-    val itemsRegister = fieldInput { it.toString() == itemsField.toString() }
-    val rowsRegister = fieldInput { it.type == "Ljava/util/ArrayList;" }
-    if (fieldInput { it.type == parameterTypes[2] } != holderRegister) {
+        return requireExactlyOne("NewX inline resume-position field input", matched)
+    }
+    val (itemsRegister, _) = fieldInput { it.toString() == itemsField.toString() }
+    val (rowsRegister, rowsField) = fieldInput { field ->
+        field.toString() != itemsField.toString() && isListType(field.type)
+    }
+    if (fieldInput { it.type == parameterTypes[2] }.first != holderRegister) {
         throw PatchException("NewX inline resume-position holder no longer reaches the factory")
     }
     val clockResult = (code[clockIndex + 1] as OneRegisterInstruction).registerA
@@ -145,17 +161,22 @@ internal fun resolveInlineResumePositionFactory(
         } else emptyList()
     }.max() + 1
     if (localCount + 4 > 65535) throw PatchException("NewX inline resume-position factory exceeds register limits")
+    val resolvedParameterTypes = parameterTypes.mapIndexed { index, type ->
+        if (index == 1) rowsField.type else type
+    }
     val method = MutableMethod(
         ImmutableMethod(
             source.definingClass, "piko\$newxResumePosition",
-            parameterTypes.map { ImmutableMethodParameter(it, emptySet(), null) }, resumeType,
+            resolvedParameterTypes.map { ImmutableMethodParameter(it, emptySet(), null) }, resumeType,
             AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
             emptySet(), emptySet(),
             ImmutableMethodImplementation(localCount + 4, body, emptyList(), emptyList()),
         ),
     )
     method.insertHook(0, relocateBranchTargets = false) {
-        arguments.forEachIndexed { index, register -> move(register, method.p0Register + index, parameterTypes[index]) }
+        arguments.forEachIndexed { index, register ->
+            move(register, method.p0Register + index, resolvedParameterTypes[index])
+        }
         requiredConstantSeeds.forEach { (register, value) -> constInt(register, value) }
     }
     return InlineResumePositionFactory(

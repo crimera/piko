@@ -6,14 +6,28 @@
 
 package app.crimera.patches.instagram.filter.story
 
+import app.crimera.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.crimera.patches.instagram.entity.reelResponseItem.reelResponseItemEntity
 import app.crimera.patches.instagram.entity.userdata.userDataEntity
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.string
+
+internal object PopulateStoryTrayFingerprint : Fingerprint(
+    isStatic = true,
+    returnType = "V",
+    parameters = listOf(
+        "L", "L", "L", "L", "Ljava/lang/String;",
+        "Ljava/util/List;", "Ljava/util/List;", "Z", "Z",
+    ),
+    filters = listOf(string("ReelStore.maybeAddNewTrayReelResponseItemIntfs")),
+    custom = { method, _ -> method.parameterTypes.take(4).contains(USER_MODEL_CLASS_NAME) },
+)
 
 // Heavily based on @brosssh work.
 // https://github.com/brosssh/instagram-morphe-patches-library/blob/dev/patch-library/src/main/kotlin/app/morphe/library/instagram/patches/FilterStoriesListPatch.kt

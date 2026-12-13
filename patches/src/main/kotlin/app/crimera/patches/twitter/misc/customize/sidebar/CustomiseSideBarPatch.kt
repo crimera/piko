@@ -11,7 +11,7 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.CUSTOMISE_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.patch
@@ -52,7 +52,7 @@ val customiseSideBarPatch =
                 move-result-object v$r0
                 """.trimIndent()
 
-            method.addInstructionsWithLabels(return_obj, METHOD)
+            method.addInstructions(return_obj, METHOD)
             enableSettings("sideBarCustomisation")
         }
     }

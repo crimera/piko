@@ -6,12 +6,10 @@
 
 package app.crimera.patches.instagram.misc.onboarding
 
-import app.crimera.patches.instagram.misc.settings.settingsPatch
-import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.LINKS_DESCRIPTOR
 import app.crimera.patches.common.parameterRegisterStart
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.patch.patch
@@ -34,22 +32,14 @@ private object IgBloksFullScreenOpenFingerprint : Fingerprint(
     custom = { method, _ -> !AccessFlags.STATIC.isSet(method.accessFlags) },
 )
 
-@Suppress("unused")
-val disableOnboardingPermissionPromptsPatch = patch(
-    name = "Disable onboarding permission prompts",
-    description = "Prevents contacts and location permission onboarding prompts from appearing",
-    default = true,
-) {
-    dependsOn(settingsPatch)
-    compatibleWith(COMPATIBILITY_INSTAGRAM)
-
+internal val disableOnboardingPermissionPromptsPatch = patch {
     execute {
         IgBloksFullScreenOpenFingerprint.let {
             val appIdField = it.instructionMatches.first().fieldReference
             val method = it.method
             check(parameterRegisterStart(method) > 0) { "Bloks opener has no local register" }
 
-            method.addInstructionsWithLabels(
+            method.addInstructions(
                 0,
                 """
                 move-object/from16 v0, p0

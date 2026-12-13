@@ -16,9 +16,12 @@ import android.view.ViewGroup;
 
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Config;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.HomeFeed;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.StartupChoice;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class NavigationStartupPreference extends ListPreference {
@@ -40,16 +43,18 @@ public class NavigationStartupPreference extends ListPreference {
 
     private void refreshChoices() {
         config = NavigationBarPatch.loadConfig();
-        List<Tab> choices = new ArrayList<>();
+        List<StartupChoice> choices = new ArrayList<>();
         for (Tab tab : config.order()) {
-            if (tab != Tab.CREATE && config.visible().contains(tab)) choices.add(tab);
+            if (tab == Tab.CREATE || !config.visible().contains(tab)) continue;
+            choices.add(tab);
+            if (tab == Tab.HOME) Collections.addAll(choices, HomeFeed.values());
         }
         CharSequence[] entries = new CharSequence[choices.size()];
         CharSequence[] values = new CharSequence[choices.size()];
         for (int index = 0; index < choices.size(); index++) {
-            Tab tab = choices.get(index);
-            entries[index] = str(tab.labelName());
-            values[index] = tab.key();
+            StartupChoice choice = choices.get(index);
+            entries[index] = str(choice.labelName());
+            values[index] = choice.key();
         }
         setEntries(entries);
         setEntryValues(values);
@@ -58,9 +63,9 @@ public class NavigationStartupPreference extends ListPreference {
 
     private boolean saveStartup(Preference preference, Object value) {
         if (!(value instanceof String)) return false;
-        Tab tab = Tab.fromKey((String) value);
-        if (tab == null || tab == Tab.CREATE || !config.visible().contains(tab)) return false;
-        if (!NavigationBarPatch.saveConfig(config.order(), config.visible(), tab)) return false;
+        StartupChoice choice = StartupChoice.fromKey((String) value);
+        if (choice == null || choice == Tab.CREATE || !config.visible().contains(choice.navigationTab())) return false;
+        if (!NavigationBarPatch.saveConfig(config.order(), config.visible(), choice)) return false;
         config = NavigationBarPatch.loadConfig();
         return true;
     }
