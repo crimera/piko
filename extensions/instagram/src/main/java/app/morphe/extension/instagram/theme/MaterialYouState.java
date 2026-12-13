@@ -9,12 +9,33 @@ import android.app.UiModeManager;
 import android.content.res.Configuration;
 
 import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class MaterialYouState {
-    private static final Pattern SEED_COLOR_HEX = Pattern.compile("[0-9a-fA-F]{6}");
+    // Include Unicode separators, such as the full-width space from Japanese keyboards.
+    private static final Pattern SEED_COLOR_INPUT =
+            Pattern.compile("[\\s\\p{Z}]*+(?:#?([0-9a-fA-F]{6}))?[\\s\\p{Z}]*");
 
     private MaterialYouState() {
+    }
+
+    static final class Seeds {
+        final Integer light;
+        final Integer dark;
+        final boolean whiteBackground;
+
+        Seeds(Integer light, Integer dark, boolean whiteBackground) {
+            this.light = light;
+            this.dark = dark;
+            this.whiteBackground = whiteBackground;
+        }
+
+        boolean matches(Seeds other, boolean night) {
+            return other != null && (night ? Objects.equals(dark, other.dark)
+                    : Objects.equals(light, other.light) && whiteBackground == other.whiteBackground);
+        }
     }
 
     static ThemeMode resolveMode(boolean materialYouEnabled, boolean amoledEnabled) {
@@ -300,29 +321,13 @@ final class MaterialYouState {
         return 0xff000000 | Integer.parseInt(stored, 16);
     }
 
-    /**
-     * Returns the stored form of a seed color input: six lowercase hex digits without
-     * {@code #}, {@code ""} when the input is empty (system palette), or null when invalid.
-     */
     static String storedSeedColor(String input) {
         if (input == null) {
             return null;
         }
-        String value = input.trim();
-        if (value.isEmpty()) {
-            return "";
-        }
-        if (value.startsWith("#")) {
-            value = value.substring(1);
-        }
-        if (!SEED_COLOR_HEX.matcher(value).matches()) {
-            return null;
-        }
-        return value.toLowerCase(Locale.ROOT);
+        Matcher match = SEED_COLOR_INPUT.matcher(input);
+        if (!match.matches()) return null;
+        String value = match.group(1);
+        return value == null ? "" : value.toLowerCase(Locale.ROOT);
     }
-
-    static boolean seedAffectsMode(ThemeMode mode) {
-        return hasMaterialYou(mode);
-    }
-
 }

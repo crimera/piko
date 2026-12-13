@@ -7,13 +7,67 @@
 package app.crimera.patches.instagram.misc.theme
 
 import java.nio.file.Files
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ThemeSeedOverlayTest {
+    @Test
+    fun managerOnlyOffersLegacyAmoled() {
+        assertEquals(listOf("amoled"), themePatch.options.map { (key, _) -> key })
+        assertEquals(false, themePatch.options["amoled"].default)
+    }
+
+    @Test
+    fun whiteBackgroundAppliesToBothLightStylesWithoutChangingMediaIcons() {
+        val style = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument()
+        val root = style.createElement("style")
+        style.appendChild(root)
+        fun item(name: String, color: String) = style.createElement("item").apply {
+            setAttribute("name", name)
+            textContent = "@color/$color"
+            root.appendChild(this)
+        }
+        val light = item("igds_color_primary_background", "bds_white")
+        val prism = item("igds_color_primary_background", "cardview_light_background")
+        val dark = item("igds_color_primary_background", "bds_black")
+        val icon = item("igds_color_icon_on_media", "bds_white")
+        style.remapSurfaceAndMediaColors()
+        val white = materialYouOverlayValues(night = false, whiteBackground = true).day
+        for (background in listOf(light, prism)) {
+            assertEquals("#ffffffff", white[background.textContent.removePrefix("@color/")])
+        }
+        assertEquals("@color/bds_black", dark.textContent)
+        assertEquals("@color/bds_white", icon.textContent)
+    }
+
+    @Test
+    fun whiteBackgroundKeepsAccentAndContrast() {
+        val backgrounds = materialYouNamedMappings.filterValues { it == "@color/piko_dynamic_background" }.keys
+        fun checkWhite(original: Map<String, String>, white: Map<String, String>) {
+            assertEquals("#ffffffff", white["igds_primary_background"])
+            assertEquals("#ffffffff", white["igds_secondary_background"])
+            assertEquals(original.mapValues { (key, value) -> if (key in backgrounds) "#ffffffff" else value }, white)
+        }
+        val regular = materialYouOverlayValues(night = false)
+        val white = materialYouOverlayValues(night = false, whiteBackground = true)
+        checkWhite(regular.day, white.day)
+        checkWhite(regular.night, white.night)
+        checkWhite(regular.dayApi34!!, white.dayApi34!!)
+        checkWhite(regular.nightApi34!!, white.nightApi34!!)
+        assertEquals(regular.dayDrawables, white.dayDrawables)
+        assertEquals(regular.nightDrawables, white.nightDrawables)
+        val seeded = seededOverlayValues(white)
+        checkWhite(seededOverlayValues(regular).day, seeded.day)
+        assertNull(seeded.dayApi34)
+        assertNull(seeded.nightApi34)
+    }
+
     @Test
     fun mapsSystemShadeToSentinel() {
         assertEquals("#015a0008", seedSentinelHex("@android:color/system_accent1_600"))
@@ -74,6 +128,77 @@ class ThemeSeedOverlayTest {
     fun amoledSeedKeepsPureBlackLiterals() {
         val v = seededOverlayValues(amoledMaterialYouOverlayValues())
         assertEquals("#ff000000", v.day["igds_primary_background"])
+        assertEquals("#ff000000", v.day[PRISM_BLACK])
+    }
+
+    @Test
+    fun mediaForegroundStaysWhiteAndReelsSelectionStaysDark() {
+        assertFalse("bds_white" in materialYouNamedMappings)
+        val overlays =
+            listOf(
+                materialYouOverlayValues(night = false),
+                materialYouOverlayValues(night = false, whiteBackground = true),
+                materialYouOverlayValues(night = true),
+                amoledMaterialYouOverlayValues(),
+            )
+        for (overlay in overlays) {
+            for (colors in listOf(overlay.day, overlay.night, overlay.dayApi34!!, overlay.nightApi34!!)) {
+                assertFalse("bds_white" in colors)
+                assertEquals("@android:color/system_neutral1_800", colors[PRISM_GRAY_09])
+            }
+            val seeded = seededOverlayValues(overlay).day
+            assertFalse("bds_white" in seeded)
+            assertEquals("#015a030a", seeded[PRISM_GRAY_09])
+        }
+    }
+
+    @Test
+    fun lightButtonOnlyReplacesTheDefaultColor() {
+        val xml = """
+            <selector xmlns:android="http://schemas.android.com/apk/res/android">
+                <item android:state_pressed="true" android:color="@color/igds_prism_indigo_04"/>
+                <item android:state_enabled="false" android:color="@color/igds_prism_indigo_01"/>
+                <item android:color="@color/ai_command_from_others_end_color"/>
+            </selector>
+        """.trimIndent()
+        val selector = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        selector.tintDefaultButtonColor()
+        val items = selector.getElementsByTagName("item")
+        fun color(index: Int) = (items.item(index) as Element).getAttribute("android:color")
+        assertEquals("@color/igds_prism_indigo_04", color(0))
+        assertEquals("@color/igds_prism_indigo_01", color(1))
+        assertEquals("@color/badge_color", color(2))
+    }
+
+    @Test
+    fun lightFollowAndCommentSendButtonsUseThePrimaryActionColorForContrast() {
+        val background = "igds_prism_primary_button_background_indigo"
+        for (white in listOf(false, true)) {
+            val light = materialYouOverlayValues(night = false, whiteBackground = white)
+            for (colors in listOf(light.day, light.night, light.dayApi34!!, light.nightApi34!!)) {
+                assertEquals("@color/piko_light_primary_button_background", colors[background])
+                assertEquals("@android:color/system_accent1_600", colors["badge_color"])
+                assertNull(colors["igds_prism_primary_button_label_indigo"])
+            }
+            val seeded = seededOverlayValues(light).day
+            assertEquals("@color/piko_light_primary_button_background", seeded[background])
+            assertEquals("#015a0008", seeded["badge_color"])
+        }
+        assertNull(materialYouOverlayValues(night = true).night[background])
+        assertNull(amoledMaterialYouOverlayValues().night[background])
+    }
+
+    @Test
+    fun sharedPrismColorsFollowTheActivePalette() {
+        val light = seededOverlayValues(materialYouOverlayValues(night = false)).day
+        val dark = seededOverlayValues(materialYouOverlayValues(night = true)).night
+        assertEquals("#015a0003", light["igds_elevated_highlight_background"])
+        assertEquals("#015a0002", light["bds_grey_1"])
+        assertEquals("#015a0002", light["igds_prism_gray_01"])
+        for (alias in listOf("gallerykit_selection_circle_selected", "ai_command_from_others_end_color")) {
+            assertEquals("#015a0003", light[alias])
+            assertEquals("#015a000a", dark[alias])
+        }
     }
 
     @Test

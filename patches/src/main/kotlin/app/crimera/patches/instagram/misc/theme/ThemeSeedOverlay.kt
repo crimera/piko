@@ -64,6 +64,7 @@ private fun writeSeedOverlay(
 
 internal fun writeSeedOverlays() {
     writeSeedOverlay("material_you_light_seed.arsc", materialYouOverlayValues(night = false))
+    writeSeedOverlay("material_you_light_white_seed.arsc", materialYouOverlayValues(night = false, whiteBackground = true))
     writeSeedOverlay("material_you_dark_seed.arsc", materialYouOverlayValues(night = true))
     writeSeedOverlay("amoled_material_you_seed.arsc", amoledMaterialYouOverlayValues())
 }

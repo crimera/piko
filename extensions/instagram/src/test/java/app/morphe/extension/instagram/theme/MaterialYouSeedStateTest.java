@@ -61,9 +61,9 @@ public class MaterialYouSeedStateTest {
 
     @Test
     public void seedIgnoredWhenMaterialYouOff() {
-        assertFalse(MaterialYouState.seedAffectsMode(ThemeMode.BASE));
-        assertFalse(MaterialYouState.seedAffectsMode(ThemeMode.AMOLED));
-        assertTrue(MaterialYouState.seedAffectsMode(ThemeMode.MATERIAL_YOU));
-        assertTrue(MaterialYouState.seedAffectsMode(ThemeMode.AMOLED_MATERIAL_YOU));
+        assertFalse(MaterialYouState.hasMaterialYou(ThemeMode.BASE));
+        assertFalse(MaterialYouState.hasMaterialYou(ThemeMode.AMOLED));
+        assertTrue(MaterialYouState.hasMaterialYou(ThemeMode.MATERIAL_YOU));
+        assertTrue(MaterialYouState.hasMaterialYou(ThemeMode.AMOLED_MATERIAL_YOU));
     }
 }

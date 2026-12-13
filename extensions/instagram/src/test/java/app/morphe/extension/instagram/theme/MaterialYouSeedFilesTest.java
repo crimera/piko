@@ -13,6 +13,8 @@ import java.util.Collections;
 
 import org.junit.Test;
 
+import app.morphe.extension.instagram.theme.MaterialYouState.Seeds;
+
 public class MaterialYouSeedFilesTest {
     private static final int SEED = 0xff4285f4;
 
@@ -34,6 +36,15 @@ public class MaterialYouSeedFilesTest {
     }
 
     @Test
+    public void cleanupKeepsBothActiveColors() {
+        String[] files = {"piko-material-you-light-white-seed-4285f4.arsc",
+                "piko-material-you-dark-seed-9c27b0.arsc", "piko-amoled-material-you-seed-9c27b0.arsc",
+                "piko-material-you-dark-seed-2196f3.arsc"};
+        assertEquals(Collections.singletonList(files[3]),
+                MaterialYouThemeAPI31.staleSeedFiles(files, new Seeds(SEED, 0xff9c27b0, true)));
+    }
+
+    @Test
     public void staleSeedFilesExcludeCurrent() {
         String[] existing = {
                 "piko-material-you-light.arsc",
@@ -43,14 +54,14 @@ public class MaterialYouSeedFilesTest {
 
         assertEquals(
                 Collections.singletonList("piko-material-you-dark-seed-ff0000.arsc"),
-                MaterialYouThemeAPI31.staleSeedFiles(existing, SEED)
+                MaterialYouThemeAPI31.staleSeedFiles(existing, new Seeds(SEED, SEED, false))
         );
         assertEquals(
                 Arrays.asList(
                         "piko-material-you-light-seed-4285f4.arsc",
                         "piko-material-you-dark-seed-ff0000.arsc"
                 ),
-                MaterialYouThemeAPI31.staleSeedFiles(existing, null)
+                MaterialYouThemeAPI31.staleSeedFiles(existing, new Seeds(null, null, false))
         );
     }
 
@@ -63,7 +74,7 @@ public class MaterialYouSeedFilesTest {
                 "piko-material-you-dark-seed-ff00.arsc"
         };
 
-        assertTrue(MaterialYouThemeAPI31.staleSeedFiles(existing, null).isEmpty());
-        assertTrue(MaterialYouThemeAPI31.staleSeedFiles(null, SEED).isEmpty());
+        assertTrue(MaterialYouThemeAPI31.staleSeedFiles(existing, new Seeds(null, null, false)).isEmpty());
+        assertTrue(MaterialYouThemeAPI31.staleSeedFiles(null, new Seeds(SEED, SEED, false)).isEmpty());
     }
 }

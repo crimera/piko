@@ -9,6 +9,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Build;
@@ -17,13 +18,18 @@ import android.os.Looper;
 import android.widget.RadioGroup;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
+import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.StringSetting;
+import app.morphe.extension.instagram.theme.MaterialYouState.Seeds;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import kotlin.Unit;
@@ -101,7 +107,7 @@ public final class MaterialYouTheme {
             }
             MaterialYouThemeAPI31.initialize(
                     applicationContext,
-                    MaterialYouState.parseSeedColor(currentSeedColor())
+                    seeds(colorPreferences(applicationContext).getAll())
             );
             ThemeMode mode = currentMode();
             // The first activity must refresh colors after attaching its overlay.
@@ -286,14 +292,6 @@ public final class MaterialYouTheme {
     }
 
     /**
-     * Stores the Material You seed color typed by the user and applies it. Call it only when
-     * the user confirms a value: every applied change rebuilds the overlays.
-     */
-    public static boolean requestSeedColorChange(Context context, String input) {
-        return requestSeedColorChange(getActivity(context), input);
-    }
-
-    /**
      * Returns the stored form of a seed color input (six lowercase hex digits, or "" for the
      * system palette), or null when the input is not a color.
      */
@@ -301,63 +299,175 @@ public final class MaterialYouTheme {
         return MaterialYouState.storedSeedColor(input);
     }
 
-    private static boolean requestSeedColorChange(Activity activity, String input) {
-        String seedColor = MaterialYouState.storedSeedColor(input);
-        if (Build.VERSION.SDK_INT < 31
-                || activity == null
-                || seedColor == null
-                || Looper.myLooper() != Looper.getMainLooper()) {
-            return false;
+    public enum ColorTarget {
+        COMMON(Settings.MATERIAL_YOU_SEED_COLOR),
+        LIGHT(Settings.MATERIAL_YOU_LIGHT_COLOR),
+        DARK(Settings.MATERIAL_YOU_DARK_COLOR);
+
+        private final StringSetting setting;
+        private final String customKey;
+
+        ColorTarget(StringSetting setting) {
+            this.setting = setting;
+            this.customKey = setting.key + "_custom";
         }
 
-        String previousSeedColor = currentSeedColor();
-        // An unchanged color is rebuilt when its overlays fell back to the system palette.
-        Integer seed = MaterialYouState.parseSeedColor(seedColor);
-        if (seedColor.equals(previousSeedColor) && MaterialYouThemeAPI31.isSeedApplied(seed)) {
-            return true;
+        private static String readColor(Map<String, ?> values, String key) {
+            Object value = values.get(key);
+            return value instanceof String ? normalizeSeedColor((String) value) : null;
         }
-        boolean applied = false;
-        try {
-            applied = persistSeedColor(seedColor)
-                    && applySeedColor(activity, seedColor, previousSeedColor);
-        } finally {
-            if (!applied) {
-                persistSeedColor(previousSeedColor);
-            }
+
+        private String selection(Map<String, ?> values) {
+            // An empty string explicitly selects System, even if a common color is saved.
+            String seed = readColor(values, setting.key);
+            return seed == null ? setting.defaultValue : seed;
         }
-        return applied;
+
+        private String resolve(Map<String, ?> values) {
+            String seed = selection(values);
+            return "common".equals(seed) ? COMMON.selection(values) : seed;
+        }
+
+        public String selection(Context context) {
+            return selection(colorPreferences(context).getAll());
+        }
+
+        public String lastCustom(Context context) {
+            String seed = readColor(colorPreferences(context).getAll(), customKey);
+            return seed == null || seed.isEmpty() ? null : seed;
+        }
+
+        public boolean save(Context context, String input, boolean custom) {
+            ColorEdits edits = new ColorEdits();
+            return edits.select(this, input, custom) && edits.save(context);
+        }
     }
 
-    private static boolean applySeedColor(
-            Activity activity,
-            String seedColor,
-            String previousSeedColor
-    ) {
-        // Parsed values are opaque, which the overlay seed comparison relies on.
-        if (!MaterialYouThemeAPI31.setSeedColor(MaterialYouState.parseSeedColor(seedColor))) {
+    public static final class ColorEdits {
+        private final Bundle pending = new Bundle();
+
+        public String selection(Context context, ColorTarget target) {
+            return pending.getString(target.setting.key, target.selection(context));
+        }
+
+        public String lastCustom(Context context, ColorTarget target) {
+            String seed = pending.getString(target.customKey);
+            return seed != null ? seed : target.lastCustom(context);
+        }
+
+        public boolean select(ColorTarget target, String input, boolean custom) {
+            String seed = target != ColorTarget.COMMON && "common".equals(input) ? input : normalizeSeedColor(input);
+            if (seed == null) return false;
+            pending.putString(target.setting.key, seed);
+            if (custom && !seed.isEmpty() && !"common".equals(seed)) pending.putString(target.customKey, seed);
+            return true;
+        }
+
+        public boolean whiteBackground(Context context) {
+            return pending.getBoolean(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key,
+                    MaterialYouTheme.whiteBackground(context));
+        }
+
+        public void setWhiteBackground(boolean white) {
+            pending.putBoolean(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key, white);
+        }
+
+        public Bundle snapshot() {
+            return new Bundle(pending);
+        }
+
+        public void restore(Bundle saved) {
+            if (saved != null) pending.putAll(saved);
+        }
+
+        public boolean save(Context context) {
+            if (pending.isEmpty()) return true;
+            Map<String, Object> changes = new HashMap<>();
+            for (ColorTarget target : ColorTarget.values()) {
+                String key = target.setting.key;
+                if (pending.containsKey(key)) changes.put(key, pending.getString(key));
+                if (pending.containsKey(target.customKey)) changes.put(target.customKey, pending.getString(target.customKey));
+            }
+            String white = Settings.MATERIAL_YOU_WHITE_BACKGROUND.key;
+            if (pending.containsKey(white)) changes.put(white, pending.getBoolean(white));
+            return editColors(context, changes);
+        }
+    }
+
+    private static SharedPreferences colorPreferences(Context context) {
+        return context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE);
+    }
+
+    private static Seeds seeds(Map<String, ?> values) {
+        return new Seeds(
+                MaterialYouState.parseSeedColor(ColorTarget.LIGHT.resolve(values)),
+                MaterialYouState.parseSeedColor(ColorTarget.DARK.resolve(values)),
+                Boolean.TRUE.equals(values.get(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key)));
+    }
+
+    public static String activeSeedColor(Context context) {
+        ColorTarget target = resolveInstagramDark(getActivity(context)) ? ColorTarget.DARK : ColorTarget.LIGHT;
+        return target.resolve(colorPreferences(context).getAll());
+    }
+
+    public static boolean whiteBackground(Context context) {
+        return seeds(colorPreferences(context).getAll()).whiteBackground;
+    }
+
+    public static boolean resetColors(Context context) {
+        Map<String, Object> changes = new HashMap<>();
+        for (ColorTarget target : ColorTarget.values()) {
+            changes.put(target.setting.key, null);
+            changes.put(target.customKey, null);
+        }
+        changes.put(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key, null);
+        return editColors(context, changes);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static boolean writeColors(SharedPreferences preferences, Set<String> keys, Map<String, ?> values) {
+        SharedPreferences.Editor editor = preferences.edit();
+        for (String key : keys) {
+            // Restore the original type even when a malformed backup supplied a non-color.
+            Object value = values.get(key);
+            if (value == null) editor.remove(key);
+            else if (value instanceof String) editor.putString(key, (String) value);
+            else if (value instanceof Boolean) editor.putBoolean(key, (Boolean) value);
+            else if (value instanceof Integer) editor.putInt(key, (Integer) value);
+            else if (value instanceof Float) editor.putFloat(key, (Float) value);
+            else if (value instanceof Long) editor.putLong(key, (Long) value);
+            else if (value instanceof Set) editor.putStringSet(key, (Set<String>) value);
+        }
+        return editor.commit();
+    }
+
+    private static boolean editColors(Context context, Map<String, Object> changes) {
+        Activity activity = getActivity(context);
+        if (Build.VERSION.SDK_INT < 31 || activity == null || Looper.myLooper() != Looper.getMainLooper()) {
             return false;
         }
 
+        SharedPreferences preferences = colorPreferences(context);
+        Map<String, ?> previous = preferences.getAll();
         boolean instagramDark = resolveInstagramDark(activity);
         ThemeMode effectiveMode = MaterialYouState.modeForEffectiveTheme(
-                availableRequestedModeOrFallback(currentMode(), instagramDark),
-                instagramDark
-        );
-        // Without Material You the new overlays stay unused until it is turned on.
-        if (!MaterialYouState.seedAffectsMode(effectiveMode)) {
-            return true;
-        }
-        if (!MaterialYouThemeAPI31.setResourcesMode(activity, effectiveMode, instagramDark)) {
-            // Its rollback re-attaches the new loaders, so put the previous colors back.
-            if (MaterialYouThemeAPI31.setSeedColor(
-                    MaterialYouState.parseSeedColor(previousSeedColor)
-            )) {
-                MaterialYouThemeAPI31.setResourcesMode(activity, effectiveMode, instagramDark);
+                availableRequestedModeOrFallback(currentMode(), instagramDark), instagramDark);
+        boolean applied = false;
+        boolean refresh;
+        try {
+            if (!writeColors(preferences, changes.keySet(), changes)) return false;
+            Seeds requested = seeds(preferences.getAll());
+            refresh = !MaterialYouThemeAPI31.isModeApplied(requested, effectiveMode, instagramDark);
+            applied = MaterialYouThemeAPI31.setSeedColor(requested);
+        } finally {
+            if (!applied && !writeColors(preferences, changes.keySet(), previous)) {
+                Logger.printException(() -> "Unable to restore Material You colors");
             }
-            return false;
         }
+        if (!applied || !refresh) return applied;
+
         applyComposePrismMode(activity, effectiveMode);
-        // The previous loaders are retired, so activities in the back stack must refresh too.
+        // Views in the back stack may have cached colors from the previous palette.
         runThemeTransition(activity, null, true, true);
         return true;
     }
@@ -653,16 +763,6 @@ public final class MaterialYouTheme {
                 SharedPref.setBooleanPref(Settings.AMOLED_THEME.key, amoledEnabled)
         );
         return materialYouWritten && amoledWritten;
-    }
-
-    private static String currentSeedColor() {
-        return SharedPref.getStringPref(Settings.MATERIAL_YOU_SEED_COLOR);
-    }
-
-    private static boolean persistSeedColor(String seedColor) {
-        return Boolean.TRUE.equals(
-                SharedPref.setStringPref(Settings.MATERIAL_YOU_SEED_COLOR.key, seedColor)
-        );
     }
 
     private static int currentInstagramThemeMode() {
