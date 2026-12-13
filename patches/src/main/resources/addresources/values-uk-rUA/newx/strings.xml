@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">Приховує вибрані дописи, створені ШІ, зі стрічок NewX</string>
     <string name="piko_newx_hide_grok_title">Приховати кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Прибирає кнопки Grok із дописів, сторінок перегляду дописів і шапок профілів</string>
+    <string name="piko_newx_hide_profile_grok_button_title">Приховати кнопку Grok у профілі</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">Прибирає кнопку Grok із заголовків профілю</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">Позначені користувачами</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Виявлені автоматично</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Джерело ШІ не визначено</string>

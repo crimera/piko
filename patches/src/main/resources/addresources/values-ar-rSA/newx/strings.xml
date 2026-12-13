@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">يخفي منشورات محددة مولّدة بالذكاء الاصطناعي من خطوطّ X الزمنيّة</string>
     <string name="piko_newx_hide_grok_title">إخفاء أزرار Grok</string>
     <string name="piko_newx_hide_grok_summary">يخفي أزرار Grok من المنشورات، تفاصيل المنشور، ورؤوس الملفات الشخصيّة</string>
+    <string name="piko_newx_hide_profile_grok_button_title">إخفاء زر Grok الملف الشخصي</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">يزيل زر Grok من أعلى الملف الشخصي</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">محدّدة من المستخدم</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">مكتشَفة تلقائيًا</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">مصدر الذكاء الاصطناعي غير محدد</string>
