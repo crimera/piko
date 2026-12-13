@@ -46,13 +46,14 @@ public final class NavigationBarPatch {
                     Tab.SEARCH,
                     Tab.PROFILE,
                     Tab.CREATE,
-                    Tab.NOTIFICATIONS
+                    Tab.NOTIFICATIONS,
+                    Tab.SAVED
             )
     );
     private static final Set<Tab> DEFAULT_VISIBLE = Collections.unmodifiableSet(
             EnumSet.of(Tab.HOME, Tab.REELS, Tab.MESSAGES, Tab.SEARCH, Tab.PROFILE)
     );
-    private static final int MAX_TABS = 7;
+    private static final int MAX_NATIVE_TABS = 7;
     private static volatile NotificationsVisibility notificationsVisibility =
             NotificationsVisibility.UNKNOWN;
 
@@ -68,7 +69,8 @@ public final class NavigationBarPatch {
             for (HomeFeed feed : HomeFeed.values()) {
                 if (feed.key().equals(key)) return feed;
             }
-            return Tab.fromKey(key);
+            Tab tab = Tab.fromKey(key);
+            return tab != null && tab.canStart() ? tab : null;
         }
     }
 
@@ -101,7 +103,8 @@ public final class NavigationBarPatch {
         SEARCH("search", "piko_navigation_tab_search", "tab_search_drawable", "fragment_search", "SEARCH"),
         PROFILE("profile", "piko_navigation_tab_profile", "tab_profile_drawable", "fragment_profile", "PROFILE"),
         NOTIFICATIONS("notifications", "piko_navigation_tab_notifications", "tab_activity_heart_drawable", "fragment_news", "NEWS"),
-        CREATE("create", "piko_navigation_tab_create", "tab_camera_drawable", "fragment_share", "SHARE", "CREATION");
+        CREATE("create", "piko_navigation_tab_create", "tab_camera_drawable", "fragment_share", "SHARE", "CREATION"),
+        SAVED("saved", "piko_navigation_saved_shortcut_label", "tab_dynamic_saved_drawable", null);
 
         private final String key;
         private final String labelName;
@@ -136,6 +139,10 @@ public final class NavigationBarPatch {
             return iconName;
         }
 
+        public boolean canStart() {
+            return this != CREATE && this != SAVED;
+        }
+
         public Tab navigationTab() {
             return this;
         }
@@ -149,7 +156,7 @@ public final class NavigationBarPatch {
 
         private static Tab from(String enumName, String fragmentName) {
             for (Tab tab : values()) {
-                if (tab.fragmentName.equals(fragmentName) && tab.enumNames.contains(enumName)) {
+                if (tab.enumNames.contains(enumName) && fragmentName.equals(tab.fragmentName)) {
                     return tab;
                 }
             }
@@ -196,17 +203,12 @@ public final class NavigationBarPatch {
             boolean legacyPresent,
             Set<Tab> legacyVisible
     ) {
-        if (stored == null || stored.isEmpty()) {
-            return legacyPresent ? normalize(DEFAULT_ORDER, legacyVisible, Tab.HOME) : defaultConfig();
-        }
+        boolean empty = stored == null || stored.isEmpty();
+        if (empty) stored = "";
         String versionPrefix = CONFIG_VERSION + "|";
-        if (stored.startsWith(versionPrefix)) {
-            return parseStoredConfig(stored.substring(versionPrefix.length()), false);
-        }
-        return parseStoredConfig(stored, true);
-    }
-
-    private static Config parseStoredConfig(String stored, boolean disableOptionalTabs) {
+        boolean versioned = stored.startsWith(versionPrefix);
+        if (versioned) stored = stored.substring(versionPrefix.length());
+        Set<Tab> defaults = empty && legacyPresent ? legacyVisible : DEFAULT_VISIBLE;
         String[] sections = stored.split("\\|", -1);
         List<Tab> order = new ArrayList<>();
         EnumSet<Tab> visible = EnumSet.noneOf(Tab.class);
@@ -223,9 +225,10 @@ public final class NavigationBarPatch {
         for (Tab tab : DEFAULT_ORDER) {
             if (order.contains(tab)) continue;
             order.add(tab);
-            if (DEFAULT_VISIBLE.contains(tab)) visible.add(tab);
+            // Only layouts without a Saved entry inherit the former standalone switch.
+            if (tab == Tab.SAVED ? Pref.legacyNavigationSavedShortcut() : defaults.contains(tab)) visible.add(tab);
         }
-        if (disableOptionalTabs) {
+        if (!empty && !versioned) {
             visible.remove(Tab.NOTIFICATIONS);
             visible.remove(Tab.CREATE);
         }
@@ -271,6 +274,17 @@ public final class NavigationBarPatch {
         return normalize(config.order(), visible, config.startup());
     }
 
+    static int savedShortcutIndex() {
+        Config config = applyFocusLock(loadConfig());
+        if (!config.visible().contains(Tab.SAVED)) return -1;
+        int index = 0;
+        for (Tab tab : config.order()) {
+            if (tab == Tab.SAVED) return index;
+            if (config.visible().contains(tab)) index++;
+        }
+        return -1;
+    }
+
     public static boolean saveConfig(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
         Config normalized = normalize(order, visible, startup);
         String previous = encodeConfig(loadConfig());
@@ -292,7 +306,7 @@ public final class NavigationBarPatch {
         List<Object> fallback = mutableCopy(currentTabs);
         try {
             List<Candidate> current = classify(currentTabs);
-            if (current.size() > MAX_TABS) {
+            if (current.size() > MAX_NATIVE_TABS) {
                 updateNotifications(current);
                 return fallback;
             }
@@ -310,12 +324,12 @@ public final class NavigationBarPatch {
 
             List<Candidate> candidates = classify(allCandidates);
             List<Candidate> output = new ArrayList<>();
-            int knownCapacity = Math.max(0, MAX_TABS - unknown.size());
+            int knownCapacity = Math.max(0, MAX_NATIVE_TABS - unknown.size());
             Config config = applyFocusLock(
                     loadConfig(find(current, Tab.CREATE, new IdentityHashMap<>()) != null));
             for (Tab tab : config.order()) {
                 if (output.size() == knownCapacity) break;
-                if (!config.visible().contains(tab)) continue;
+                if (tab == Tab.SAVED || !config.visible().contains(tab)) continue;
                 Candidate candidate = find(current, tab, used);
                 if (candidate == null) candidate = find(candidates, tab, used);
                 if (candidate != null) {
@@ -438,6 +452,15 @@ public final class NavigationBarPatch {
         return args == null ? restored : args.getString(STARTUP_FEED_ARGUMENT, restored);
     }
 
+    public static boolean needsHomeFallback(Set<Tab> visible) {
+        if (visible.isEmpty()) return true;
+        if (!visible.contains(Tab.SAVED)) return false;
+        for (Tab tab : visible) {
+            if (tab.canStart()) return false;
+        }
+        return true;
+    }
+
     private static Config normalize(List<Tab> requestedOrder, Set<Tab> requestedVisible, StartupChoice startup) {
         List<Tab> order = new ArrayList<>();
         if (requestedOrder != null) {
@@ -451,16 +474,16 @@ public final class NavigationBarPatch {
 
         EnumSet<Tab> visible = EnumSet.noneOf(Tab.class);
         if (requestedVisible != null) visible.addAll(requestedVisible);
-        if (visible.isEmpty()) visible.add(Tab.HOME);
+        if (needsHomeFallback(visible)) visible.add(Tab.HOME);
         startup = resolveStartupTab(order, visible, startup);
         return new Config(order, visible, startup);
     }
 
     private static StartupChoice resolveStartupTab(List<Tab> order, Set<Tab> visible, StartupChoice startup) {
-        if (startup != null && startup != Tab.CREATE && visible.contains(startup.navigationTab())) return startup;
+        if (startup != null && startup.navigationTab().canStart() && visible.contains(startup.navigationTab())) return startup;
         if (visible.contains(Tab.HOME)) return Tab.HOME;
         for (Tab tab : order) {
-            if (tab != Tab.CREATE && visible.contains(tab)) return tab;
+            if (tab.canStart() && visible.contains(tab)) return tab;
         }
         return Tab.HOME;
     }
@@ -491,7 +514,7 @@ public final class NavigationBarPatch {
         choices.add(config.startup().navigationTab());
         if (config.visible().contains(Tab.HOME) && !choices.contains(Tab.HOME)) choices.add(Tab.HOME);
         for (Tab tab : config.order()) {
-            if (tab != Tab.CREATE && config.visible().contains(tab) && !choices.contains(tab)) choices.add(tab);
+            if (tab.canStart() && config.visible().contains(tab) && !choices.contains(tab)) choices.add(tab);
         }
         return choices.toArray(new Tab[0]);
     }

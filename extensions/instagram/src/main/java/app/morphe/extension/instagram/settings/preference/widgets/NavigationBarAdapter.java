@@ -353,11 +353,7 @@ final class NavigationBarAdapter extends BaseAdapter {
     }
 
     boolean save() {
-        return NavigationBarPatch.saveConfig(
-                state.order(),
-                state.visible(),
-                state.selectedStartup()
-        );
+        return state.save();
     }
 
     private View rowAt(int position) {

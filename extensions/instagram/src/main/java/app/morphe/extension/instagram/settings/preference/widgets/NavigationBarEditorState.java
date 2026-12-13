@@ -10,6 +10,7 @@ import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Config;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.StartupChoice;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
+import app.morphe.extension.instagram.settings.SettingsStatus;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -21,11 +22,14 @@ final class NavigationBarEditorState {
     private final List<Tab> order;
     private final EnumSet<Tab> visible;
     private final StartupChoice startup;
+    private final int hiddenSavedIndex;
 
     private NavigationBarEditorState(Config config) {
         order = new ArrayList<>(config.order());
         visible = EnumSet.copyOf(config.visible());
         startup = config.startup();
+        hiddenSavedIndex = SettingsStatus.navigationSavedShortcut ? -1 : order.indexOf(Tab.SAVED);
+        if (hiddenSavedIndex >= 0) order.remove(hiddenSavedIndex);
     }
 
     static NavigationBarEditorState from(Config config) {
@@ -34,6 +38,13 @@ final class NavigationBarEditorState {
 
     List<Tab> order() {
         return Collections.unmodifiableList(order);
+    }
+
+    boolean save() {
+        // Keep the shortcut's position when editing a layout without its optional patch installed.
+        List<Tab> savedOrder = new ArrayList<>(order);
+        if (hiddenSavedIndex >= 0) savedOrder.add(hiddenSavedIndex, Tab.SAVED);
+        return NavigationBarPatch.saveConfig(savedOrder, visible, startup);
     }
 
     Set<Tab> visible() {
@@ -61,5 +72,6 @@ final class NavigationBarEditorState {
         order.addAll(defaults.order());
         visible.clear();
         visible.addAll(defaults.visible());
+        if (hiddenSavedIndex >= 0) order.remove(Tab.SAVED);
     }
 }
