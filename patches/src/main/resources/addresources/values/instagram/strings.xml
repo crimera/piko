@@ -374,6 +374,8 @@
     <string name="piko_close">Close</string>
     <string name="piko_back">Back</string>
     <string name="piko_ok">OK</string>
+    <string name="piko_select">Select</string>
+    <string name="piko_apply">Apply</string>
     <string name="piko_reset">Reset</string>
     <string name="piko_cancel">Cancel</string>
     <string name="piko_debug">Piko debug</string>

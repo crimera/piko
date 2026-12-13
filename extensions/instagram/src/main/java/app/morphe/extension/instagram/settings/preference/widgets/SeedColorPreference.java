@@ -248,7 +248,7 @@ public final class SeedColorPreference extends DialogPreference implements TextW
                 .setNeutralButton(backLabel(), (d, which) -> showChoices(ColorTarget.COMMON))
                 .setNegativeButton(android.R.string.cancel, (d, which) -> modeEdits = null)
                 .setOnCancelListener(d -> modeEdits = null)
-                .setPositiveButton(android.R.string.ok, null)
+                .setPositiveButton(str("piko_apply"), null)
                 .show();
         dialog.getListView().setOnItemClickListener((parent, view, position, id) -> {
             if (position < modes.length) {
@@ -367,6 +367,7 @@ public final class SeedColorPreference extends DialogPreference implements TextW
     @Override
     protected void onPrepareDialogBuilder(AlertDialog.Builder builder) {
         builder.setTitle(titleFor(target));
+        if (target != ColorTarget.COMMON) builder.setPositiveButton(str("piko_select"), this);
         builder.setNeutralButton(str("piko_reset"), null);
     }
 

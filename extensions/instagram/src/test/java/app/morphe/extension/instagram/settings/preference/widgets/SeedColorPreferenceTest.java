@@ -260,6 +260,7 @@ public class SeedColorPreferenceTest {
         restored.onRestoreInstanceState(state);
         assertEquals("#808080", restored.getEditText().getText().toString());
         AlertDialog dialog = (AlertDialog) restored.getDialog();
+        assertEquals(str("piko_select"), dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText());
         SeedColorPickerView picker = dialog.getWindow().getDecorView().findViewWithTag("piko_color_picker");
         assertEquals(240, picker.hue.getProgress());
         assertTrue(changes.isEmpty());
@@ -282,6 +283,24 @@ public class SeedColorPreferenceTest {
         assertEquals(3, modes.getCount());
         choose(modes, "piko_material_you_seed_" + mode, false);
         return ShadowAlertDialog.getLatestAlertDialog().getListView();
+    }
+
+    @Test
+    @Config(sdk = 34, qualifiers = "ja")
+    public void customColorButtonsDistinguishSelectionFromApplyingChanges() {
+        PreferenceScreen screen = screenWithColor("");
+        SeedColorPreference preference = (SeedColorPreference) screen.getPreference(0);
+        choose(openModeChoices(screen, "light"), "piko_material_you_seed_custom", false);
+        AlertDialog editor = (AlertDialog) preference.getDialog();
+        assertEquals(str("piko_select"), editor.getButton(AlertDialog.BUTTON_POSITIVE).getText());
+        confirm(preference, "123456");
+        AlertDialog modes = ShadowAlertDialog.getLatestAlertDialog();
+        assertEquals(str("piko_apply"), modes.getButton(AlertDialog.BUTTON_POSITIVE).getText());
+        assertTrue(changes.isEmpty());
+
+        choose(pressBackButton().getListView(), "piko_material_you_seed_custom", false);
+        AlertDialog common = (AlertDialog) preference.getDialog();
+        assertEquals(context.getText(android.R.string.ok), common.getButton(AlertDialog.BUTTON_POSITIVE).getText());
     }
 
     @Test
