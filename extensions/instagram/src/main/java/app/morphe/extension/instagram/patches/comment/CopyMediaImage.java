@@ -35,6 +35,7 @@ import app.morphe.extension.shared.Utils;
 
 public final class CopyMediaImage {
     private static final String DIRECTORY = "piko_comment_clipboard";
+    private static final int MAX_IMAGE_BYTES = 32 * 1024 * 1024;
 
     // Clicks and clipboard writes run on the main thread. Downloads can finish in any order.
     private static CopyMediaImage pending;
@@ -95,6 +96,7 @@ public final class CopyMediaImage {
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(30000);
             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
+            if (connection.getContentLengthLong() > MAX_IMAGE_BYTES) return null;
             try (InputStream input = connection.getInputStream()) {
                 image = cacheImage(context, input);
             }
@@ -154,8 +156,14 @@ public final class CopyMediaImage {
         try {
             try (FileOutputStream output = new FileOutputStream(temp)) {
                 byte[] buffer = new byte[16 * 1024];
+                int remaining = MAX_IMAGE_BYTES;
                 int count;
-                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                // Read one extra byte to distinguish an exact fit from an oversized response.
+                while ((count = input.read(buffer, 0, Math.min(buffer.length, remaining + 1))) != -1) {
+                    if (count > remaining) throw new IOException("Comment image too large");
+                    output.write(buffer, 0, count);
+                    remaining -= count;
+                }
             }
             String type = InstagramImageCache.validatedMimeType(temp);
             if (type == null) throw new IOException("Invalid comment image");

@@ -306,6 +306,29 @@ public class CopyMediaCommentTest {
     }
 
     @Test
+    public void accepts32MiBAndRejectsOneExtraByteWithoutLeavingAPartialFile() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        int limit = 32 * 1024 * 1024;
+        File image = CopyMediaImage.cacheImage(context, gifOfSize(limit));
+        assertEquals(limit, image.length());
+
+        assertThrows(IOException.class, () -> CopyMediaImage.cacheImage(context, gifOfSize(limit + 1)));
+        assertArrayEquals(new File[]{image}, image.getParentFile().listFiles());
+    }
+
+    private static ByteArrayInputStream gifOfSize(int size) {
+        // Pad the 1x1 GIF with a comment so both inputs are valid images.
+        byte[] bytes = Arrays.copyOf(GIF, size);
+        bytes[GIF.length - 1] = 0x21;
+        bytes[GIF.length] = (byte) 0xfe;
+        for (int i = GIF.length + 1; i < size - 2; i += 256) {
+            bytes[i] = (byte) Math.min(255, size - i - 3);
+        }
+        bytes[size - 1] = 0x3b;
+        return new ByteArrayInputStream(bytes);
+    }
+
+    @Test
     public void rejectsEmptyHtmlAndTruncatedImagesWithoutLeavingFiles() throws Exception {
         Context context = RuntimeEnvironment.getApplication();
         File sample = CopyMediaImage.cacheImage(context, new ByteArrayInputStream(GIF));
