@@ -19,8 +19,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.newInstance
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
@@ -29,6 +31,7 @@ import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -39,7 +42,6 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val LIST = "Ljava/util/List;"
 private const val OBJECT = "Ljava/lang/Object;"
@@ -94,10 +96,10 @@ private object TabFragmentFactoryFingerprint : Fingerprint(
     filters = listOf(
         string("IgTabHostFragmentFactory.loadTabFragment"),
         string("fragment_feed_switcher"),
-        methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
-        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-        opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
-        opcode(Opcode.NEW_INSTANCE, MatchAfterImmediately()),
+        methodCall(parameters = listOf("L"), returnType = FRAGMENT, opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        methodCall(parameters = listOf("L"), returnType = FRAGMENT, opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
     ),
 )
 
@@ -163,29 +165,57 @@ private fun installStartupFeeds() {
     val factory = TabFragmentFactoryFingerprint.match()
     val activity = factory.originalClassDef.instanceFields.singleOrNull { it.type == ACTIVITY }
         ?: throw PatchException("Navigation fragment factory must have one owning Activity")
-    val allocation = factory.instructionMatches.last()
-    if (allocation.instruction.getReference<TypeReference>()?.type != switcher.originalClassDef.type) {
-        throw PatchException("Home tab factory does not construct the expected feed switcher")
+    val calls = factory.instructionMatches.drop(2).chunked(2)
+    val createHome = calls.first().first().methodReference
+    if (calls.any { it.first().methodReference != createHome }) {
+        throw PatchException("Expected both Home tabs to share a fragment factory")
     }
-    val branch = factory.instructionMatches[4]
-    val useSwitcher = branch.instruction.registersUsed.single()
+
+    // The two Home tabs delegate to a static factory without an Activity or Bundle.
+    // Keep its native switcher setup, including the container mode, for a requested startup feed.
+    val home = Fingerprint(
+        definingClass = createHome.definingClass,
+        name = createHome.name,
+        parameters = createHome.parameterTypes.map(CharSequence::toString),
+        returnType = FRAGMENT,
+        filters = listOf(
+            methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+            newInstance(switcher.originalClassDef.type),
+            string("main_feed_feed_switcher_container_mode"),
+        ),
+    ).match()
+    val createSwitcher = MutableMethod(home.originalMethod).apply {
+        name = "pikoCreateFeedSwitcher"
+        replaceInstruction(home.instructionMatches[2].index, "nop")
+    }
+    mutableClassDefBy(createHome.definingClass).methods.add(createSwitcher)
+
     val method = factory.method
-    val scratch = method.findFreeRegister(branch.index, listOf(useSwitcher, method.p0Register, method.p0Register + 1))
-    requireLocalRegisters(method, listOf(scratch, useSwitcher))
-    if (method.p0Register + 1 > 0xf) throw PatchException("Home tab factory arguments exceed invoke register range")
-    method.addInstructionsAtControlFlowLabel(
-        branch.index,
-        """
-            iget-object v$scratch, p0, $activity
-            invoke-static {v$scratch, p1}, $EXTENSION->startupFeedArguments($ACTIVITY$BUNDLE)$BUNDLE
-            move-result-object v$scratch
-            if-eqz v$scratch, :native_home
-            move-object p1, v$scratch
-            const/4 v$useSwitcher, 0x1
-            :native_home
-            nop
-        """.trimIndent(),
-    )
+    for ((call, result) in calls.asReversed()) {
+        val receiver = call.instruction.registersUsed.single()
+        val fragment = result.instruction.registersUsed.single()
+        val args = method.findFreeRegister(call.index, listOf(receiver, fragment))
+        requireLocalRegisters(method, listOf(receiver, fragment, args))
+        method.addInstructions(
+            call.index,
+            """
+            move-object/from16 v$fragment, p0
+            iget-object v$fragment, v$fragment, $activity
+            move-object/from16 v$args, p1
+            invoke-static {v$fragment, v$args}, $EXTENSION->startupFeedArguments($ACTIVITY$BUNDLE)$BUNDLE
+            move-result-object v$args
+            if-eqz v$args, :native_home
+            move-object/from16 p1, v$args
+            invoke-static {v$receiver}, $createSwitcher
+            move-result-object v$fragment
+            goto :home_ready
+            """.trimIndent(),
+            ExternalLabel("native_home", method.getInstruction(call.index)),
+            ExternalLabel("home_ready", method.getInstruction(result.index + 1)),
+        )
+    }
 }
 
 /**

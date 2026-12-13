@@ -302,6 +302,8 @@
     <string name="piko_navigation_startup_tab">Aba de inicialização do app</string>
     <string name="piko_navigation_startup_tab_summary">Escolha qual aba abre quando o aplicativo é iniciado</string>
     <string name="piko_navigation_tab_home">Feed</string>
+    <string name="piko_navigation_tab_following">Seguindo</string>
+    <string name="piko_navigation_tab_favorites">Favoritos</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">Direct</string>
     <string name="piko_navigation_tab_search">Pesquisa</string>
@@ -407,8 +409,12 @@
     <string name="piko_rec_flags_modified">Flags modificadas</string>
     <string name="piko_rec_flags_category_stories">Stories e destaques</string>
     <string name="piko_rec_flags_category_reels">Reels e vídeos</string>
+    <string name="piko_rec_flags_category_feed_posts">Feed e publicações</string>
     <string name="piko_rec_flags_category_messages">Dms e notas</string>
+    <string name="piko_rec_flags_category_search">Pesquisa e Explorar</string>
+    <string name="piko_rec_flags_category_navigation">Exibição e navegação</string>
     <string name="piko_rec_flags_category_quality">Qualidade e uploads</string>
+    <string name="piko_rec_flags_category_video_calls">Chamadas de vídeo</string>
     <string name="piko_rec_flags_category_other">Outro</string>
     <string name="piko_rec_flags_download_hint">Baixe as opções recomendadas para navegar e configurá-las. Toque em Atualizar opções para começar.</string>
     <string name="piko_rec_flags_invalid_number">Digite um número inteiro entre -9223372036854775808 e 9223372036854775807</string>
@@ -538,6 +544,7 @@
     <string name="piko_rec_flag_93316_name" formatted="false">"Publique Stories diretamente nos Destaques"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"e adicione um adesivo redirecionando para o destaque selecionado"</string>
     <string name="piko_rec_flag_59117_1_name" formatted="false">"Desative a adição de notícias aos destaques"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Desative para permitir o botão Destaque nos stories elegíveis que você publicou"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Remova seu nome da lista de Amigos Próximos dos Stories de alguém"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Clique no ícone Amigos Próximos e você verá um botão para sair."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Envie Stories pressionando e segurando o botão de avião do Stories"</string>
@@ -562,6 +569,7 @@
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Exibir a sugestão de coleção ao salvar publicações ou Reels"</string>
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Para ocultar o aviso quando você não tiver coleções, desative esta opção e defina o limite de avisos de coleção para 0, se disponível"</string>
     <string name="piko_rec_flag_146812_1_name" formatted="false">"Limite de solicitações de coleção quando você não tem coleções"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Defina como 0 e desative o aviso de coleção para que ele não apareça quando você salvar uma publicação ou um Reel"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Redesenho na aba Explorar"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Exibir o nome de usuário em vez do apelido"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"para notificações e em direto"</string>
@@ -711,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Notas de enquete"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Ative a funcionalidade de enquete para anotações (funcionamento não garantido)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Mescla"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"Mover o botão de câmera das mensagens diretas para o menu +"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"Mover o botão de galeria das mensagens diretas para o menu +"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"O botão de galeria ainda pode aparecer no campo de mensagem quando você responde a uma mensagem específica"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"Mover o botão de figurinhas das mensagens diretas para o menu +"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"Mostrar a ferramenta de desenho no menu + das mensagens diretas"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Desative para remover a ferramenta de desenho. O botão + desaparece se o menu ficar vazio"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Botão Muse"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Botão de Threads"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Rolagem automática por sessão"</string>

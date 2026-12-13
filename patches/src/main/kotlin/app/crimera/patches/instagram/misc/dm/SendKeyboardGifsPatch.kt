@@ -40,7 +40,6 @@ private const val PHOTO_ENDPOINT = "direct_v2/threads/broadcast/photo_attachment
 private const val INPUT_CONTENT_INFO_CLASS = "Landroid/view/inputmethod/InputContentInfo;"
 private const val BITMAP_CLASS = "Landroid/graphics/Bitmap;"
 private const val STRING_CLASS = "Ljava/lang/String;"
-private const val COMPOSER_TEXT_VIEW_CLASS = "Lcom/instagram/ui/widget/textview/IgAutoCompleteTextView;"
 private const val PROVENANCE_CLASS = "Lcom/instagram/unifieddatamodel/video/ProvenanceMetadata;"
 
 /**
@@ -57,7 +56,7 @@ private object ComposerContentListenerFingerprint : Fingerprint(
         opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
         string("unsupportedGifError"),
         // Starts the background task for content that is not a GIF.
-        methodCall(name = "<init>", parameters = listOf("L", USER_SESSION_CLASS, COMPOSER_TEXT_VIEW_CLASS, "L")),
+        methodCall(name = "<init>", parameters = listOf("Landroid/content/Context;", "L", USER_SESSION_CLASS, "L")),
     ),
 )
 

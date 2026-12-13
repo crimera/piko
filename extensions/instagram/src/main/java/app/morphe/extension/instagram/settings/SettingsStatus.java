@@ -6,6 +6,9 @@
 
 package app.morphe.extension.instagram.settings;
 
+import android.content.Context;
+
+import app.morphe.extension.instagram.patches.customise.appicon.AppIcons;
 import app.morphe.extension.instagram.patches.dm.HiddenChats;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.instagram.theme.MaterialYouTheme;
@@ -230,6 +233,9 @@ public class SettingsStatus {
     public static void changeLikeAnimation() { changeLikeAnimation = true; }
     public static boolean changeAppIcon = false;
     public static void changeAppIcon() { changeAppIcon = true; }
+    public static boolean canChangeAppIcon(Context context) {
+        return changeAppIcon && AppIcons.isSupported(context);
+    }
     public static boolean followBackIndicator = false;
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
@@ -256,9 +262,10 @@ public class SettingsStatus {
     public static void moreOptionsOnPost() { moreOptionsOnPost = true; }
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
-    public static boolean appearanceSection() {
-        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || fontSection()
-                || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable();
+    public static boolean appearanceSection(Context context) {
+        return changeLikeAnimation || removeEmptyBottomSpace || fontSection()
+                || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable()
+                || canChangeAppIcon(context);
     }
     public static boolean profileSection() {
         return followBackIndicator || followListNonFollowerBadge;

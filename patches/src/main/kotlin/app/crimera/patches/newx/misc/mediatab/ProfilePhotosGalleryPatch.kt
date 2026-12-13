@@ -907,7 +907,7 @@ private data class NativePhotoViewerTarget(
     val navigationCall: NativeMethodCall,
 )
 
-private data class ItemClickViewerTarget(
+internal data class ItemClickViewerTarget(
     val ownerType: String,
     val methodName: String,
     val parameterTypes: List<String>,
@@ -1548,16 +1548,27 @@ private fun resolveItemClickViewerTargets(
         )
     }
 
-    // Hook methods: instance void methods taking a single interface parameter implemented
-    // by the event class, reading the item field. The gallery tap reaches them through
-    // the item-click callback; without a pending entry the preamble falls through, so
+    // Hook methods: instance void methods reading the item field that take either the
+    // sealed event interface or the concrete item-event class itself (R8/Kotlin may
+    // outline the event branch into a helper taking the concrete class, as in 12.48's
+    // com.x.urt.s0.f0(p2)). Without a pending entry the preamble falls through, so
     // hooking every consumer is behavior-preserving.
     val eventClosure = closure(itemEvent.eventType)
+    val eventInterfaces = eventClosure.filter { type ->
+        type != itemEvent.eventType &&
+            classDefByOrNull(type)?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) } == true
+    }.toSet()
+    val requiredDispatcherOwners = resolveRequiredItemEventDispatcherOwners(
+        classDefs = classDefs,
+        itemEventType = itemEvent.eventType,
+        eventInterfaces = eventInterfaces,
+        navigationOwner = navigationOwner,
+    )
     // Every target reads the item field, so only those methods are checked.
     val itemFieldOwner = itemEvent.field.substringBefore("->")
     val itemFieldName = itemEvent.field.substringAfter("->").substringBefore(":")
     val itemFieldType = itemEvent.field.substringAfter(":")
-    val targets = Fingerprint(
+    val consumerCandidates = Fingerprint(
         filters = listOf(
             fieldAccess(
                 definingClass = itemFieldOwner,
@@ -1566,18 +1577,61 @@ private fun resolveItemClickViewerTargets(
                 opcode = Opcode.IGET_OBJECT,
             ),
         ),
-    ).matchAllOrNull().orEmpty().mapNotNull { match ->
-        val classDef = match.originalClassDef
-        val method = match.originalMethod
+    ).matchAllOrNull().orEmpty().map { match ->
+        match.originalClassDef to match.originalMethod
+    }
+    val targets = resolveItemClickConsumerTargets(
+        candidates = consumerCandidates,
+        itemEventType = itemEvent.eventType,
+        itemEventField = itemEvent.field,
+        eventInterfaces = eventInterfaces,
+        navigationOwner = navigationOwner,
+        requiredDispatcherOwners = requiredDispatcherOwners,
+    )
+    return targets to delegates
+}
+
+internal fun resolveRequiredItemEventDispatcherOwners(
+    classDefs: List<ClassDef>,
+    itemEventType: String,
+    eventInterfaces: Set<String>,
+    navigationOwner: String,
+): Set<String> =
+    classDefs.flatMapParallel { classDef ->
+        val hasNavigationField = classDef.fields.any { field ->
+            !AccessFlags.STATIC.isSet(field.accessFlags) &&
+                field.type == navigationOwner
+        }
+        if (!hasNavigationField) return@flatMapParallel emptyList()
+        val dispatchesEvent = classDef.methods.any { method ->
+            if (AccessFlags.STATIC.isSet(method.accessFlags)) return@any false
+            if (method.returnType != VOID_DESCRIPTOR) return@any false
+            if (method.parameterTypes.size != 1) return@any false
+            val parameterType = method.parameterTypes.single().toString()
+            if (parameterType !in eventInterfaces) return@any false
+            method.implementation?.instructions?.any { instruction ->
+                instruction.opcode == Opcode.CHECK_CAST &&
+                    instruction.getReference<TypeReference>()?.type == itemEventType
+            } == true
+        }
+        if (dispatchesEvent) listOf(classDef.type) else emptyList()
+    }.toSet()
+
+internal fun resolveItemClickConsumerTargets(
+    candidates: Collection<Pair<ClassDef, Method>>,
+    itemEventType: String,
+    itemEventField: String,
+    eventInterfaces: Set<String>,
+    navigationOwner: String,
+    requiredDispatcherOwners: Set<String>,
+): List<ItemClickViewerTarget> {
+    val targets = candidates.mapNotNull { (classDef, method) ->
         val ownerType = classDef.type
         if (AccessFlags.STATIC.isSet(method.accessFlags)) return@mapNotNull null
         if (method.returnType != VOID_DESCRIPTOR) return@mapNotNull null
         if (method.parameterTypes.size != 1) return@mapNotNull null
         val parameterType = method.parameterTypes.single().toString()
-        if (!parameterType.startsWith("L")) return@mapNotNull null
-        val parameterClass = classDefByOrNull(parameterType) ?: return@mapNotNull null
-        if (!AccessFlags.INTERFACE.isSet(parameterClass.accessFlags)) return@mapNotNull null
-        if (parameterType !in eventClosure) return@mapNotNull null
+        if (parameterType != itemEventType && parameterType !in eventInterfaces) return@mapNotNull null
         val navigationFields = classDef.fields.filter { field ->
             !AccessFlags.STATIC.isSet(field.accessFlags) &&
                 field.type == navigationOwner
@@ -1590,17 +1644,24 @@ private fun resolveItemClickViewerTargets(
             ownerType = ownerType,
             methodName = method.name,
             parameterTypes = method.parameterTypes.map(CharSequence::toString),
-            itemEventType = itemEvent.eventType,
-            itemEventField = itemEvent.field,
+            itemEventType = itemEventType,
+            itemEventField = itemEventField,
             navigationField = navigationField.toSmaliDescriptor(),
         )
-    }
+    }.distinct()
     if (targets.isEmpty()) {
         throw PatchException(
             "NewX gallery item-click viewer targets: no item-event consumer with a navigation controller found",
         )
     }
-    return targets.distinct() to delegates
+    val missingDispatchers = requiredDispatcherOwners - targets.mapTo(mutableSetOf()) { it.ownerType }
+    if (missingDispatchers.isNotEmpty()) {
+        throw PatchException(
+            "NewX gallery item-click viewer targets: unmatched item-event dispatcher(s) " +
+                "${missingDispatchers.sorted()} (matched: ${targets.joinToString { "${it.ownerType}->${it.methodName}" }})",
+        )
+    }
+    return targets
 }
 
 private fun patchItemClickPhotoViewer(timelineListDescriptor: String) {

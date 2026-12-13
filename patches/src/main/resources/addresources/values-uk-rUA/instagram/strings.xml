@@ -302,6 +302,8 @@
     <string name="piko_navigation_startup_tab">Вкладка під час запуску</string>
     <string name="piko_navigation_startup_tab_summary">Виберіть, яка вкладка відкриватиметься під час запуску програми</string>
     <string name="piko_navigation_tab_home">Головна</string>
+    <string name="piko_navigation_tab_following">Відстежувані</string>
+    <string name="piko_navigation_tab_favorites">Уподобане</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">Повідомлення</string>
     <string name="piko_navigation_tab_search">Пошук</string>
@@ -407,8 +409,12 @@
     <string name="piko_rec_flags_modified">Змінені прапорці</string>
     <string name="piko_rec_flags_category_stories">Історії та актуальне</string>
     <string name="piko_rec_flags_category_reels">Reels і відео</string>
+    <string name="piko_rec_flags_category_feed_posts">Стрічка та дописи</string>
     <string name="piko_rec_flags_category_messages">Повідомлення (Direct) та нотатки</string>
+    <string name="piko_rec_flags_category_search">Пошук і «Цікаве»</string>
+    <string name="piko_rec_flags_category_navigation">Відображення та навігація</string>
     <string name="piko_rec_flags_category_quality">Якість і завантаження</string>
+    <string name="piko_rec_flags_category_video_calls">Відеовиклики</string>
     <string name="piko_rec_flags_category_other">Інше</string>
     <string name="piko_rec_flags_download_hint">Завантажте рекомендовані прапорці, щоб переглядати та налаштовувати їх. Торкніться «Оновити прапорці», щоб розпочати.</string>
     <string name="piko_rec_flags_invalid_number">Введіть ціле число від -9223372036854775808 до 9223372036854775807</string>
@@ -538,6 +544,7 @@
     <string name="piko_rec_flag_93316_name" formatted="false">"Публікувати історії безпосередньо в актуальне"</string>
     <string name="piko_rec_flag_93316_desc" formatted="false">"і додавати наліпку, що перенаправляє до вибраного актуального"</string>
     <string name="piko_rec_flag_59117_1_name" formatted="false">"Вимкнути додавання історій в актуальне"</string>
+    <string name="piko_rec_flag_59117_1_desc" formatted="false">"Вимкніть цей параметр, щоб дозволити кнопку «Актуальне» на відповідних опублікованих вами історіях"</string>
     <string name="piko_rec_flag_105130_name" formatted="false">"Видалити себе зі списку близьких друзів в історіях іншого користувача"</string>
     <string name="piko_rec_flag_105130_desc" formatted="false">"Натисніть значок близьких друзів, і ви побачите кнопку виходу."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Надсилати історії утриманням кнопки паперового літачка"</string>
@@ -562,6 +569,7 @@
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_name" formatted="false">"Показувати запит вибору добірки під час збереження дописів або Reels"</string>
     <string name="piko_rec_flag_group_df7af7dfd234bbff2db09b37f6134d47_desc" formatted="false">"Щоб приховати запит, коли у вас немає добірок, вимкніть цей параметр і встановіть для ліміту запитів добірок значення 0, якщо доступно"</string>
     <string name="piko_rec_flag_146812_1_name" formatted="false">"Ліміт запитів добірок, коли у вас немає добірок"</string>
+    <string name="piko_rec_flag_146812_1_desc" formatted="false">"Встановіть значення 0 і вимкніть запит вибору добірки, щоб він не з'являвся під час збереження допису або Reel"</string>
     <string name="piko_rec_flag_124823_name" formatted="false">"Оновлений дизайн вкладки «Цікаве»"</string>
     <string name="piko_rec_flag_77064_name" formatted="false">"Відображати ім'я користувача (username) замість нікнейма"</string>
     <string name="piko_rec_flag_77064_desc" formatted="false">"для сповіщень і в Direct"</string>
@@ -711,6 +719,12 @@
     <string name="piko_rec_flag_121655_0_name" formatted="false">"Нотатки з опитуваннями"</string>
     <string name="piko_rec_flag_121655_0_desc" formatted="false">"Увімкніть, щоб отримати функцію опитувань у нотатках (робота не гарантується)."</string>
     <string name="piko_rec_flag_76757_0_name" formatted="false">"Мікси (Blends)"</string>
+    <string name="piko_rec_flag_110097_3_name" formatted="false">"Перемістити кнопку камери в Direct до меню «+»"</string>
+    <string name="piko_rec_flag_110097_4_name" formatted="false">"Перемістити кнопку галереї в Direct до меню «+»"</string>
+    <string name="piko_rec_flag_110097_4_desc" formatted="false">"Кнопка галереї все одно може з'являтися в полі повідомлення, коли ви відповідаєте на конкретне повідомлення"</string>
+    <string name="piko_rec_flag_110097_5_name" formatted="false">"Перемістити кнопку наліпок у Direct до меню «+»"</string>
+    <string name="piko_rec_flag_87754_2_name" formatted="false">"Показувати інструмент малювання в меню «+» у Direct"</string>
+    <string name="piko_rec_flag_87754_2_desc" formatted="false">"Вимкніть, щоб прибрати інструмент малювання. Кнопка «+» зникне, якщо меню буде порожнім"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Кнопка Muse"</string>
     <string name="piko_rec_flag_58467_20_name" formatted="false">"Кнопка Threads"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Автопрокручування в межах сеансу"</string>

@@ -77,14 +77,14 @@ private val themedWhiteSurfaceAttrs =
 
 private val amoledDayOverrides =
     mapOf(
-        "igds_prism_black" to "#ff000000",
+        PRISM_BLACK to "#ff000000",
     )
 
 private val amoledNightOverrides =
     mapOf(
         "igds_secondary_background" to "@color/bds_black",
         "igds_elevated_background" to "@color/bds_black",
-        "igds_prism_black" to "#ff000000",
+        PRISM_BLACK to "#ff000000",
     )
 
 private val stockLightOverflowStampBackgrounds =
@@ -208,7 +208,7 @@ internal fun preserveLightStoryBackground() {
     // Light surfaces share this color with stories, whose controls stay white.
     writeColors("res/values", mapOf(STORY_LOADING_BACKGROUND to STOCK_STORY_LOADING_BACKGROUND))
     listOf("res/values-night", "res/values-v31", "res/values-night-v31").forEach { path ->
-        writeColors(path, mapOf(STORY_LOADING_BACKGROUND to "@color/igds_prism_gray_09"))
+        writeColors(path, mapOf(STORY_LOADING_BACKGROUND to "@color/$PRISM_GRAY_09"))
     }
     document("res/values/public.xml").use { document ->
         document.ensurePublicResource("color", STORY_LOADING_BACKGROUND)
@@ -223,7 +223,7 @@ internal fun preserveLightStoryBackground() {
                 val item = items.item(index) as? Element ?: continue
                 if (
                     item.getAttribute("name") == "igds_color_stories_loading_background" &&
-                    item.textContent == "@color/igds_prism_gray_09"
+                    item.textContent == "@color/$PRISM_GRAY_09"
                 ) {
                     item.textContent = "@color/$STORY_LOADING_BACKGROUND"
                     replacements++
@@ -419,7 +419,7 @@ private fun applyLegacyAmoledTheme() {
     document("res/values-night/colors.xml").use { document ->
         val colors = document.getElementsByTagName("color")
         amoledNightOverrides
-            .filterKeys { it != "igds_prism_black" }
+            .filterKeys { it != PRISM_BLACK }
             .forEach { (name, value) ->
                 colors.findElementByAttributeValueOrThrow("name", name).textContent = value
             }

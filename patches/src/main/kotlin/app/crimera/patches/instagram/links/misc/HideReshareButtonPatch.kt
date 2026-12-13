@@ -6,6 +6,7 @@
 
 package app.crimera.patches.instagram.links.misc
 
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
@@ -15,6 +16,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -27,17 +29,20 @@ import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 // Credits: brosssh
 // https://github.com/brosssh/morphe-patches/commit/6a781ef8e0951ad5aa898fa17d094cfbfa5dd9fb
 
-// The hash code of the field of interest. It is used as the key of a hashmap
-internal const val notesTag = "enable_media_notes_production"
-internal val hashedFieldInteger = notesTag.hashCode()
+private val mediaNotesFlagHash = "enable_media_notes_production".hashCode()
 
-internal object FeedResponseMediaParserFingerprint : Fingerprint(
-    filters =
-        listOf(
-            string(notesTag),
-            literal(hashedFieldInteger),
-        ),
-    returnType = "Ljava/lang/Boolean;",
+private object MediaNotesFlagReadFingerprint : Fingerprint(
+    definingClass = MEDIA_CLASS_NAME,
+    isStatic = false,
+    parameters = listOf("I"),
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        literal(mediaNotesFlagHash),
+        opcode(Opcode.IF_NE, location = MatchAfterImmediately()),
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        fieldAccess(type = "Ljava/lang/Boolean;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+    ),
 )
 
 internal object LiveTreeGetOptionalBooleanFingerprint : Fingerprint(
@@ -60,17 +65,19 @@ val hideReshareButtonPatch =
             // Keep that behavior when both locations are selected.
             val hideEverywhere = "$PREF_CALL_DESCRIPTOR->hideReshareOnAllSurfaces()Z"
 
-            FeedResponseMediaParserFingerprint.method.apply {
-                addInstructions(
-                    0,
+            // The model accessor serves every key. Only intercept the matched notes branch.
+            MediaNotesFlagReadFingerprint.match().let { match ->
+                val read = match.instructionMatches[2].index
+                match.method.addInstructions(
+                    read,
                     """
                     $hideEverywhere
-                    move-result v0
-                    if-eqz v0, :piko
-                    sget-object v0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
-                    return-object v0
-                    """.trimMargin(),
-                    ExternalLabel("piko", getInstruction(0)),
+                    move-result t0
+                    if-eqz t0, :piko
+                    sget-object t0, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+                    return-object t0
+                    """.trimIndent(),
+                    ExternalLabel("piko", match.method.getInstruction(read)),
                 )
             }
 
@@ -79,7 +86,7 @@ val hideReshareButtonPatch =
             LiveTreeGetOptionalBooleanFingerprint.method.addInstructions(
                 0,
                 """
-                const v0, $hashedFieldInteger
+                const v0, $mediaNotesFlagHash
                 if-ne p1, v0, :nopatch
                 $hideEverywhere
                 move-result v0
@@ -106,7 +113,7 @@ private fun hideReelReshareButton() {
         parameters = emptyList(),
         returnType = "Ljava/lang/Object;",
         filters = listOf(
-            literal(hashedFieldInteger),
+            literal(mediaNotesFlagHash),
             methodCall(smali = "Ljava/lang/Boolean;->booleanValue()Z"),
             opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),

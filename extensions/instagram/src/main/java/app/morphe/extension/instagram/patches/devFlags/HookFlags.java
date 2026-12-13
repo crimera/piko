@@ -35,10 +35,14 @@ public class HookFlags {
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
     private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
+    private static final String REMOVE_INBOX_SUGGESTIONS = "80010::0"; // ig4a_direct_remove_suggestions::should_remove_suggestions
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+    private static volatile boolean hideSuggestedAccounts;
+
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
+            REMOVE_INBOX_SUGGESTIONS,
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
@@ -141,6 +145,7 @@ public class HookFlags {
             overrides.put(PROFILE_SUGGESTIONS, false);
             overrides.put(SEARCH_SUGGESTIONS, false);
             overrides.put(LEGACY_SEARCH_SUGGESTIONS, false);
+            overrides.put(REMOVE_INBOX_SUGGESTIONS, true);
         }
         for (ActionBarButton button : ActionBarButton.values()) {
             Boolean old = previous.remove(button.catalogKey);
@@ -150,14 +155,17 @@ public class HookFlags {
         }
     }
 
-    static Map<String, Long> loadLongFlags(boolean hideSuggestedAccounts) {
+    public static boolean hideInboxSuggestions(String category) {
+        // The same response also carries pending follow requests.
+        return hideSuggestedAccounts && ("message_suggestions".equals(category)
+                || "people_who_follow_you".equals(category)
+                || "suggested_accounts_to_follow".equals(category));
+    }
+
+    static Map<String, Long> loadLongFlags() {
         Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
-        if (hideSuggestedAccounts) {
-            // Older catalogs used this delay to suppress inbox suggestion requests.
-            flags.put(INBOX_SUGGESTIONS_DELAY, 9_000_000_000L);
-        } else {
-            flags.remove(INBOX_SUGGESTIONS_DELAY);
-        }
+        // Ignore the removed inbox delay left in older backups.
+        flags.remove(INBOX_SUGGESTIONS_DELAY);
         return flags;
     }
 
@@ -170,11 +178,11 @@ public class HookFlags {
                 Logger.printException(() -> "Could not finish restoring recommended flags", e);
             }
             Map<String, Boolean> choices = FlagsSharedPref.getAll();
-            boolean hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
+            hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
                     && Pref.disableDiscoverPeople();
             applyFeatureFlags(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
-            LONG_FLAGS = loadLongFlags(hideSuggestedAccounts);
+            LONG_FLAGS = loadLongFlags();
             extendedFlags = SettingsStatus.recommendedFlags
                     ? FlagsSharedPref.extendedOverrides(context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll())
                     : java.util.Collections.emptyMap();

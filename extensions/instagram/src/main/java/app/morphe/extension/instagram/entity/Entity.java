@@ -34,6 +34,10 @@ public class Entity {
         return this.obj;
     }
 
+    protected Object modelValue(String key) throws Exception {
+        return getMethod(obj, "modelAccessor", new Class<?>[]{int.class}, key.hashCode());
+    }
+
     public Class<?> getObjClass() throws ClassNotFoundException {
         return this.obj.getClass();
     }
