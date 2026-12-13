@@ -6,11 +6,9 @@
 
 package app.crimera.patches.instagram.misc.navigation
 
-import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
-import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
@@ -20,7 +18,6 @@ import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
-import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getMutableMethod
@@ -150,81 +147,69 @@ private fun replaceBridge(name: String, registers: Int, smali: String) {
     }
 }
 
-// Its own patch, so an Instagram update that breaks a Saved anchor does not take down "Customize navigation bar".
-@Suppress("unused")
-val savedShortcutPatch =
-    patch(
-        name = "Saved shortcut in navigation bar",
-        description = "Adds Saved to the list of buttons you can show and reorder in the navigation bar",
-    ) {
-        compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(navigationBarPatch)
-
-        execute {
-            val layoutCall = CreateTabButtonsFingerprint.match().instructionMatches.single().methodReference
-            val layoutTabBar = Fingerprint(
-                definingClass = layoutCall.definingClass,
-                name = layoutCall.name,
-                parameters = listOf(VIEW_GROUP),
-                returnType = "V",
-            ).method
-            if (AccessFlags.STATIC.isSet(layoutTabBar.accessFlags)) {
-                throw PatchException("Tab bar layout method is static")
-            }
-
-            val mainActivity = classDefBy(layoutCall.definingClass)
-            requirePublic(mainActivity.type, mainActivity.accessFlags)
-            val sessionField = mainActivity.fields.singleOrNull {
-                it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
-            } ?: throw PatchException("Expected one user session field in ${mainActivity.type}")
-            requirePublic("User session field", sessionField.accessFlags)
-
-            val openSaved = SavedOpenerFingerprint.match().instructionMatches.last().methodReference
-            requirePublic(openSaved.definingClass, classDefBy(openSaved.definingClass).accessFlags)
-            val openerMethod = Fingerprint(
-                definingClass = openSaved.definingClass,
-                name = openSaved.name,
-                parameters = listOf(FRAGMENT_ACTIVITY, USER_SESSION_CLASS, "Z"),
-                returnType = "V",
-            ).originalMethod
-            if (AccessFlags.STATIC.isSet(openerMethod.accessFlags)) throw PatchException("Saved opener is static")
-            requirePublic("Saved opener", openerMethod.accessFlags)
-            val openerConstructor = Fingerprint(
-                definingClass = openSaved.definingClass,
-                name = "<init>",
-                parameters = emptyList(),
-                returnType = "V",
-            ).originalMethod
-            requirePublic("Saved opener constructor", openerConstructor.accessFlags)
-
-            // p0 = activity.
-            replaceBridge(
-                "activitySession",
-                registers = 1,
-                """
-                    check-cast p0, ${mainActivity.type}
-                    iget-object p0, p0, ${sessionField.definingClass}->${sessionField.name}:${sessionField.type}
-                    return-object p0
-                """,
-            )
-            // v0 = opener, v1 = false, p0 = activity, p1 = session.
-            replaceBridge(
-                "openSavedBridge",
-                registers = 4,
-                """
-                    new-instance v0, ${openSaved.definingClass}
-                    invoke-direct {v0}, ${openSaved.definingClass}-><init>()V
-                    check-cast p0, $FRAGMENT_ACTIVITY
-                    check-cast p1, $USER_SESSION_CLASS
-                    const/4 v1, 0x0
-                    invoke-virtual {v0, p0, p1, v1}, $openSaved
-                    return-void
-                """,
-            )
-
-            hookTabButtonWidths(mainActivity.type)
-            hookTabMigration(mainActivity.type)
-            layoutTabBar.addInstructions(0, "invoke-static {p0, p1}, $ON_TAB_BAR_LAID_OUT")
-            enableSettings("navigationSavedShortcut")
-        }
+internal fun installSavedShortcut() {
+    val layoutCall = CreateTabButtonsFingerprint.match().instructionMatches.single().methodReference
+    val layoutTabBar = Fingerprint(
+        definingClass = layoutCall.definingClass,
+        name = layoutCall.name,
+        parameters = listOf(VIEW_GROUP),
+        returnType = "V",
+    ).method
+    if (AccessFlags.STATIC.isSet(layoutTabBar.accessFlags)) {
+        throw PatchException("Tab bar layout method is static")
     }
+
+    val mainActivity = classDefBy(layoutCall.definingClass)
+    requirePublic(mainActivity.type, mainActivity.accessFlags)
+    val sessionField = mainActivity.fields.singleOrNull {
+        it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
+    } ?: throw PatchException("Expected one user session field in ${mainActivity.type}")
+    requirePublic("User session field", sessionField.accessFlags)
+
+    val openSaved = SavedOpenerFingerprint.match().instructionMatches.last().methodReference
+    requirePublic(openSaved.definingClass, classDefBy(openSaved.definingClass).accessFlags)
+    val openerMethod = Fingerprint(
+        definingClass = openSaved.definingClass,
+        name = openSaved.name,
+        parameters = listOf(FRAGMENT_ACTIVITY, USER_SESSION_CLASS, "Z"),
+        returnType = "V",
+    ).originalMethod
+    if (AccessFlags.STATIC.isSet(openerMethod.accessFlags)) throw PatchException("Saved opener is static")
+    requirePublic("Saved opener", openerMethod.accessFlags)
+    val openerConstructor = Fingerprint(
+        definingClass = openSaved.definingClass,
+        name = "<init>",
+        parameters = emptyList(),
+        returnType = "V",
+    ).originalMethod
+    requirePublic("Saved opener constructor", openerConstructor.accessFlags)
+
+    // p0 = activity.
+    replaceBridge(
+        "activitySession",
+        registers = 1,
+        """
+            check-cast p0, ${mainActivity.type}
+            iget-object p0, p0, ${sessionField.definingClass}->${sessionField.name}:${sessionField.type}
+            return-object p0
+        """,
+    )
+    // v0 = opener, v1 = false, p0 = activity, p1 = session.
+    replaceBridge(
+        "openSavedBridge",
+        registers = 4,
+        """
+            new-instance v0, ${openSaved.definingClass}
+            invoke-direct {v0}, ${openSaved.definingClass}-><init>()V
+            check-cast p0, $FRAGMENT_ACTIVITY
+            check-cast p1, $USER_SESSION_CLASS
+            const/4 v1, 0x0
+            invoke-virtual {v0, p0, p1, v1}, $openSaved
+            return-void
+        """,
+    )
+
+    hookTabButtonWidths(mainActivity.type)
+    hookTabMigration(mainActivity.type)
+    layoutTabBar.addInstructions(0, "invoke-static {p0, p1}, $ON_TAB_BAR_LAID_OUT")
+}

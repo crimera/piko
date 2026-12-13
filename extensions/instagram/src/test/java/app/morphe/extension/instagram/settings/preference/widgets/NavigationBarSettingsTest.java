@@ -68,7 +68,6 @@ public class NavigationBarSettingsTest {
     @After
     public void clearNavigationPatches() {
         SettingsStatus.hideNavigationButtons = false;
-        SettingsStatus.navigationSavedShortcut = false;
         SettingsStatus.FLAGS.clear();
     }
 
@@ -80,7 +79,7 @@ public class NavigationBarSettingsTest {
     }
 
     private static void save(NavigationBarEditorState editor) {
-        assertTrue(editor.save());
+        assertTrue(NavigationBarPatch.saveConfig(editor.order(), editor.visible(), editor.selectedStartup()));
     }
 
     private static boolean choose(NavigationStartupPreference preference, String key) {
@@ -94,38 +93,33 @@ public class NavigationBarSettingsTest {
     }
 
     @Test
-    public void savedIsAnOptionalEditorRowWithoutAStandaloneSwitch() {
+    public void navigationPatchIncludesSavedInTheEditorOnly() {
         Host host = Robolectric.buildActivity(Host.class).create().get();
         host.getPreferenceManager().setSharedPreferencesName(Constants.PIKO_SETTINGS);
-        checkNavigation(host, false, false);
-        checkNavigation(host, true, false);
-        checkNavigation(host, true, true);
-    }
+        assertNull(open(host, Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_NAV_BTNS));
 
-    private static void checkNavigation(Host host, boolean editor, boolean shortcut) {
-        SettingsStatus.hideNavigationButtons = editor;
-        SettingsStatus.navigationSavedShortcut = shortcut;
+        SettingsStatus.hideNavigationButtons = true;
         SettingsStatus.load();
 
         PreferenceScreen home = open(host, Constants.PIKO_FRAGMENT_SETTINGS);
-        assertEquals(editor, home.findPreference(Constants.PIKO_FRAGMENT_NAV_BTNS) != null);
+        assertNotNull(home.findPreference(Constants.PIKO_FRAGMENT_NAV_BTNS));
         PreferenceScreen navigation = open(host, Constants.PIKO_FRAGMENT_NAV_BTNS);
-        assertEquals(editor, navigation.findPreference("piko_navigation_tabs") != null);
-        assertEquals(editor, navigation.findPreference("piko_navigation_startup_tab") != null);
+        assertNotNull(navigation.findPreference("piko_navigation_tabs"));
+        assertNotNull(navigation.findPreference("piko_navigation_startup_tab"));
         assertNull(navigation.findPreference(Settings.NAVIGATION_SAVED_SHORTCUT.key));
         NavigationBarAdapter adapter = new NavigationBarAdapter(host);
-        assertEquals(shortcut ? 8 : 7, adapter.getCount());
-        if (shortcut) assertEquals(Tab.SAVED, adapter.getItem(7));
+        assertEquals(Tab.SAVED, adapter.getItem(adapter.getCount() - 1));
         assertFalse(NavigationBarPatch.loadConfig().visible().contains(Tab.SAVED));
 
-        Preference status = open(host, Constants.PIKO_FRAGMENT_ABOUT).findPreference("piko_navigation_saved_shortcut");
+        PreferenceScreen about = open(host, Constants.PIKO_FRAGMENT_ABOUT);
+        Preference status = about.findPreference("piko_category_hide_navigation_buttons");
         assertNotNull(status);
-        assertEquals(shortcut ? "piko_patch_enabled" : "piko_patch_disabled", status.getSummary());
+        assertEquals("piko_patch_enabled", status.getSummary());
+        assertNull(about.findPreference("piko_navigation_saved_shortcut"));
     }
 
     @Test
     public void standaloneSwitchMigratesOnceAndResetHidesSaved() {
-        SettingsStatus.navigationSavedShortcut = true;
         SharedPref.setBooleanPref(Settings.NAVIGATION_SAVED_SHORTCUT.key, true);
         Pref.setNavigationTabs("v2|profile:1,home:1,reels:0,messages:0,search:0,create:0,notifications:0|profile");
         NavigationBarAdapter editor = new NavigationBarAdapter(context);
@@ -145,7 +139,6 @@ public class NavigationBarSettingsTest {
 
     @Test
     public void selectedBackgroundFitsEachButtonWithSavedAndNativeExtras() {
-        SettingsStatus.navigationSavedShortcut = true;
         Activity host = Robolectric.buildActivity(Activity.class).setup().get();
         LinearLayout bar = new LinearLayout(host);
         bar.setId(android.R.id.tabs);
@@ -178,7 +171,6 @@ public class NavigationBarSettingsTest {
 
     @Test
     public void savedMovesAcrossVisibleTabsAndNeverBecomesAStartupPage() {
-        SettingsStatus.navigationSavedShortcut = true;
         NavigationBarEditorState editor = messagesFirst();
         editor.setVisible(Tab.SAVED, true);
         editor.move(Tab.SAVED, 3);
@@ -216,7 +208,6 @@ public class NavigationBarSettingsTest {
 
     @Test
     public void savedKeepsItsPositionWhenInstagramAddsTabsOutsideTheEditor() {
-        SettingsStatus.navigationSavedShortcut = true;
         NavigationBarEditorState editor = NavigationBarEditorState.from(NavigationBarPatch.defaultConfig());
         editor.setVisible(Tab.SAVED, true);
         save(editor);
@@ -260,16 +251,14 @@ public class NavigationBarSettingsTest {
     }
 
     @Test
-    public void savedAloneKeepsHomeAndAnUnavailableShortcutKeepsItsPosition() {
-        SettingsStatus.navigationSavedShortcut = true;
+    public void savedAloneKeepsHomeAndRetainsItsPositionAfterEditing() {
         NavigationBarEditorState editor = messagesFirst();
         editor.move(Tab.SAVED, 0);
         assertTrue(NavigationBarPatch.saveConfig(editor.order(), Set.of(Tab.SAVED), Tab.SAVED));
         assertEquals(Set.of(Tab.HOME, Tab.SAVED), NavigationBarPatch.loadConfig().visible());
         assertEquals(Tab.HOME, NavigationBarPatch.loadConfig().startup());
-        SettingsStatus.navigationSavedShortcut = false;
         editor = NavigationBarEditorState.from(NavigationBarPatch.loadConfig());
-        assertFalse(editor.order().contains(Tab.SAVED));
+        assertEquals(Tab.SAVED, editor.order().get(0));
         editor.setVisible(Tab.SEARCH, true);
         save(editor);
         assertEquals(Tab.SAVED, NavigationBarPatch.loadConfig().order().get(0));
@@ -280,7 +269,6 @@ public class NavigationBarSettingsTest {
     public void savedShortcutUsesTheDarkThemeWhenOnlyTheProfileIsVisible() {
         Activity host = Robolectric.buildActivity(Activity.class).setup().get();
         host.setTheme(android.R.style.Theme_Material);
-        SettingsStatus.navigationSavedShortcut = true;
         SharedPref.setBooleanPref(Settings.NAVIGATION_SAVED_SHORTCUT.key, true);
         ReflectionHelpers.setStaticField(SavedShortcut.class, "tabBarId", android.R.id.tabs);
         ReflectionHelpers.setStaticField(SavedShortcut.class, "tabIconId", android.R.id.icon);
