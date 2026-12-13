@@ -25,6 +25,7 @@ import java.net.HttpURLConnection;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptions;
+import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
 import app.morphe.extension.instagram.patches.customise.appicon.AppIcons;
 import app.morphe.extension.instagram.patches.customise.font.FontStorage;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -39,6 +40,11 @@ import app.morphe.extension.shared.Logger;
 import static app.morphe.extension.shared.requests.Route.Method.GET;
 
 public class InstaUtils {
+
+    public static void setClipboard(CharSequence text) {
+        Utils.setClipboard(text);
+        CopyMediaImage.cancelPending();
+    }
 
     public static void decompileExperiments(boolean asJson) {
         String appVersionName = Utils.getAppVersionName();

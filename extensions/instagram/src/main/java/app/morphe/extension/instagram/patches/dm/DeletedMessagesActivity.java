@@ -59,6 +59,7 @@ import app.morphe.extension.instagram.db.PikoMessageDb.DeletedMessage;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -560,7 +561,7 @@ public final class DeletedMessagesActivity {
                                 String fileName = "piko_" + messageId + guessExtension(url, type);
                                 DownloadUtils.downloadMediaUrl(activity, url, Constants.DEFAULT_DM_FOLDER, fileName);
                             } else if (which == 2) {
-                                Utils.setClipboard(MediaUrls.forViewing(url));
+                                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                                 Utils.showToastShort(str("piko_copied_media_link"));
                             } else {
                                 Uri uri = Uri.parse(url);

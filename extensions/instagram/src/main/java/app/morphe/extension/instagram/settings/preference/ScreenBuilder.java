@@ -858,6 +858,24 @@ public class ScreenBuilder {
                     )
             );
         }
+        if (SettingsStatus.copyMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_copy_media_comment"),
+                            str("piko_copy_media_comment_desc"),
+                            Settings.COMMENT_COPY_MEDIA_BUTTON
+                    )
+            );
+        }
+        if (SettingsStatus.saveMediaCommentButton) {
+            addPreference(
+                    helper.switchPreference(
+                            str("piko_save_media_comment"),
+                            str("piko_save_media_comment_desc"),
+                            Settings.COMMENT_SAVE_MEDIA_BUTTON
+                    )
+            );
+        }
     }
 
     private void buildReelsSection() {
@@ -940,15 +958,6 @@ public class ScreenBuilder {
                     helper.availableWhen(
                             new DownloadButtonPreference(context),
                             () -> SharedPref.getBooleanPref(Settings.ENABLE_DOWNLOAD)
-                    )
-            );
-        }
-        if (SettingsStatus.saveMediaCommentButton) {
-            addPreference(
-                    helper.switchPreference(
-                            str("piko_save_media_comment"),
-                            str("piko_save_media_comment_desc"),
-                            Settings.COMMENT_SAVE_MEDIA_BUTTON
                     )
             );
         }

@@ -14,7 +14,6 @@ import android.content.Context;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
-import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.ObjectBrowser;
@@ -23,9 +22,11 @@ import app.morphe.extension.crimera.legacydownloader.MediaType;
 import app.morphe.extension.instagram.entity.CommentData;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
+import app.morphe.extension.instagram.patches.comment.copyMediaButton.CopyMediaButton;
 import app.morphe.extension.instagram.patches.comment.copyTextButton.CopyTextButton;
 import app.morphe.extension.instagram.patches.comment.copyTextButton.CopyUsernameButton;
 import app.morphe.extension.instagram.patches.comment.debugButton.DebugButton;
@@ -34,6 +35,13 @@ import app.morphe.extension.instagram.patches.comment.saveMediaButton.SaveMediaB
 // Thanks to MyInsta.
 @SuppressWarnings("unused")
 public class HandleCommentButton {
+
+    public static String getLabel(Context context, int resourceId) {
+        // Instagram's downloaded translations can reuse IDs assigned to added Piko strings.
+        if (resourceId == CopyUsernameButton.getLabelResourceId()) return str("piko_copy_username");
+        if (resourceId == CopyMediaButton.getLabelResourceId()) return str("piko_copy_media");
+        return context.getString(resourceId);
+    }
 
     public static void addButtons(List list, Object commentObject) {
         try {
@@ -45,8 +53,9 @@ public class HandleCommentButton {
             if (commentData.hasText() && Pref.commentCopyButton()) {
                 list.add(CopyTextButton.A00);
             }
-            if(commentData.hasMedia() && Pref.commentSaveMediaButton()){
-                list.add(SaveMediaButton.A00);
+            if (commentData.hasMedia()) {
+                if (Pref.commentSaveMediaButton()) list.add(SaveMediaButton.A00);
+                if (Pref.commentCopyMediaButton()) list.add(CopyMediaButton.A00);
             }
             if (Pref.commentCopyButton()) {
                 UserData userData = commentData.getCommentUserData();
@@ -71,7 +80,7 @@ public class HandleCommentButton {
                 CommentData commentData = new CommentData(commentObject);
                 if (commentData.hasText()) {
                     String commentText = (String) commentData.getText();
-                    app.morphe.extension.shared.Utils.setClipboard(commentText);
+                    InstaUtils.setClipboard(commentText);
                     PikoUtils.toast(str("piko_comment_copied_success"));
                 } else {
                     PikoUtils.toast(str("piko_comment_copied_failed"));
@@ -83,7 +92,7 @@ public class HandleCommentButton {
                 UserData userData = commentData.getCommentUserData();
                 String username = userData != null ? userData.getUsername() : null;
                 if (username != null && !username.isEmpty()) {
-                    Utils.setClipboard(username);
+                    InstaUtils.setClipboard(username);
                     PikoUtils.toast(str("piko_copied"));
                 } else {
                     PikoUtils.toast(str("piko_comment_copied_failed"));
@@ -95,6 +104,10 @@ public class HandleCommentButton {
 
                 Context context = (Context) Utils.getActivity();
                 ObjectBrowser.browseObject(context,commentData);
+                return true;
+
+            } else if (button.equals(CopyMediaButton.A00)) {
+                CopyMediaImage.copy(Utils.getContext(), new CommentData(commentObject));
                 return true;
 
             } else if (button.equals(SaveMediaButton.A00)) {
