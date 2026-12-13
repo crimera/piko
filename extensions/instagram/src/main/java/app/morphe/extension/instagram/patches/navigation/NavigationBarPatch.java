@@ -203,12 +203,17 @@ public final class NavigationBarPatch {
             boolean legacyPresent,
             Set<Tab> legacyVisible
     ) {
-        boolean empty = stored == null || stored.isEmpty();
-        if (empty) stored = "";
+        if (stored == null || stored.isEmpty()) {
+            return legacyPresent ? normalize(DEFAULT_ORDER, legacyVisible, Tab.HOME) : defaultConfig();
+        }
         String versionPrefix = CONFIG_VERSION + "|";
-        boolean versioned = stored.startsWith(versionPrefix);
-        if (versioned) stored = stored.substring(versionPrefix.length());
-        Set<Tab> defaults = empty && legacyPresent ? legacyVisible : DEFAULT_VISIBLE;
+        if (stored.startsWith(versionPrefix)) {
+            return parseStoredConfig(stored.substring(versionPrefix.length()), false);
+        }
+        return parseStoredConfig(stored, true);
+    }
+
+    private static Config parseStoredConfig(String stored, boolean disableOptionalTabs) {
         String[] sections = stored.split("\\|", -1);
         List<Tab> order = new ArrayList<>();
         EnumSet<Tab> visible = EnumSet.noneOf(Tab.class);
@@ -225,10 +230,9 @@ public final class NavigationBarPatch {
         for (Tab tab : DEFAULT_ORDER) {
             if (order.contains(tab)) continue;
             order.add(tab);
-            // Only layouts without a Saved entry inherit the former standalone switch.
-            if (tab == Tab.SAVED ? Pref.legacyNavigationSavedShortcut() : defaults.contains(tab)) visible.add(tab);
+            if (DEFAULT_VISIBLE.contains(tab)) visible.add(tab);
         }
-        if (!empty && !versioned) {
+        if (disableOptionalTabs) {
             visible.remove(Tab.NOTIFICATIONS);
             visible.remove(Tab.CREATE);
         }

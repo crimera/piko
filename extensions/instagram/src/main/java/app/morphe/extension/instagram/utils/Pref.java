@@ -497,10 +497,6 @@ public class Pref {
         return SharedPref.getStringPref(Settings.NAVIGATION_TABS);
     }
 
-    public static boolean legacyNavigationSavedShortcut() {
-        return SharedPref.getBooleanPref(Settings.NAVIGATION_SAVED_SHORTCUT);
-    }
-
     public static boolean setNavigationTabs(String value) {
         return SharedPref.setStringPref(Settings.NAVIGATION_TABS.key, value);
     }
