@@ -39,6 +39,11 @@ public class HookFlags {
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
     private static volatile boolean hideSuggestedAccounts;
 
+    private static final Set<String> CAPTION_COMMENT_SHEET_FLAGS = Set.of(
+            "103882::0", // ig_android_feed_caption_post_tap::show_caption_sheet
+            "99585::1" // ig4a_reels_caption_learn_more::is_enabled_for_organic
+    );
+
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
@@ -211,15 +216,12 @@ public class HookFlags {
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {
         try {
             DeveloperOptionsItem developerOptionsItem = new DeveloperOptionsItem(mobileConfigSpecifier);
-            // Sometimes I want to block all the subflags inside a universal ID.
-            // In which case I would only add the universal ID in the BOOL_MAP map.
-            // If a boolean value is found then it will return else it will check for for the usual config ID
-            String universalId = developerOptionsItem.getUniversalId();
-            Boolean universalFlag = BOOL_FLAGS.getOrDefault(universalId, null);
-            if(universalFlag!=null) return universalFlag;
-
             String configId = developerOptionsItem.getConfigId();
-            return BOOL_FLAGS.getOrDefault(configId, null);
+            // Focus Lock can expire while Instagram is running, so leave the saved overrides intact.
+            if (CAPTION_COMMENT_SHEET_FLAGS.contains(configId) && Pref.hideCommentButtons()) return false;
+
+            Boolean universalFlag = BOOL_FLAGS.get(developerOptionsItem.getUniversalId());
+            return universalFlag != null ? universalFlag : BOOL_FLAGS.get(configId);
         } catch (Exception e) {
             PikoUtils.logger(e);
         }
