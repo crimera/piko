@@ -161,11 +161,30 @@ val newXInlineDownloadButtonPatch =
                         order = 300,
                         defaultValue = true,
                     )
-                    toggle(
-                        id = "newx.content.media_picker_grid_view",
-                        strings = settingStrings("piko_newx_media_picker_grid_view"),
+                    singleChoice(
+                        id = "newx.content.media_picker_layout",
+                        strings = settingStrings("piko_newx_media_picker_layout"),
                         order = 325,
-                        defaultValue = false,
+                        defaultValue = "staggered",
+                        options =
+                            listOf(
+                                choice("list", "piko_newx_media_picker_layout_list"),
+                                choice("grid", "piko_newx_media_picker_layout_grid"),
+                                choice("staggered", "piko_newx_media_picker_layout_staggered"),
+                            ),
+                    )
+                    singleChoice(
+                        id = "newx.content.media_picker_grid_columns",
+                        strings = settingStrings("piko_newx_media_picker_grid_columns"),
+                        order = 330,
+                        defaultValue = "auto",
+                        options =
+                            listOf(
+                                choice("auto", "piko_newx_media_picker_grid_columns_auto"),
+                                choice("2", "piko_newx_media_picker_grid_columns_2"),
+                                choice("3", "piko_newx_media_picker_grid_columns_3"),
+                                choice("4", "piko_newx_media_picker_grid_columns_4"),
+                            ),
                     )
                     toggle(
                         id = "newx.content.media_picker_merge_button",
@@ -939,20 +958,24 @@ private fun resolveInlineLongPressEventType(
             it.name == "<init>" && it.parameterTypes.map(CharSequence::toString) == listOf(actionEntryDescriptor)
         },
     )
-    requireExactlyOne(
-        "NewX inline-action long-press callback dispatch",
-        Fingerprint(
-            // The callback constructs the event and immediately sends it to Function1.
-            filters = listOf(
-                newInstance(constructor.definingClass),
-                methodCall(reference = constructor, location = MatchAfterImmediately()),
-                methodCall(
-                    smali = "Lkotlin/jvm/functions/Function1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;",
-                    location = MatchAfterImmediately(),
-                ),
+    // Multiple native renderers can dispatch the same event. The dispatch is asserted non-empty here
+    // so a missing construct-then-Function1 shape fails with the event class named, not a generic miss.
+    val dispatches = Fingerprint(
+        filters = listOf(
+            newInstance(constructor.definingClass),
+            methodCall(reference = constructor, location = MatchAfterImmediately()),
+            methodCall(
+                smali = "Lkotlin/jvm/functions/Function1;->invoke(Ljava/lang/Object;)Ljava/lang/Object;",
+                location = MatchAfterImmediately(),
             ),
-        ).scopedMatchAll(),
-    )
+        ),
+    ).scopedMatchAllOrNull().orEmpty()
+    if (dispatches.isEmpty()) {
+        throw PatchException(
+            "NewX inline-action long-press event ${eventClass.type} is constructed but never dispatched " +
+                "through Function1.invoke",
+        )
+    }
     return eventClass.type
 }
 

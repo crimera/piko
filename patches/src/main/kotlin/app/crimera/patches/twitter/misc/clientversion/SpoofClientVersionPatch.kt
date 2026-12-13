@@ -7,12 +7,12 @@
 package app.crimera.patches.twitter.misc.clientversion
 
 import app.crimera.patches.twitter.misc.extension.sharedExtensionPatch
+import app.crimera.patches.twitter.misc.settings.checkCompatibilityPatch
 import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
@@ -58,7 +58,7 @@ val spoofClientVersionPatch =
     ) {
         compatibleWith(COMPATIBILITY_X)
         category("Old patches")
-        dependsOn(sharedExtensionPatch)
+        dependsOn(sharedExtensionPatch, checkCompatibilityPatch)
 
         val spoofedVersion by stringOption(
             key = "spoofedVersion",
@@ -108,7 +108,7 @@ val spoofClientVersionPatch =
                     val versionIndex = it.instructionMatches.last().index
                     val isXChatRegister = findFreeRegister(versionIndex + 1)
                     val versionRegister = it.instructionMatches.last().getInstruction<OneRegisterInstruction>().registerA
-                    addInstructionsWithLabels(
+                    addInstructions(
                         versionIndex + 1,
                         """
                         if-eqz v$isXChatRegister, :not_xchat
@@ -121,7 +121,7 @@ val spoofClientVersionPatch =
                     // "User-Agent" header
                     val userAgentMoveResultIndex = it.instructionMatches[1].index + 1
                     val userAgentRegister = getInstruction<OneRegisterInstruction>(userAgentMoveResultIndex).registerA
-                    addInstructionsWithLabels(
+                    addInstructions(
                         userAgentMoveResultIndex + 1,
                         """
                         if-eqz v$isXChatRegister, :not_xchat

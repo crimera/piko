@@ -17,6 +17,7 @@ import app.crimera.patches.common.classDefFlatMap
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -97,22 +98,83 @@ private object NewXMainActivityOnNewIntentFingerprint : Fingerprint(
     returnType = "V",
 )
 
-private object NewXHomeReselectFingerprint : Fingerprint(
-    definingClass = "Lcom/x/home/tabbed/",
-    parameters = listOf("Z", "Z"),
-    returnType = "Z",
+private const val HOME_TABBED_PACKAGE = "Lcom/x/home/tabbed/"
+private const val COMPARABLE_TIME_MARK_DESCRIPTOR = "Lkotlin/time/ComparableTimeMark;"
+private const val TIME_SOURCE_WITH_COMPARABLE_MARKS_DESCRIPTOR = "Lkotlin/time/TimeSource\$WithComparableMarks;"
+
+private object NewXHomeBackRefreshAnalyticsFingerprint : Fingerprint(
+    filters = listOf(string("onBackRefreshForYou")),
+)
+
+// 12.45 replaced the Back timeout with a user double tap on the home title tracked by a
+// ComparableTimeMark window on the tabbed home controller (the rollout flag retired in 12.49).
+private object NewXHomeTitleTapRefreshFingerprint : Fingerprint(
+    definingClass = HOME_TABBED_PACKAGE,
+    returnType = "V",
     filters =
         listOf(
-            string("timeline_auto_refresh_on_foreground_timeout_millis"),
             methodCall(
                 opcode = Opcode.INVOKE_INTERFACE,
-                name = "getInt",
-                parameters = listOf("Ljava/lang/String;", "I"),
-                returnType = "I",
+                definingClass = TIME_SOURCE_WITH_COMPARABLE_MARKS_DESCRIPTOR,
+                parameters = emptyList(),
+                returnType = COMPARABLE_TIME_MARK_DESCRIPTOR,
             ),
-            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+            methodCall(
+                opcode = Opcode.INVOKE_INTERFACE,
+                definingClass = COMPARABLE_TIME_MARK_DESCRIPTOR,
+                parameters = listOf(COMPARABLE_TIME_MARK_DESCRIPTOR),
+                returnType = "J",
+            ),
         ),
 )
+
+/**
+ * The Back-to-For-You handler and its analytics disappeared when explicit double taps gained
+ * their own timing window. Foreground refresh still uses the timeout in the URT refresh policy.
+ */
+private fun requireReplacedHomeBackRefresh() {
+    val backRefreshAnalytics = NewXHomeBackRefreshAnalyticsFingerprint.matchAllOrNull().orEmpty()
+    if (backRefreshAnalytics.isNotEmpty()) {
+        throw PatchException(
+            "NewX home Back refresh still has native analytics: " +
+                backRefreshAnalytics.joinToString { it.originalMethod.toString() },
+        )
+    }
+    val titleTap = requireExactlyOne(
+        "NewX home title-tap refresh handler",
+        NewXHomeTitleTapRefreshFingerprint.scopedMatchAll().map { it.originalMethod },
+    )
+    val titleTapCode = titleTap.implementation?.instructions?.toList().orEmpty()
+    val tapWindowField = requireExactlyOne(
+        "NewX home title-tap refresh window field",
+        titleTapCode.mapNotNull { instruction ->
+            if (instruction.opcode != Opcode.IGET_OBJECT && instruction.opcode != Opcode.IPUT_OBJECT) {
+                return@mapNotNull null
+            }
+            instruction.getReference<FieldReference>()?.takeIf { field ->
+                field.definingClass == titleTap.definingClass && field.type == COMPARABLE_TIME_MARK_DESCRIPTOR
+            }
+        }.distinctBy { "${it.definingClass}->${it.name}:${it.type}" },
+    )
+    val accesses = titleTapCode.filter { instruction ->
+        instruction.getReference<FieldReference>()?.isSameField(tapWindowField) == true
+    }.map { it.opcode }.toSet()
+    if (Opcode.IGET_OBJECT !in accesses || Opcode.IPUT_OBJECT !in accesses) {
+        throw PatchException(
+            "NewX home title-tap refresh does not both read and rearm its tap window $tapWindowField",
+        )
+    }
+    val homeClass = classDefByOrNull(titleTap.definingClass)
+        ?: throw PatchException("NewX home title-tap refresh class is missing: ${titleTap.definingClass}")
+    val backHandlers = homeClass.methods.filter { method ->
+        method.returnType == "Z" && method.parameterTypes.map(CharSequence::toString) == listOf("Z", "Z")
+    }
+    if (backHandlers.isNotEmpty()) {
+        throw PatchException(
+            "NewX home class ${homeClass.type} still has a (ZZ)Z Back handler: ${backHandlers.joinToString()}",
+        )
+    }
+}
 
 private fun newXUrtRepositoryRequestFingerprint(requestCall: MethodReference) =
     Fingerprint(
@@ -242,32 +304,7 @@ val disableTimelineRefreshPatch =
                 }
             }
 
-            val homeMatches = NewXHomeReselectFingerprint.scopedMatchAll()
-            if (homeMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX home reselect handler, found ${homeMatches.size}: " +
-                        homeMatches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            homeMatches.single().method.apply {
-                val method = this
-                val read =
-                    disableTimelineRefresh.injectRead(
-                        method = this,
-                        index = 0,
-                        registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
-                    )
-                // Every path into the handler has to pass the toggle check: a branch that used to
-                // land on the first instruction would otherwise bypass the guard.
-                method.insertHook(
-                    index = read.nextIndex,
-                    relocateBranchTargets = true,
-                ) {
-                    ifEqz(read.register, Target.Original)
-                    constInt(read.register, 0)
-                    returnValue(read.register)
-                }
-            }
+            requireReplacedHomeBackRefresh()
 
             val autoRefreshEventMatches = NewXUrtAutoRefreshEventFingerprint.scopedMatchAll()
             if (autoRefreshEventMatches.size != 1) {

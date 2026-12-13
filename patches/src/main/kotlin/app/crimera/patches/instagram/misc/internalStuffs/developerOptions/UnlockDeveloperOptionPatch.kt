@@ -13,11 +13,10 @@ import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
-import app.morphe.patcher.util.findFreeRegister
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 @Suppress("unused")
@@ -36,8 +35,6 @@ val unlockDeveloperOptionPatch =
                 val instagramMainActivityRegister = getInstruction<OneRegisterInstruction>(matches[0].index).registerA
                 val userSessionRegister = getInstruction<OneRegisterInstruction>(matches[1].index).registerA
                 val firstInvokeStaticInstruction = getInstruction(matches[2].index)
-                val freeRegister = findFreeRegister(matches[2].index)
-                val freeRegister2 = freeRegister + 1
 
                 val developerOptionsFragmentField = DeveloperOptionCallWithCallableFingerprint.originalClassDef.fields.first()
                 val developerOptionsFragmentCall = DeveloperOptionsOpenFingerprint.originalMethod
@@ -51,35 +48,35 @@ val unlockDeveloperOptionPatch =
 
                 val userSessionCastType = fragmentConstructor.parameterTypes[1]
 
-                addInstructionsWithLabels(
+                addInstructions(
                     matches[2].index,
                     """
                     $PREF_CALL_DESCRIPTOR->enableDevOptions()Z
-                    move-result v$freeRegister
+                    move-result t0
                     
-                    if-eqz v$freeRegister, :no_dev
+                    if-eqz t0, :no_dev
                     $PREF_CALL_DESCRIPTOR->directlyOpenMetaConfig()Z
-                    move-result v$freeRegister
+                    move-result t0
                     
-                    if-eqz v$freeRegister, :not_direct_config
+                    if-eqz t0, :not_direct_config
                     # thanks to instafel
                     check-cast v$userSessionRegister, $userSessionCastType
-                    new-instance v$freeRegister, $QE_FRAGMENT_DESCRIPTOR
-                    invoke-direct {v$freeRegister}, $QE_FRAGMENT_DESCRIPTOR-><init>()V
+                    new-instance t0, $QE_FRAGMENT_DESCRIPTOR
+                    invoke-direct {t0}, $QE_FRAGMENT_DESCRIPTOR-><init>()V
                     
-                    new-instance v$freeRegister2, ${fragmentClass.type}
-                    invoke-direct {v$freeRegister2, v$instagramMainActivityRegister, v$userSessionRegister}, $fragmentConstructor
-                    invoke-virtual {v$freeRegister2, v$freeRegister}, $fragmentSetMethod
+                    new-instance t1, ${fragmentClass.type}
+                    invoke-direct {t1, v$instagramMainActivityRegister, v$userSessionRegister}, $fragmentConstructor
+                    invoke-virtual {t1, t0}, $fragmentSetMethod
                     
-                    invoke-virtual {v$freeRegister2}, $fragmentCallMethod
-                    const/4 v$freeRegister2, 0x1
-                    return v$freeRegister2
+                    invoke-virtual {t1}, $fragmentCallMethod
+                    const/4 t1, 0x1
+                    return t1
                     
                     :not_direct_config
-                    sget-object v$freeRegister, $developerOptionsFragmentField
-                    invoke-virtual {v$freeRegister, v$instagramMainActivityRegister, v$instagramMainActivityRegister, v$userSessionRegister}, $developerOptionsFragmentCall
-                    const/4 v$freeRegister, 0x1
-                    return v$freeRegister
+                    sget-object t0, $developerOptionsFragmentField
+                    invoke-virtual {t0, v$instagramMainActivityRegister, v$instagramMainActivityRegister, v$userSessionRegister}, $developerOptionsFragmentCall
+                    const/4 t0, 0x1
+                    return t0
                     
                     """.trimIndent(),
                     ExternalLabel("no_dev", firstInvokeStaticInstruction),

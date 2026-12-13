@@ -8,7 +8,7 @@ package app.crimera.patches.instagram.links.distractionFree
 
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.instanceOf
@@ -56,7 +56,7 @@ internal fun disableCommentReads(preferenceCall: String) {
         definingClass = "Lcom/instagram/comments/mvvm/data/network/MediaChildCommentNetworkFetcherKt;",
         filters = listOf(
             string("media/%s/comments/%s/inline_fb_child_comments/"),
-            methodCall(opcode = Opcode.INVOKE_VIRTUAL_RANGE, parameters = listOf("L", "I", "I", "Z", "Z"), returnType = "Ljava/lang/Object;"),
+            methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("L", "I", "I"), returnType = "Ljava/lang/Object;"),
             string("media/%s/comments/%s/inline_child_comments/"),
             instanceOf(networkFailure),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
@@ -110,7 +110,7 @@ private fun MutableMethod.guardRead(
 ) {
     val send = getInstruction(index)
     if (scratch in send.registersUsed) throw PatchException("Comment dispatch uses the temporary register")
-    addInstructionsWithLabels(
+    addInstructions(
         index,
         """
         $preferenceCall

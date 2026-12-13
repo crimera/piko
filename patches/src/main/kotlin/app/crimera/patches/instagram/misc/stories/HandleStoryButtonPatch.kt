@@ -16,7 +16,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -47,6 +46,12 @@ private object OtherStoryMenuFingerprint : Fingerprint(
     filters = listOf(
         // The first ordinary menu entry follows the branches for recommendations and other special cards.
         opcode(Opcode.IF_EQ),
+        methodCall(
+            definingClass = REEL_ITEM, parameters = emptyList(), returnType = "Z",
+            opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately(),
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
         fieldAccess(
             definingClass = "this", type = "Landroid/content/res/Resources;",
             opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately(),
@@ -74,9 +79,9 @@ internal object OnCLickStoryButtonFingerprint : Fingerprint(
     isStatic = true,
     returnType = "V",
     filters = listOf(
-        string("branded_content_click"),
         string("ReelOptionsDialog"),
         string("[INTERNAL] Pause Playback"),
+        string("mute_story_failure"),
     ),
 )
 
@@ -121,7 +126,7 @@ private fun patchStoryDialogPlayback() {
     // Some menu sheets retain their own dismiss listener and resume after the next dialog is shown.
     resume.method.apply {
         if (p0Register !in 1..15) throw PatchException("Unexpected story resume registers")
-        addInstructionsWithLabels(0, """
+        addInstructions(0, """
             iget-boolean v0, p0, $dialogOpen
             if-eqz v0, :resume
             return-void
@@ -159,7 +164,7 @@ val handleStoryButtonPatch =
                 it.opcode == Opcode.IGET_OBJECT && field?.definingClass == REEL_ITEM && field.type == MEDIA_CLASS_NAME
             }
             val mediaRegister = mediaRead.registersUsed.first()
-            otherStoryMenu.method.addInstructionsWithLabels(
+            otherStoryMenu.method.addInstructions(
                 firstEntry.index,
                 """
                 if-eqz v$mediaRegister, :native_entry
@@ -204,7 +209,7 @@ val handleStoryButtonPatch =
                     }
 
                     // Pack the eight arguments into v0..v7 for invoke-range and keep the menu instance in v8.
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         move-object/from16 v0, p$characterSequenceParameterIndex

@@ -6,10 +6,11 @@
 
 package app.crimera.patches.instagram.misc.reels
 
+import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.util.registersUsed
@@ -21,7 +22,7 @@ internal fun syncPausedReelSeek(
     eligible: MethodReference,
     stateStore: FieldReference,
     reader: ReelStateReader,
-    playerItem: MethodReference,
+    playerItem: FieldReference,
     pausedField: FieldReference,
     pauseSetter: MethodReference,
 ) {
@@ -32,14 +33,16 @@ internal fun syncPausedReelSeek(
         filters = listOf(
             methodCall(definingClass = reader.provider.returnType, parameters = emptyList(), returnType = itemType),
             fieldAccess(definingClass = itemType, type = "I", opcode = Opcode.IPUT),
-            methodCall(parameters = listOf("I", "Z", "Z"), returnType = "V", opcode = Opcode.INVOKE_INTERFACE),
+            fieldAccess(definingClass = playerItem.definingClass, type = reader.seek.definingClass, opcode = Opcode.IGET_OBJECT),
+            methodCall(reference = reader.seek),
             fieldAccess(definingClass = eligible.definingClass, opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
         ),
     ).match()
-    val (currentItem, write, seek, next) = match.instructionMatches
-    val (player, target) = seek.instruction.registersUsed
+    val (currentItem, write, core, seek, next) = match.instructionMatches
+    val (receiver, player) = core.instruction.registersUsed
+    val (seekReceiver, target) = seek.instruction.registersUsed
     val viewer = next.instruction.registersUsed.last()
-    require(seek.methodReference.definingClass == playerItem.definingClass &&
+    require(receiver == seekReceiver &&
         target == write.instruction.registersUsed.first() && listOf(viewer, player, target).all { it in 0..15 } &&
         pauseSetter.definingClass == stateStore.type && pauseSetter.parameterTypes == listOf(itemType, pausedField.type))
 
@@ -54,8 +57,7 @@ internal fun syncPausedReelSeek(
             invoke-interface {v0}, ${currentItem.methodReference}
             move-result-object v1
             if-eqz v1, :done
-            invoke-interface {p1}, $playerItem
-            move-result-object v2
+            iget-object v2, p1, $playerItem
             if-ne v1, v2, :done
             invoke-direct {p0, v1}, $eligible
             move-result v2
@@ -71,5 +73,9 @@ internal fun syncPausedReelSeek(
             :done
             return-void
         """)
-    match.method.addInstruction(next.index, "invoke-direct {v$viewer, v$player, v$target}, $sync")
+    // Reading the core replaces the wrapper register used to track this player.
+    match.method.addInstructions(core.index, """
+        invoke-static {v$player}, $PATCHES_DESCRIPTOR/ReelsPlayback;->discardReattach(Ljava/lang/Object;)V
+        invoke-direct {v$viewer, v$player, v$target}, $sync
+    """)
 }

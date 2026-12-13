@@ -8,7 +8,9 @@ package app.crimera.patches.instagram.misc.dm.saveMessages
 
 import app.crimera.patches.instagram.entity.directItem.DirectItemJsonParserFingerprint
 import app.crimera.patches.instagram.entity.directItem.directItemEntity
+import app.crimera.patches.instagram.entity.mediadata.mediaUrlPatch
 import app.crimera.patches.instagram.entity.userdata.userDataEntity
+import app.crimera.patches.instagram.misc.download.downloadCachePatch
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -21,8 +23,8 @@ import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.registersUsed
-import app.morphe.util.addInstructionsAtControlFlowLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 
 private const val HOOK_CLASS = "$PATCHES_DESCRIPTOR/dm/SavedMessagesHook;"
@@ -34,12 +36,12 @@ val saveDeletedMessagesPatch =
         description = "Captures incoming DMs locally as they arrive from the server and marks them when the sender deletes them.",
         default = true,
     ) {
-        dependsOn(settingsPatch, directItemEntity, userDataEntity)
+        dependsOn(settingsPatch, downloadCachePatch, directItemEntity, userDataEntity, mediaUrlPatch)
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            val cacheInstance = UserCacheInstanceFingerprint.originalMethod
             val idMap = UserCacheIdMapFingerprint.instructionMatches.last().fieldReference
+            val cacheInstance = userCacheInstanceFingerprint(idMap.definingClass).originalMethod
             val cacheLookup = userCacheLookupFingerprint(idMap).originalMethod
             CachedUserLookupExtensionFingerprint.method.apply {
                 removeInstructions(0, instructions.size)

@@ -14,12 +14,10 @@ import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -67,7 +65,7 @@ val viewStoriesAnonymouslyPatch =
             val excludedReelPredicate = consumed[10].methodReference
             val reelOwnerIdField = consumed[13].fieldReference
             val mediaField = consumed[14].fieldReference
-            val mediaCallerId = consumed[15].getInstruction<NarrowLiteralInstruction>().narrowLiteral
+            val mediaCallerId = consumed[16].getInstruction<NarrowLiteralInstruction>().narrowLiteral
             val mediaConversion = consumed[17].methodReference
             val aggregateMethod = consumed[19].methodReference
             val itemSeenTimestampMethod = consumed[20].methodReference
@@ -76,10 +74,8 @@ val viewStoriesAnonymouslyPatch =
             val reelTypeClass = ReelTypeFingerprint.originalClassDef.type
             val reelTypeField = classDefBy(reelModelClass).fields.single { it.type == reelTypeClass }
 
-            val headerBindingMethod = StoryHeaderBindingFingerprint.matchOrNull()?.method
-                ?: StoryToolbarBindingFingerprint.method
-            val holderClass = headerBindingMethod.parameterTypes[STORY_HEADER_HOLDER_PARAMETER].toString()
-            addStoryHeaderCaptureHook(headerBindingMethod)
+            val holderClass = PromptStoryProgressFingerprint.originalClassDef.type
+            addStoryHeaderCaptureHook(holderClass, reelParentClass)
             addStoryHeaderBridgeHook(
                 StoryHeaderBindingExtensionFingerprint.method,
                 holderClass,
@@ -88,8 +84,6 @@ val viewStoriesAnonymouslyPatch =
                 reelTypeField,
             )
 
-            val standardProgressMethod = StandardStoryProgressFingerprint.matchOrNull()?.method
-                ?: DelegatedStoryProgressFingerprint.method
             listOf(
                 Triple(
                     PromptStoryProgressFingerprint.method,
@@ -97,7 +91,7 @@ val viewStoriesAnonymouslyPatch =
                     PromptStoryProgressExtensionFingerprint,
                 ),
                 Triple(
-                    standardProgressMethod,
+                    StandardStoryProgressFingerprint.method,
                     "captureFromStandardProgress",
                     StandardStoryProgressExtensionFingerprint,
                 ),
@@ -200,7 +194,7 @@ val viewStoriesAnonymouslyPatch =
                 iget-object p2, p2, $reelOwnerIdField
                 const-string p1, "itas-android"
                 const p4, $mediaCallerId
-                invoke-virtual {p3, p1, p4}, $mediaConversion
+                invoke-virtual {p3, p4, p1}, $mediaConversion
                 move-result-object p3
                 if-eqz p3, :piko_request_unavailable
                 new-instance p1, $pendingSeenClass
@@ -216,15 +210,14 @@ val viewStoriesAnonymouslyPatch =
             )
 
             storySeenScheduleFingerprint(pendingSeenClass, requestBuilder).match().let {
-                val managerGetter = it.instructionMatches.first().methodReference
+                val managerGetter = it.instructionMatches[2].methodReference
                 val scheduleRequest = it.instructionMatches.last().methodReference
-                val scratch = it.method.findFreeRegister(0)
-                it.method.addInstructionsWithLabels(
+                it.method.addInstructions(
                     0,
                     """
                     invoke-static {}, $LINKS_DESCRIPTOR->shouldSkipStorySeenRequest()Z
-                    move-result v$scratch
-                    if-eqz v$scratch, :original
+                    move-result t0
+                    if-eqz t0, :original
                     return-void
                     """.trimIndent(),
                     ExternalLabel("original", it.method.getInstruction(0)),

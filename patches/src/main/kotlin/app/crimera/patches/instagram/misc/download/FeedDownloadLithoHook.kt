@@ -10,7 +10,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -49,6 +48,16 @@ private const val CLICK_HANDLER_CONSTRUCTOR =
     "$CLICK_HANDLER_DESCRIPTOR-><init>($CONTEXT_DESCRIPTOR$USER_SESSION_DESCRIPTOR$OBJECT_DESCRIPTOR)V"
 private const val DOWNLOAD_ICON_METHOD = "pikoCreateDownloadIcon"
 
+private fun moveInt(
+    destination: Int,
+    source: Int,
+) = "move/16 v$destination, v$source"
+
+private fun registerRange(
+    first: Int,
+    last: Int = first,
+) = "{v$first .. v$last}"
+
 private fun saveIconFingerprint(stateType: String, inline: Boolean = false) = Fingerprint(
     parameters = if (inline) listOf("L") else listOf("L", "L", "L", stateType, "Z"),
     returnType = "L",
@@ -84,7 +93,7 @@ private fun saveIconFingerprint(stateType: String, inline: Boolean = false) = Fi
     ),
 )
 
-/** The download component is added by the caller, independently of the save helper's visibility. */
+/** The download button needs its own visibility decision so it can appear when the save button is hidden. */
 internal fun injectLithoDownloadButton(stateType: String) {
     val legacy = saveIconFingerprint(stateType).matchOrNull()
     val inline = legacy == null
@@ -172,12 +181,14 @@ internal fun injectLithoDownloadButton(stateType: String) {
                 invoke-static {v2, v3}, $idSetter
                 move-result-object v2
                 invoke-static {v2, v0}, $onClickSetter
-                move-result-object v2
+                move-result-object v5
                 invoke-virtual {v0}, $CLICK_HANDLER_DESCRIPTOR->longClick()$FUNCTION1_DESCRIPTOR
                 move-result-object v0
-                invoke-static {v2, v0}, $onLongClickSetter
+                if-eqz v0, :icon
+                invoke-static {v5, v0}, $onLongClickSetter
                 move-result-object v5
 
+                :icon
                 const v3, $dimensionAttribute
                 invoke-static {p0, v3}, $themeAccessor
                 move-result v8
@@ -225,7 +236,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
         }
         val session = owner.instanceFields.single { it.type == USER_SESSION_DESCRIPTOR }
         val (contextArg, sessionArg) = member.reserveFreeRegisters(index, 2, 15, listOf(state, list))
-        member.addInstructionsWithLabels(
+        member.addInstructions(
             index,
             """
                 ${moveObject(contextArg, member.parameterRegister(contextType))}
@@ -291,7 +302,7 @@ internal fun injectLithoDownloadButton(stateType: String) {
     val categoryField = category.getReference<FieldReference>()!!
 
 
-    builder.addInstructionsWithLabels(
+    builder.addInstructions(
         saveIndex,
         """
             ${moveObject(call[0], saveCall[1])}

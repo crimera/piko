@@ -14,7 +14,7 @@ import app.crimera.patches.instagram.utils.Constants.FEED_OVERFLOW_MENU_BUTTON_C
 import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.crimera.patches.instagram.utils.Constants.MEDIA_OPTIONS_CLASS
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -39,7 +39,7 @@ val hookOverflowMenuButtonOnClickPatch =
 
                     val mediaExtraDataField = classDef.fields.first { it.type == MEDIA_ADD_INFO_CLASS_NAME }
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         0,
                         """
                         move-object/from16 v1, p1

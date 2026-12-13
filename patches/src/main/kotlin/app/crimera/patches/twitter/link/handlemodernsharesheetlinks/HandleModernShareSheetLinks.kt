@@ -12,13 +12,11 @@ import app.crimera.patches.twitter.utils.is_11_40_or_greater
 import app.crimera.patches.twitter.utils.versionCheckPatch
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableField
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.util.indexOfFirstInstruction
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
@@ -80,8 +78,6 @@ val handleModernShareSheetLinks =
                             getInstruction(indexOfFirstInstruction(strIndex, Opcode.CONST_4)).registersUsed[0]
                         val linkRegister = getInstruction(strIndex).registersUsed[0]
 
-                        val freeRegister = findFreeRegister(strIndex + 1, listOf(linkRegister, dummyRegister))
-
                         val injectCode =
                             callStatement
                                 .replace(dummy, dummyRegister.toString())
@@ -90,8 +86,8 @@ val handleModernShareSheetLinks =
                         addInstructions(
                             strIndex + 1,
                             """
-                            move-object/from16 v$freeRegister, p0
-                            iget-object v$dummyRegister, v$freeRegister, $shareSheetField
+                            move-object/from16 t0, p0
+                            iget-object v$dummyRegister, t0, $shareSheetField
                             iget-object v$dummyRegister, v$dummyRegister, $contextualPostField
                             $injectCode
                             """.trimIndent(),
@@ -108,18 +104,17 @@ val handleModernShareSheetLinks =
                     val linkMergeIndex = getInstruction<BuilderOffsetInstruction>(firstGoto).target.location.index
                     val linkMergeInstruction = getInstruction(linkMergeIndex)
                     val linkRegister = linkMergeInstruction.registersUsed[0]
-                    val dummyRegister = findFreeRegister(linkMergeIndex + 1, listOf(linkRegister, shareSheetWRegister))
 
                     val injectCode =
                         callStatement
-                            .replace(dummy, dummyRegister.toString())
+                            .replace("v$dummy", "t0")
                             .replace(dummy2, linkRegister.toString())
 
-                    addInstructionsWithLabels(
+                    addInstructions(
                         linkMergeIndex + 1,
                         """
                         if-eqz v$shareSheetWRegister, :piko_skip_share_hook
-                        iget-object v$dummyRegister, v$shareSheetWRegister, $contextualPostField
+                        iget-object t0, v$shareSheetWRegister, $contextualPostField
                         $injectCode
                         :piko_skip_share_hook
                         nop

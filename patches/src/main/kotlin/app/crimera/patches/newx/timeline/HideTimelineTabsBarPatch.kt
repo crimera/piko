@@ -38,26 +38,16 @@ private const val BOOLEAN_DESCRIPTOR = "Z"
 // add-tab button carries. The resource id is stable across the declared NewX targets.
 private const val ADD_TAB_STRING_RESOURCE_NAME = "add_tab"
 
-private val TIMELINE_TABS_CALLBACK_PREFIX =
-    listOf(
-        FUNCTION_ONE_DESCRIPTOR,
-        FUNCTION_ONE_DESCRIPTOR,
-    )
-private val TIMELINE_TABS_TAIL =
-    listOf(
-        FUNCTION_ZERO_DESCRIPTOR,
-        MODIFIER_DESCRIPTOR,
-        COMPOSER_DESCRIPTOR,
-        INTEGER_DESCRIPTOR,
-    )
+private const val COMPOSE_PAGER_SCOPE = "Landroidx/compose/foundation/pager/"
 
-// Leading page parameters. The two renderer variants differ only by the presence of the pager
-// state, so this count is the variant key instead of the total parameter size, which now
-// overlaps between variants after the flag band widened.
-private val TIMELINE_TABS_LEADING_OBJECT_COUNTS = 1..2
+// Required semantic parameters of both renderer variants. Only presence is constrained: the flag
+// band, tab styling models (12.50 added `com/x/ui/common/tabs/d0` before the callback) and
+// trailing change masks are auxiliary and may move or grow between releases.
+private const val TIMELINE_TABS_MIN_PAGE_CALLBACKS = 2
+private const val TIMELINE_TABS_MIN_FLAGS = 1
 
-// Boolean flag slots between the callback prefix and the trailing group.
-private const val TIMELINE_TABS_FLAG_COUNT = 3
+/** The two renderer variants: a static strip, and the one driven by the home pager state. */
+internal enum class TimelineTabsVariant { STATIC, PAGER }
 
 private val TIMELINE_ADD_TAB_PARAMETERS =
     listOf(
@@ -143,74 +133,83 @@ private fun Method.isTimelineAddTabButton(): Boolean {
     return parameterTypes.map(CharSequence::toString) == TIMELINE_ADD_TAB_PARAMETERS
 }
 
-private fun Method.isTimelineTabsRenderer(): Boolean {
-    if (!AccessFlags.STATIC.isSet(accessFlags)) return false
-
-    val parameters = parameterTypes.map(CharSequence::toString)
-    if (timelineTabsLeadingObjectCount(parameters) == null) return false
-
-    val methodInstructions = implementation?.instructions ?: return false
-    return methodInstructions.count(Instruction::isTimelineTabsComposeCall) == 1
-}
+internal fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
 
 /**
- * Returns the leading page parameter count when [parameters] matches a timeline tabs renderer
- * shape, or null. Each declared variant is tried explicitly: callback parameters are object
- * descriptors too, so a leading run of object descriptors cannot separate the variants.
+ * Returns the renderer variant when this method is a timeline tabs renderer, or null.
+ *
+ * A renderer is a static `@Composable` whose first parameter is the pages model, which takes
+ * the page-select callbacks, at least one flag, an action callback and a `Modifier`, and which
+ * draws exactly one `com/x/ui/common/tabs/` composable. The pager variant is the one taking a
+ * Compose pager state that it forwards to that composable.
  */
-private fun timelineTabsLeadingObjectCount(parameters: List<String>): Int? {
-    for (leadingObjects in TIMELINE_TABS_LEADING_OBJECT_COUNTS) {
-        if (hasTimelineTabsParameters(parameters, leadingObjects)) return leadingObjects
+internal fun Method.timelineTabsVariant(): TimelineTabsVariant? {
+    if (!AccessFlags.STATIC.isSet(accessFlags)) return null
+
+    val parameters = parameterTypes.map(CharSequence::toString)
+    if (!parameters.hasTimelineTabsParameters()) return null
+
+    val tabsCalls =
+        implementation?.instructions?.mapNotNull(Instruction::timelineTabsComposeCall) ?: return null
+    if (tabsCalls.size != 1) return null
+    val tabsCall = tabsCalls[0]
+
+    val pagerStates = parameters.filter { it.startsWith(COMPOSE_PAGER_SCOPE) }
+    return when (pagerStates.size) {
+        0 -> TimelineTabsVariant.STATIC
+        1 ->
+            TimelineTabsVariant.PAGER.takeIf {
+                tabsCall.parameterTypes.any { it.toString() == pagerStates.single() }
+            }
+        else -> null
     }
-    return null
 }
 
-private fun hasTimelineTabsParameters(
-    parameters: List<String>,
-    leadingObjects: Int,
-): Boolean {
-    if (leadingObjects > parameters.size) return false
-    if ((0 until leadingObjects).any { !parameters[it].isObjectDescriptor() }) return false
+private fun List<String>.hasTimelineTabsParameters(): Boolean {
+    if (firstOrNull()?.isObjectDescriptor() != true) return false
+    if (this[0].startsWith(COMPOSE_PAGER_SCOPE)) return false
 
-    val callbackStart = leadingObjects
-    val flagStart = callbackStart + TIMELINE_TABS_CALLBACK_PREFIX.size
-    val tailStart = parameters.size - TIMELINE_TABS_TAIL.size
-    if (tailStart - flagStart != TIMELINE_TABS_FLAG_COUNT) return false
-    if (parameters.subList(callbackStart, flagStart) != TIMELINE_TABS_CALLBACK_PREFIX) return false
-    if (parameters.subList(flagStart, tailStart).any { it != BOOLEAN_DESCRIPTOR }) return false
-    return parameters.subList(tailStart, parameters.size) == TIMELINE_TABS_TAIL
+    // Composer followed only by change masks closes every lowered composable.
+    val composerIndex = indexOf(COMPOSER_DESCRIPTOR)
+    if (composerIndex < 0 || composerIndex != lastIndexOf(COMPOSER_DESCRIPTOR)) return false
+    val masks = subList(composerIndex + 1, size)
+    if (masks.isEmpty() || masks.any { it != INTEGER_DESCRIPTOR }) return false
+
+    val semantic = subList(0, composerIndex)
+    return semantic.count { it == FUNCTION_ONE_DESCRIPTOR } >= TIMELINE_TABS_MIN_PAGE_CALLBACKS &&
+        semantic.count { it == BOOLEAN_DESCRIPTOR } >= TIMELINE_TABS_MIN_FLAGS &&
+        FUNCTION_ZERO_DESCRIPTOR in semantic &&
+        semantic.count { it == MODIFIER_DESCRIPTOR } == 1
 }
 
-private fun Instruction.isTimelineTabsComposeCall(): Boolean {
-    if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return false
+private fun Instruction.timelineTabsComposeCall(): MethodReference? {
+    if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return null
 
-    val reference = getReference<MethodReference>() ?: return false
-    if (!reference.definingClass.startsWith(COMMON_TABS_SCOPE)) return false
-    if (reference.returnType != "V") return false
+    val reference = getReference<MethodReference>() ?: return null
+    if (!reference.definingClass.startsWith(COMMON_TABS_SCOPE)) return null
+    if (reference.returnType != "V") return null
 
     val parameters = reference.parameterTypes.map(CharSequence::toString)
     val composerIndex = parameters.indexOfLast { it == COMPOSER_DESCRIPTOR }
-    if (composerIndex < 0) return false
-    if (parameters.count { it == COMPOSER_DESCRIPTOR } != 1) return false
+    if (composerIndex < 0) return null
+    if (parameters.count { it == COMPOSER_DESCRIPTOR } != 1) return null
 
     val flags = parameters.drop(composerIndex + 1)
-    return flags.size >= 2 && flags.all { it == INTEGER_DESCRIPTOR }
+    return reference.takeIf { flags.size >= 2 && flags.all { it == INTEGER_DESCRIPTOR } }
 }
 
 private fun String.isObjectDescriptor(): Boolean = startsWith('L') && endsWith(';')
 
 private fun List<Match>.requireTimelineTabsRenderers() {
-    val expectedVariantCounts = TIMELINE_TABS_LEADING_OBJECT_COUNTS.associateWith { 1 }
-    val actualVariantCounts =
-        groupingBy { match ->
-            timelineTabsLeadingObjectCount(match.method.parameterTypes.map(CharSequence::toString))
-                ?: throw PatchException(
-                    "Matched timeline tabs renderer lost its parameter shape: ${match.method}",
-                )
-        }.eachCount()
+    val variants =
+        map { match ->
+            match.originalMethod.timelineTabsVariant()
+                ?: throw PatchException("Matched timeline tabs renderer lost its shape: ${match.originalMethod}")
+        }
+    val actualVariantCounts = variants.groupingBy { it }.eachCount()
+    val expectedVariantCounts = TimelineTabsVariant.entries.associateWith { 1 }
     val owners = map { it.originalMethod.definingClass }.distinct()
-    val pagesDescriptors =
-        mapNotNull { it.method.parameterTypes.firstOrNull()?.toString() }.distinct()
+    val pagesDescriptors = map { it.originalMethod.parameterTypes[0].toString() }.distinct()
 
     if (
         size == expectedVariantCounts.values.sum() &&
@@ -222,8 +221,8 @@ private fun List<Match>.requireTimelineTabsRenderers() {
     }
 
     throw PatchException(
-        "Expected one NewX timeline tabs renderer for each supported signature in one owner " +
-            "with one shared pages type; found ${size}: " +
+        "Expected one NewX timeline tabs renderer for each variant ${TimelineTabsVariant.entries} " +
+            "in one owner with one shared pages type; found $size: " +
             "variants=$actualVariantCounts, owners=$owners, pages=$pagesDescriptors, " +
             "candidates=${joinToString { it.originalMethod.toString() }}",
     )

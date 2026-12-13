@@ -10,7 +10,6 @@ import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
@@ -59,7 +58,7 @@ private fun patchShortReelPrepare() = Fingerprint(
         hits[3].instruction.registersUsed.first() == floor && hits[5].instruction.registersUsed.single() == position &&
         (hits[5].instruction as NarrowLiteralInstruction).narrowLiteral == 0 && position != floor)
     // This comparison can run again when Instagram defers the same prepare request.
-    method.addInstructionsWithLabels(clear, """
+    method.addInstructions(clear, """
         move-object/from16 v$floor, p1
         iget v$floor, v$floor, $marker
         if-ne v$floor, v$position, :clear
@@ -113,17 +112,16 @@ internal fun markShortReelPrepare(
     val setup = calls.subList(factory + 2, calls.indexOf(prepareCall))
     fun source(argument: Int) = setup.single { it.opcode == Opcode.MOVE_OBJECT_FROM16 &&
         it.registersUsed.first() == args[argument] }.registersUsed.last()
-    val temp = setup.first().registersUsed.first()
     val factoryField = calls[factory - 1]
     val owner = factoryField.registersUsed.last()
     require(factoryField.opcode == Opcode.IGET_OBJECT &&
         factoryField.getReference<FieldReference>()?.definingClass == controller.definingClass &&
         factoryField.registersUsed.first() == calls[factory].registersUsed.first() &&
-        setup.first().opcode == Opcode.MOVE_FROM16 && temp != setup.first().registersUsed.last() &&
-        listOf(owner, source(2), source(3), temp).distinct().size == 4)
+        setup.none { it.opcode.setsRegister() && it.registersUsed.firstOrNull() == args[4] } &&
+        listOf(owner, source(2), source(3)).all { it in 0..15 })
     controller.addInstructions(factory + 2, """
-        move-object/from16 v$temp, v${args[4]}
-        invoke-direct {v$owner, v${source(2)}, v${source(3)}, v$temp}, $mark
+        move-object/from16 t0, v${args[4]}
+        invoke-direct {v$owner, v${source(2)}, v${source(3)}, t0}, $mark
     """)
 
     // Reels copies the player configuration. Transfer the mark from the original argument to this request.

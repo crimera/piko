@@ -3,321 +3,730 @@
     "category" : "stories",
     "name" : "Button with a black layout that appears when clicking on something in Stories",
     "desc" : "",
+    "_comment" : {
+      "73245" : "ig_stories_prism_location"
+    },
     "code" : "73245"
   },
   {
     "category" : "stories",
     "name" : "Edit stories after you have been posted",
     "desc" : "Limit of 15 minutes to modify.",
+    "_comment" : {
+      "118413" : "ig_android_stories_post_share_edit"
+    },
     "code" : "118413"
   },
   {
     "category" : "stories",
     "name" : "New fonts and animations for Stories",
     "desc" : "",
+    "_comment" : {
+      "85030" : "ig_android_text_inventory_expansion_h1_2025"
+    },
     "code" : "85030"
   },
   {
     "category" : "stories",
     "name" : "New Instagram Plus fonts for Stories",
     "desc" : "Make sure to enable the option to access Instagram Plus features.",
+    "_comment" : {
+      "125004" : "ig_consumer_subs_android_story_fonts"
+    },
     "code" : "125004"
+  },
+  {
+    "category" : "navigation",
+    "name" : "Use a lined icon for the options menu",
+    "desc" : "",
+    "_comment" : {
+      "117613::0" : "ig_overflow_menu_icon::use_more_lines_icon"
+    },
+    "code" : "117613::0"
   },
   {
     "category" : "other",
     "name" : "Show Instagram Plus upsells",
     "desc" : "Disable to hide Instagram Plus upgrade prompts and introductory tips",
+    "_comment" : {
+      "106589::6" : "ig_aura_unlimited_audience_lists::is_aura_upsell_enabled",
+      "106589::10" : "ig_aura_unlimited_audience_lists::new_badge_in_sharesheet_enabled",
+      "107371::17" : "ig_android_aura_superlike::is_nux_enabled",
+      "107371::20" : "ig_android_aura_superlike::should_show_upsell",
+      "107371::28" : "ig_android_aura_superlike::is_mini_nux_enabled",
+      "107371::34" : "ig_android_aura_superlike::is_follow_up_nux_enabled",
+      "107913::7" : "ig_android_aura_story_peeks::is_free_education_enabled",
+      "107913::13" : "ig_android_aura_story_peeks::is_upsell_enabled",
+      "107913::20" : "ig_android_aura_story_peeks::is_profile_upsell_enabled",
+      "107913::23" : "ig_android_aura_story_peeks::is_direct_upsell_enabled",
+      "107913::32" : "ig_android_aura_story_peeks::is_clips_upsell_enabled",
+      "107913::33" : "ig_android_aura_story_peeks::is_comments_upsell_enabled",
+      "107913::34" : "ig_android_aura_story_peeks::is_direct_thread_header_upsell_enabled",
+      "107913::35" : "ig_android_aura_story_peeks::is_feed_post_header_upsell_enabled",
+      "107913::36" : "ig_android_aura_story_peeks::is_reel_dashboard_viewer_upsell_enabled",
+      "107913::37" : "ig_android_aura_story_peeks::is_search_result_row_upsell_enabled",
+      "107913::38" : "ig_android_aura_story_peeks::is_one_tap_upsell_enabled",
+      "107913::43" : "ig_android_aura_story_peeks::one_tap_upsell_show_upgrade_row",
+      "107913::46" : "ig_android_aura_story_peeks::is_freemium_nux_enabled",
+      "107913::49" : "ig_android_aura_story_peeks::is_freemium_story_peek_nux_one_tap_enabled",
+      "111534::8" : "ig_aura_android_story_spotlight::is_spotlight_branding_nudge_animation_enabled",
+      "112822::0" : "ig_android_aura_upsell::story_viewer_list_aura_icon_enabled",
+      "112940::0" : "ig_android_aura_nux::story_viewer_list_nux_flow_enabled",
+      "112940::1" : "ig_android_aura_nux::story_viewer_list_nux_flow_pre_animation_enabled",
+      "112940::2" : "ig_android_aura_nux::subscribed_toast_enabled",
+      "112940::3" : "ig_android_aura_nux::story_spotlight_nux_enabled",
+      "112940::7" : "ig_android_aura_nux::subscribed_toast_icon_animation_enabled",
+      "112940::12" : "ig_android_aura_nux::subscribed_toast_get_started_cta_enabled",
+      "117726::1" : "ig_android_aura_message_peek_2::upsell_enabled",
+      "117726::2" : "ig_android_aura_message_peek_2::nux_enabled",
+      "117741::1" : "ig_android_aura_custom_app_icon::nux_enabled",
+      "117741::3" : "ig_android_aura_custom_app_icon::upsell_enabled",
+      "118373::1" : "ig_android_consumer_subs_story_viewer_notification::is_nux_enabled",
+      "118373::2" : "ig_android_consumer_subs_story_viewer_notification::is_upsell_enabled",
+      "119008::1" : "ig_android_aura_pinned_posts::upsell_enabled",
+      "119699::1" : "ig_android_aura_silent_post_to_profile::is_nux_enabled",
+      "119699::2" : "ig_android_aura_silent_post_to_profile::should_show_upsell",
+      "119699::4" : "ig_android_aura_silent_post_to_profile::enable_instagram_plus_subtitle_animation",
+      "119701::2" : "ig_android_aura_silent_post_to_highlights::should_show_upsell",
+      "122692::1" : "ig_android_aura_custom_bio_font::is_upsell_enabled",
+      "122692::2" : "ig_android_aura_custom_bio_font::is_nux_enabled",
+      "122692::3" : "ig_android_aura_custom_bio_font::is_tap_on_bio_upsell_enabled",
+      "124728::2" : "ig_android_aura_low_engagement_nudges::is_extend_nudge_enabled",
+      "124728::5" : "ig_android_aura_low_engagement_nudges::is_story_peek_nudge_enabled",
+      "124728::7" : "ig_android_aura_low_engagement_nudges::is_superlike_nudge_enabled",
+      "124728::8" : "ig_android_aura_low_engagement_nudges::is_spotlight_nudge_enabled",
+      "124728::15" : "ig_android_aura_low_engagement_nudges::force_extend_nux_on_deeplink",
+      "124728::16" : "ig_android_aura_low_engagement_nudges::force_spotlight_nux_on_deeplink",
+      "124728::19" : "ig_android_aura_low_engagement_nudges::is_message_peek_nudge_enabled",
+      "125004::0" : "ig_consumer_subs_android_story_fonts::is_upsell_enabled",
+      "125004::2" : "ig_consumer_subs_android_story_fonts::is_nux_enabled",
+      "125481::0" : "ig_android_consumer_subs_chat_fonts::is_upsell_enabled",
+      "125481::1" : "ig_android_consumer_subs_chat_fonts::is_nux_enabled",
+      "127635::2" : "ig_android_consumer_subs_story_viewers_list_timestamp::is_nux_enabled",
+      "127659::0" : "ig_consumer_subs_android_upsell_migration::is_enabled",
+      "128414::15" : "ig_android_aura_acquisition_h2_2026::is_postcap_footer_create_list_upsell_enabled",
+      "128414::16" : "ig_android_aura_acquisition_h2_2026::is_postcap_footer_highlights_upsell_enabled",
+      "136688::11" : "subs_entrypoint_experience_rollout::viewer_list_use_orbit_android",
+      "136688::18" : "subs_entrypoint_experience_rollout::direct_message_peek_use_orbit_android",
+      "144562::0" : "ig_android_aura_blur_nux::is_enabled"
+    },
     "code" : "106589::6,106589::10,107371::17,107371::20,107371::28,107371::34,107913::7,107913::13,107913::20,107913::23,107913::32,107913::33,107913::34,107913::35,107913::36,107913::37,107913::38,107913::43,107913::46,107913::49,111534::8,112822::0,112940::0,112940::1,112940::2,112940::3,112940::7,112940::12,117726::1,117726::2,117741::1,117741::3,118373::1,118373::2,119008::1,119699::1,119699::2,119699::4,119701::2,122692::1,122692::2,122692::3,124728::2,124728::5,124728::7,124728::8,124728::15,124728::16,124728::19,125004::0,125004::2,125481::0,125481::1,127635::2,127659::0,128414::15,128414::16,136688::11,136688::18,144562::0"
   },
   {
     "category" : "other",
     "name" : "Selected Instagram Plus features and entry points",
     "desc" : "Disable selected Instagram Plus entry points, free previews, free Super Likes and chat font rendering. This does not disable all Plus features",
+    "_comment" : {
+      "106589::4" : "ig_aura_unlimited_audience_lists::is_shortcut_pill_enabled",
+      "106589::12" : "ig_aura_unlimited_audience_lists::is_create_list_shortcut_pill_enabled",
+      "107371::24" : "ig_android_aura_superlike::enable_superlike_over_liked_story",
+      "107371::37" : "ig_android_aura_superlike::is_freemium_enabled",
+      "107913::12" : "ig_android_aura_story_peeks::is_profile_support_enabled",
+      "107913::22" : "ig_android_aura_story_peeks::is_direct_support_enabled",
+      "107913::25" : "ig_android_aura_story_peeks::is_clips_support_enabled",
+      "107913::26" : "ig_android_aura_story_peeks::is_feed_post_header_support_enabled",
+      "107913::27" : "ig_android_aura_story_peeks::is_search_result_row_support_enabled",
+      "107913::28" : "ig_android_aura_story_peeks::is_direct_thread_header_support_enabled",
+      "107913::29" : "ig_android_aura_story_peeks::is_reel_dashboard_viewer_support_enabled",
+      "107913::30" : "ig_android_aura_story_peeks::is_activity_feed_support_enabled",
+      "107913::31" : "ig_android_aura_story_peeks::is_comments_support_enabled",
+      "107913::45" : "ig_android_aura_story_peeks::is_freemium_enabled",
+      "125481::2" : "ig_android_consumer_subs_chat_fonts::is_rendering_enabled",
+      "136813::0" : "ig_android_aura_read_only_mode::is_enabled"
+    },
     "code" : "106589::4,106589::12,107371::24,107371::37,107913::12,107913::22,107913::25,107913::26,107913::27,107913::28,107913::29,107913::30,107913::31,107913::45,125481::2,136813::0"
   },
   {
     "category" : "stories",
     "name" : "New style for the timestamp on the posted Stories",
     "desc" : "",
+    "_comment" : {
+      "126445" : "ig_android_stories_timestamp_config"
+    },
     "code" : "126445"
   },
   {
     "category" : "stories",
     "name" : "Post a Stories directly to Highlights",
     "desc" : "and add a sticker redirecting to the selected highlight",
+    "_comment" : {
+      "93316" : "ig_story_highlights"
+    },
     "code" : "93316"
+  },
+  {
+    "category" : "stories",
+    "name" : "Disable adding stories to highlights",
+    "desc" : "Disable to allow the Highlight button on eligible stories you have posted",
+    "_comment" : {
+      "59117::1" : "ig_stories_archive_negative_holdout::is_highlights_creation_disabled"
+    },
+    "code" : "59117::1"
   },
   {
     "category" : "stories",
     "name" : "Remove yourself from someone's Stories Close Friends list",
     "desc" : "Click the Close Friends icon, and you'll see a button to leave.",
+    "_comment" : {
+      "105130" : "ig_stories_close_friends_self_remove"
+    },
     "code" : "105130"
   },
   {
     "category" : "stories",
     "name" : "Send Stories by pressing and holding the Stories airplane button",
     "desc" : "",
+    "_comment" : {
+      "119043" : "ig_stories_airplane_long_press"
+    },
     "code" : "119043"
   },
   {
     "category" : "stories",
     "name" : "Stories viewer list redesign",
     "desc" : "",
+    "_comment" : {
+      "119728" : "ig_android_stories_viewer_list_redesign"
+    },
     "code" : "119728"
   },
   {
     "category" : "feed",
     "name" : "Replace the Instagram logo with 'For You' in the feed.",
     "desc" : "",
+    "_comment" : {
+      "58803" : "ig_android_feed_dsa_header_nav"
+    },
     "code" : "58803"
   },
   {
     "category" : "reels",
     "name" : "Watching Reels and videos in the feed at 2x playback speed",
     "desc" : "Press and hold the corners to play in the feed.",
+    "_comment" : {
+      "103957" : "ig_feed_video_2x_speed"
+    },
     "code" : "103957"
   },
   {
     "category" : "reels",
     "name" : "Overflow menu playback speed in reels",
     "desc" : "",
+    "_comment" : {
+      "109947" : "ig_android_reels_overflow_menu_playback_speed"
+    },
     "code" : "109947"
   },
   {
     "category" : "reels",
     "name" : "Quick playback menu in reels",
     "desc" : "When pressing and holding, it will open a quick playback menu.",
+    "_comment" : {
+      "121815" : "ig_reels_long_press_overflow_menu"
+    },
     "code" : "121815"
   },
   {
     "category" : "reels",
     "name" : "Hide the seekbar on short Reels",
     "desc" : "Disable and set \"Minimum Reel duration for the seekbar\" to 1 to show the seekbar on all Reels",
+    "_comment" : {
+      "82799::16" : "ig_android_iv_video_scrubber::enable_organic_lazy_scrubber"
+    },
     "code" : "82799::16"
   },
   {
     "category" : "reels",
     "name" : "Minimum Reel duration for the seekbar",
     "desc" : "Set to 1 and disable \"Hide the seekbar on short Reels\" to show the seekbar on all Reels",
+    "_comment" : {
+      "82799::41" : "ig_android_iv_video_scrubber::min_organic_scrubber_duration_sec"
+    },
     "code" : "82799::41",
     "type" : "long"
+  },
+  {
+    "category" : "reels",
+    "name" : "Hide the emoji bar in Reels comments",
+    "desc" : "Applies when the Reel stays visible above the comments",
+    "_comment" : {
+      "102504::0" : "ig_comments_emoji_bar_removal::is_enabled_for_watch_and_comment"
+    },
+    "code" : "102504::0"
   },
   {
     "category" : "messages",
     "name" : "Show a spoiler of the temporary photo/video in direct",
     "desc" : "",
+    "_comment" : {
+      "98405" : "igd_android_ephemeral_media_preview"
+    },
     "code" : "98405"
   },
   {
     "category" : "profile",
     "name" : "Allow profile photo expansion",
     "desc" : "Display a new button in the 'Account Privacy' settings section that allows users to enable or disable zooming on their profile picture.",
+    "_comment" : {
+      "46551" : "ig_expandable_profile_pics"
+    },
     "code" : "46551"
   },
   {
-    "category" : "feed",
+    "category" : "search",
     "name" : "Explore zoom animation",
     "desc" : "",
+    "_comment" : {
+      "93842" : "ig_android_explore_zoom_animation"
+    },
     "code" : "93842"
   },
   {
-    "category" : "feed",
+    "category" : "search",
     "name" : "Saved button in Explore",
     "desc" : "",
+    "_comment" : {
+      "126311::1" : "ig_android_explore_long_form::enable_saved_entrypoint",
+      "133789::0" : "ig_studio_save_entrypoint_on_explore_android::explore_button_enabled"
+    },
     "code" : "126311::1,133789::0"
   },
   {
     "category" : "feed",
+    "name" : "Show the collection prompt when saving posts or Reels",
+    "desc" : "To hide the prompt when you have no collections, disable this and set the collection prompt limit to 0 if available",
+    "_comment" : {
+      "137469::2" : "ig_studio_collab_collection_unship_android::always_show_save_sheet_on_save",
+      "141483::0" : "ig_studio_muse_saved_upsell::enable_save_bottomsheet_upsell"
+    },
+    "code" : "137469::2,141483::0",
+    "parameters" : [
+      {
+        "category" : "feed",
+        "name" : "Collection prompt limit when you have no collections",
+        "desc" : "Set to 0 and disable the collection prompt to stop it appearing when you save a post or Reel",
+        "_comment" : {
+          "146812::1" : "ig_saved_sheet_nux_impression::impression_cap_with_no_collections"
+        },
+        "code" : "146812::1",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "search",
     "name" : "Redesign in the explore tab",
     "desc" : "",
+    "_comment" : {
+      "124823" : "ig_relevance_explore_lab_android"
+    },
     "code" : "124823"
   },
   {
     "category" : "messages",
     "name" : "Display the user's username instead of the nickname",
     "desc" : "for notifications and in direct",
+    "_comment" : {
+      "77064" : "igd_usernames"
+    },
     "code" : "77064"
   },
   {
     "category" : "other",
     "name" : "Redesign for notification settings",
     "desc" : "",
+    "_comment" : {
+      "91066" : "ig4a_notifications_setting"
+    },
     "code" : "91066"
   },
   {
     "category" : "stories",
     "name" : "Send quick emoji reactions by long-pressing the Story Like button",
     "desc" : "",
+    "_comment" : {
+      "127260" : "ig_stories_longpress_like_quick_reaction"
+    },
     "code" : "127260"
+  },
+  {
+    "category" : "stories",
+    "name" : "Show the audio card in the story menu",
+    "desc" : "Disable to hide the song title, artist and artwork in the story menu",
+    "_comment" : {
+      "107892::3" : "ig_stories_tap_mimicry::enable_music"
+    },
+    "code" : "107892::3"
   },
   {
     "category" : "other",
     "name" : "Show Meta AI entry points and prompts",
     "desc" : "Disable to hide Meta AI entry points and prompts",
+    "_comment" : {
+      "59918::2" : "ig_direct_ai_agents::is_new_chat_entrypoint_enabled",
+      "59918::39" : "ig_direct_ai_agents::search_entrypoints_enabled",
+      "59918::46" : "ig_direct_ai_agents::is_boosting_meta_ai_in_omnipicker_enabled",
+      "59918::59" : "ig_direct_ai_agents::is_horizontal_icebreaker_enabled",
+      "59918::61" : "ig_direct_ai_agents::imagine_animate_mustache_enabled",
+      "62449::45" : "android_igd_search_h2_2023::show_meta_ai_nux_toast_igd_search",
+      "62485::0" : "igd_android_gen_ai_search_xstack::meta_ai_null_state_prompts_enabled",
+      "62485::4" : "igd_android_gen_ai_search_xstack::meta_ai_typeahead_prompts_enabled",
+      "62485::5" : "igd_android_gen_ai_search_xstack::boost_meta_ai_typeahead_prompts",
+      "62485::11" : "igd_android_gen_ai_search_xstack::show_meta_ai_on_search_query_state",
+      "70108::0" : "igd_android_meta_ai_discovery::is_enabled",
+      "71155::6" : "ig_android_direct_ai_agent_chats::ai_chats_new_badge_enabled",
+      "71628::0" : "ig4a_ai_agents_story_sharing::sticker_bottom_cta_enabled",
+      "72519::10" : "ig_android_meta_ai_intent_detection::imagine_this_long_press_enabled",
+      "72519::11" : "ig_android_meta_ai_intent_detection::imagine_this_long_press_mustache_upsell_enabled",
+      "72519::18" : "ig_android_meta_ai_intent_detection::try_it_mustache_cta_enabled",
+      "73643::0" : "ig_ai_agents_discovery_retention_mimicry::can_show_imagine_mustache_text",
+      "73643::1" : "ig_ai_agents_discovery_retention_mimicry::can_show_meta_ai_mustache_text",
+      "74933::17" : "ig_client_search_meta_ai_integration_new::is_android_enabled",
+      "74933::36" : "ig_client_search_meta_ai_integration_new::android_hcm_header_donut_enabled",
+      "75278::0" : "ig_android_meta_ai_auto_popup::is_enabled",
+      "75278::9" : "ig_android_meta_ai_auto_popup::is_imagine_autopopup_substring_case_enabled",
+      "76479::0" : "igd_metaai_composer_entrypoint::enable_in_overflow",
+      "77059::11" : "ig_ai_agents_group_chat_android::show_ai_agents_when_creating_group_chat_from_thread_settings",
+      "77059::14" : "ig_ai_agents_group_chat_android::show_ai_agents_when_creating_group_chat_from_chat_titlebar",
+      "78149::0" : "igd_android_thread_meta_ai_improvements::is_invoke_meta_ai_on_paste_enabled",
+      "78149::1" : "igd_android_thread_meta_ai_improvements::is_long_press_link_image_ask_meta_ai_enabled",
+      "78149::2" : "igd_android_thread_meta_ai_improvements::is_long_press_link_image_summarize_meta_ai_enabled",
+      "78970::1" : "ig_meta_ai_cdd_comments_sheet::android_enabled",
+      "78970::37" : "ig_meta_ai_cdd_comments_sheet::android_enable_captions_sheet",
+      "78970::38" : "ig_meta_ai_cdd_comments_sheet::android_enable_captions_sheet_pills",
+      "80654::1" : "ig_meta_ai_cdd_reels_viewer::android_enabled",
+      "80654::37" : "ig_meta_ai_cdd_reels_viewer::android_show_cdd_when_none_fits",
+      "91489::6" : "igd_meta_ai_overflow_context_menu::android_send_to_meta_ai_enabled",
+      "93548::1" : "ig_client_search_account_hcm_long_term_holdout::is_android_enabled",
+      "93786::0" : "igd_android_c50::metaai_thread_details_entrypoint",
+      "94598::84" : "ig_search_client_multi_turn_search::android_force_hcm_optimistic_render",
+      "96235::1" : "wearables_ig_meta_ai_entrypoints::android_info_page_enabled",
+      "96543::0" : "igd_meta_ai_celebration_intent::android_enable_celebration_entrypoint",
+      "105426::21" : "igd_android_kai::enable_group_creation_entrypoint",
+      "105426::27" : "igd_android_kai::command_upsell",
+      "105426::41" : "igd_android_kai::enable_mustache_text",
+      "108911::19" : "ig_android_meta_ai_v2::enable_chat_history_nux_banner",
+      "109730::0" : "ig_android_ai_discovery_menu::is_ai_discovery_menu_enabled",
+      "110316::0" : "ig_meta_ai_mentions::meta_ai_invocation_in_comments_enabled",
+      "110316::1" : "ig_meta_ai_mentions::no_comments_invocation_hint",
+      "110316::11" : "ig_meta_ai_mentions::composer_hint_upsell",
+      "119736::6" : "ig_search_meta_ai_upsell::is_android_meta_ai_app_upsell_enabled",
+      "121836::0" : "igd_meta_ai_upsell::try_new_app_subtitle_enabled",
+      "122162::2" : "ig_android_meta_ai_2_share_sheet::pin_meta_ai_enabled",
+      "122162::3" : "ig_android_meta_ai_2_share_sheet::post_sharing_enabled",
+      "128853::13" : "ig_ai_search_android_multi_turn_h2_26::hcm_sources_pill_enabled",
+      "145349::1" : "ig4a_meta_ai_share_tile::retention_enabled",
+      "145349::3" : "ig4a_meta_ai_share_tile::acquisition_enabled"
+    },
     "code" : "59918::2,59918::39,59918::46,59918::59,59918::61,62449::45,62485::0,62485::4,62485::5,62485::11,70108::0,71155::6,71628::0,72519::10,72519::11,72519::18,73643::0,73643::1,74933::17,74933::36,75278::0,75278::9,76479::0,77059::11,77059::14,78149::0,78149::1,78149::2,78970::1,78970::37,78970::38,80654::1,80654::37,91489::6,93548::1,93786::0,94598::84,96235::1,96543::0,105426::21,105426::27,105426::41,108911::19,109730::0,110316::0,110316::1,110316::11,119736::6,121836::0,122162::2,122162::3,128853::13,145349::1,145349::3"
   },
   {
     "category" : "other",
     "name" : "Hide additional Meta AI prompts and entry points",
     "desc" : "Enable to hide additional Meta AI popups, search icons, suggestions and sharing targets",
+    "_comment" : {
+      "75278::4" : "ig_android_meta_ai_auto_popup::is_killswitch_for_ai_without_space_on",
+      "75278::5" : "ig_android_meta_ai_auto_popup::is_killswitch_for_ai_on",
+      "92518::1" : "ig_client_direct_h1_2025_craft::android_hide_donut_in_search",
+      "92518::2" : "ig_client_direct_h1_2025_craft::android_remove_meta_ai_nullstate_prompts",
+      "92518::6" : "ig_client_direct_h1_2025_craft::android_remove_meta_ai_voice_entry_point",
+      "94598::56" : "ig_search_client_multi_turn_search::android_should_remove_meta_ai_donut",
+      "94598::117" : "ig_search_client_multi_turn_search::android_disable_summary_suggestion_pills",
+      "122162::1" : "ig_android_meta_ai_2_share_sheet::force_filter_metaai_ui"
+    },
     "code" : "75278::4,75278::5,92518::1,92518::2,92518::6,94598::56,94598::117,122162::1"
   },
   {
     "category" : "other",
     "name" : "Hide the Muse share shortcut",
     "desc" : "Does not hide the shortcut when a supported version of the Muse app is installed",
+    "_comment" : {
+      "136724::7" : "igss_hscroll_hatch::retention_only"
+    },
     "code" : "136724::7"
   },
   {
     "category" : "reels",
     "name" : "Hide interest buttons below reels",
     "desc" : "Applies to the Interested and Not interested buttons below reels that are not ads, without affecting the overflow menu",
+    "_comment" : {
+      "66222::6" : "ig_android_ufi_ini::should_disable_organic_reels_on_impression_control"
+    },
     "code" : "66222::6"
+  },
+  {
+    "category" : "reels",
+    "name" : "Show product search suggestions above the username in reels",
+    "desc" : "",
+    "_comment" : {
+      "101583::3" : "related_ads_pivots::enable_reels_cta_above_profile"
+    },
+    "code" : "101583::3"
+  },
+  {
+    "category" : "reels",
+    "name" : "Show product search suggestions at the top of comments",
+    "desc" : "",
+    "_comment" : {
+      "101583::6" : "related_ads_pivots::enable_comments_entrypoint"
+    },
+    "code" : "101583::6"
   },
   {
     "category" : "reels",
     "name" : "Interested option in the reels menu",
     "desc" : "Disable and set Reels interest option layout to 1 to hide both Interested and Not interested in the redesigned overflow menu",
+    "_comment" : {
+      "55922::2" : "ig_content_ranking_controls_mc::enable_positive_control_in_overflow_menu"
+    },
     "code" : "55922::2"
   },
   {
     "category" : "reels",
     "name" : "Reels interest option layout",
     "desc" : "Set to 1 and disable Interested option in the reels menu to hide both feedback options in the redesigned overflow menu",
+    "_comment" : {
+      "84236::0" : "ig_android_reels_overflow_interested_options::interested_option_layout_type"
+    },
     "code" : "84236::0",
     "type" : "long"
   },
   {
-    "category" : "feed",
+    "category" : "other",
     "name" : "QR code sharing",
     "desc" : "Also controls the QR code option in the post menu",
+    "_comment" : {
+      "45023::0" : "ig_android_qr_code_expansion::is_enabled"
+    },
     "code" : "45023::0"
+  },
+  {
+    "category" : "reels",
+    "name" : "Hide Remix and Sequence in the reels menu",
+    "desc" : "",
+    "_comment" : {
+      "97046::0" : "ig_android_h2_2025_remix_changes::is_entrypoint_disabled"
+    },
+    "code" : "97046::0"
   },
   {
     "category" : "reels",
     "name" : "Hide the See all remixes option",
     "desc" : "May also hide grouped remix options on eligible original posts",
+    "_comment" : {
+      "97046::1" : "ig_android_h2_2025_remix_changes::is_pivot_page_entrypoint_disabled"
+    },
     "code" : "97046::1"
   },
   {
     "category" : "feed",
     "name" : "Hide the unfollow option in the post menu",
     "desc" : "",
+    "_comment" : {
+      "31983::10" : "ig_feed_connected_not_interested_launcher::feed_demote_hide_unfollow_in_menu"
+    },
     "code" : "31983::10"
   },
   {
     "category" : "feed",
     "name" : "Favorites option in the post menu",
     "desc" : "",
+    "_comment" : {
+      "40597::31" : "ig_feed_favorites_launcher::enable_toggle_favorites_in_feed_overflow_menu"
+    },
     "code" : "40597::31"
   },
   {
     "category" : "reels",
     "name" : "Fullscreen option in the redesigned reels menu",
     "desc" : "",
+    "_comment" : {
+      "72006::9" : "ig_android_reels_gestures::enable_fullscreen_view_in_overflow_menu"
+    },
     "code" : "72006::9"
   },
   {
     "category" : "reels",
     "name" : "Reels auto-scroll",
     "desc" : "Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll",
+    "_comment" : {
+      "83371::0" : "ig_reels_android_hands_free_mode::enabled"
+    },
     "code" : "83371::0"
   },
   {
     "category" : "messages",
     "name" : "Simplified DM inbox navigation",
     "desc" : "Replaces the search bar with a header search icon",
+    "_comment" : {
+      "94528::0" : "igd_inbox_simplification_android::navbar_consolidation_enabled"
+    },
     "code" : "94528::0"
   },
   {
     "category" : "messages",
     "name" : "DM inbox suggestions",
     "desc" : "Set to 9000000000 to hide suggestions in the DM inbox",
+    "_comment" : {
+      "75196::8" : "igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms"
+    },
     "code" : "75196::8",
     "type" : "long"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
+    "name" : "Swipeable tab layout",
+    "desc" : "Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed",
+    "_comment" : {
+      "79665::16" : "ig_navigation_refresh::android_enable_view_pager"
+    },
+    "code" : "79665::16"
+  },
+  {
+    "category" : "navigation",
     "name" : "Floating tab bar",
-    "desc" : "Unavailable with the Homecoming navigation layout",
+    "desc" : "Unavailable when Reels is your home feed",
+    "_comment" : {
+      "126024::12" : "ig_android_modern_ui_edge_to_edge::is_floating_tab_bar_enabled"
+    },
     "code" : "126024::12"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Pill background for the selected tab",
     "desc" : "",
-    "code" : "126411::0"
+    "_comment" : {
+      "126411::0" : "ig_android_modernization::enable_active_pills_on_tab_bar"
+    },
+    "code" : "126411::0",
+    "parameters" : [
+      {
+        "category" : "navigation",
+        "name" : "Tall Reels tab icon",
+        "desc" : "Availability depends on the navigation layout",
+        "_comment" : {
+          "155747::0" : "ig_android_reels_tall_icon::enabled"
+        },
+        "code" : "155747::0"
+      }
+    ]
   },
   {
     "category" : "profile",
     "name" : "Suggested accounts on your profile",
     "desc" : "",
+    "_comment" : {
+      "33903::2" : "ig_account_discovery_launcher::self_profile_chaining_enabled"
+    },
     "code" : "33903::2"
   },
   {
     "category" : "profile",
     "name" : "Hide the sort arrow on profile reels",
     "desc" : "",
+    "_comment" : {
+      "78393::3" : "ig_android_creators_sort_reels_by_views::remove_profile_reels_sort_chevron"
+    },
     "code" : "78393::3"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Edge-to-edge layout",
     "desc" : "Extends the main screen into the status bar and system navigation bar areas on Android 15 or later",
+    "_comment" : {
+      "126024::2" : "ig_android_modern_ui_edge_to_edge::is_bottom_enabled_for_main_activity",
+      "126024::3" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_direct",
+      "126024::4" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_explore",
+      "126024::5" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_feed",
+      "126024::6" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_homecoming",
+      "126024::7" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_main_activity",
+      "126024::8" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_profile",
+      "126024::9" : "ig_android_modern_ui_edge_to_edge::is_top_enabled_for_reels"
+    },
     "code" : "126024::2,126024::3,126024::4,126024::5,126024::6,126024::7,126024::8,126024::9"
   },
   {
     "category" : "reels",
     "name" : "Add Meta AI in reels overflow menu",
     "desc" : "",
+    "_comment" : {
+      "109730" : "ig_android_ai_discovery_menu"
+    },
     "code" : "109730"
   },
   {
     "category" : "reels",
     "name" : "Add Meta AI reels description pills",
     "desc" : "",
+    "_comment" : {
+      "80654" : "ig_meta_ai_cdd_reels_viewer"
+    },
     "code" : "80654"
   },
   {
     "category" : "search",
     "name" : "Meta AI suggestions in search",
     "desc" : "Disable to show recent profile searches instead.",
+    "_comment" : {
+      "111509::3" : "ig_search_ta_nullstate_suggestions::is_android_enabled"
+    },
     "code" : "111509::3"
   },
   {
     "category" : "search",
     "name" : "Collapsible recent searches",
     "desc" : "Disable to stop the recent searches list from collapsing.",
+    "_comment" : {
+      "111509::9" : "ig_search_ta_nullstate_suggestions::collapsible_recent_items_enabled_android"
+    },
     "code" : "111509::9"
   },
   {
     "category" : "search",
     "name" : "Horizontal scroll for recent searches",
     "desc" : "Disable to show recent searches in a vertical list instead.",
+    "_comment" : {
+      "111509::21" : "ig_search_ta_nullstate_suggestions::enable_h_scroll_recent_android"
+    },
     "code" : "111509::21"
   },
   {
     "category" : "search",
     "name" : "Search bar hint carousel",
     "desc" : "",
+    "_comment" : {
+      "111509::25" : "ig_search_ta_nullstate_suggestions::enable_search_bar_hint_carousel_android"
+    },
     "code" : "111509::25"
   },
   {
     "category" : "search",
     "name" : "Search bar hint carousel (dynamic)",
     "desc" : "",
+    "_comment" : {
+      "111509::26" : "ig_search_ta_nullstate_suggestions::enable_search_bar_hint_carousel_dynamic_android"
+    },
     "code" : "111509::26"
   },
   {
     "category" : "search",
     "name" : "Suggested users in search null state",
     "desc" : "Disable to hide suggested accounts from the search screen.",
+    "_comment" : {
+      "130063::0" : "ig_su_in_search_null_state_fbid::is_enabled",
+      "130063::4" : "ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc",
+      "130063::3" : "ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled",
+      "130063::2" : "ig_su_in_search_null_state_fbid::new_see_all_label_enabled"
+    },
     "code" : "130063::0,130063::4,130063::3,130063::2"
   },
   {
     "category" : "search",
     "name" : "Max recent searches shown (Android)",
     "desc" : "Number of recent profiles kept in search history. Classic value was 25.",
+    "_comment" : {
+      "111509::17" : "ig_search_ta_nullstate_suggestions::android_max_recent_count"
+    },
     "code" : "111509::17",
     "type" : "long"
   },
@@ -325,6 +734,9 @@
     "category" : "search",
     "name" : "Max recent searches shown",
     "desc" : "Number of recent profiles kept in search history. Classic value was 25.",
+    "_comment" : {
+      "111509::1" : "ig_search_ta_nullstate_suggestions::max_recent_count"
+    },
     "code" : "111509::1",
     "type" : "long"
   },
@@ -332,72 +744,854 @@
     "category" : "quality",
     "name" : "Ultra HDR always on",
     "desc" : "Disable to prevent rendering Ultra HDR photos at full brightness.",
-    "code" : "109125"
+    "_comment" : {
+      "109125" : "ig_android_uhdr_always_on"
+    },
+    "code" : "109125",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR display headroom",
+        "desc" : "Enter 1 to 10000, or 0 for the Instagram fallback. A value of 1 disables extra brightness for the window.",
+        "_comment" : {
+          "109125::1" : "ig_android_uhdr_always_on::window_head_room"
+        },
+        "code" : "109125::1",
+        "type" : "double"
+      }
+    ]
   },
   {
     "category" : "quality",
     "name" : "SDR super white on HDR content",
     "desc" : "Disable to remove the brightness boost on Reels and videos on HDR-capable screens.",
+    "_comment" : {
+      "68885" : "ig_android_clips_sdr_super_white_on_hdr_content"
+    },
     "code" : "68885"
+  },
+  {
+    "category" : "quality",
+    "name" : "Dolby Vision video playback",
+    "desc" : "Applies the MCR playback setting, the Dolby codec override and Dolby Vision configuration 18.",
+    "_comment" : {
+      "73283::62" : "android_video_playback_groot_autogen_config_ig::ensure_dolby_vision_for_mcr",
+      "73283::63" : "android_video_playback_groot_autogen_config_ig::force_enable_dolby_codec",
+      "78165::112" : "android_video_playback_groot_autogen_config_ig4a::enable_dolby_vision_config_18"
+    },
+    "code" : "73283::62,73283::63,78165::112"
+  },
+  {
+    "category" : "quality",
+    "name" : "Disable HDR canvas rendering for AV1",
+    "desc" : "Applies to videos played with the dav1d decoder.",
+    "_comment" : {
+      "45757::49" : "ig_android_av1_playback::disable_dav1d_hdr_canvas_routing"
+    },
+    "code" : "45757::49"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use the HDR-to-SDR brightness ratio for video playback",
+    "desc" : "",
+    "_comment" : {
+      "74463::20" : "ig4a_groot_surface_optimization::enable_hdr_sdr_ratio"
+    },
+    "code" : "74463::20"
+  },
+  {
+    "category" : "quality",
+    "name" : "Skip setting the color space for SDR video playback",
+    "desc" : "",
+    "_comment" : {
+      "78165::369" : "android_video_playback_groot_autogen_config_ig4a::skip_sdr_set_data_space"
+    },
+    "code" : "78165::369"
+  },
+  {
+    "category" : "quality",
+    "name" : "Identify HDR for super white using the encoding tag",
+    "desc" : "",
+    "_comment" : {
+      "120903::0" : "ig4a_superwhite::use_encoding_tag_for_hdr"
+    },
+    "code" : "120903::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video capture",
+    "desc" : "Controls HDR capture availability, the camera preview, color range support and the MediaTek HDR encoder.",
+    "_comment" : {
+      "102818::0" : "ig4a_camera_hdr_capture_new::hdr_capture_enabled",
+      "102818::1" : "ig4a_camera_hdr_capture_new::hdr_capture_rollout",
+      "102818::2" : "ig4a_camera_hdr_capture_new::hdr_capture_capable_devices",
+      "102818::3" : "ig4a_camera_hdr_capture_new::enable_hdr_camera_preview",
+      "102818::5" : "ig4a_camera_hdr_capture_new::enable_color_range_support",
+      "102818::6" : "ig4a_camera_hdr_capture_new::enable_mtk_hdr_encoder"
+    },
+    "code" : "102818::0,102818::1,102818::2,102818::3,102818::5,102818::6"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo capture",
+    "desc" : "Applies to the Instagram camera, including photos taken from the lock screen.",
+    "_comment" : {
+      "64894::0" : "ig_camera_android_ultra_hdr_photo_capture::enable_jpegr_capture",
+      "80055::0" : "ig_camera_android_ultra_hdr_photo_creation::enable_jpegr_capture",
+      "128574::0" : "ig4a_lock_screen_camera::enable_jpeg_r_capture"
+    },
+    "code" : "64894::0,80055::0,128574::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "Edit Ultra HDR photos for the feed",
+    "desc" : "",
+    "_comment" : {
+      "64894::3" : "ig_camera_android_ultra_hdr_photo_capture::enable_jpegr_feed_photo_edit"
+    },
+    "code" : "64894::3"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR uploads for photos and reels",
+    "desc" : "Upload photos in Ultra HDR (JPEG/R) and reels in HDR.",
+    "_comment" : {
+      "80055::1" : "ig_camera_android_ultra_hdr_photo_creation::enable_jpegr_upload",
+      "59940::0" : "ig_android_reels_hdr_upload::allow_hdr_upload"
+    },
+    "code" : "80055::1,59940::0"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo compatibility fixes",
+    "desc" : "Covers multi-plane photos, emoji rendering, recycled gain map bitmaps and quick-snap photos in direct messages.",
+    "_comment" : {
+      "80055::4" : "ig_camera_android_ultra_hdr_photo_creation::enable_fix_for_multi_plane_ultra_hdr",
+      "64571::1" : "ig_android14_ultra_hdr_consumption::fix_emoji",
+      "119346::8" : "ig4a_image_reliability::guard_gainmap_recycled_bitmap",
+      "129440::57" : "ig_direct_fads_2026_h2::fix_mem_quicksnap_hq_photo_stream_skip_ultra_hdr"
+    },
+    "code" : "80055::4,64571::1,119346::8,129440::57"
+  },
+  {
+    "category" : "quality",
+    "name" : "Tone map HDR video to SDR in direct messages",
+    "desc" : "",
+    "_comment" : {
+      "63277::7" : "ig_instamadillo_dm_video_transcoder_params_android::enable_hdr_sdr_tonemapping"
+    },
+    "code" : "63277::7"
+  },
+  {
+    "category" : "quality",
+    "name" : "HLG HDR video transcoding",
+    "desc" : "Includes video effects processed by the Edits pipeline.",
+    "_comment" : {
+      "50233::11" : "android_videolite_configs_ig::enable_hlg_hdr_transcode",
+      "124767::8" : "mci_basel4a_vte_cleanup_v5::is_hlg_hdr_transcode_enabled_for_effects"
+    },
+    "code" : "50233::11,124767::8"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video transcoding fixes",
+    "desc" : "Applies the Samsung HLG fix and the dynamic media graph fixes for the Instagram and Edits pipelines.",
+    "_comment" : {
+      "66119::0" : "ig4a_samsung_hlg_hdr_transcoding_egl_fix::is_enabled",
+      "124768::32" : "mci_ig4a_vte_cleanup_v5::enable_dynamic_media_graph_hdr_transcoding_fix",
+      "124767::31" : "mci_basel4a_vte_cleanup_v5::enable_dynamic_media_graph_hdr_transcoding_fix"
+    },
+    "code" : "66119::0,124768::32,124767::31"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR video editor windows",
+    "desc" : "Sets HDR window attributes in the Instagram and Edits video editors.",
+    "_comment" : {
+      "124768::12" : "mci_ig4a_vte_cleanup_v5::enable_hdr_window_surface_attributes",
+      "124767::13" : "mci_basel4a_vte_cleanup_v5::enable_hdr_window_surface_attributes"
+    },
+    "code" : "124768::12,124767::13"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR photo rendering options",
+    "desc" : "Controls software layers, static rendering and bitmap hints.",
+    "_comment" : {
+      "64571::2" : "ig_android14_ultra_hdr_consumption::set_sw_layertype",
+      "64571::6" : "ig_android14_ultra_hdr_consumption::use_static_mode",
+      "64571::11" : "ig_android14_ultra_hdr_consumption::use_bitmap_hint"
+    },
+    "code" : "64571::2,64571::6,64571::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Minimum width for Ultra HDR display",
+    "desc" : "",
+    "_comment" : {
+      "64571::5" : "ig_android14_ultra_hdr_consumption::mim_hdr_width"
+    },
+    "code" : "64571::5",
+    "type" : "long"
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR on photo screens",
+    "desc" : "Enables HDR when a photo screen opens and keeps it enabled on that screen.",
+    "_comment" : {
+      "64571::7" : "ig_android14_ultra_hdr_consumption::enable_hdr_on_fragment",
+      "64571::12" : "ig_android14_ultra_hdr_consumption::avoid_disable_hdr_on_fragment"
+    },
+    "code" : "64571::7,64571::12",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR photo display probability",
+        "desc" : "",
+        "_comment" : {
+          "64571::4" : "ig_android14_ultra_hdr_consumption::probability"
+        },
+        "code" : "64571::4",
+        "type" : "double"
+      },
+      {
+        "category" : "quality",
+        "name" : "Ultra HDR dummy gain map probability",
+        "desc" : "",
+        "_comment" : {
+          "64571::9" : "ig_android14_ultra_hdr_consumption::dummy_gainmap_probability"
+        },
+        "code" : "64571::9",
+        "type" : "double"
+      },
+      {
+        "category" : "quality",
+        "name" : "Use the value map implementation of the gain map filter",
+        "desc" : "",
+        "_comment" : {
+          "84843::1" : "oc_filter_updater_refactor_h1_2025::use_valuemap_gainmap_filter"
+        },
+        "code" : "84843::1"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Ultra HDR activation delay (milliseconds)",
+    "desc" : "",
+    "_comment" : {
+      "64571::14" : "ig_android14_ultra_hdr_consumption::delay_hdr_enable_ms"
+    },
+    "code" : "64571::14",
+    "type" : "long"
+  },
+  {
+    "category" : "quality",
+    "name" : "Detect HDR images in the Vito image pipeline",
+    "desc" : "",
+    "_comment" : {
+      "110796::92" : "ig4a_fresco_pipeline_with_igidv2::enable_vito_hdr_detection"
+    },
+    "code" : "110796::92"
+  },
+  {
+    "category" : "quality",
+    "name" : "HDR image scan fixes",
+    "desc" : "Applies to the Instagram and Threads image pipelines. On Instagram 456 it also covers the Edits image pipeline.",
+    "_comment" : {
+      "95077::11" : "ig_android_image_aiq_scans_config_v2::enable_hdr_scan_fix",
+      "86550::9" : "barcelona_android_image_aiq_config::enable_hdr_scan_fix",
+      "150905::15" : "basel_android_image_aiq_config::enable_hdr_scan_fix"
+    },
+    "code" : "95077::11,86550::9,150905::15"
+  },
+  {
+    "category" : "quality",
+    "name" : "Tone map video thumbnails during decoding",
+    "desc" : "",
+    "_comment" : {
+      "97246::11" : "ig4a_hardwarebuffer_thumbnail_decoding::decoder_tonemapping_enabled"
+    },
+    "code" : "97246::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use the Samsung fix for duplicate HDR content in the feed",
+    "desc" : "",
+    "_comment" : {
+      "107411::1" : "ig4a_samsung_compatibility_issues::enable_main_feed_hdr_duplication_fix"
+    },
+    "code" : "107411::1"
+  },
+  {
+    "category" : "other",
+    "name" : "Include HDR screenshots in bug reports",
+    "desc" : "",
+    "_comment" : {
+      "107732::12" : "ig4a_bug_reporter_improvements_2026_h1::enable_hdr_screenshots"
+    },
+    "code" : "107732::12"
+  },
+  {
+    "category" : "quality",
+    "name" : "Use SDR color transfer for live video from glasses",
+    "desc" : "",
+    "_comment" : {
+      "50359::55" : "ig_sn_live_streaming::color_transfer_yuv_sdr_enabled"
+    },
+    "code" : "50359::55"
+  },
+  {
+    "category" : "quality",
+    "name" : "Show HDR sparkles on the Best of Threads gem",
+    "desc" : "",
+    "_comment" : {
+      "127939::11" : "p92_android_best_of_threads::is_gem_hdr_sparkles_enabled"
+    },
+    "code" : "127939::11"
+  },
+  {
+    "category" : "quality",
+    "name" : "Show the HDR camera quality selector in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "77821::42" : "basel_android::enable_camera_quality_hdr_selector"
+    },
+    "code" : "77821::42",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Use HDR proxy media in the Edits pipeline",
+        "desc" : "",
+        "_comment" : {
+          "101178::102" : "basel_android_proxy_media_manager::enable_hdr_proxy"
+        },
+        "code" : "101178::102"
+      },
+      {
+        "category" : "quality",
+        "name" : "Allow HDR during slow-motion frame interpolation (Edits pipeline)",
+        "desc" : "",
+        "_comment" : {
+          "117873::23" : "basel_android_slow_motion::qnn_allow_hdr_rife"
+        },
+        "code" : "117873::23"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "SDR-to-HDR conversion in Edits",
+    "desc" : "Boosts preview brightness. On Instagram 456 it also enables the on-device super-resolution filter.",
+    "_comment" : {
+      "77821::80" : "basel_android::enable_sdr_to_hdr_view_booster",
+      "98050::2" : "basel_android_super_resolution_filter::enable_on_device_sdr_to_hdr"
+    },
+    "code" : "77821::80,98050::2"
+  },
+  {
+    "category" : "quality",
+    "name" : "Record SDR video with HEVC in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "87564::59" : "basel_video_recording2::enable_sdr_hevc_recording"
+    },
+    "code" : "87564::59",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Device models forced to record in SDR",
+        "desc" : "Enter the model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list.",
+        "_comment" : {
+          "90917::0" : "basel_android_force_sdr_recording::device_models"
+        },
+        "code" : "90917::0",
+        "type" : "string"
+      }
+    ]
+  },
+  {
+    "category" : "quality",
+    "name" : "Skip HDR HEVC imports on unsupported chips in the Edits pipeline",
+    "desc" : "",
+    "_comment" : {
+      "141766::3" : "basel_android_unplayable_media_import::skip_hdr_hevc_on_unsupported_soc"
+    },
+    "code" : "141766::3",
+    "parameters" : [
+      {
+        "category" : "quality",
+        "name" : "Chips that cannot import HDR HEVC video",
+        "desc" : "Enter the chip model list in Instagram's format. Save a blank field for an empty list, or choose Default to use Instagram's list.",
+        "_comment" : {
+          "141766::2" : "basel_android_unplayable_media_import::hdr_hevc_unsupported_soc_models"
+        },
+        "code" : "141766::2",
+        "type" : "string"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Inverse tone mapping method (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::41" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_approach"
+    },
+    "code" : "106214::41",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Limit inverse tone mapping to HD-capable devices (call video processor)",
+        "desc" : "",
+        "_comment" : {
+          "106214::77" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_gate_with_hd_capability"
+        },
+        "code" : "106214::77",
+        "type" : "long"
+      },
+      {
+        "category" : "video_calls",
+        "name" : "Inverse tone mapping method (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::7" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_approach"
+        },
+        "code" : "159126::7",
+        "type" : "long"
+      },
+      {
+        "category" : "video_calls",
+        "name" : "Limit inverse tone mapping to HD-capable devices (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::8" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_gate_with_hd_capability"
+        },
+        "code" : "159126::8",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Inverse tone mapping for I420 video (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::43" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_apply_to_i420"
+    },
+    "code" : "106214::43",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Inverse tone mapping for I420 video (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::6" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_apply_to_i420"
+        },
+        "code" : "159126::6",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "HDR display mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::48" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::enable_hdr_display_mode"
+    },
+    "code" : "106214::48",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "HDR display mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::2" : "xstack_overlayconfig_videopostprocessingitmconfig::enable_hdr_display_mode"
+        },
+        "code" : "159126::2",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "HDR-compatible buffer mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::49" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::use_hdr_compatible_buffer"
+    },
+    "code" : "106214::49",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "HDR-compatible buffer mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::15" : "xstack_overlayconfig_videopostprocessingitmconfig::use_hdr_compatible_buffer"
+        },
+        "code" : "159126::15",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Pause inverse tone mapping in picture-in-picture (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::51" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::pause_itm_in_pip"
+    },
+    "code" : "106214::51",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Pause inverse tone mapping in picture-in-picture (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::14" : "xstack_overlayconfig_videopostprocessingitmconfig::pause_itm_in_pip"
+        },
+        "code" : "159126::14",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Target peak brightness (nits) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::53" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_target_peak_nits"
+    },
+    "code" : "106214::53",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Target peak brightness (nits) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::13" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_target_peak_nits"
+        },
+        "code" : "159126::13",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Suspend inverse tone mapping on low battery (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::54" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_suspend_on_low_battery"
+    },
+    "code" : "106214::54",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Low battery threshold (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::0" : "xstack_overlayconfig_videopostprocessingitmconfig::battery_low_threshold_percent"
+        },
+        "code" : "159126::0",
+        "type" : "long"
+      },
+      {
+        "category" : "video_calls",
+        "name" : "Battery level to resume (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::1" : "xstack_overlayconfig_videopostprocessingitmconfig::battery_resume_threshold_percent"
+        },
+        "code" : "159126::1",
+        "type" : "long"
+      },
+      {
+        "category" : "video_calls",
+        "name" : "Suspend inverse tone mapping on low battery (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::12" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_suspend_on_low_battery"
+        },
+        "code" : "159126::12",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Inverse tone mapping during screen sharing (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::55" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_screenshare_enabled"
+    },
+    "code" : "106214::55",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Inverse tone mapping during screen sharing (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::11" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_screenshare_enabled"
+        },
+        "code" : "159126::11",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Inverse tone mapping passthrough mode (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::59" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::enable_itm_passthrough_mode"
+    },
+    "code" : "106214::59",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Inverse tone mapping passthrough mode (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::3" : "xstack_overlayconfig_videopostprocessingitmconfig::enable_itm_passthrough_mode"
+        },
+        "code" : "159126::3",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Adjust peak brightness to ambient light (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::64" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_ambient_adaptive_peak_enabled"
+    },
+    "code" : "106214::64",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Adjust peak brightness to ambient light (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::4" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_ambient_adaptive_peak_enabled"
+        },
+        "code" : "159126::4",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Target peak brightness in the dark (nits) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::65" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_ambient_dark_target_peak_nits"
+    },
+    "code" : "106214::65",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Target peak brightness in the dark (nits) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::5" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_ambient_dark_target_peak_nits"
+        },
+        "code" : "159126::5",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Highlight threshold in bright conditions (%) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::67" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_headroom_highlight_lit_threshold_percent"
+    },
+    "code" : "106214::67",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Highlight threshold in bright conditions (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::9" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_headroom_highlight_lit_threshold_percent"
+        },
+        "code" : "159126::9",
+        "type" : "long"
+      }
+    ]
+  },
+  {
+    "category" : "video_calls",
+    "name" : "Highlight ceiling in dark conditions (%) (call video processor)",
+    "desc" : "",
+    "_comment" : {
+      "106214::68" : "xstack_overlayconfig_videopostprocessingmanagerxconfig::itm_headroom_highlight_unlit_ceiling_percent"
+    },
+    "code" : "106214::68",
+    "type" : "long",
+    "parameters" : [
+      {
+        "category" : "video_calls",
+        "name" : "Highlight ceiling in dark conditions (%) (call tone mapper)",
+        "desc" : "",
+        "_comment" : {
+          "159126::10" : "xstack_overlayconfig_videopostprocessingitmconfig::itm_headroom_highlight_unlit_ceiling_percent"
+        },
+        "code" : "159126::10",
+        "type" : "long"
+      }
+    ]
   },
   {
     "category" : "messages",
     "name" : "Maps notes",
     "desc" : "Disable to remove the notes maps feature (Also remove the friends maps).",
+    "_comment" : {
+      "65057::0" : "ig_android_nsx_nearby_spaces::enabled"
+    },
     "code" : "65057::0"
   },
   {
     "category" : "messages",
     "name" : "GIF notes",
     "desc" : "Disable to remove the notes GIF feature.",
+    "_comment" : {
+      "75711::0" : "ig_android_gif_notes::is_enabled"
+    },
     "code" : "75711::0"
   },
   {
     "category" : "messages",
     "name" : "Poll notes",
     "desc" : "Enable to have the notes Poll feature (Not guaranted to work).",
+    "_comment" : {
+      "121655::0" : "ig_android_poll_notes::is_enabled"
+    },
     "code" : "121655::0"
   },
   {
     "category" : "messages",
     "name" : "Blends",
     "desc" : "Disable to hide the Blends button in the header of eligible chats.",
+    "_comment" : {
+      "76757::0" : "ig_android_blends_fbid::enable_thread_header_entrypoint"
+    },
     "code" : "76757::0"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM camera button to the + menu",
+    "desc" : "",
+    "_comment" : {
+      "110097::3" : "igd_android_composer_unification::simplify_thread_composer_camera_button"
+    },
+    "code" : "110097::3"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM gallery button to the + menu",
+    "desc" : "The gallery button can still appear in the message field when you reply to a specific message",
+    "_comment" : {
+      "110097::4" : "igd_android_composer_unification::simplify_thread_composer_gallery_button"
+    },
+    "code" : "110097::4"
+  },
+  {
+    "category" : "messages",
+    "name" : "Move the DM sticker button to the + menu",
+    "desc" : "",
+    "_comment" : {
+      "110097::5" : "igd_android_composer_unification::simplify_thread_composer_sticker_button"
+    },
+    "code" : "110097::5"
+  },
+  {
+    "category" : "messages",
+    "name" : "Show the drawing tool in the DM + menu",
+    "desc" : "Disable to remove the drawing tool. The + button disappears if the menu is empty",
+    "_comment" : {
+      "87754::2" : "igd_btg_doodles::android_doodles_composer_overflow_entrypoint_enabled"
+    },
+    "code" : "87754::2"
   },
   {
     "category" : "profile",
     "name" : "Muse profile button",
     "desc" : "Disable to hide the Muse button in your profile navigation bar",
+    "_comment" : {
+      "140592::0" : "ig_profile_hatch_nav_bar_upsell::is_hatch_icon_in_self_nav_bar_enabled"
+    },
     "code" : "140592::0"
   },
   {
     "category" : "profile",
     "name" : "Threads profile button",
     "desc" : "Disable to remove the threads button in profiles.",
+    "_comment" : {
+      "58467::20" : "ig_spain_growth::is_ig_to_p92_app_switcher_enabled_android"
+    },
     "code" : "58467::20"
   },
   {
     "category" : "reels",
     "name" : "Per-session auto-scroll",
     "desc" : "Disable to keep auto-scroll in the state you left it, instead of resetting to off every time Instagram is closed.",
+    "_comment" : {
+      "83371::10" : "ig_reels_android_hands_free_mode::per_session_autoscroll_enabled"
+    },
     "code" : "83371::10"
   },
   {
     "category" : "quality",
     "name" : "High quality uploads",
     "desc" : "Enable to improve the quality of uploads.",
+    "_comment" : {
+      "23744::0" : "ig_android_ensure_1440p_photo_upload::enabled",
+      "55416::7" : "ig_android_heic_upload::enable_heic_upload",
+      "76431::0" : "ig_android_camera_av1::use_av1",
+      "116170::0" : "ig_android_instants_heic_upload::enable_heic_upload"
+    },
     "code" : "23744::0,55416::7,76431::0,116170::0"
   },
   {
     "category" : "quality",
     "name" : "Video super resolution (Machine learning) uploads",
     "desc" : "Enable to upscales all video to 1080p (if the resolution if below 1080p) using on device machine learning.",
+    "_comment" : {
+      "75689::0" : "ig_android_video_super_resolution_ml::enable_clips_hq",
+      "75689::1" : "ig_android_video_super_resolution_ml::enable_story",
+      "75689::2" : "ig_android_video_super_resolution_ml::enable_clips",
+      "75689::3" : "ig_android_video_super_resolution_ml::enable_story_480",
+      "75689::4" : "ig_android_video_super_resolution_ml::enable_clips_1080",
+      "75689::5" : "ig_android_video_super_resolution_ml::enable_story_720",
+      "75689::6" : "ig_android_video_super_resolution_ml::enable_clips_480",
+      "75689::7" : "ig_android_video_super_resolution_ml::enable_clips_720",
+      "75689::8" : "ig_android_video_super_resolution_ml::enable_story_1080"
+    },
     "code" : "75689::0,75689::1,75689::2,75689::3,75689::4,75689::5,75689::6,75689::7,75689::8"
   },
   {
     "category" : "quality",
     "name" : "Webp gallery compression",
     "desc" : "Set this to 100 for the highest webp quality when instagram creates a temporary copy of a gallery photo for a direct message. this setting only applies when igd_webp_device_gallery is enabled.",
+    "_comment" : {
+      "80122::1" : "igd_webp_device_gallery::webp_compression_quality"
+    },
     "code" : "80122::1",
     "type" : "long"
   },
@@ -405,6 +1599,9 @@
     "category" : "quality",
     "name" : "Heic uploads compression",
     "desc" : "Set this to 100 for highest quality of regular heic uploads.",
+    "_comment" : {
+      "55416::1" : "ig_android_heic_upload::quality_param"
+    },
     "code" : "55416::1",
     "type" : "long"
   }

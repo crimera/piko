@@ -7,21 +7,18 @@
 package app.crimera.patches.instagram.misc.directMessage.markChatAsReadPatch
 
 import app.crimera.patches.instagram.misc.ghostMode.DMSeenFingerprint
-import app.crimera.patches.instagram.misc.settings.settingsPatch
+import app.crimera.patches.instagram.misc.dm.chatMenuActionPatch
+import app.crimera.patches.instagram.misc.dm.chatMenuThreadInfoParameter
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
-import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
@@ -32,7 +29,7 @@ val markChatAsReadPatch =
         description = "Adds option to mark a thread aka message as read manually",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch)
+        dependsOn(chatMenuActionPatch)
         execute {
 
             DMSeenFingerprint.apply {
@@ -68,52 +65,19 @@ val markChatAsReadPatch =
                 )
             }
 
-            ThreadLongPressButtonActionFingerprint.apply {
-                val directThreadKeyClassName = "Lcom/instagram/model/direct/DirectThreadKey;"
-                val context = "Landroid/content/Context;"
-
-                val userSessionFieldRef = classDef.fields.first { it.type == USER_SESSION_CLASS }
-                val contextFieldRef = classDef.fields.first { it.type == context }
-
-                method.apply {
-                    val buttonParameterIndex = parameters.indexOfFirst { it.type == buttonEnumClassName } + 1
-                    val directThreadKeyParameterIndex = parameters.indexOfFirst { it.type == directThreadKeyClassName } + 1
-                    val threadInfoField = instructions
-                        .filter { it.opcode == Opcode.IGET_OBJECT }
-                        .mapNotNull { it.getReference<FieldReference>() }
-                        .filter { it.type == messageCursorField.definingClass }
-                        .distinct()
-                        .singleOrNull() ?: throw PatchException("Could not resolve the chat menu thread info field")
-                    val threadInfoClass = classDefBy(threadInfoField.definingClass)
-                    val threadInfoParameters = parameters.indices.filter {
-                        parameters[it].type == threadInfoClass.type || parameters[it].type in threadInfoClass.interfaces
-                    }
-                    val threadInfoParameterIndex = (threadInfoParameters.singleOrNull()
-                        ?: throw PatchException("Could not resolve the chat menu thread info parameter")) + 1
-                    GetThreadInfoFieldNameExtensionFingerprint.changeFirstString(threadInfoField.name)
-
-                    // Hard coding register names as these instructions
-                    // will be added on the first line.
-                    addInstructionsWithLabels(
-                        0,
-                        """
-                        move-object/from16 v0, p0
-                        iget-object v1, v0, $contextFieldRef
-                        iget-object v2, v0, $userSessionFieldRef
-                        
-                        move-object/from16 v3, p$buttonParameterIndex
-                        
-                        move-object/from16 v4, p$threadInfoParameterIndex
-                        move-object/from16 v5, p$directThreadKeyParameterIndex
-                        
-                        invoke-static {v1,v2,v3,v4,v5}, $EXTENSION_CLASS_NAME->buttonAction($context $USER_SESSION_CLASS Ljava/lang/Object;Ljava/lang/Object;$directThreadKeyClassName)Z
-                        move-result v0
-                        if-eqz v0, : piko
-                        return-void
-                        """.trimIndent(),
-                        ExternalLabel("piko", getInstruction(0)),
-                    )
-                }
+            ThreadLongPressButtonActionFingerprint.method.apply {
+                val threadInfoField = instructions
+                    .filter { it.opcode == Opcode.IGET_OBJECT }
+                    .mapNotNull { it.getReference<FieldReference>() }
+                    .filter { it.type == messageCursorField.definingClass }
+                    .distinct()
+                    .singleOrNull() ?: throw PatchException("Could not resolve the chat menu thread info field")
+                val threadInfoClass = classDefBy(threadInfoField.definingClass)
+                val parameter = parameters.indices.singleOrNull {
+                    parameters[it].type == threadInfoClass.type || parameters[it].type in threadInfoClass.interfaces
+                } ?: throw PatchException("Could not resolve the chat menu thread info parameter")
+                chatMenuThreadInfoParameter = parameter + 1
+                GetThreadInfoFieldNameExtensionFingerprint.changeFirstString(threadInfoField.name)
             }
 
             enableSettings("markChatAsRead")

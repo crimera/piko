@@ -4,6 +4,14 @@ plugins {
 
 group = "crimera"
 
+// Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
+val smaliRevision = libs.versions.smali.get()
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "com.github.MorpheApp.smali") useVersion(smaliRevision)
+    }
+}
+
 patches {
     about {
         name = "Piko"

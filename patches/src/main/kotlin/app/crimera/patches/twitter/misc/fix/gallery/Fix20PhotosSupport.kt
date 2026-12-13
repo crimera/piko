@@ -6,9 +6,10 @@
 
 package app.crimera.patches.twitter.misc.fix.gallery
 
+import app.crimera.patches.twitter.misc.settings.checkCompatibilityPatch
 import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 
 /* Obfuscated names are hard-coded for 12.19.1-release.0. */
@@ -23,11 +24,12 @@ val fix20PhotosSupportPatch = patch(
 ) {
     compatibleWith(COMPATIBILITY_X)
     category("Old patches")
+    dependsOn(checkCompatibilityPatch)
     execute {
         Fingerprint(
             definingClass = ADAPTER,
             name = "onViewRecycled"
-        ).method.addInstructionsWithLabels(
+        ).method.addInstructions(
             0,
             """
             instance-of v0, p1, $PHOTO

@@ -16,7 +16,6 @@ import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -25,9 +24,11 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
+import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
@@ -64,51 +65,69 @@ private object HomeActionModelFingerprint : Fingerprint(
     filters = listOf(string("news"), string("share")),
 )
 
+private object MainFeedActionBarDelegateFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(string("MainFeedActionBarDelegate:configureActionBar"), string("main_story_creation")),
+)
+
+private object FeedSwitcherActionBarFingerprint : Fingerprint(
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(
+        checkCast("Linstagram/features/feed/mainfeed/actionbar/MainFeedFeedSwitcherTabs;"),
+        methodCall(parameters = listOf("Landroid/view/View;", "I", "I"), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL),
+    ),
+)
+
+private fun installHomeActionFilter(method: MutableMethod) {
+    val callIndex = method.instructions.withIndex().filter { (_, instruction) ->
+        val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
+        reference?.parameterTypes?.map(CharSequence::toString) ==
+            listOf(USER_SESSION_CLASS, "I") &&
+            reference.returnType == "Ljava/lang/String;"
+    }.singleOrNull()?.index
+        ?: throw PatchException("Expected one home action name lookup")
+    val result = method.getInstruction(callIndex + 1)
+    if (result.opcode != Opcode.MOVE_RESULT_OBJECT || result.registersUsed.size != 1) {
+        throw PatchException("Expected home action name result")
+    }
+    val register = result.registersUsed.single()
+    val next = method.getInstruction(callIndex + 2)
+    val filter = """
+        invoke-static/range {v$register .. v$register}, $ACTIONBAR_DESCRIPTOR->filterHomeAction(Ljava/lang/String;)Ljava/lang/String;
+        move-result-object v$register
+        """.trimIndent()
+    if (next.opcode == Opcode.IF_EQZ && next.registersUsed == listOf(register)) {
+        method.addInstructions(callIndex + 2, filter)
+    } else {
+        // Newer versions collect names before building the action buttons.
+        val append = next.getReference<MethodReference>()
+        val loop = method.getInstruction(callIndex + 3) as? BuilderOffsetInstruction
+        val loopTarget = loop?.target?.location?.index
+        val loopHead = loopTarget?.let { method.getInstruction(it) }
+        val hasNext = loopHead?.getReference<MethodReference>()
+        if (next.opcode != Opcode.INVOKE_VIRTUAL ||
+            append?.definingClass != "Ljava/util/AbstractCollection;" || append.name != "add" ||
+            append.parameterTypes.map(CharSequence::toString) != listOf("Ljava/lang/Object;") ||
+            append.returnType != "Z" || next.registersUsed.size != 2 ||
+            next.registersUsed[1] != register || next.registersUsed[0] == register ||
+            loop?.opcode != Opcode.GOTO || loopTarget == null || loopTarget >= callIndex ||
+            loopHead?.opcode != Opcode.INVOKE_INTERFACE || loopHead.registersUsed.size != 1 ||
+            hasNext?.definingClass != "Ljava/util/Iterator;" || hasNext.name != "hasNext" ||
+            hasNext.parameterTypes.isNotEmpty() || hasNext.returnType != "Z"
+        ) throw PatchException("Expected home action name null guard or collection loop")
+        method.addInstructions(
+            callIndex + 2,
+            "$filter\nif-eqz v$register, :next_action",
+            ExternalLabel("next_action", loop),
+        )
+    }
+}
+
 val hideHomeActionButtonsPatch = patch {
     execute {
-        val method = HomeActionModelFingerprint.method
-        val callIndex = method.instructions.withIndex().filter { (_, instruction) ->
-            val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference
-            reference?.parameterTypes?.map(CharSequence::toString) ==
-                listOf(USER_SESSION_CLASS, "I") &&
-                reference.returnType == "Ljava/lang/String;"
-        }.singleOrNull()?.index
-            ?: throw PatchException("Expected one home action name lookup")
-        val result = method.getInstruction(callIndex + 1)
-        if (result.opcode != Opcode.MOVE_RESULT_OBJECT || result.registersUsed.size != 1) {
-            throw PatchException("Expected home action name result")
-        }
-        val register = result.registersUsed.single()
-        val next = method.getInstruction(callIndex + 2)
-        val filter = """
-            invoke-static/range {v$register .. v$register}, $ACTIONBAR_DESCRIPTOR->filterHomeAction(Ljava/lang/String;)Ljava/lang/String;
-            move-result-object v$register
-            """.trimIndent()
-        if (next.opcode == Opcode.IF_EQZ && next.registersUsed == listOf(register)) {
-            method.addInstructions(callIndex + 2, filter)
-        } else {
-            // Newer versions collect names before building the action buttons.
-            val append = next.getReference<MethodReference>()
-            val loop = method.getInstruction(callIndex + 3) as? BuilderOffsetInstruction
-            val loopTarget = loop?.target?.location?.index
-            val loopHead = loopTarget?.let { method.getInstruction(it) }
-            val hasNext = loopHead?.getReference<MethodReference>()
-            if (next.opcode != Opcode.INVOKE_VIRTUAL ||
-                append?.definingClass != "Ljava/util/AbstractCollection;" || append.name != "add" ||
-                append.parameterTypes.map(CharSequence::toString) != listOf("Ljava/lang/Object;") ||
-                append.returnType != "Z" || next.registersUsed.size != 2 ||
-                next.registersUsed[1] != register || next.registersUsed[0] == register ||
-                loop?.opcode != Opcode.GOTO || loopTarget == null || loopTarget >= callIndex ||
-                loopHead?.opcode != Opcode.INVOKE_INTERFACE || loopHead.registersUsed.size != 1 ||
-                hasNext?.definingClass != "Ljava/util/Iterator;" || hasNext.name != "hasNext" ||
-                hasNext.parameterTypes.isNotEmpty() || hasNext.returnType != "Z"
-            ) throw PatchException("Expected home action name null guard or collection loop")
-            method.addInstructionsWithLabels(
-                callIndex + 2,
-                "$filter\nif-eqz v$register, :next_action",
-                ExternalLabel("next_action", loop),
-            )
-        }
+        installHomeActionFilter(HomeActionModelFingerprint.method)
+        installHomeActionFilter(MainFeedActionBarDelegateFingerprint.method)
     }
 }
 
@@ -151,6 +170,18 @@ val mainFeedActionBarButtonPatch =
                 index + 1,
                 "invoke-static/range {v$layoutRegister .. v$layoutRegister}, " +
                     "$ACTIONBAR_DESCRIPTOR->mainFeedActionBarButton(Landroid/view/ViewGroup;)V",
+            )
+            val switcher = FeedSwitcherActionBarFingerprint.match()
+            val attachTitle = switcher.instructionMatches.last()
+            val tabsRegister = attachTitle.instruction.registersUsed[1]
+            val rightButtons = resourceId(ResourceType.ID, "action_bar_right_side_buttons")
+            switcher.method.addInstructions(
+                attachTitle.index + 1,
+                """
+                    move-object/from16 t0, v$tabsRegister
+                    const t1, $rightButtons
+                    invoke-static {t0, t1}, $ACTIONBAR_DESCRIPTOR->feedSwitcherActionBarButtons(Landroid/view/View;I)V
+                """.trimIndent(),
             )
             addFlags("mainFeedActionBarFlags")
         }

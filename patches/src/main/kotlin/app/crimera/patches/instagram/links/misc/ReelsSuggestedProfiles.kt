@@ -8,7 +8,7 @@ package app.crimera.patches.instagram.links.misc
 
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.typeReference
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
@@ -52,7 +52,7 @@ internal fun hideReelsSuggestions() {
         }
 
         // Native classification covers both blending and netego cards; skip the item before it gets a page.
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             castIndex + 1,
             """
             $classify

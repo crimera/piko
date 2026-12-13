@@ -47,6 +47,7 @@ public final class FeedDownloadClickFunction implements Function1<Object, Object
     }
 
     public Function1<Object, Boolean> longClick() {
+        if (!DownloadUtils.directDownloadEnabled()) return null;
         return event -> DownloadUtils.onPostDownloadLongClick(context, userSession,
                 DownloadUtils.extractMedia(mediaSource), DownloadUtils.currentMediaIndex(mediaSource));
     }

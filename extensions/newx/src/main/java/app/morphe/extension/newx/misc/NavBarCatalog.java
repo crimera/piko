@@ -1,14 +1,19 @@
 package app.morphe.extension.newx.misc;
 
+import android.content.Context;
+
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import app.morphe.extension.shared.StringRef;
 
 /**
  * Patch-time resolved NewX navigation bar metadata: drawer destinations and the native tab slots
@@ -21,14 +26,29 @@ public final class NavBarCatalog {
     public static final class Destination {
         public final String id;
         public final int titleResourceId;
+        @Nullable public final String titleResourceName;
         public final Object icon;
         public final int drawableRes;
 
-        Destination(String id, int titleResourceId, Object icon, int drawableRes) {
+        Destination(
+                String id,
+                int titleResourceId,
+                @Nullable String titleResourceName,
+                Object icon,
+                int drawableRes
+        ) {
             this.id = id;
             this.titleResourceId = titleResourceId;
+            this.titleResourceName = titleResourceName;
             this.icon = icon;
             this.drawableRes = drawableRes;
+        }
+
+        public String resolveTitle(Context context) {
+            if (titleResourceName != null) {
+                return StringRef.str(titleResourceName);
+            }
+            return context.getString(titleResourceId);
         }
     }
 
@@ -48,6 +68,8 @@ public final class NavBarCatalog {
     private static final Map<String, Tab> TABS = new ConcurrentHashMap<>();
     private static final List<String> DESTINATION_ORDER = new CopyOnWriteArrayList<>();
     private static final List<String> TAB_ORDER = new CopyOnWriteArrayList<>();
+    private static final Map<String, CopyOnWriteArrayList<String>> DESTINATIONS_BY_ITEM_CLASS =
+            new ConcurrentHashMap<>();
     private static final Set<String> LIVE_TAB_IDS = ConcurrentHashMap.newKeySet();
     private static volatile boolean liveTabsKnown;
 
@@ -59,9 +81,46 @@ public final class NavBarCatalog {
         if (id == null || icon == null || drawableRes == 0) {
             throw new IllegalArgumentException("Navigation bar destination needs an id, icon, and drawable");
         }
-        if (DESTINATIONS.put(id, new Destination(id, titleResourceId, icon, drawableRes)) == null) {
+        if (DESTINATIONS.put(id, new Destination(id, titleResourceId, null, icon, drawableRes)) == null) {
             DESTINATION_ORDER.add(id);
         }
+    }
+
+    /** Injection point: registers an extension-owned destination whose label lives in patch resources. */
+    public static void registerDestination(
+            String id,
+            String titleResourceName,
+            Object icon,
+            int drawableRes
+    ) {
+        if (id == null || titleResourceName == null || icon == null || drawableRes == 0) {
+            throw new IllegalArgumentException(
+                    "Navigation bar destination needs an id, title resource name, icon, and drawable"
+            );
+        }
+        if (DESTINATIONS.put(id, new Destination(id, 0, titleResourceName, icon, drawableRes)) == null) {
+            DESTINATION_ORDER.add(id);
+        }
+    }
+
+    /**
+     * Injection point: binds a registered destination to the drawer item class that renders it on
+     * item-model releases. Several destinations may share one item class (Bookmarks/History).
+     */
+    public static void registerDestinationItem(String destinationId, String itemClassName) {
+        if (destinationId == null || itemClassName == null) {
+            throw new IllegalArgumentException("Navigation bar destination item needs an id and a class");
+        }
+        CopyOnWriteArrayList<String> destinationIds =
+                DESTINATIONS_BY_ITEM_CLASS.computeIfAbsent(itemClassName, ignored -> new CopyOnWriteArrayList<>());
+        destinationIds.addIfAbsent(destinationId);
+    }
+
+    /** Destinations rendered by drawer items of this class; empty for unrelated items. */
+    public static List<String> destinationsForItemClass(String itemClassName) {
+        if (itemClassName == null) return Collections.emptyList();
+        CopyOnWriteArrayList<String> destinationIds = DESTINATIONS_BY_ITEM_CLASS.get(itemClassName);
+        return destinationIds == null ? Collections.emptyList() : Collections.unmodifiableList(destinationIds);
     }
 
     /** Injection point: registers one navigation tab for the editor. */

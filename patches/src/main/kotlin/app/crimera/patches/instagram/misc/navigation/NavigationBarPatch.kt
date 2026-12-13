@@ -19,8 +19,10 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.newInstance
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
@@ -29,6 +31,7 @@ import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -45,6 +48,9 @@ private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private const val EXTENSION = "$PATCHES_DESCRIPTOR/navigation/NavigationBarPatch;"
 private const val INTENT = "Landroid/content/Intent;"
+private const val ACTIVITY = "Landroid/app/Activity;"
+private const val BUNDLE = "Landroid/os/Bundle;"
+private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val STARTUP_TAB_EXTRA = "MainActivityAccountHelper.STARTUP_TAB"
 private const val FRAGMENT_NAME_BRIDGE = "navigationFragmentName"
 
@@ -83,6 +89,32 @@ private object StartupFingerprint : Fingerprint(
     returnType = "V",
 )
 
+private object TabFragmentFactoryFingerprint : Fingerprint(
+    isStatic = false,
+    parameters = listOf(BUNDLE, "L", "L", STRING, STRING),
+    returnType = "V",
+    filters = listOf(
+        string("IgTabHostFragmentFactory.loadTabFragment"),
+        string("fragment_feed_switcher"),
+        methodCall(parameters = listOf("L"), returnType = FRAGMENT, opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        methodCall(parameters = listOf("L"), returnType = FRAGMENT, opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+    ),
+)
+
+private object FeedSwitcherCreateFingerprint : Fingerprint(
+    name = "onCreate",
+    parameters = listOf(BUNDLE),
+    returnType = "V",
+    filters = listOf(
+        string("main_feed_feed_switcher_selected_following_feed"),
+        methodCall(name = "getString", parameters = listOf(STRING), location = MatchAfterImmediately()),
+        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        methodCall(parameters = listOf(STRING), opcode = Opcode.INVOKE_STATIC, location = MatchAfterImmediately()),
+    ),
+)
+
 private object InitialTabPositionFingerprint : Fingerprint(
     isStatic = false,
     parameters = listOf("L", STRING, "Z"),
@@ -113,6 +145,76 @@ private fun installInitialTabPosition() {
     InitialTabPositionFingerprint.let {
         // FEED -> FEED skips normal tab changes, so a reordered pager must be positioned during initialization.
         it.method.replaceInstruction(it.instructionMatches[2].index, "nop")
+    }
+}
+
+private fun installStartupFeeds() {
+    val switcher = FeedSwitcherCreateFingerprint.match()
+
+    // Both restored and fresh fragments reach this conversion of the child feed name.
+    val parseChild = switcher.instructionMatches.last()
+    val child = parseChild.instruction.registersUsed.single()
+    switcher.method.addInstructionsAtControlFlowLabel(
+        parseChild.index,
+        """
+            invoke-static {v$child, p0, p1}, $EXTENSION->initialFollowingFeed($STRING$FRAGMENT$BUNDLE)$STRING
+            move-result-object v$child
+        """.trimIndent(),
+    )
+
+    val factory = TabFragmentFactoryFingerprint.match()
+    val activity = factory.originalClassDef.instanceFields.singleOrNull { it.type == ACTIVITY }
+        ?: throw PatchException("Navigation fragment factory must have one owning Activity")
+    val calls = factory.instructionMatches.drop(2).chunked(2)
+    val createHome = calls.first().first().methodReference
+    if (calls.any { it.first().methodReference != createHome }) {
+        throw PatchException("Expected both Home tabs to share a fragment factory")
+    }
+
+    // The two Home tabs delegate to a static factory without an Activity or Bundle.
+    // Keep its native switcher setup, including the container mode, for a requested startup feed.
+    val home = Fingerprint(
+        definingClass = createHome.definingClass,
+        name = createHome.name,
+        parameters = createHome.parameterTypes.map(CharSequence::toString),
+        returnType = FRAGMENT,
+        filters = listOf(
+            methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+            opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
+            newInstance(switcher.originalClassDef.type),
+            string("main_feed_feed_switcher_container_mode"),
+        ),
+    ).match()
+    val createSwitcher = MutableMethod(home.originalMethod).apply {
+        name = "pikoCreateFeedSwitcher"
+        replaceInstruction(home.instructionMatches[2].index, "nop")
+    }
+    mutableClassDefBy(createHome.definingClass).methods.add(createSwitcher)
+
+    val method = factory.method
+    for ((call, result) in calls.asReversed()) {
+        val receiver = call.instruction.registersUsed.single()
+        val fragment = result.instruction.registersUsed.single()
+        val args = method.findFreeRegister(call.index, listOf(receiver, fragment))
+        requireLocalRegisters(method, listOf(receiver, fragment, args))
+        method.addInstructions(
+            call.index,
+            """
+            move-object/from16 v$fragment, p0
+            iget-object v$fragment, v$fragment, $activity
+            move-object/from16 v$args, p1
+            invoke-static {v$fragment, v$args}, $EXTENSION->startupFeedArguments($ACTIVITY$BUNDLE)$BUNDLE
+            move-result-object v$args
+            if-eqz v$args, :native_home
+            move-object/from16 p1, v$args
+            invoke-static {v$receiver}, $createSwitcher
+            move-result-object v$fragment
+            goto :home_ready
+            """.trimIndent(),
+            ExternalLabel("native_home", method.getInstruction(call.index)),
+            ExternalLabel("home_ready", method.getInstruction(result.index + 1)),
+        )
     }
 }
 
@@ -164,8 +266,6 @@ private fun installTransform(navigationMatch: Match) {
     val allCandidates = navigationMatch.instructionMatches[1].methodReference
     val returnMatch = navigationMatch.instructionMatches.last()
     val tabsRegister = returnMatch.getInstruction<OneRegisterInstruction>().registerA
-    val candidatesRegister = method.findFreeRegister(returnMatch.index, tabsRegister)
-    requireLocalRegisters(method, listOf(candidatesRegister))
     if (tabsRegister !in 0..0xf) {
         throw PatchException("Navigation transform requires 4-bit registers")
     }
@@ -174,8 +274,8 @@ private fun installTransform(navigationMatch: Match) {
         returnMatch.index,
         """
             invoke-static {}, $allCandidates
-            move-result-object v$candidatesRegister
-            invoke-static {v$tabsRegister, v$candidatesRegister}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
+            move-result-object t0
+            invoke-static {v$tabsRegister, t0}, $EXTENSION->transformNavigationTabs(Ljava/util/List;Ljava/util/List;)Ljava/util/List;
             move-result-object v$tabsRegister
         """.trimIndent(),
     )
@@ -252,6 +352,7 @@ val navigationBarPatch =
 
             installFragmentNameBridge(fragmentField)
             installStartup(StartupFingerprint.method, allCandidates)
+            installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
             enableSettings("hideNavigationButtons")

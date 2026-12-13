@@ -13,7 +13,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchAfterWithin
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -37,7 +37,7 @@ private object MainFeedModelsFingerprint : Fingerprint(
         fieldAccess(type = "Ljava/util/List;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
         methodCall(smali = "Ljava/util/List;->size()I", location = MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-        opcode(Opcode.MOVE_FROM16, location = MatchAfterImmediately()),
+        opcode(Opcode.CONST_16, location = MatchAfterImmediately()),
         opcode(Opcode.IF_GE, location = MatchAfterWithin(8)),
     ),
 )
@@ -49,14 +49,16 @@ private fun mainFeedFooterFingerprint(adapterClass: String) = Fingerprint(
         // Preserve the incremental-update snapshot before omitting the footer models.
         methodCall(
             name = "<init>",
-            parameters = listOf("L", "L", "Ljava/util/List;", "Ljava/util/Map;", "I", "I", "I", "I", "I", "I", "Z", "Z", "Z"),
+            parameters = listOf("L", "L", "Ljava/util/List;", "Ljava/util/Map;", "I", "I", "I", "I", "I", "I", "Z", "Z", "Z", "Z"),
         ),
         methodCall(parameters = emptyList(), returnType = "Z", location = MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
         string("SHIMMER"),
         string("WELCOME_CARD"),
         methodCall(parameters = listOf("L", "L", "L"), returnType = "V"),
-        opcode(Opcode.GOTO_16, location = MatchAfterImmediately()),
+        opcode(Opcode.GOTO, location = MatchAfterImmediately()),
+        opcode(Opcode.CONST_4, location = MatchAfterImmediately()),
+        opcode(Opcode.GOTO, location = MatchAfterImmediately()),
         methodCall(
             definingClass = "Lcom/facebook/systrace/Systrace;",
             parameters = listOf("J"),
@@ -89,7 +91,7 @@ private fun MutableMethod.stopHiddenFeedLoading() {
         throw PatchException("Could not resolve a home feed loading scratch register")
     }
     val scratch = registers[0]
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
         $PREF_CALL_DESCRIPTOR->hideFeedPosts()Z
@@ -115,7 +117,7 @@ val hideFeedPostsPatch = patch(
         val countRegister = countRead.instruction.registersUsed.single()
         val scratchRegister = match.instructionMatches[6].instruction.registersUsed.first()
         val loop = match.instructionMatches.last()
-        val loadCount = match.method.getInstruction(loop.index - 2)
+        val loadCount = match.method.getInstruction(loop.index - 1)
         if (loadCount.opcode != Opcode.MOVE_FROM16 ||
             loadCount.registersUsed != listOf(loop.instruction.registersUsed[1], countRegister) ||
             scratchRegister == countRegister
@@ -126,7 +128,7 @@ val hideFeedPostsPatch = patch(
 
         // The story header is already built. Skip only the item loop, preserving the feed
         // data and the normal model finalization. The loop reloads the scratch register.
-        match.method.addInstructionsWithLabels(
+        match.method.addInstructions(
             insertIndex,
             """
             $PREF_CALL_DESCRIPTOR->hideFeedPosts()Z
@@ -155,7 +157,7 @@ val hideFeedPostsPatch = patch(
             move-result v${footerScratch.single()}
             if-nez v${footerScratch.single()}, :piko_feed_complete
             """.trimIndent(),
-            ExternalLabel("piko_feed_complete", footer.method.getInstruction(footer.instructionMatches[7].index)),
+            ExternalLabel("piko_feed_complete", footer.method.getInstruction(footer.instructionMatches[9].index)),
         )
 
         MainFeedLoadMoreFingerprint.method.stopHiddenFeedLoading()

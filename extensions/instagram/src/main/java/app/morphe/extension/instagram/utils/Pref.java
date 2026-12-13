@@ -14,10 +14,12 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.view.View;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.Logger;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.StringSetting;
 
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsBackup;
 import static app.morphe.extension.instagram.settings.RestartPolicy.NOT_REQUIRED;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.constants.Constants;
@@ -45,7 +47,13 @@ public class Pref {
     public static boolean clearAllPreferences() {
         // Resetting settings would silently drop an active Focus Lock.
         if (FocusLock.isActive()) return false;
-        return SharedPref.clearAll();
+        try {
+            SettingsBackup.reset(Utils.getContext());
+            return true;
+        } catch (Exception e) {
+            Logger.printException(() -> "Could not reset Piko settings", e);
+            return false;
+        }
     }
     
     public static boolean pikoDebug() {
@@ -103,6 +111,10 @@ public class Pref {
     public static boolean viewLiveAnonymously() {
         return SettingsStatus.viewLiveAnonymously
                 && (SharedPref.getBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY) || getTurnOnAllGhostModes());
+    }
+
+    public static boolean pauseReelsWatchHistory() {
+        return SharedPref.getBooleanPref(Settings.PAUSE_REELS_WATCH_HISTORY) || getTurnOnAllGhostModes();
     }
 
     public static boolean disableScreenshotDetection() {
@@ -278,44 +290,48 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.UNLIMITED_REPLAYS) && SettingsStatus.unlimitedReplaysOnEphemeralMedia;
     }
 
-    public static boolean hideLikes() {
-        return SharedPref.getBooleanPref(Settings.HIDE_LIKES) && SettingsStatus.hideLikes;
+    public static boolean hideFeedLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
-    public static boolean showLikeButton(boolean visible) {
-        return visible && !hideLikes();
+    public static boolean hideReelLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
-    public static void hideLikeView(View view) {
-        if (hideLikes()) view.setVisibility(View.GONE);
+    private static boolean hideStoryLikes() {
+        return SettingsStatus.hideLikes && Settings.HIDE_LIKE_BUTTON_SURFACES.selectedLocations().contains("stories");
     }
 
-    public static boolean hideShareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_SHARE_BUTTON) && SettingsStatus.hideShareButton;
+    public static boolean showStoryLikeButton(boolean visible) {
+        return visible && !hideStoryLikes();
     }
 
-    /** The surfaces the save button is hidden on; "posts" / "reels" (hide_save_button_surfaces). */
-    public static Set<String> hideSaveButtonSurfaces() {
-        Set<String> surfaces = SharedPref.getSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES);
-        Context context = Utils.getContext();
-        var preferences = context == null ? null
-                : context.getSharedPreferences(Constants.SHARED_PREF_NAME, Context.MODE_PRIVATE);
-        if (preferences == null || preferences.contains(Settings.HIDE_SAVE_BUTTON_SURFACES.key)) return surfaces;
-        if (SharedPref.getBooleanPref(Settings.HIDE_SAVE_BUTTONS_LEGACY)) {
-            surfaces = new HashSet<>(surfaces);
-            surfaces.add("posts");
-            surfaces.add("reels");
-            SharedPref.setSetPref(Settings.HIDE_SAVE_BUTTON_SURFACES.key, surfaces);
-        }
-        return surfaces;
+    public static void hideStoryLikeContainer(View container) {
+        if (hideStoryLikes()) container.setVisibility(View.GONE);
+    }
+
+    public static void hideFeedLikeView(View view) {
+        if (hideFeedLikes()) view.setVisibility(View.GONE);
+    }
+
+    public static boolean hideFeedShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideStoryShareButton() {
+        return SettingsStatus.hideShareButton && Settings.HIDE_SHARE_BUTTON_SURFACES.selectedLocations().contains("stories");
     }
 
     public static boolean hideSaveButtons() {
-        return hideSaveButtonSurfaces().contains("posts") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("posts");
     }
 
     public static boolean hideSaveButtonReels() {
-        return hideSaveButtonSurfaces().contains("reels") && SettingsStatus.hideSaveButtons;
+        return SettingsStatus.hideSaveButtons && Settings.HIDE_SAVE_BUTTON_SURFACES.selectedLocations().contains("reels");
     }
 
     public static boolean showSaveButton(boolean original) {
@@ -331,8 +347,18 @@ public class Pref {
         return original && !hideSaveButtonReels();
     }
 
-    public static boolean hideReshareButton() {
-        return SharedPref.getBooleanPref(Settings.HIDE_RESHARE_BUTTON) && SettingsStatus.hideReshareButton;
+    public static boolean hideFeedReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("posts");
+    }
+
+    public static boolean hideReelReshareButton() {
+        return SettingsStatus.hideReshareButton && Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations().contains("reels");
+    }
+
+    public static boolean hideReshareOnAllSurfaces() {
+        if (!SettingsStatus.hideReshareButton) return false;
+        Set<String> locations = Settings.HIDE_RESHARE_BUTTON_SURFACES.selectedLocations();
+        return locations.contains("posts") && locations.contains("reels");
     }
 
     public static boolean hideGroupCreationOnSharesheet() {
@@ -351,7 +377,7 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.DIRECTLY_OPEN_METACONFIG);
     }
     public static boolean disableDiscoverPeople() {
-        return SharedPref.getBooleanPref(Settings.DISABLE_DISCOVER_PEOPLE);
+        return SharedPref.getBooleanPref(Settings.hideSuggestedAccounts());
     }
 
     public static boolean followBackIndicator() {
@@ -367,6 +393,10 @@ public class Pref {
 
     public static boolean disableStoryFlipping() {
         return SharedPref.getBooleanPref(Settings.DISABLE_STORY_FLIPPING);
+    }
+
+    public static boolean disableStorySwipeUpReply() {
+        return SharedPref.getBooleanPref(Settings.DISABLE_STORY_SWIPE_UP_REPLY);
     }
 
     public static boolean loopStory() {
@@ -488,10 +518,17 @@ public class Pref {
     }
 
     public static float customiseStoryRingSize() {
+        float size = parseStoryRingSize(SharedPref.getStringPref(Settings.CUSTOMISE_STORY_RING_SIZE));
+        return size >= 1 ? size : Float.parseFloat(Settings.CUSTOMISE_STORY_RING_SIZE.defaultValue);
+    }
+
+    public static float parseStoryRingSize(String value) {
+        if (value == null) return 0;
         try {
-            return Float.parseFloat(SharedPref.getStringPref(Settings.CUSTOMISE_STORY_RING_SIZE));
-        } catch (Exception ex) {
-            return 100.0f;
+            float size = Float.parseFloat(value);
+            return Float.isFinite(size) && size >= 1 ? size : 0;
+        } catch (NumberFormatException ex) {
+            return 0;
         }
     }
 
@@ -596,12 +633,17 @@ public class Pref {
         return SharedPref.getSetPref(Settings.FILTER_STORY_BY_USER_TYPE);
     }
 
-    public static Integer filterStoryByMinStoryItems() {
-        return Integer.valueOf(SharedPref.getStringPref(Settings.FILTER_STORY_MIN_STORY_ITEMS));
+    public static int parseStoryItemCount(String value, int fallback) {
+        try {
+            int count = Integer.parseInt(value);
+            return count > 0 ? count : fallback;
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
-    public static Integer filterStoryByMaxStoryItems() {
-        return Integer.valueOf(SharedPref.getStringPref(Settings.FILTER_STORY_MAX_STORY_ITEMS));
+    public static int storyItemCount(StringSetting setting) {
+        return parseStoryItemCount(SharedPref.getStringPref(setting), Integer.parseInt(setting.defaultValue));
     }
 
     public static boolean inboxLock() {
@@ -620,11 +662,4 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDDEN_CHATS_MUTE);
     }
 
-    public static int hiddenChatsTaps() {
-        try {
-            return Integer.parseInt(SharedPref.getStringPref(Settings.HIDDEN_CHATS_TAPS));
-        } catch (NumberFormatException e) {
-            return 3;
-        }
-    }
 }

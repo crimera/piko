@@ -55,6 +55,7 @@ import java.util.regex.Pattern;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.constants.UI;
 import app.morphe.extension.instagram.db.PikoMessageDb;
+import app.morphe.extension.instagram.db.PikoMessageDb.DeletedMessage;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
@@ -154,13 +155,16 @@ public final class DeletedMessagesActivity {
         synchronized (sControllers) {
             sControllers.put(activity, controller);
         }
-        controller.setup();
         if (activity.getApplication() != null) {
             activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
                 @Override public void onActivityCreated(Activity a, Bundle b) {}
                 @Override public void onActivityStarted(Activity a) {}
-                @Override public void onActivityResumed(Activity a) {}
-                @Override public void onActivityPaused(Activity a) {}
+                @Override public void onActivityResumed(Activity a) {
+                    if (a == activity) controller.resume();
+                }
+                @Override public void onActivityPaused(Activity a) {
+                    if (a == activity && !a.isFinishing()) controller.hide();
+                }
                 @Override public void onActivityStopped(Activity a) {}
                 @Override public void onActivitySaveInstanceState(Activity a, Bundle b) {}
                 @Override
@@ -173,6 +177,12 @@ public final class DeletedMessagesActivity {
                     }
                 }
             });
+        }
+    }
+
+    static boolean isShowingOn(Activity activity) {
+        synchronized (sControllers) {
+            return sControllers.containsKey(activity);
         }
     }
 
@@ -190,7 +200,9 @@ public final class DeletedMessagesActivity {
 
     private static class Controller {
         private final Activity activity;
-        private List<String[]> messages;
+        private boolean resumed;
+        private boolean confirming;
+        private List<DeletedMessage> messages;
         private ListView messageList;
         private MessageAdapter adapter;
         private SimpleDateFormat timestampFormatter;
@@ -206,6 +218,32 @@ public final class DeletedMessagesActivity {
 
         Controller(Activity activity) {
             this.activity = activity;
+        }
+
+        void hide() {
+            resumed = false;
+            activity.findViewById(android.R.id.content).setVisibility(View.INVISIBLE);
+        }
+
+        void close() {
+            hide();
+            activity.finish();
+        }
+
+        private boolean canAct() {
+            return resumed && !InboxLock.mustConfirmToDisable();
+        }
+
+        void resume() {
+            resumed = true;
+            if (activity.isFinishing() || activity.isDestroyed() || confirming) return;
+            confirming = true;
+            InboxLock.confirmIfLocked(activity, () -> {
+                confirming = false;
+                if (!resumed || activity.isFinishing() || activity.isDestroyed()) return;
+                if (adapter == null) setup();
+                activity.findViewById(android.R.id.content).setVisibility(View.VISIBLE);
+            }, this::close);
         }
 
         void setup() {
@@ -296,14 +334,15 @@ public final class DeletedMessagesActivity {
             messageList.setDividerHeight(1);
             messageList.setChoiceMode(ListView.CHOICE_MODE_NONE);
             messageList.setOnItemClickListener((parent, view, position, id) -> {
+                if (!canAct()) return;
                 if (selectionMode) {
                     updateSelectionUi();
                     return;
                 }
-                String[] message = messages.get(position);
-                String messageId = message[0];
-                String body = message[3];
-                String type = message[4];
+                DeletedMessage message = messages.get(position);
+                String messageId = message.messageId;
+                String body = message.content;
+                String type = message.messageType;
                 if (body != null && body.startsWith("http")) {
                     showMediaOptions(messageId, body, type);
                 } else if (type != null && !"text".equals(type)) {
@@ -312,6 +351,7 @@ public final class DeletedMessagesActivity {
                 }
             });
             messageList.setOnItemLongClickListener((parent, view, position, id) -> {
+                if (!canAct()) return true;
                 if (!selectionMode) {
                     selectionMode = true;
                     messageList.setChoiceMode(ListView.CHOICE_MODE_MULTIPLE);
@@ -471,7 +511,7 @@ public final class DeletedMessagesActivity {
             SparseBooleanArray checked = messageList.getCheckedItemPositions();
             ArrayList<String> selectedIds = new ArrayList<>();
             for (int position = 0; position < messages.size(); position++) {
-                if (checked.get(position)) selectedIds.add(messages.get(position)[0]);
+                if (checked.get(position)) selectedIds.add(messages.get(position).messageId);
             }
             if (selectedIds.isEmpty()) return;
 
@@ -480,6 +520,7 @@ public final class DeletedMessagesActivity {
             new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
                     .setMessage(prompt)
                     .setPositiveButton(str("piko_delete"), (dialog, which) -> {
+                        if (!canAct()) return;
                         PikoMessageDb db = PikoMessageDb.getInstance(activity);
                         db.deleteSaved(selectedIds);
                         selectionMode = false;
@@ -513,6 +554,7 @@ public final class DeletedMessagesActivity {
                 new AlertDialog.Builder(InstagramPreferenceStyle.dialogContext(activity))
                     .setTitle(str("piko_download_options"))
                     .setItems(options, (d, which) -> {
+                        if (!canAct()) return;
                         try {
                             if (which == 0) {
                                 String fileName = "piko_" + messageId + guessExtension(url, type);
@@ -652,12 +694,12 @@ public final class DeletedMessagesActivity {
                     metaView    = row.findViewWithTag("m");
                 }
 
-                String[] msg = messages.get(position);
-                String sender    = msg[2];
-                String content   = msg[3];
-                String type      = msg[4];
-                long   timestamp = 0;
-                try { timestamp = Long.parseLong(msg[5]); } catch (Exception ignored) {}
+                DeletedMessage message = messages.get(position);
+                String sender = message.senderUsername;
+                String content = message.content;
+                String type = message.messageType;
+                long timestamp = 0;
+                try { timestamp = Long.parseLong(message.timestamp); } catch (Exception ignored) {}
 
                 final String who;
                 if (sender != null && !sender.isEmpty()) {

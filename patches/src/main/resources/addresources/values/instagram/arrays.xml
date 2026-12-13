@@ -15,13 +15,6 @@
         <item>timeleft</item>
     </string-array>
 
-    <string-array name="piko_array_hidden_chats_taps">
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
     <string-array name="piko_array_focus_lock_duration">
         <item>@string/piko_focus_lock_duration_1_minute</item>
         <item>@string/piko_focus_lock_duration_5_minutes</item>
@@ -133,6 +126,8 @@
         <item>@string/piko_action_bar_button_profile_info_icon</item>
         <item>@string/piko_action_bar_button_ghost_mode_icon</item>
         <item>@string/piko_action_bar_button_create_icon</item>
+        <item>@string/piko_rec_flag_140592_0_name</item>
+        <item>@string/piko_rec_flag_58467_20_name</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_user_profile_val">
@@ -140,6 +135,8 @@
         <item>PROFILE_INFO_ICON</item>
         <item>GHOST_MODE_ICON</item>
         <item>CREATE</item>
+        <item>MUSE</item>
+        <item>THREADS</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_chat">
@@ -148,6 +145,7 @@
         <item>@string/piko_action_bar_button_jump_oldest_icon</item>
         <item>@string/piko_action_bar_button_audio_call_icon</item>
         <item>@string/piko_action_bar_button_video_call_icon</item>
+        <item>@string/piko_rec_flag_76757_0_name</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_chat_val">
@@ -156,6 +154,7 @@
         <item>JUMP_OLDEST_ICON</item>
         <item>AUDIO_CALL_ICON</item>
         <item>VIDEO_CALL_ICON</item>
+        <item>BLENDS</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_inbox">
@@ -292,14 +291,26 @@
         <item>disable</item>
     </string-array>
 
-    <string-array name="piko_array_hide_save_button_surfaces">
+    <string-array name="piko_array_post_reel_buttons">
         <item>@string/piko_download_buttons_feed</item>
         <item>@string/piko_navigation_tab_reels</item>
     </string-array>
 
-    <string-array name="piko_array_hide_save_button_surfaces_val">
+    <string-array name="piko_array_post_reel_buttons_val">
         <item>posts</item>
         <item>reels</item>
+    </string-array>
+
+    <string-array name="piko_array_post_reel_story_buttons">
+        <item>@string/piko_download_buttons_feed</item>
+        <item>@string/piko_navigation_tab_reels</item>
+        <item>@string/piko_download_buttons_stories</item>
+    </string-array>
+
+    <string-array name="piko_array_post_reel_story_buttons_val">
+        <item>posts</item>
+        <item>reels</item>
+        <item>stories</item>
     </string-array>
 
     <string-array name="piko_array_download_conflict_policy">

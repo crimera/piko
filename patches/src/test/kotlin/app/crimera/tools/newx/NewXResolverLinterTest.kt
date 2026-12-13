@@ -1,32 +1,54 @@
 package app.crimera.tools.newx
 
+import app.crimera.patches.newx.misc.blur.resolveBlurEnabledField
+import app.crimera.patches.newx.misc.blur.resolveHazeBlurEnabledConstructor
+import app.crimera.patches.newx.misc.textselection.canInvokeStaticDirectly
+import app.crimera.patches.newx.misc.textselection.patchComposeProcessTextBuilder
+import app.crimera.patches.newx.misc.textselection.resolveBooleanReturnIndex
+import app.crimera.patches.newx.misc.textselection.resolveMenuSizeCallIndex
+import app.crimera.patches.newx.misc.textselection.resolveNewContextMenuFlagOverride
+import app.crimera.patches.newx.misc.textselection.resolveProcessTextParameterRegisters
+import app.crimera.patches.newx.misc.bookmarks.resolveInlineActionLongClickHookSite
 import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterShape
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRenderer
+import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRendererCandidates
 import app.crimera.patches.newx.misc.dynamiccolor.isDefaultPaletteConstructorAdapter
 import app.crimera.patches.newx.misc.dynamiccolor.isMediaViewerButtonContent
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
+import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructions
 import app.crimera.patches.newx.misc.dynamiccolor.defaultPaletteConstructorRejection
-import app.crimera.patches.newx.misc.postdetails.replyComposerAnchorIndices
+import app.crimera.patches.newx.misc.postdetails.MediaInlineComposerFactoryGate
+import app.crimera.patches.newx.misc.postdetails.resolveMediaInlineComposerFactoryGate
 import app.crimera.patches.newx.misc.mediatab.isInitialSubTabSeed
 import app.crimera.patches.newx.misc.mediatab.isPendingSubTabStore
+import app.crimera.patches.newx.misc.mediatab.resolveItemClickConsumerTargets
+import app.crimera.patches.newx.misc.mediatab.resolveRequiredItemEventDispatcherOwners
 import app.crimera.patches.newx.models.isInlineActionKindModelConstructor
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.resolveInlineActionKindLayoutMethod
+import app.crimera.patches.newx.misc.drawer.parseItemBranches
+import app.crimera.patches.newx.timeline.resolveSpacesBarItemsStateFlowUpdate
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineActionKindRenderCall
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
-import app.crimera.patches.newx.misc.serverlogging.RegisterLocation
-import app.crimera.patches.newx.misc.serverlogging.selectSubmitFailureOperation
+import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
+import app.crimera.patches.newx.settings.resolveNavigateToIntentConstructor
+import app.crimera.patches.newx.settings.resolveRowModelFullConstructor
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
+import app.crimera.patches.newx.settings.resolveSettingsSectionListHookSite
 import app.crimera.patches.newx.timeline.resolveInlineResumePositionFactory
 import app.crimera.patches.newx.timeline.postfilter.fieldForToStringLabelThroughAppendHelper
 import app.crimera.patches.newx.timeline.resumeFactoryInputs
 import app.crimera.patches.newx.timeline.wideReadHighRegisters
 import app.crimera.patches.newx.timeline.resolveResumePositionValidation
 import app.crimera.patches.newx.premium.resolveVideoDownloadSubscriptionResults
+import app.crimera.patches.newx.premium.resolveMediaDownloadability
+import app.crimera.patches.newx.premium.forceBooleanFieldWrites
+import app.crimera.patches.newx.timeline.TimelineTabsVariant
+import app.crimera.patches.newx.timeline.timelineTabsVariant
 import app.crimera.patches.newx.premium.resolveTimelineDownloadSubscriptionResults
 import app.crimera.patches.newx.translation.resolveNotePostBodyTextField
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -39,15 +61,19 @@ import app.crimera.patches.newx.misc.postoptions.postOptionsParameterOffset
 import app.crimera.patches.newx.misc.postoptions.postOptionsFeedbackLookups
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
 import com.android.tools.smali.dexlib2.Opcode
-import app.crimera.patches.newx.timeline.isNewPostFabHostCandidate
-import app.crimera.patches.newx.timeline.primaryPostFabRendererCallIndices
 import app.crimera.patches.newx.timeline.readsArrayListFromParameter
 import app.crimera.patches.newx.timeline.timelineModuleDividerItemIndices
 import app.crimera.patches.newx.misc.dynamiccolor.resolveTabIndicatorTintSite
 import app.crimera.patches.newx.misc.replysorting.installReplySortingSelectionHook
+import app.crimera.patches.newx.misc.replysorting.ReplySortingSeed
+import app.crimera.patches.newx.misc.replysorting.enumSeeds
+import app.crimera.patches.newx.misc.replysorting.insertReplySortingDefault
+import app.crimera.patches.newx.misc.replysorting.isStateFlowFactoryArgument
+import app.crimera.patches.newx.misc.drawer.isItemTitleMapperShape
 import app.crimera.patches.newx.misc.replysorting.resolveReplySortingSelectionSite
 import app.crimera.tools.lint.ResolverLinter
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
@@ -78,6 +104,27 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import app.crimera.patches.newx.misc.dynamiccolor.factoryResultFeedsStore
+import app.crimera.patches.newx.misc.dynamiccolor.injectActivatedLikeTint
+import app.crimera.patches.newx.misc.dynamiccolor.isTabSlotColors
+import app.crimera.patches.newx.misc.postoptions.resolvePostOptionsRowDelegate
+import app.crimera.patches.newx.misc.postoptions.resolvePostOptionsRowIconConsumer
+import app.crimera.patches.newx.timeline.resolveProvenForYouCurrentPageRefreshBridges
+import app.crimera.patches.newx.misc.drawer.resolveDrawerItemModel
+import app.crimera.patches.newx.misc.drawer.requireRegistersDeadAt
+import app.crimera.patches.newx.misc.navbar.isNavBarItemRenderer
+import app.crimera.patches.newx.misc.navbar.resolveNavBarRendererCallRegisters
+import app.crimera.patches.newx.misc.navbar.toSmaliDescriptor
+
+private const val DRAWER_OWNER = "Lcom/x/main/drawer/Owner;"
+private const val DRAWER_ITEM = "Lcom/x/main/drawer/Item;"
+private const val DRAWER_PROFILE = "Lcom/x/main/drawer/ItemProfile;"
+private const val DRAWER_NESTED = "Lcom/x/main/drawer/ItemNested;"
+private const val DRAWER_ICONS = "Lcom/x/icons/Icons;"
+private const val DRAWER_COMPOSER = "Landroidx/compose/runtime/Composer;"
+private const val FUNCTION0_FIXTURE = "Lkotlin/jvm/functions/Function0;"
+private const val DRAWER_PROFILE_ID = 0x7f140001
+private const val DRAWER_NESTED_ID = 0x7f140002
 
 class NewXResolverLinterTest {
     @Test
@@ -125,7 +172,79 @@ class NewXResolverLinterTest {
         assertEquals(swappedRenderer, resolveLaunchRevealRenderer(listOf(marker), listOf(swappedRenderer)))
         assertFalse(isLaunchRevealRenderer(invalidRenderer))
         assertTrue(hasObjectAndIntParameterShape(listOf("I", "Lfixture/Callback;"), "Lfixture/Callback;"))
+        assertTrue(
+            hasObjectAndIntParameterShape(
+                listOf("Landroid/window/SplashScreenView;", "I", "I", "Lkotlin/jvm/functions/Function1;"),
+                "Landroid/window/SplashScreenView;",
+            ),
+        )
         assertFalse(hasObjectAndIntParameterShape(listOf("I", "Lfixture/OtherCallback;"), "Lfixture/Callback;"))
+
+        // 12.48.1-prod.01: R8 outlines SurfaceControl$Builder.build() into an unrelated class
+        // while buildReparentTransaction stays in the reveal renderer and an unrelated Window helper
+        // (returning Z) also calls both.
+        val outlinedSurfaceHelper =
+            ImmutableMethod(
+                "Lfixture/unrelated/Helper;",
+                "buildSurface",
+                listOf(ImmutableMethodParameter("Landroid/view/ViewGroup;", emptySet(), null)),
+                "Landroid/view/SurfaceControl;",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("const-string v0, \"LaunchReveal\"".toInstruction())
+                    addInstruction("invoke-virtual {v0}, Landroid/view/SurfaceControl\$Builder;->build()Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val splitSplashRenderer =
+            ImmutableMethod(
+                "Lfixture/launchreveal/Renderer;",
+                "render",
+                listOf(
+                    ImmutableMethodParameter("Landroid/window/SplashScreenView;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("Lkotlin/jvm/functions/Function1;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val unrelatedWindowReveal =
+            ImmutableMethod(
+                "Lfixture/unrelated/Playback;",
+                "renderWindow",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/Window;", emptySet(), null),
+                    ImmutableMethodParameter("I", emptySet(), null),
+                    ImmutableMethodParameter("J", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet<ImmutableAnnotation>(),
+                emptySet<HiddenApiRestriction>(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-static {v0}, Lfixture/unrelated/Helper;->buildSurface(Landroid/view/ViewGroup;)Landroid/view/SurfaceControl;".toInstruction())
+                    addInstruction("invoke-interface {v0, v1}, Landroid/view/AttachedSurfaceControl;->buildReparentTransaction(Landroid/view/SurfaceControl;)Landroid/view/SurfaceControl\$Transaction;".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(
+            listOf(splitSplashRenderer),
+            resolveLaunchRevealRendererCandidates(
+                surfaceMethods = listOf(outlinedSurfaceHelper),
+                reparentMethods = listOf(unrelatedWindowReveal, splitSplashRenderer),
+                classMethodsByDescriptor = { emptyList() },
+            ),
+        )
     }
 
     @Test
@@ -151,6 +270,36 @@ class NewXResolverLinterTest {
         assertFalse(candidate(false).provesValueFromInstruction(1, 0, 6, 0))
         assertTrue(candidate(false).provesValueFromInstructionOnSourcePaths(1, 0, 6, 0))
         assertFalse(candidate(true).provesValueFromInstructionOnSourcePaths(1, 0, 6, 0))
+    }
+
+    @Test
+    fun `mapper result and its null fallback stay one value across loop passes`() {
+        // 12.45.1 footer rows: each pass maps the item's icon, falls back on null, then renders it.
+        fun candidate(clobber: Boolean): Method {
+            val body = MethodImplementationBuilder(4).apply {
+                fun add(instruction: String) = addInstruction(instruction.toInstruction())
+                addLabel("next")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 3, getLabel("exit")))
+                add("invoke-static {}, Lfixture/Icons;->map()Lfixture/Icon;")
+                add("move-result-object v1")
+                addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 1, getLabel("join")))
+                add("sget-object v1, Lfixture/Icons;->fallback:Lfixture/Icon;")
+                addLabel("join")
+                if (clobber) add("const/4 v1, 0x0") else add("nop")
+                add("move-object v0, v1")
+                add("invoke-static {v0}, Lfixture/Renderer;->render(Lfixture/Icon;)V")
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("next")))
+                addLabel("exit")
+                add("return-void")
+            }.methodImplementation
+            return ImmutableMethod("Lfixture/Rows;", "render",
+                listOf(ImmutableMethodParameter("Z", emptySet(), null)), "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, emptySet(), emptySet(), body)
+        }
+        // Tracing from the fallback alone reaches the join again through the next pass's result.
+        assertFalse(candidate(false).provesValueFromInstructionOnSourcePaths(4, 1, 7, 0))
+        assertTrue(candidate(false).provesValueFromInstructions(listOf(2, 4), 1, 7, 0))
+        assertFalse(candidate(true).provesValueFromInstructions(listOf(2, 4), 1, 7, 0))
     }
 
     @Test
@@ -340,160 +489,15 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `reply content anchor follows the constructed case and requires consumed wrapper content`() {
-        for (selectorType in listOf("B", "I")) {
-            for (conditionalDispatch in listOf(false, true)) {
-                for (shape in listOf("selected", "helperDelegation", "reorderedHelper", "otherCase", "unconsumed")) {
-                    val (host, target, classes) = replyContentFixture(selectorType, conditionalDispatch, shape)
-                    val description = "$selectorType conditional=$conditionalDispatch $shape"
-                    if (shape == "unconsumed") {
-                        val error = assertFailsWith<PatchException>(description) {
-                            host.replyComposerAnchorIndices(target, classes::get)
-                        }
-                        assertTrue(error.message.orEmpty().contains("animated reply content consumer"), description)
-                        continue
-                    }
-                    assertEquals(
-                        if (shape in setOf("selected", "helperDelegation", "reorderedHelper")) listOf(0) else emptyList(),
-                        host.replyComposerAnchorIndices(target, classes::get),
-                        description,
-                    )
-                }
-            }
-        }
-    }
-
-    private fun replyContentFixture(
-        selectorType: String,
-        conditionalDispatch: Boolean,
-        shape: String,
-    ): Triple<Method, Method, Map<String, ImmutableClassDef>> {
-        fun method(
-            owner: String,
-            name: String,
-            parameters: List<String>,
-            returnType: String,
-            registers: Int,
-            static: Boolean = false,
-            body: MethodImplementationBuilder.() -> Unit,
-        ) = ImmutableMethod(
-            owner, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, returnType,
-            AccessFlags.PUBLIC.value or (if (static) AccessFlags.STATIC.value else 0) or
-                (if (name == "<init>") AccessFlags.CONSTRUCTOR.value else 0),
-            emptySet(), emptySet(), MethodImplementationBuilder(registers).apply(body).methodImplementation,
-        )
-        fun MethodImplementationBuilder.add(instruction: String) = addInstruction(instruction.toInstruction())
-
-        val content = "Lfixture/MergedReplyContent;"
-        val composer = "Landroidx/compose/runtime/Composer;"
-        val scalarSuffix = if (selectorType == "B") "-byte" else ""
-        val target = method(
-            "Lcom/x/composer/minimal/Fixture;", "container",
-            listOf("Lcom/x/composer/minimal/State;", "Ldev/chrisbanes/haze/Fixture;",
-                "Landroidx/compose/ui/Modifier;", "Z", "Lkotlin/jvm/functions/Function1;", composer, "I", "I"),
-            "V", 8, static = true,
-        ) { add("return-void") }
-        val constructor = method(content, "<init>", listOf("J", selectorType), "V", 6) {
-            add("move-object v0, v2")
-            add("move v1, v5")
-            add("iput$scalarSuffix v1, v0, $content->selector:$selectorType")
-            add("invoke-direct {v0}, Ljava/lang/Object;-><init>()V")
-            add("return-void")
-        }
-        // Resolving the class or an arbitrary constructor instead of the actual invocation chooses
-        // this unrelated case and breaks the positive fixture.
-        val decoyConstructor = method(content, "<init>", listOf("Ljava/lang/Object;"), "V", 2) {
-            add("const/4 v1, 0x1")
-            add("iput$scalarSuffix v1, v0, $content->selector:$selectorType")
-            add("invoke-direct {v0}, Ljava/lang/Object;-><init>()V")
-            add("return-void")
-        }
-        val invoke = method(content, "invoke", List(3) { "Ljava/lang/Object;" }, "Ljava/lang/Object;", 13) {
-            add("move-object v1, v9")
-            add("iget$scalarSuffix v0, v1, $content->selector:$selectorType")
-            if (conditionalDispatch) {
-                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, getLabel("composer")))
-            } else {
-                addInstruction(BuilderInstruction31t(Opcode.PACKED_SWITCH, 0, getLabel("payload")))
-            }
-            addLabel("unrelated")
-            add("const/4 v0, 0x0")
-            add("invoke-static {}, Lfixture/OtherContent;->render()V")
-            // This return must terminate reachability, not fall through into another merged case.
-            add("return-object v0")
-            addLabel("composer")
-            if (shape in setOf("helperDelegation", "reorderedHelper")) {
-                if (shape == "reorderedHelper") {
-                    add("const/4 v2, 0x0")
-                    add("invoke-direct {v9, v11, v10, v12, v2}, $content->renderContent(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;I)Ljava/lang/Object;")
-                } else {
-                    add("invoke-direct/range {v9 .. v12}, $content->renderContent(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
-                }
-                add("move-result-object v1")
-            } else {
-                add("check-cast v10, Landroidx/compose/animation/AnimatedVisibilityScope;")
-                (1..8).forEach { add("const/4 v$it, 0x0") }
-                add("invoke-static/range {v1 .. v8}, $target")
-            }
-            add("return-object v1")
-            if (!conditionalDispatch) {
-                addLabel("payload")
-                addInstruction(BuilderPackedSwitchPayload(0, listOf(getLabel("composer"), getLabel("unrelated"))))
-            }
-        }
-        val host = method("Lfixture/ReplyMedia;", "render", listOf(composer), "V", 12, static = true) {
-            add("new-instance v0, $content")
-            add("const-wide/16 v1, 0x0")
-            add("const/4 v4, ${if (shape == "otherCase") "0x1" else "0x0"}")
-            add("move v3, v4")
-            add("move-object v5, v0")
-            add("move-wide v6, v1")
-            add("move v8, v3")
-            add("invoke-direct/range {v5 .. v8}, $content-><init>(J$selectorType)V")
-            add("const/4 v1, 0x0")
-            add("invoke-static {v1, v5, v11}, Landroidx/compose/runtime/internal/Fixture;->wrap(" +
-                "ILkotlin/Function;$composer)Landroidx/compose/runtime/internal/FixtureContent;")
-            add("move-result-object v0")
-            add("move-object v6, v0")
-            if (shape == "unconsumed") add("const/4 v6, 0x0")
-            add("invoke-static {v6, v11}, Landroidx/compose/animation/Fixture;->render(" +
-                "Landroidx/compose/runtime/internal/FixtureContent;$composer)V")
-            add("return-void")
-        }
-        val helperParameters = List(3) { "Ljava/lang/Object;" } + if (shape == "reorderedHelper") listOf("I") else emptyList()
-        val helper = method(content, "renderContent", helperParameters, "Ljava/lang/Object;", 12 + if (shape == "reorderedHelper") 1 else 0) {
-            val scopeRegister = if (shape == "reorderedHelper") 10 else 9
-            val composerRegister = if (shape == "reorderedHelper") 9 else 10
-            add("check-cast v$scopeRegister, Landroidx/compose/animation/AnimatedVisibilityScope;")
-            add("check-cast v$composerRegister, $composer")
-            (0..4).forEach { add("const/4 v$it, 0x0") }
-            add("move-object v5, v$composerRegister")
-            add("const/4 v6, 0x0")
-            add("const/4 v7, 0x0")
-            add("invoke-static/range {v0 .. v7}, $target")
-            add("const/4 v0, 0x0")
-            add("return-object v0")
-        }
-        val definition = ImmutableClassDef(
-            content, AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, "Ljava/lang/Object;",
-            listOf("Lkotlin/jvm/functions/Function3;"), null, emptySet(),
-            listOf(ImmutableField(content, "selector", selectorType,
-                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, emptySet(), emptySet())),
-            listOf(constructor, decoyConstructor, invoke, helper),
-        )
-        return Triple(host, target, mapOf(content to definition))
-    }
-
-    @Test
     fun `download capabilities require direct premium or the captured coroutine policy before mutation`() {
         val premium = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "premium", emptyList(), "Z")
         val offline = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "offline", emptyList(), "Z")
-        val feature = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "feature", emptyList(), "Z")
         listOf("direct", "relocated", "unrelatedTry", "dispatchPolicy", "defaultArm").forEach { shape ->
             val (handler, classes) = downloadCapabilityFixture(shape)
             val before = handler.instructions.map { it.opcode }
-            assertEquals(if (shape == "direct") 3 else 2,
-                resolveVideoDownloadSubscriptionResults(handler, premium, offline, feature, classes::get).size)
+            val expected = if (shape == "direct") 2 else 1
+            assertEquals(expected,
+                resolveVideoDownloadSubscriptionResults(handler, premium, offline, classes::get).size)
             assertEquals(before, handler.instructions.map { it.opcode })
         }
         // A valid quota policy elsewhere must not stand in for the captured handler's call path.
@@ -501,7 +505,7 @@ class NewXResolverLinterTest {
             val (handler, classes) = downloadCapabilityFixture(failure)
             val before = handler.instructions.map { it.opcode }
             val error = assertFailsWith<PatchException>(failure) {
-                resolveVideoDownloadSubscriptionResults(handler, premium, offline, feature, classes::get)
+                resolveVideoDownloadSubscriptionResults(handler, premium, offline, classes::get)
             }
             if (failure == "selectedTry") assertTrue(error.message.orEmpty().contains("selected coroutine path overlaps exception region"))
             assertEquals(before, handler.instructions.map { it.opcode })
@@ -509,19 +513,133 @@ class NewXResolverLinterTest {
     }
 
     @Test
+    fun `media downloadability survives an inlined getter but requires the constructor write`() {
+        // 12.50 R8 inlined MediaContentImage.isDownloadable(); callers read the field directly.
+        val owner = "Lcom/x/models/Image;"
+        fun method(name: String, parameters: List<String>, returnType: String, registers: Int, vararg body: String) =
+            ImmutableMethod(
+                owner, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, returnType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, emptySet(), emptySet(),
+                MethodImplementationBuilder(registers).apply { body.forEach { addInstruction(it.toInstruction()) } }
+                    .methodImplementation,
+            )
+        val toString = method("toString", emptyList(), "Ljava/lang/String;", 3,
+            "new-instance v0, Ljava/lang/StringBuilder;",
+            "const-string v1, \"MediaContentImage(mediaId=\"",
+            "invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V",
+            "const-string v1, \", isDownloadable=\"",
+            "invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;",
+            "iget-boolean v1, v2, $owner->g:Z",
+            "invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;",
+            "invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;",
+            "move-result-object v0",
+            "return-object v0",
+        )
+        fun getter(name: String) = method(name, emptyList(), "Z", 2, "iget-boolean v0, v1, $owner->g:Z", "return v0")
+        val constructor = method("<init>", listOf("Z"), "V", 2, "iput-boolean v1, v0, $owner->g:Z", "return-void")
+        val emptyConstructor = method("<init>", emptyList(), "V", 1, "return-void")
+        fun model(vararg methods: Method) = ImmutableClassDef(
+            owner, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, emptySet(),
+            listOf(ImmutableField(owner, "g", "Z", AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, null, emptySet(), emptySet())),
+            listOf(toString, constructor) + methods,
+        )
+        fun resolve(classDef: ImmutableClassDef) = resolveMediaDownloadability(classDef, toString) { null }
+
+        val inlined = resolve(model())
+        assertEquals("g", inlined.field.name)
+        assertNull(inlined.getter)
+        assertEquals(1, inlined.constructorWriteCount)
+        assertEquals("h", resolve(model(getter("h"))).getter?.name)
+        assertEquals("isDownloadable", resolve(model(getter("h"), getter("isDownloadable"))).getter?.name)
+        assertFailsWith<PatchException> { resolve(model(getter("h"), getter("i"))) }
+        assertFailsWith<PatchException> {
+            resolveMediaDownloadability(
+                ImmutableClassDef(owner, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", null, null, emptySet(),
+                    listOf(ImmutableField(owner, "g", "Z", AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                    listOf(toString, emptyConstructor)),
+                toString,
+            ) { null }
+        }
+    }
+
+    @Test
+    fun `downloadable constructor hook also covers the serialization constructor branch`() {
+        // The hook once kept the label on the write, so `if-nez mask, :present` skipped it.
+        val field = ImmutableFieldReference("Lcom/x/models/Image;", "g", "Z")
+        val builder = MethodImplementationBuilder(3)
+        val present = builder.getLabel("present")
+        val end = builder.getLabel("end")
+        builder.addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 2, present))
+        builder.addInstruction("const/4 v0, 0x1".toInstruction())
+        builder.addInstruction("iput-boolean v0, v1, $field".toInstruction())
+        builder.addInstruction(BuilderInstruction10t(Opcode.GOTO, end))
+        builder.addLabel("present")
+        builder.addInstruction("iput-boolean v2, v1, $field".toInstruction())
+        builder.addLabel("end")
+        builder.addInstruction("return-void".toInstruction())
+        val constructor = MutableMethod(
+            ImmutableMethod("Lcom/x/models/Image;", "<init>", listOf(ImmutableMethodParameter("Z", emptySet(), null)),
+                "V", AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value, emptySet(), emptySet(),
+                builder.methodImplementation),
+        )
+
+        assertEquals(2, constructor.forceBooleanFieldWrites(field))
+        val instructions = constructor.instructions
+        val branch = instructions[0] as BuilderOffsetInstruction
+        val target = branch.target.location.index
+        assertEquals(Opcode.CONST_4, instructions[target].opcode)
+        assertEquals(2, (instructions[target] as OneRegisterInstruction).registerA)
+        assertEquals(Opcode.IPUT_BOOLEAN, instructions[target + 1].opcode)
+    }
+
+    @Test
+    fun `timeline tabs renderer accepts auxiliary tab models but requires its tabs composable`() {
+        // 12.50 inserted Lcom/x/ui/common/tabs/d0; between the flags and the action callback.
+        val pages = "Lcom/arkivanov/decompose/router/pages/a;"
+        val pager = "Landroidx/compose/foundation/pager/k0;"
+        val f0 = "Lkotlin/jvm/functions/Function0;"
+        val f1 = "Lkotlin/jvm/functions/Function1;"
+        val modifier = "Landroidx/compose/ui/Modifier;"
+        val composer = "Landroidx/compose/runtime/Composer;"
+        val style = "Lcom/x/ui/common/tabs/d0;"
+        fun renderer(parameters: List<String>, tabsCall: String?): Method {
+            val implementation = MethodImplementationBuilder(40).apply {
+                if (tabsCall != null) addInstruction("invoke-static/range {v0 .. v1}, $tabsCall".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation
+            return ImmutableMethod("Lcom/x/home/tabbed/a;", "k",
+                parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, emptySet(), emptySet(), implementation)
+        }
+        val stripCall = "Lcom/x/ui/common/tabs/a;->c(${f1}${modifier}${composer}II)V"
+        val pagerCall = "Lcom/x/ui/common/tabs/a;->g(${style}${pager}${composer}III)V"
+        val staticShape = listOf(pages, f1, f1, "Z", "Z", "Z", f0, modifier, composer, "I")
+        val legacyPager = listOf(pages, pager, f1, f1, "Z", "Z", "Z", f0, modifier, composer, "I")
+        val styledPager = listOf(pages, pager, f1, f1, "Z", "Z", "Z", style, f0, modifier, composer, "I")
+
+        assertEquals(TimelineTabsVariant.STATIC, renderer(staticShape, stripCall).timelineTabsVariant())
+        assertEquals(TimelineTabsVariant.PAGER, renderer(legacyPager, pagerCall).timelineTabsVariant())
+        assertEquals(TimelineTabsVariant.PAGER, renderer(styledPager, pagerCall).timelineTabsVariant())
+        // Hosts that only forward to the renderer, and pager strips that ignore the pager state.
+        assertNull(renderer(styledPager, null).timelineTabsVariant())
+        assertNull(renderer(styledPager, stripCall).timelineTabsVariant())
+        assertNull(renderer(listOf(pages, f1, "Z", f0, modifier, composer, "I"), stripCall).timelineTabsVariant())
+    }
+
+    @Test
     fun `timeline offline coverage follows both captured event arms when direct gates relocate`() {
         val premium = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "premium", emptyList(), "Z")
         val offline = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "offline", emptyList(), "Z")
-        val feature = ImmutableMethodReference("Lcom/x/subscriptions/Fixture;", "feature", emptyList(), "Z")
         listOf("direct", "relocated", "secondDisconnected", "secondOtherSelector").forEach { shape ->
             val (handler, classes) = timelineDownloadCapabilityFixture(shape)
             val before = handler.instructions.map { it.opcode }
-            if (shape == "direct" || shape == "relocated") {
-                assertEquals(if (shape == "direct") 9 else 7,
-                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, feature, classes::get).size)
+            if (shape in listOf("direct", "relocated")) {
+                val expected = if (shape == "direct") 3 else 1
+                assertEquals(expected,
+                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, classes::get).size)
             } else {
                 val error = assertFailsWith<PatchException>(shape) {
-                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, feature, classes::get)
+                    resolveTimelineDownloadSubscriptionResults(handler, premium, offline, classes::get)
                 }
                 // The first arm is valid in every fixture. Failure must concern the uncovered
                 // sibling or its actual dispatch, not merely a missing shared marker/checker.
@@ -546,10 +664,8 @@ class NewXResolverLinterTest {
         fun add(instruction: String) = implementation.downloadInstruction(instruction)
         add("iget-object v1, v10, $callback->host:$host")
         add("iget-object v0, v1, $host->subscriptions:Lcom/x/subscriptions/Fixture;")
-        (List(6) { "feature" } + "premium").forEach { gate ->
-            add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->$gate()Z")
-            add("move-result v2")
-        }
+        add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->premium()Z")
+        add("move-result v2")
         fun saveArm(second: Boolean) {
             if (shape == "direct") {
                 add("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->offline()Z")
@@ -637,7 +753,9 @@ class NewXResolverLinterTest {
         val suspendDescriptor = "$coroutine->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;"
         val handler = MutableMethod(method(handlerType, "event", listOf("Ljava/lang/Object;"), "V", 12) {
             downloadInstruction("iget-object v0, v10, $handlerType->subscriptions:Lcom/x/subscriptions/Fixture;")
-            val gates = listOf("feature", "premium") + if (shape == "direct") listOf("offline") else emptyList()
+            val gates = listOf("premium", "offline").filter { gate ->
+                gate != "offline" || shape == "direct"
+            }
             gates.forEach { gate ->
                 downloadInstruction("invoke-virtual {v0}, Lcom/x/subscriptions/Fixture;->$gate()Z")
                 if (shape != "missingResult" || gate != "premium") downloadInstruction("move-result v2")
@@ -828,12 +946,195 @@ class NewXResolverLinterTest {
     }
 
     @Test
+    fun `palette cache keeps the factory argument when the Lazy constructor gains an auxiliary value`() {
+        val lazyType = "Lfixture/Lazy;"
+        val factoryType = "Lkotlin/jvm/functions/Function0;"
+        for (hasAuxiliary in listOf(false, true)) {
+            for (interveningCopy in listOf(false, true)) {
+                val code = MethodImplementationBuilder(4).apply {
+                    addInstruction("new-instance v0, Lfixture/Factory;".toInstruction())
+                    addInstruction("invoke-direct {v0}, Lfixture/Factory;-><init>()V".toInstruction())
+                    addInstruction("new-instance v1, $lazyType".toInstruction())
+                    val constructor = if (hasAuxiliary) {
+                        "invoke-direct {v1, v0, v2}, $lazyType-><init>(${factoryType}Ljava/util/concurrent/ConcurrentHashMap;)V"
+                    } else {
+                        "invoke-direct {v1, v0}, $lazyType-><init>($factoryType)V"
+                    }
+                    addInstruction(constructor.toInstruction())
+                    // An intervening copy and an unrelated constant must not break the store's provenance.
+                    if (interveningCopy) {
+                        addInstruction("move-object v2, v1".toInstruction())
+                        addInstruction("const/4 v3, 0x0".toInstruction())
+                    }
+                    addInstruction("sput-object v${if (interveningCopy) 2 else 1}, Lfixture/Theme;->standard:$lazyType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }
+                val initializer = MutableMethod(ImmutableMethod(
+                    "Lfixture/Theme;", "<clinit>", emptyList(), "V", AccessFlags.STATIC.value,
+                    emptySet(), emptySet(), code.methodImplementation,
+                ))
+                val storeIndex = initializer.instructions.indexOfFirst { it.opcode == Opcode.SPUT_OBJECT }
+                val storeRegister = if (interveningCopy) 2 else 1
+                assertTrue(
+                    initializer.factoryResultFeedsStore(0, 1, storeIndex, storeRegister, 0, lazyType),
+                    "hasAuxiliary=$hasAuxiliary interveningCopy=$interveningCopy",
+                )
+                assertFalse(initializer.factoryResultFeedsStore(0, 1, storeIndex, storeRegister, 0, "Lfixture/Other;"))
+            }
+        }
+    }
+
+    @Test
+    fun `like tint follows a merged active flag across an unrelated instruction`() {
+        for (hasInterveningRead in listOf(false, true)) {
+            val code = MethodImplementationBuilder(9).apply {
+                addInstruction("sget-object v1, Lfixture/Action;->Unfavorite:Lfixture/Action;".toInstruction())
+                addInstruction(BuilderInstruction22t(Opcode.IF_NE, 0, 1, getLabel("inactive")))
+                addInstruction("const/4 v2, 0x1".toInstruction())
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("join")))
+                addLabel("inactive")
+                addInstruction("const/4 v2, 0x0".toInstruction())
+                addLabel("join")
+                if (hasInterveningRead) {
+                    addInstruction("iget-object v6, v0, Lfixture/Action;->modifier:Landroidx/compose/ui/Modifier;".toInstruction())
+                }
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, getLabel("normal")))
+                addInstruction("sget-wide v3, Lfixture/Colors;->active:J".toInstruction())
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("render")))
+                addLabel("normal")
+                addInstruction("const-wide/16 v3, 0x0".toInstruction())
+                addLabel("render")
+                addInstruction(
+                    "invoke-static {v5, v6, v3, v4}, Lcom/fixture/Icons;->render(Ljava/lang/String;Landroidx/compose/ui/Modifier;J)V"
+                        .toInstruction(),
+                )
+                addInstruction("return-void".toInstruction())
+            }
+            val method = MutableMethod(ImmutableMethod(
+                "Lfixture/Like;", "render", emptyList(), "V", AccessFlags.STATIC.value,
+                emptySet(), emptySet(), code.methodImplementation,
+            ))
+            assertEquals("active", method.injectActivatedLikeTint(0).field.name)
+        }
+    }
+
+    @Test
+    fun `tab slot tints require two palette fields rather than repeated reads of one capture`() {
+        for (secondary in listOf("primary", "secondary")) {
+            val implementation = MethodImplementationBuilder(8).apply {
+                addInstruction("iget-wide v0, v7, Lfixture/Palette;->primary:J".toInstruction())
+                addInstruction("iget-wide v2, v7, Lfixture/Palette;->$secondary:J".toInstruction())
+                addInstruction(
+                    "invoke-static {v6, v0, v1, v2, v3}, Lcom/x/ui/common/tabs/Fixture;->render(Ljava/lang/String;JJ)V"
+                        .toInstruction(),
+                )
+                addInstruction("return-void".toInstruction())
+            }
+            val slot = ImmutableMethod(
+                "Lcom/x/ui/common/tabs/Fixture;", "slot", emptyList(), "V", AccessFlags.STATIC.value,
+                emptySet(), emptySet(), implementation.methodImplementation,
+            )
+            assertEquals(secondary != "primary", isTabSlotColors(slot, "Lfixture/Horizon;"))
+        }
+    }
+
+    @Test
+    fun `Spaces bar StateFlow update resolver selects items flow write and ignores compareAndSet flow`() {
+        val owner = "Lfixture/SpacesProvider;"
+        val flowImpl = "Lkotlinx/coroutines/flow/StateFlowImpl;"
+        fun buildProviderMethod(extraItemsWrite: Boolean, omitItemsWrite: Boolean): Method {
+            val impl =
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("iget-object v1, v3, $owner->g:$flowImpl".toInstruction())
+                    addInstruction("invoke-virtual {v1}, $flowImpl->getValue()Ljava/lang/Object;".toInstruction())
+                    addInstruction("move-result-object v2".toInstruction())
+                    addInstruction("invoke-virtual {v1, v2, v2}, $flowImpl->k(Ljava/lang/Object;Ljava/lang/Object;)Z".toInstruction())
+                    if (!omitItemsWrite) {
+                        addInstruction("iget-object v0, v3, $owner->f:$flowImpl".toInstruction())
+                        addInstruction("const/4 v2, 0x0".toInstruction())
+                        addInstruction("invoke-virtual {v0, v2}, $flowImpl->l(Ljava/lang/Object;)V".toInstruction())
+                    }
+                    if (extraItemsWrite) {
+                        addInstruction("iget-object v0, v3, $owner->h:$flowImpl".toInstruction())
+                        addInstruction("const/4 v2, 0x0".toInstruction())
+                        addInstruction("invoke-virtual {v0, v2}, $flowImpl->l(Ljava/lang/Object;)V".toInstruction())
+                    }
+                    addInstruction("const/4 v0, 0x0".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation
+            return ImmutableMethod(
+                owner,
+                "refresh",
+                listOf("Z", "Lkotlin/coroutines/jvm/internal/ContinuationImpl;").map {
+                    ImmutableMethodParameter(it, emptySet(), null)
+                },
+                "Ljava/lang/Object;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                impl,
+            )
+        }
+
+        val resolved = resolveSpacesBarItemsStateFlowUpdate(buildProviderMethod(extraItemsWrite = false, omitItemsWrite = false))
+        assertEquals("f", resolved.field.name)
+        assertEquals("l", resolved.setValueMethod.name)
+        assertFalse(resolved.isInterfaceCall)
+
+        assertFailsWith<PatchException> {
+            resolveSpacesBarItemsStateFlowUpdate(buildProviderMethod(extraItemsWrite = true, omitItemsWrite = false))
+        }
+        assertFailsWith<PatchException> {
+            resolveSpacesBarItemsStateFlowUpdate(buildProviderMethod(extraItemsWrite = false, omitItemsWrite = true))
+        }
+    }
+
+    @Test
+    fun `media inline-composer factory gate resolves composer field null-check skipping slot string`() {
+        val owner = "Lcom/x/media/Fixture;"
+        val composerFactory = "Lcom/x/composer/minimal/Factory;"
+        fun buildInstructions(skipPastSlotString: Boolean) =
+            MethodImplementationBuilder(10).apply {
+                addInstruction("const/4 v1, 0x0".toInstruction())
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("early")))
+                addInstruction("iget-object v4, v0, $owner->e:$composerFactory".toInstruction())
+                addInstruction(
+                    BuilderInstruction21t(
+                        Opcode.IF_EQZ,
+                        4,
+                        getLabel(if (skipPastSlotString) "skip" else "early"),
+                    ),
+                )
+                if (!skipPastSlotString) {
+                    addLabel("early")
+                }
+                addInstruction("const-string v9, \"inline-composer-slot\"".toInstruction())
+                if (skipPastSlotString) {
+                    addLabel("early")
+                    addLabel("skip")
+                }
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation.instructions.toList()
+
+        assertEquals(
+            MediaInlineComposerFactoryGate(ifEqzIndex = 3, factoryRegister = 4),
+            resolveMediaInlineComposerFactoryGate(owner, buildInstructions(skipPastSlotString = true)),
+        )
+        assertFailsWith<PatchException> {
+            resolveMediaInlineComposerFactoryGate(owner, buildInstructions(skipPastSlotString = false))
+        }
+    }
+
+    @Test
     fun `inline layout discovery and kind hook follow receiver churn and reject unproven staging`() {
         val field = ImmutableFieldReference("Lfixture/Entry;", "action", "Lfixture/Action;")
         val decoy = inlineKindLayoutFixture(3, unrelatedField = true)
+        val fieldReadOnly = inlineKindLayoutFixture(2, readsKind = false)
+        fun resolve(vararg methods: Method): Method =
+            resolveInlineActionKindLayoutMethod(methods.toList(), field) { it == "Lfixture/Kind;" }
         listOf(2, 3).forEach { arity ->
             val source = inlineKindLayoutFixture(arity)
-            val resolved = resolveInlineActionKindLayoutMethod(listOf(decoy, source), field)
+            val resolved = resolve(decoy, fieldReadOnly, source)
             val instructions = resolved.instructions.toList()
             val constructor = instructions.indices.single { index ->
                 isInlineActionKindModelConstructor(instructions[index]) { it == "Lfixture/Kind;" }
@@ -841,12 +1142,12 @@ class NewXResolverLinterTest {
             // Exercises the same semantic selection and render proof used before production emission.
             assertEquals(instructions.lastIndex - 1, resolveInlineActionKindRenderCall(resolved, constructor, 2, "Lfixture/Entry;"))
         }
-        assertFailsWith<PatchException> { resolveInlineActionKindLayoutMethod(listOf(decoy), field) }
+        assertFailsWith<PatchException> { resolve(decoy, fieldReadOnly) }
         assertFailsWith<PatchException> {
-            resolveInlineActionKindLayoutMethod(listOf(inlineKindLayoutFixture(2), inlineKindLayoutFixture(3)), field)
+            resolve(inlineKindLayoutFixture(2), inlineKindLayoutFixture(3))
         }
         listOf("overwrite", "wideOverwrite", "incoming", "outgoing").forEach { failure ->
-            val source = resolveInlineActionKindLayoutMethod(listOf(inlineKindLayoutFixture(3, failure)), field)
+            val source = resolve(inlineKindLayoutFixture(3, failure))
             val instructions = source.instructions.toList()
             val constructor = instructions.indices.single { index ->
                 isInlineActionKindModelConstructor(instructions[index]) { it == "Lfixture/Kind;" }
@@ -861,6 +1162,7 @@ class NewXResolverLinterTest {
         arity: Int,
         failure: String? = null,
         unrelatedField: Boolean = false,
+        readsKind: Boolean = true,
     ): Method {
         val implementation = MethodImplementationBuilder(24)
         fun add(instruction: String) = implementation.addInstruction(instruction.toInstruction())
@@ -870,8 +1172,10 @@ class NewXResolverLinterTest {
         if (failure == "incoming") {
             implementation.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 9, implementation.getLabel("render")))
         }
-        add("new-instance v14, Lfixture/ParentData;")
-        add("invoke-direct {v14, v11, v4, v12}, Lfixture/ParentData;-><init>(ZZLfixture/Kind;)V")
+        if (readsKind) {
+            add("new-instance v14, Lfixture/ParentData;")
+            add("invoke-direct {v14, v11, v4, v12}, Lfixture/ParentData;-><init>(ZZLfixture/Kind;)V")
+        }
         if (arity == 3) {
             // Actual 12.37 staging: preserve the old v1, copy entry, then overwrite entry's register.
             add("move-object v12, v1")
@@ -897,6 +1201,330 @@ class NewXResolverLinterTest {
     }
 
     @Test
+    fun `drawer item icon dispatch stops at the first native return`() {
+        val icon = "Lcom/x/icons/Fixture;"
+        val first = "Lfixture/First;"
+        val second = "Lfixture/Second;"
+        val code = MethodImplementationBuilder(3).apply {
+            fun add(instruction: String) = addInstruction(instruction.toInstruction())
+            add("instance-of v0, v2, $first")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, getLabel("next")))
+            add("sget-object v1, Lfixture/Icons;->first:$icon")
+            add("return-object v1")
+            addLabel("next")
+            add("instance-of v0, v2, $second")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, getLabel("unknown")))
+            add("sget-object v1, Lfixture/Icons;->second:$icon")
+            add("return-object v1")
+            addLabel("unknown")
+            add("const/4 v1, 0x0")
+            add("return-object v1")
+        }
+        val method = ImmutableMethod(
+            "Lfixture/Drawer;", "icon", listOf(ImmutableMethodParameter("Lfixture/Item;", emptySet(), null)),
+            icon, AccessFlags.STATIC.value, emptySet(), emptySet(), code.methodImplementation,
+        )
+        val fields = parseItemBranches(method).mapValues { (_, branch) ->
+            branch.filterIsInstance<ReferenceInstruction>().map { (it.reference as FieldReference).name }
+        }
+        assertEquals(mapOf(first to listOf("first"), second to listOf("second")), fields)
+    }
+
+    @Test
+    fun `drawer item model resolves singleton and instance branches titles icons and row calls end to end`() {
+        val owner = drawerItemOwner(clobberTitleAfterMapper = false)
+        val model = resolveDrawerItemModel(listOf(owner), DRAWER_PROFILE_ID)
+        assertTrue(model != null)
+        fun method(name: String) = owner.methods.single { it.name == name }.toSmaliDescriptor()
+        assertEquals(DRAWER_OWNER, model.ownerClass)
+        assertEquals(method("item"), model.itemRenderer.toSmaliDescriptor())
+        assertEquals(0, model.itemParameterIndex)
+        assertEquals(2, model.clickParameterIndex)
+        assertEquals(DRAWER_PROFILE, model.branchesWithTitle(DRAWER_PROFILE_ID).single().itemType)
+        assertEquals(DRAWER_NESTED, model.branchesWithNestedTitle(DRAWER_NESTED_ID).single().itemType)
+        assertEquals(
+            "Lcom/x/icons/Icons;->profile:Lcom/x/icons/Icons;",
+            model.uniqueIconFieldForTitle(DRAWER_PROFILE_ID, "profile").toString(),
+        )
+        assertEquals(listOf(method("row")), model.titledRenderers.map { it.toSmaliDescriptor() })
+        val anchor = model.anchorRowCalls.single()
+        assertEquals(method("anchors"), anchor.method.toSmaliDescriptor())
+        assertEquals(0, anchor.rendererCallOrdinal)
+        assertEquals(method("row"), anchor.renderer.toSmaliDescriptor())
+    }
+
+    @Test
+    fun `window registers rewritten before any read are dead after the anchor`() {
+        fun method(vararg body: String): MutableMethod = MutableMethod(
+            ImmutableMethod(
+                DRAWER_OWNER, "anchor", emptyList(), "V", AccessFlags.STATIC.value, emptySet(), emptySet(),
+                MethodImplementationBuilder(24).apply {
+                    body.forEach { addInstruction(it.toInstruction()) }
+                }.methodImplementation,
+            ),
+        )
+        // Index 0 is the anchor call; index 1 is the insertion point. v8 is rewritten by move/from16 first.
+        method(
+            "invoke-static {v8}, $DRAWER_OWNER->a(Ljava/lang/String;)V",
+            "move-object/from16 v8, v20",
+            "invoke-static {v8}, $DRAWER_OWNER->b(Ljava/lang/String;)V",
+            "return-void",
+        ).requireRegistersDeadAt(1, listOf(8), "test")
+        // A read of v9 before any write keeps it live at the insertion point.
+        assertFailsWith<PatchException> {
+            method(
+                "invoke-static {v9}, $DRAWER_OWNER->a(Ljava/lang/String;)V",
+                "invoke-static {v9}, $DRAWER_OWNER->b(Ljava/lang/String;)V",
+                "return-void",
+            ).requireRegistersDeadAt(1, listOf(9), "test")
+        }
+    }
+
+    @Test
+    fun `drawer item title clobbered before the titled renderer is rejected`() {
+        assertFailsWith<PatchException> {
+            resolveDrawerItemModel(listOf(drawerItemOwner(clobberTitleAfterMapper = true)), DRAWER_PROFILE_ID)
+        }
+    }
+
+    @Test
+    fun `drawer item model fails closed when an icon-mapper list loses its anchor proof`() {
+        val error =
+            assertFailsWith<PatchException> {
+                resolveDrawerItemModel(
+                    listOf(drawerItemOwner(clobberTitleAfterMapper = false, includeUnanchoredFooter = true)),
+                    DRAWER_PROFILE_ID,
+                )
+            }
+        assertTrue(error.message.orEmpty().contains("without a proven anchor row"))
+    }
+
+    private fun drawerItemOwner(
+        clobberTitleAfterMapper: Boolean,
+        includeUnanchoredFooter: Boolean = false,
+    ): ImmutableClassDef {
+        val clobber = if (clobberTitleAfterMapper) "const/4 v1, 0x0" else "nop"
+        val methods = listOf(
+            drawerItemMethod("title", listOf(DRAWER_ITEM, "Z", DRAWER_COMPOSER), "Ljava/lang/String;", 6) {
+                drawerSmali("sget-object v0, $DRAWER_PROFILE->INSTANCE:$DRAWER_PROFILE")
+                drawerSmali("invoke-static {v3, v0}, Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z")
+                drawerSmali("move-result v1")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("nested")))
+                drawerSmali("const v2, 0x7f140001")
+                drawerSmali("return-object v2")
+                addLabel("nested")
+                drawerSmali("instance-of v1, v3, $DRAWER_NESTED")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("unknown")))
+                drawerSmali("invoke-static {v5}, $DRAWER_OWNER->nested($DRAWER_COMPOSER)Ljava/lang/String;")
+                drawerSmali("move-result-object v2")
+                drawerSmali("return-object v2")
+                addLabel("unknown")
+                drawerSmali("const/4 v2, 0x0")
+                drawerSmali("return-object v2")
+            },
+            drawerItemMethod("nested", listOf(DRAWER_COMPOSER), "Ljava/lang/String;", 2) {
+                drawerSmali("const v0, 0x7f140002")
+                drawerSmali("return-object v0")
+            },
+            drawerItemMethod("icon", listOf(DRAWER_ITEM), DRAWER_ICONS, 3) {
+                drawerSmali("sget-object v0, $DRAWER_PROFILE->INSTANCE:$DRAWER_PROFILE")
+                drawerSmali("invoke-static {v2, v0}, Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z")
+                drawerSmali("move-result v1")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("none")))
+                drawerSmali("sget-object v0, $DRAWER_ICONS->profile:$DRAWER_ICONS")
+                drawerSmali("return-object v0")
+                addLabel("none")
+                drawerSmali("const/4 v0, 0x0")
+                drawerSmali("return-object v0")
+            },
+            drawerItemMethod("list", listOf(DRAWER_ITEM, FUNCTION0_FIXTURE, DRAWER_COMPOSER), "V", 5) {
+                drawerSmali("const/4 v0, 0x0")
+                drawerSmali("invoke-static {v2, v0, v4}, $DRAWER_OWNER->title($DRAWER_ITEM" + "Z$DRAWER_COMPOSER)Ljava/lang/String;")
+                drawerSmali("move-result-object v1")
+                drawerSmali(clobber)
+                // A conditional between the mapper result and the titled renderer must not hide the callee.
+                addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 0, getLabel("skip")))
+                drawerSmali(
+                    "invoke-static {v2, v1, v3}, $DRAWER_OWNER->item($DRAWER_ITEM" +
+                        "Ljava/lang/String;$FUNCTION0_FIXTURE)V",
+                )
+                addLabel("skip")
+                drawerSmali("return-void")
+            },
+            drawerItemMethod("item", listOf(DRAWER_ITEM, "Ljava/lang/String;", FUNCTION0_FIXTURE), "V", 5) {
+                drawerSmali("invoke-static {v2}, $DRAWER_OWNER->icon($DRAWER_ITEM)$DRAWER_ICONS")
+                drawerSmali("move-result-object v0")
+                drawerSmali("const/4 v1, 0x0")
+                drawerSmali(
+                    "invoke-static {v3, v0, v4, v1}, $DRAWER_OWNER->row(Ljava/lang/String;$DRAWER_ICONS" +
+                        "$FUNCTION0_FIXTURE$DRAWER_COMPOSER)V",
+                )
+                drawerSmali("return-void")
+            },
+            drawerItemMethod("row", listOf("Ljava/lang/String;", DRAWER_ICONS, FUNCTION0_FIXTURE, DRAWER_COMPOSER), "V", 4) {
+                drawerSmali("return-void")
+            },
+            drawerItemMethod("anchors", listOf(DRAWER_ITEM, FUNCTION0_FIXTURE, DRAWER_COMPOSER), "V", 8) {
+                drawerSmali("invoke-static {v5}, $DRAWER_OWNER->icon($DRAWER_ITEM)$DRAWER_ICONS")
+                drawerSmali("move-result-object v2")
+                drawerSmali("const/4 v1, 0x0")
+                drawerSmali("move-object v3, v6")
+                drawerSmali("move-object v4, v7")
+                drawerSmali(
+                    "invoke-static/range {v1 .. v4}, $DRAWER_OWNER->row(Ljava/lang/String;$DRAWER_ICONS" +
+                        "$FUNCTION0_FIXTURE$DRAWER_COMPOSER)V",
+                )
+                drawerSmali("return-void")
+            },
+        )
+        val allMethods =
+            if (!includeUnanchoredFooter) {
+                methods
+            } else {
+                methods +
+                    drawerItemMethod("footer", listOf(DRAWER_ITEM, FUNCTION0_FIXTURE, DRAWER_COMPOSER), "V", 8) {
+                        drawerSmali("invoke-static {v5}, $DRAWER_OWNER->icon($DRAWER_ITEM)$DRAWER_ICONS")
+                        drawerSmali("move-result-object v2")
+                        drawerSmali("const/4 v1, 0x0")
+                        drawerSmali("const/4 v2, 0x0")
+                        drawerSmali("move-object v3, v6")
+                        drawerSmali("move-object v4, v7")
+                        drawerSmali(
+                            "invoke-static/range {v1 .. v4}, $DRAWER_OWNER->row(Ljava/lang/String;$DRAWER_ICONS" +
+                                "$FUNCTION0_FIXTURE$DRAWER_COMPOSER)V",
+                        )
+                        drawerSmali("return-void")
+                    }
+            }
+        return ImmutableClassDef(
+            DRAWER_OWNER, AccessFlags.PUBLIC.value, "Ljava/lang/Object;", emptyList(), null, emptySet(),
+            emptyList(), allMethods,
+        )
+    }
+
+    private fun drawerItemMethod(
+        name: String,
+        parameters: List<String> = emptyList(),
+        returnType: String = "V",
+        registerCount: Int = 1,
+        body: MethodImplementationBuilder.() -> Unit = {},
+    ): Method {
+        val code = MethodImplementationBuilder(registerCount).apply(body)
+        return ImmutableMethod(
+            DRAWER_OWNER, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+            returnType, AccessFlags.STATIC.value, emptySet(), emptySet(), code.methodImplementation,
+        )
+    }
+
+    private fun MethodImplementationBuilder.drawerSmali(instruction: String) =
+        addInstruction(instruction.toInstruction())
+
+    @Test
+    fun `For You refresh resolves the live page index through both native lookup shapes`() {
+        val event = "Lfixture/Event;"
+        fun tabHandler(safeLookup: Boolean, overwriteIndex: Boolean, interleaved: Boolean = false): Method {
+            val code = MethodImplementationBuilder(7).apply {
+                fun add(instruction: String) = addInstruction(instruction.toInstruction())
+                add("iget-object v0, v6, Lfixture/Home;->state:Lfixture/State;")
+                add("invoke-virtual {v0}, Lfixture/State;->get()Ljava/lang/Object;")
+                add("move-result-object v1")
+                add("check-cast v1, Lfixture/Pages;")
+                add("iget-object v1, v1, Lfixture/Pages;->list:Ljava/util/List;")
+                add("invoke-virtual {v0}, Lfixture/State;->get()Ljava/lang/Object;")
+                add("move-result-object v2")
+                add("check-cast v2, Lfixture/Pages;")
+                add("iget v2, v2, Lfixture/Pages;->selected:I")
+                if (overwriteIndex) add("const/4 v2, 0x0")
+                if (safeLookup) {
+                    add("invoke-static {v1, v2}, Lkotlin/collections/CollectionsKt;->getOrNull(Ljava/util/List;I)Ljava/lang/Object;")
+                } else {
+                    add("invoke-interface {v1, v2}, Ljava/util/List;->get(I)Ljava/lang/Object;")
+                }
+                add("move-result-object v1")
+                add("check-cast v1, Lfixture/Child;")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("done")))
+                add("invoke-virtual {v1}, Lfixture/Child;->component()Ljava/lang/Object;")
+                add("move-result-object v1")
+                add("instance-of v2, v1, Lfixture/ForYou;")
+                // Interleaved copies and constants keep the same page object; only the flow proves the cast.
+                if (interleaved) add("const/4 v4, 0x0")
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, getLabel("done")))
+                if (interleaved) add("move-object v3, v1")
+                val castRegister = if (interleaved) 3 else 1
+                add("check-cast v$castRegister, Lfixture/ForYou;")
+                add("iget-object v1, v$castRegister, Lfixture/ForYou;->controller:Lfixture/Controller;")
+                add("sget-object v2, Lfixture/Refresh;->INSTANCE:Lfixture/Refresh;")
+                add("invoke-interface {v1, v2}, Lfixture/Controller;->dispatch($event)V")
+                addLabel("done")
+                add("return-void")
+            }
+            return ImmutableMethod(
+                "Lfixture/Home;", "refresh", emptyList(), "V", AccessFlags.PUBLIC.value,
+                emptySet(), emptySet(), code.methodImplementation,
+            )
+        }
+        for (safeLookup in listOf(false, true)) {
+            for (interleaved in listOf(false, true)) {
+                val bridge = tabHandler(safeLookup, false, interleaved)
+                    .resolveProvenForYouCurrentPageRefreshBridges(setOf(event)).single()
+                assertEquals("selected", bridge.pagesIndexField.name)
+                assertEquals("dispatch", bridge.refreshDispatch.name)
+                assertTrue(
+                    tabHandler(safeLookup, true, interleaved)
+                        .resolveProvenForYouCurrentPageRefreshBridges(setOf(event)).isEmpty(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `delegated post options preserve the lookup action and only replace the native icon`() {
+        val action = "Lfixture/Action;"
+        val row = "Lfixture/Row;"
+        val icon = "Lcom/x/icons/Fixture;"
+        val map = ImmutableFieldReference("Lfixture/State;", "labels", "Ljava/util/Map;")
+        val string = "Ljava/lang/String;"
+        val item = "Lcom/x/ui/common/sheets/Fixture;"
+        fun method(owner: String, parameters: List<String>, registers: Int, code: MethodImplementationBuilder.() -> Unit) =
+            ImmutableMethod(
+                owner, "render", parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+                "V", AccessFlags.STATIC.value, emptySet(), emptySet(),
+                MethodImplementationBuilder(registers).apply(code).methodImplementation,
+            )
+        val renderer = method("Lfixture/Menu;", listOf(action, map.definingClass), 6) {
+            addInstruction("move-object v1, v4".toInstruction())
+            addInstruction("iget-object v0, v5, $map".toInstruction())
+            addInstruction("invoke-interface {v0, v1}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;".toInstruction())
+            addInstruction("move-result-object v0".toInstruction())
+            addInstruction("check-cast v0, $string".toInstruction())
+            addInstruction("move-object v2, v1".toInstruction())
+            addInstruction("invoke-static {v2, v0}, $row->render($action$string)V".toInstruction())
+            addInstruction("return-void".toInstruction())
+        }
+        val lookup = postOptionsFeedbackLookups(renderer, map) { it == "Ljava/util/Map;" }.single()
+        assertEquals(row, resolvePostOptionsRowDelegate(renderer, lookup, action).definingClass)
+
+        val rowMethod = method(row, listOf(action, string), 6) {
+            val constructor = "$item-><init>(Ljava/lang/Object;$icon$string)V"
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 4, getLabel("icon")))
+            addInstruction("new-instance v0, $item".toInstruction())
+            addInstruction("const/4 v1, 0x0".toInstruction())
+            addInstruction("invoke-direct {v0, v4, v1, v5}, $constructor".toInstruction())
+            addInstruction("return-void".toInstruction())
+            addLabel("icon")
+            addInstruction("new-instance v0, $item".toInstruction())
+            addInstruction("sget-object v2, Lfixture/Icons;->native:$icon".toInstruction())
+            addInstruction("move-object v1, v2".toInstruction())
+            addInstruction("invoke-direct {v0, v4, v1, v5}, $constructor".toInstruction())
+            addInstruction("return-void".toInstruction())
+        }
+        val consumer = resolvePostOptionsRowIconConsumer(rowMethod)
+        assertEquals(8, consumer.index)
+        assertEquals(1, consumer.iconRegister)
+        assertEquals(4, consumer.actionRegister)
+    }
+
+    @Test
     fun `post options feedback lookup accepts virtual concrete maps without confusing receiver or result`() {
         listOf("Ljava/util/Map;", "Ljava/util/LinkedHashMap;").forEach { mapType ->
             val field = ImmutableFieldReference("Lfixture/State;", "feedback", mapType)
@@ -916,6 +1544,23 @@ class NewXResolverLinterTest {
                     lookups.map { it.actionRegister to it.labelRegister })
             }
         }
+        val abstractMethod = ImmutableMethod(
+            "Lfixture/Renderer;",
+            "renderAbstract",
+            listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+            "Ljava/lang/Object;",
+            AccessFlags.PUBLIC.value or AccessFlags.ABSTRACT.value,
+            emptySet(),
+            emptySet(),
+            null,
+        )
+        assertEquals(
+            emptyList<Any>(),
+            postOptionsFeedbackLookups(
+                abstractMethod,
+                ImmutableFieldReference("Lfixture/State;", "feedback", "Ljava/util/Map;"),
+            ) { true },
+        )
     }
 
     @Test
@@ -982,8 +1627,8 @@ class NewXResolverLinterTest {
         listOf("Ljava/lang/Object;", "Ljava/util/List;").forEach { returnType ->
             val target = resolveSettingsRowModelTargetInMethod(settingsModelBuilderFixture(returnType), 1) { titleClass }
             assertEquals("Lfixture/Row;", target?.method?.definingClass)
-            assertEquals(5, target?.clickParameterIndex)
-            assertEquals(8, target?.maskParameterIndex)
+            assertEquals("Lfixture/RepackagedBuilder;", target?.builderMethod?.definingClass)
+            assertEquals(10, target?.rowRegister)
         }
         assertEquals(null, resolveSettingsRowModelTargetInMethod(settingsModelBuilderFixture("Ljava/util/List;", overwriteTitle = true), 1) { titleClass })
     }
@@ -1091,8 +1736,11 @@ class NewXResolverLinterTest {
             "Lfixture/Resume;",
             ImmutableFieldReference("Lfixture/Owner;", "items", "Ljava/util/List;"),
             2,
+            isListType = { it == "Ljava/util/List;" || it == "Ljava/util/ArrayList;" },
         ).method
         val extracted = extract(inlineResumeFactoryFixture(escape = false))
+        val extractedListRows = extract(inlineResumeFactoryFixture(escape = false, rowsType = "Ljava/util/List;"))
+        assertEquals("Ljava/util/List;", extractedListRows.parameterTypes[1].toString())
         val nonzeroSeed = extract(inlineResumeFactoryFixture(escape = false, seed = 1))
         assertTrue(nonzeroSeed.instructions.any {
             it.opcode == Opcode.CONST_4 &&
@@ -1132,6 +1780,7 @@ class NewXResolverLinterTest {
                     "Lfixture/Resume;",
                     ImmutableFieldReference("Lfixture/Owner;", "items", "Ljava/util/List;"),
                     2,
+                    isListType = { it == "Ljava/util/List;" || it == "Ljava/util/ArrayList;" },
                 )
             }
         }
@@ -1143,11 +1792,12 @@ class NewXResolverLinterTest {
         bypassSeed: Boolean = false,
         wideOverlapSpill: Boolean = false,
         constantWideOverlapInput: Boolean = false,
+        rowsType: String = "Ljava/util/ArrayList;",
     ): Method {
         val implementation = MethodImplementationBuilder(15)
         fun add(instruction: String) = implementation.addInstruction(instruction.toInstruction())
         add("iget-object v0, v14, Lfixture/Owner;->items:Ljava/util/List;")
-        add("iget-object v1, v14, Lfixture/Owner;->rows:Ljava/util/ArrayList;")
+        add("iget-object v1, v14, Lfixture/Owner;->rows:$rowsType")
         add("iget-object v2, v14, Lfixture/Owner;->holder:Lfixture/Holder;")
         add("const/4 v3, 0x1")
         if (bypassSeed) implementation.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 14, implementation.getLabel("seeded")))
@@ -1172,7 +1822,8 @@ class NewXResolverLinterTest {
         implementation.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 3, implementation.getLabel(if (escape) "outside" else "end")))
         add("iget v2, v2, Lfixture/Holder;->index:I")
         add("invoke-interface {v0}, Ljava/util/List;->size()I")
-        add("invoke-virtual {v1}, Ljava/util/ArrayList;->size()I")
+        val sizeInvoke = if (rowsType == "Ljava/util/ArrayList;") "invoke-virtual" else "invoke-interface"
+        add("$sizeInvoke {v1}, $rowsType->size()I")
         add("const-string v6, \"entry\"")
         add("const-wide/16 v7, 0x0")
         add("const/4 v9, 0x0")
@@ -1241,16 +1892,6 @@ class NewXResolverLinterTest {
         assertFalse(decoyRenderer.isCapturedInlineActionEntryRenderer(decoyOwner, models))
     }
 
-    @Test
-    fun `post FAB host is found by its menu and renderer contract`() {
-        val host = postFabHostFixture(includeMenuContract = true)
-        val lookalike = postFabHostFixture(includeMenuContract = false)
-
-        assertEquals(listOf(0), host.primaryPostFabRendererCallIndices())
-        assertTrue(host.isNewPostFabHostCandidate())
-        assertFalse(lookalike.isNewPostFabHostCandidate())
-    }
-
     private fun capturedInlineActionRendererFixture(
         entryBaseRegister: Int,
         extraGuardTypeRead: Boolean = false,
@@ -1294,52 +1935,6 @@ class NewXResolverLinterTest {
             listOf(renderer),
         )
         return owner to renderer
-    }
-
-    private fun postFabHostFixture(includeMenuContract: Boolean): Method {
-        val rendererParameters = if (includeMenuContract) {
-            listOf(
-                "Ljava/lang/String;",
-                "Landroidx/compose/ui/Modifier;",
-                "Landroidx/compose/runtime/Composer;",
-                "J",
-                "J",
-                "Lkotlin/jvm/functions/Function0;",
-                "Lkotlin/jvm/functions/Function0;",
-            )
-        } else {
-            listOf(
-                "Ljava/lang/String;",
-                "Landroidx/compose/ui/Modifier;",
-                "Landroidx/compose/runtime/Composer;",
-                "J",
-                "Lkotlin/jvm/functions/Function0;",
-            )
-        }
-        val implementation = MethodImplementationBuilder(16).apply {
-            val reference = "Lfixture/ui/Renderer;->draw(${rendererParameters.joinToString("")})V"
-            val lastRegister = rendererParameters.sumOf { type -> if (type == "J" || type == "D") 2 else 1 } - 1
-            addInstruction("invoke-static/range {v0 .. v$lastRegister}, $reference".toInstruction())
-            addInstruction("return-void".toInstruction())
-        }.methodImplementation
-        return ImmutableMethod(
-            "Lfixture/ui/ComposeHost;",
-            "changedName",
-            listOf(
-                "I",
-                "Landroidx/compose/runtime/Composer;",
-                "Landroidx/compose/ui/Modifier;",
-                "Ljava/util/List;",
-                "Lkotlin/jvm/functions/Function0;",
-                "Lkotlin/jvm/functions/Function0;",
-                "Lkotlin/jvm/functions/Function1;",
-            ).map { type -> ImmutableMethodParameter(type, emptySet(), null) },
-            "V",
-            AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
-            emptySet(),
-            emptySet(),
-            implementation,
-        )
     }
 
     @Test
@@ -2019,29 +2614,74 @@ class NewXResolverLinterTest {
     }
 
     @Test
-    fun `submit failure operation selection handles absent POST_SUCCESS event`() {
-        val failureComparison = RegisterLocation(index = 20, register = 9, branchTargetIndex = 25)
-        val successComparison = RegisterLocation(index = 40, register = 5, branchTargetIndex = 60)
-
-        assertEquals(
-            failureComparison,
-            selectSubmitFailureOperation(
-                laterOperationCandidates = listOf(failureComparison, successComparison),
-                successEventIndex = null,
-            ),
-        )
-        assertEquals(
-            failureComparison,
-            selectSubmitFailureOperation(
-                laterOperationCandidates = listOf(failureComparison, successComparison),
-                successEventIndex = 45,
-            ),
-        )
-        assertFailsWith<PatchException> {
-            selectSubmitFailureOperation(
-                laterOperationCandidates = listOf(failureComparison),
-                successEventIndex = null,
+    fun `toString field resolver handles direct appends and R8-outlined StringBuilder helpers`() {
+        val stateType = "Lcom/x/urt/items/post/FocalPostState;"
+        val helperOwner = "Lads_mobile_sdk/d4;"
+        val helperMethod =
+            ImmutableMethod(
+                helperOwner,
+                "z",
+                listOf("Ljava/lang/String;", "Ljava/lang/String;", "Ljava/lang/StringBuilder;", "Z", "Z").map {
+                    ImmutableMethodParameter(it, emptySet(), null)
+                },
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
             )
+
+        val toStringMethod =
+            ImmutableMethod(
+                stateType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(6).apply {
+                    addInstruction("new-instance v0, Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("const-string v1, \"FocalPostState(timelinePostState=\"".toInstruction())
+                    addInstruction("invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V".toInstruction())
+                    addInstruction("const-string v1, \", followButtonState=\"".toInstruction())
+                    addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("iget-object v1, v5, $stateType->g:Lcom/x/models/FollowState;".toInstruction())
+                    addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("const-string v1, \", showMessageButton=\"".toInstruction())
+                    addInstruction("const-string v2, \")\"".toInstruction())
+                    addInstruction("iget-boolean v3, v5, $stateType->o:Z".toInstruction())
+                    addInstruction("iget-boolean v4, v5, $stateType->p:Z".toInstruction())
+                    addInstruction(
+                        ("invoke-static {v1, v2, v0, v3, v4}, $helperOwner->z(" +
+                            "Ljava/lang/String;Ljava/lang/String;Ljava/lang/StringBuilder;ZZ)V").toInstruction(),
+                    )
+                    addInstruction("invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+
+        val resolve: (MethodReference) -> Method? = { ref ->
+            if (ref.definingClass == helperOwner && ref.name == "z") helperMethod else null
+        }
+
+        val followField = resolveToStringFieldFollowingLabel(toStringMethod, ", followButtonState=", resolve)
+        assertEquals("g", followField.name)
+        assertEquals("Lcom/x/models/FollowState;", followField.type)
+
+        val messageField = resolveToStringFieldFollowingLabel(toStringMethod, ", showMessageButton=", resolve)
+        assertEquals("p", messageField.name)
+        assertEquals("Z", messageField.type)
+
+        assertFailsWith<PatchException> {
+            resolveToStringFieldFollowingLabel(toStringMethod, ", missingField=", resolve)
         }
     }
 
@@ -2241,7 +2881,7 @@ class NewXResolverLinterTest {
 
     @Test
     fun `reply sorting selection resolves the validated cast-to-store tuple through every positive form`() {
-        for (shape in listOf("adjacent", "entryMove", "multiHop", "returningOverwrite", "unrelatedStore", "postCastMove", "tryUnrelated")) {
+        for (shape in listOf("adjacent", "entryMove", "multiHop", "returningOverwrite", "unrelatedStore", "postCastMove", "tryUnrelated", "typed")) {
             val method = replySelectionFixture(shape)
             val instructions = method.implementation!!.instructions.toList()
             val site = resolveReplySortingSelectionSite(method, replyEnum, method.defaultUrtIndex())
@@ -2250,8 +2890,13 @@ class NewXResolverLinterTest {
                 site.storeIndex,
                 "$shape must select the store on the defaultUrt path, not an earlier returning arm",
             )
-            assertEquals(Opcode.CHECK_CAST, instructions[site.castIndex].opcode, shape)
-            assertEquals(replyEnum, ((instructions[site.castIndex] as ReferenceInstruction).reference as TypeReference).type, shape)
+            if (shape == "typed") {
+                assertEquals(null, site.castIndex, shape)
+            } else {
+                val cast = instructions[requireNotNull(site.castIndex)] as ReferenceInstruction
+                assertEquals(Opcode.CHECK_CAST, cast.opcode, shape)
+                assertEquals(replyEnum, (cast.reference as TypeReference).type, shape)
+            }
             assertEquals(Opcode.IPUT_OBJECT, instructions[site.storeIndex].opcode, shape)
             assertEquals(site.register, (instructions[site.storeIndex] as TwoRegisterInstruction).registerA, shape)
             assertTrue(site.storeIndex < method.defaultUrtIndex(), shape)
@@ -2287,6 +2932,163 @@ class NewXResolverLinterTest {
         assertEquals(site.register, (code[store] as TwoRegisterInstruction).registerA)
         val branch = code.first { it.opcode == Opcode.IF_EQZ } as BuilderOffsetInstruction
         assertEquals(store - 1, branch.target.location.index, "the incoming branch must run remember before the store")
+    }
+
+    private val flowStateFactory = "Lkotlinx/coroutines/flow/a3;->c(Ljava/lang/Object;)Lkotlinx/coroutines/flow/z2;"
+
+    /**
+     * PostDetail constructor shaped like 12.45.1: the InstanceKeeper StateFlow seed (index 0) and the
+     * unconditional prefetch request seed (index 3) share one method. With [clobberOnOnePath] the
+     * request copy is overwritten on the alternate branch before the request.
+     */
+    private fun replyRankingConstructorFixture(clobberOnOnePath: Boolean = false): ImmutableMethod {
+        val implementation = MethodImplementationBuilder(6).apply {
+            fun add(instruction: String) = addInstruction(instruction.toInstruction())
+            add("sget-object v0, $replyEnum->Relevance:$replyEnum")
+            add("invoke-static {v0}, $flowStateFactory")
+            add("move-result-object v1")
+            add("sget-object v2, $replyEnum->Relevance:$replyEnum")
+            add("new-instance v4, Lfixture/PrefetchRequest;")
+            if (clobberOnOnePath) {
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("alternate")))
+                add("move-object v3, v2")
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("join")))
+                addLabel("alternate")
+                add("const/4 v3, 0x0")
+                addLabel("join")
+            } else {
+                add("move-object v3, v2")
+            }
+            add("invoke-direct {v4, v3}, Lfixture/PrefetchRequest;-><init>($replyEnum)V")
+            add("return-void")
+        }
+        return ImmutableMethod(
+            "Lcom/x/postdetail/r;", "<init>",
+            listOf(ImmutableMethodParameter("Lfixture/Param;", emptySet(), null)),
+            "V", AccessFlags.PUBLIC.value, emptySet(), emptySet(), implementation.methodImplementation,
+        )
+    }
+
+    private val requestEnumSeed: (MethodReference, Int) -> Boolean =
+        { reference, parameter -> reference.parameterTypes[parameter].toString() == replyEnum }
+
+    @Test
+    fun `reply ranking seeds in one constructor are told apart by their data flow`() {
+        val method = replyRankingConstructorFixture()
+
+        // The StateFlow seed reaches the flow factory; the request seed reaches the enum argument.
+        assertEquals(listOf(ReplySortingSeed(0, 0)), method.enumSeeds(replyEnum, ::isStateFlowFactoryArgument))
+        assertEquals(listOf(ReplySortingSeed(3, 2)), method.enumSeeds(replyEnum, requestEnumSeed))
+    }
+
+    @Test
+    fun `a request seed copy overwritten on one branch is not proven to reach the request`() {
+        val method = replyRankingConstructorFixture(clobberOnOnePath = true)
+
+        assertEquals(emptyList(), method.enumSeeds(replyEnum, requestEnumSeed))
+        // The StateFlow seed does not pass through the clobbered copy and stays proven.
+        assertEquals(listOf(ReplySortingSeed(0, 0)), method.enumSeeds(replyEnum, ::isStateFlowFactoryArgument))
+    }
+
+    @Test
+    fun `constructor seeds receive the default when inserted in descending index order`() {
+        val method = MutableMethod(replyRankingConstructorFixture())
+        val stateSeed = method.enumSeeds(replyEnum, ::isStateFlowFactoryArgument).single()
+        val requestSeed = method.enumSeeds(replyEnum, requestEnumSeed).single()
+
+        // The patch applies later seeds first, so the earlier seed's index stays valid.
+        listOf(stateSeed, requestSeed).sortedByDescending { it.index }.forEach { seed ->
+            method.insertReplySortingDefault(seed.index, seed.register, replyEnum)
+        }
+
+        val code = method.instructions.toList()
+        // Both seeds are still Relevance reads, each now followed by its own default hook.
+        val seeds = code.withIndex().filter { (_, instruction) ->
+            instruction.opcode == Opcode.SGET_OBJECT &&
+                ((instruction as ReferenceInstruction).reference as FieldReference).name == "Relevance"
+        }
+        assertEquals(2, seeds.size)
+        seeds.forEach { (index, _) -> assertEquals(Opcode.CONST_CLASS, code[index + 1].opcode) }
+        assertEquals(
+            2,
+            code.count { instruction ->
+                ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.name == "getEnumDefault"
+            },
+        )
+    }
+
+    private fun mapperFixture(vararg parameters: String): ImmutableMethod {
+        val implementation = MethodImplementationBuilder(parameters.size.coerceAtLeast(1)).apply {
+            addInstruction("return-object v0".toInstruction())
+        }
+        return ImmutableMethod(
+            "Lfixture/Drawer;", "title",
+            parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+            "Ljava/lang/String;", AccessFlags.STATIC.value, emptySet(), emptySet(), implementation.methodImplementation,
+        )
+    }
+
+    @Test
+    fun `drawer title mapper shape requires a leading item and one Composer but not a fixed arity`() {
+        val composer = "Landroidx/compose/runtime/Composer;"
+        assertTrue(mapperFixture("Lfixture/Item;", "Z", composer).isItemTitleMapperShape())
+        assertTrue(mapperFixture("Lfixture/Item;", "I", composer, "I").isItemTitleMapperShape())
+        assertTrue(mapperFixture("Lfixture/Item;", composer).isItemTitleMapperShape())
+        assertFalse(mapperFixture("I", composer).isItemTitleMapperShape(), "leading parameter must be an object")
+        assertFalse(mapperFixture("Lfixture/Item;", "Z").isItemTitleMapperShape(), "a Composer is required")
+    }
+
+    @Test
+    fun `drawer item dispatch follows a moved copy of the item parameter`() {
+        val icon = "Lcom/x/icons/Fixture;"
+        val first = "Lfixture/First;"
+        val code = MethodImplementationBuilder(4).apply {
+            fun add(instruction: String) = addInstruction(instruction.toInstruction())
+            // The item is the only parameter, so it sits in v3; the test is made through a copy.
+            add("move-object v0, v3")
+            add("instance-of v1, v0, $first")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("unknown")))
+            add("sget-object v2, Lfixture/Icons;->first:$icon")
+            add("return-object v2")
+            addLabel("unknown")
+            add("const/4 v2, 0x0")
+            add("return-object v2")
+        }
+        val method = ImmutableMethod(
+            "Lfixture/Drawer;", "icon", listOf(ImmutableMethodParameter("Lfixture/Item;", emptySet(), null)),
+            icon, AccessFlags.STATIC.value, emptySet(), emptySet(), code.methodImplementation,
+        )
+        val fields = parseItemBranches(method).mapValues { (_, branch) ->
+            branch.filterIsInstance<ReferenceInstruction>().map { (it.reference as FieldReference).name }
+        }
+        assertEquals(mapOf(first to listOf("first")), fields)
+    }
+
+    @Test
+    fun `drawer singleton dispatch follows a moved copy of the item parameter`() {
+        val icon = "Lcom/x/icons/Fixture;"
+        val singleton = "Lfixture/Singleton;"
+        val code = MethodImplementationBuilder(5).apply {
+            fun add(instruction: String) = addInstruction(instruction.toInstruction())
+            add("move-object v0, v4")
+            add("sget-object v1, $singleton->INSTANCE:$singleton")
+            add("invoke-static {v0, v1}, Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z")
+            add("move-result v2")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, getLabel("unknown")))
+            add("sget-object v3, Lfixture/Icons;->singleton:$icon")
+            add("return-object v3")
+            addLabel("unknown")
+            add("const/4 v3, 0x0")
+            add("return-object v3")
+        }
+        val method = ImmutableMethod(
+            "Lfixture/Drawer;", "icon", listOf(ImmutableMethodParameter("Lfixture/Item;", emptySet(), null)),
+            icon, AccessFlags.STATIC.value, emptySet(), emptySet(), code.methodImplementation,
+        )
+        val fields = parseItemBranches(method).mapValues { (_, branch) ->
+            branch.filterIsInstance<ReferenceInstruction>().map { (it.reference as FieldReference).name }
+        }
+        assertEquals(mapOf(singleton to listOf("singleton")), fields)
     }
 
     private fun Method.defaultUrtIndex(): Int = implementation!!.instructions.indexOfFirst { instruction ->
@@ -2343,6 +3145,11 @@ class NewXResolverLinterTest {
                     unknownBranch("store")
                     add("nop")
                     addLabel("store")
+                    add("iput-object v3, v1, $holder->value:Ljava/lang/Object;")
+                    endSelection()
+                }
+                "typed" -> {
+                    add("move-object/from16 v3, v$parameter")
                     add("iput-object v3, v1, $holder->value:Ljava/lang/Object;")
                     endSelection()
                 }
@@ -2436,7 +3243,7 @@ class NewXResolverLinterTest {
         }
         return ImmutableMethod(
             "Lfixture/ReplySortingCallback;", "invoke",
-            listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)), "V",
+            listOf(ImmutableMethodParameter(if (shape == "typed") replyEnum else "Ljava/lang/Object;", emptySet(), null)), "V",
             AccessFlags.PUBLIC.value, emptySet(), emptySet(), implementation.methodImplementation,
         )
     }
@@ -2762,6 +3569,787 @@ class NewXResolverLinterTest {
         val fieldLoad = wide("iget-wide v4, v0, Lfixture/WideHolder;->value:J", "return-wide v4")
         assertTrue(fieldLoad.provesValueFromInstruction(0, 4, 1, 4))
         assertTrue(fieldLoad.provesValueFromInstruction(0, 5, 1, 5))
+    }
+
+    @Test
+    fun `settings row append resolvers map reordered slots, reject required null params, and disambiguate sections`() {
+        val titleBase = "Lcom/x/models/TitleBase;"
+        val navTargetInterface = "Lcom/x/settings/common/NavTarget;"
+        val legacyTargetInterface = "Lcom/x/settings/legacy/common/NavTarget;"
+        val rowType = "Lcom/x/settings/common/RowModel;"
+        val iconType = "Lcom/x/icons/Icon;"
+        val dialogType = "Lcom/x/settings/common/Dialog;"
+
+        // Reordered parameters: target at 0, icon at 1, title at 2, subtitle at 3, click at 4, dialog at 5.
+        val fullParams =
+            listOf(
+                navTargetInterface,
+                iconType,
+                titleBase,
+                titleBase,
+                FUNCTION0_FIXTURE,
+                dialogType,
+            ).map { ImmutableMethodParameter(it, emptySet(), null) }
+        val maskParams = fullParams + ImmutableMethodParameter("I", emptySet(), null)
+
+        val toStringMethod =
+            ImmutableMethod(
+                rowType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("new-instance v0, Ljava/lang/StringBuilder;".toInstruction())
+                    addInstruction("invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V".toInstruction())
+                    listOf(
+                        "SettingsListItem(title=" to "fTitle:$titleBase",
+                        ", icon=" to "fIcon:$iconType",
+                        ", onClick=" to "fClick:$FUNCTION0_FIXTURE",
+                        ", navigationTarget=" to "fTarget:$navTargetInterface",
+                    ).forEach { (label, fieldSpec) ->
+                        addInstruction("const-string v1, \"$label\"".toInstruction())
+                        addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;".toInstruction())
+                        addInstruction("iget-object v1, v3, $rowType->$fieldSpec".toInstruction())
+                        addInstruction("invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;".toInstruction())
+                    }
+                    addInstruction("invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+
+        fun rowInitMethod(requireDialogNonNull: Boolean): Method =
+            ImmutableMethod(
+                rowType,
+                "<init>",
+                fullParams,
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                emptySet(),
+                emptySet(),
+                // registers = 8: v0 local, v1 = p0 (this), v2..v7 = params 0..5.
+                MethodImplementationBuilder(8).apply {
+                    addInstruction("invoke-virtual {v4}, Ljava/lang/Object;->getClass()Ljava/lang/Class;".toInstruction())
+                    if (requireDialogNonNull) {
+                        addInstruction("invoke-virtual {v7}, Ljava/lang/Object;->getClass()Ljava/lang/Class;".toInstruction())
+                    }
+                    addInstruction("invoke-direct {v1}, Ljava/lang/Object;-><init>()V".toInstruction())
+                    addInstruction("iput-object v2, v1, $rowType->fTarget:$navTargetInterface".toInstruction())
+                    addInstruction("iput-object v3, v1, $rowType->fIcon:$iconType".toInstruction())
+                    addInstruction("iput-object v4, v1, $rowType->fTitle:$titleBase".toInstruction())
+                    addInstruction("iput-object v5, v1, $rowType->fSubtitle:$titleBase".toInstruction())
+                    addInstruction("iput-object v6, v1, $rowType->fClick:$FUNCTION0_FIXTURE".toInstruction())
+                    addInstruction("iput-object v7, v1, $rowType->fDialog:$dialogType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+
+        val maskInitMethod =
+            ImmutableMethod(
+                rowType,
+                "<init>",
+                maskParams,
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(10).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
+            )
+
+        fun rowClassDef(requireDialogNonNull: Boolean) =
+            ImmutableClassDef(
+                rowType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                emptyList(),
+                listOf(toStringMethod, rowInitMethod(requireDialogNonNull), maskInitMethod),
+            )
+
+        val fullCtor = resolveRowModelFullConstructor(rowClassDef(requireDialogNonNull = false), titleBase)
+        assertEquals(2, fullCtor.titleParameterIndex)
+        assertEquals(1, fullCtor.iconParameterIndex)
+        assertEquals(4, fullCtor.clickParameterIndex)
+        assertEquals(0, fullCtor.targetParameterIndex)
+        assertEquals(navTargetInterface, fullCtor.targetInterfaceType)
+
+        assertFailsWith<PatchException> {
+            resolveRowModelFullConstructor(rowClassDef(requireDialogNonNull = true), titleBase)
+        }
+
+        val redesignedIntentType = "Lcom/x/settings/common/NavigateToIntent;"
+        val legacyIntentType = "Lcom/x/settings/legacy/common/NavigateToIntent;"
+        val intentClasses =
+            mapOf(
+                redesignedIntentType to
+                    ImmutableClassDef(
+                        redesignedIntentType,
+                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                        "Ljava/lang/Object;",
+                        listOf(navTargetInterface),
+                        null,
+                        emptySet(),
+                        emptyList(),
+                        listOf(
+                            ImmutableMethod(
+                                redesignedIntentType,
+                                "<init>",
+                                listOf(ImmutableMethodParameter("Landroid/content/Intent;", emptySet(), null)),
+                                "V",
+                                AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                                emptySet(),
+                                emptySet(),
+                                MethodImplementationBuilder(2).apply { addInstruction("return-void".toInstruction()) }.methodImplementation,
+                            ),
+                        ),
+                    ),
+                legacyIntentType to
+                    ImmutableClassDef(
+                        legacyIntentType,
+                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                        "Ljava/lang/Object;",
+                        listOf(legacyTargetInterface),
+                        null,
+                        emptySet(),
+                        emptyList(),
+                        emptyList(),
+                    ),
+            )
+        fun navToString(owner: String): Method =
+            ImmutableMethod(
+                owner,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(2).apply {
+                    addInstruction("const-string v0, \"NavigateToIntent(intent=\"" .toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val resolvedIntentCtor =
+            resolveNavigateToIntentConstructor(
+                toStringMethods = listOf(navToString(legacyIntentType), navToString(redesignedIntentType)),
+                targetInterfaceType = navTargetInterface,
+                classDefinition = intentClasses::get,
+            )
+        assertEquals(redesignedIntentType, resolvedIntentCtor.definingClass)
+
+        val sectionType = "Lcom/x/settings/common/SettingsListSection;"
+        val builderMethod =
+            ImmutableMethod(
+                "Lcom/x/settings/RootBuilder;",
+                "build",
+                emptyList(),
+                "Ljava/util/List;",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(8).apply {
+                    // 0: unrelated section before row
+                    addInstruction("const/4 v3, 0x0".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v3, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    // 2: Additional resources row constructed in v4
+                    addInstruction("new-instance v4, $rowType".toInstruction())
+                    addInstruction("invoke-direct {v4}, $rowType-><init>()V".toInstruction())
+                    // 4..9: second section receives row via filled-new-array -> listOfNotNull
+                    addInstruction("move-object v0, v4".toInstruction())
+                    addInstruction("filled-new-array {v0}, [$rowType".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction("invoke-static {v0}, Lkotlin/collections/CollectionsKt;->listOfNotNull([Ljava/lang/Object;)Ljava/util/List;".toInstruction())
+                    addInstruction("move-result-object v0".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v0, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    // 10..11: third unrelated section without row
+                    addInstruction("const/4 v6, 0x0".toInstruction())
+                    addInstruction(
+                        "invoke-direct {v1, v5, v5, v6, v2}, $sectionType-><init>($titleBase${titleBase}Ljava/util/List;I)V"
+                            .toInstruction(),
+                    )
+                    addInstruction("return-object v1".toInstruction())
+                }.methodImplementation,
+            )
+        val hookSite =
+            resolveSettingsSectionListHookSite(
+                builderMethod = builderMethod,
+                sectionTypes = setOf(sectionType),
+                rowConstructorIndex = 3,
+                rowRegister = 4,
+            )
+        assertEquals(9, hookSite.sectionInitIndex)
+        assertEquals(0, hookSite.listRegister)
+        assertFailsWith<PatchException> {
+            resolveSettingsSectionListHookSite(
+                builderMethod = builderMethod,
+                sectionTypes = setOf(sectionType),
+                rowConstructorIndex = 3,
+                rowRegister = 7, // register never added to any section
+            )
+        }
+    }
+
+    @Test
+    fun `nav bar renderer matcher and register resolution handle wide Color J parameter`() {
+        val tabDataType = "Lcom/x/main/api/landing/n1;"
+        val renderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h",
+                listOf(
+                    "Lcom/x/icons/b;",
+                    "Ljava/lang/String;",
+                    tabDataType,
+                    "J",
+                    "Landroidx/compose/runtime/Composer;",
+                    "I",
+                ),
+                "V",
+            )
+        assertTrue(renderer.isNavBarItemRenderer(tabDataType))
+        assertFalse(
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "bad",
+                listOf("Lcom/x/icons/b;", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;"),
+                "V",
+            ).isNavBarItemRenderer(tabDataType),
+        )
+
+        val rangeCall =
+            "invoke-static/range {v3 .. v9}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val slots = resolveNavBarRendererCallRegisters(renderer, rangeCall, tabDataType)
+        assertEquals("Lcom/x/icons/b;", slots.iconType)
+        assertEquals(3, slots.iconRegister)
+        assertEquals(4, slots.labelRegister)
+        assertEquals(5, slots.tabDataValueRegister)
+
+        // Wide parameter before String shifts downstream register slots by 2.
+        val wideFirstRenderer =
+            ImmutableMethodReference(
+                "Lcom/x/main/m0;",
+                "h2",
+                listOf("Lcom/x/icons/b;", "J", "Ljava/lang/String;", tabDataType, "Landroidx/compose/runtime/Composer;", "I"),
+                "V",
+            )
+        val wideFirstCall =
+            "invoke-static/range {v2 .. v8}, Lcom/x/main/m0;->h2(Lcom/x/icons/b;JLjava/lang/String;${tabDataType}Landroidx/compose/runtime/Composer;I)V"
+                .toInstruction()
+        val wideFirstSlots = resolveNavBarRendererCallRegisters(wideFirstRenderer, wideFirstCall, tabDataType)
+        assertEquals(2, wideFirstSlots.iconRegister)
+        assertEquals(5, wideFirstSlots.labelRegister)
+        assertEquals(6, wideFirstSlots.tabDataValueRegister)
+
+        assertFailsWith<PatchException> {
+            resolveNavBarRendererCallRegisters(
+                renderer,
+                "invoke-static {v0, v1, v2}, Lcom/x/main/m0;->h(Lcom/x/icons/b;Ljava/lang/String;${tabDataType}JLandroidx/compose/runtime/Composer;I)V"
+                    .toInstruction(),
+                tabDataType,
+            )
+        }
+    }
+
+    @Test
+    fun `disable blur resolves outlined toString field and wide-parameter constructor slot`() {
+        val styleClassType = "Ldev/chrisbanes/haze/blur/g0;"
+        val toStringMethod =
+            ImmutableMethod(
+                styleClassType,
+                "toString",
+                emptyList(),
+                "Ljava/lang/String;",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("const-string v0, \"ResolvedHazeBlurStyle(blurEnabled=\"" .toInstruction())
+                    addInstruction("iget-boolean v1, v3, $styleClassType->a:Z".toInstruction())
+                    addInstruction(
+                        "invoke-static {v0, v1}, Lads_mobile_sdk/c9;->v(Ljava/lang/String;Z)Ljava/lang/StringBuilder;"
+                            .toInstruction(),
+                    )
+                    addInstruction("move-result-object v2".toInstruction())
+                    addInstruction("const-string v0, \", blurRadius=\"" .toInstruction())
+                    addInstruction("return-object v0".toInstruction())
+                }.methodImplementation,
+            )
+        val field = resolveBlurEnabledField(toStringMethod)
+        assertEquals("$styleClassType->a:Z", field.toString())
+
+        val styleClass =
+            ImmutableClassDef(
+                styleClassType,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                emptyList(),
+                listOf(
+                    ImmutableMethod(
+                        styleClassType,
+                        "<init>",
+                        listOf(
+                            ImmutableMethodParameter("J", emptySet(), null),
+                            ImmutableMethodParameter("Z", emptySet(), null),
+                            ImmutableMethodParameter("F", emptySet(), null),
+                        ),
+                        "V",
+                        AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                        emptySet(),
+                        emptySet(),
+                        MethodImplementationBuilder(5).apply {
+                            // p0=v0, p1..p2=v1..v2 (J), p3=v3 (Z), p4=v4 (F)
+                            addInstruction("invoke-direct {v0}, Ljava/lang/Object;-><init>()V".toInstruction())
+                            addInstruction("iput-boolean v3, v0, $styleClassType->a:Z".toInstruction())
+                            addInstruction("return-void".toInstruction())
+                        }.methodImplementation,
+                    ),
+                ),
+            )
+        val (ctor, paramIdx) = resolveHazeBlurEnabledConstructor(styleClass, field)
+        assertEquals("<init>", ctor.name)
+        assertEquals(1, paramIdx)
+    }
+
+    @Test
+    fun `bookmark long-press resolver hooks right after DidLongClick check-cast before register clobber`() {
+        val presenterType = "Lcom/x/inlineactionbar/k1;"
+        val longClickType = "Lcom/x/inlineactionbar/l0;"
+        val entryType = "Lcom/x/models/n4;"
+        val actionEnumType = "Lcom/x/models/y5;"
+        val handlerWithAliasedPresenter =
+            ImmutableMethod(
+                presenterType,
+                "d",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(6).apply {
+                    // p0 = v4 (presenter), p1 = v5 (event)
+                    addInstruction("move-object v1, v4".toInstruction())
+                    addInstruction("const/4 v4, 0x0".toInstruction()) // overwrite p0 before check-cast
+                    addInstruction("move-object v0, v5".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    // Inlined entry unpacking clobbers v0 with isEnabled boolean
+                    addInstruction("iget-object v2, v0, $longClickType->a:$entryType".toInstruction())
+                    addInstruction("iget-object v3, v2, $entryType->a:$actionEnumType".toInstruction())
+                    addInstruction("iget-boolean v0, v2, $entryType->c:Z".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val aliasedSite = resolveInlineActionLongClickHookSite(handlerWithAliasedPresenter, longClickType)
+        assertEquals(4, aliasedSite.hookIndex)
+        assertEquals(0, aliasedSite.castRegister)
+        assertEquals(1, aliasedSite.presenterRegister)
+
+        val handlerWithDirectP0 =
+            ImmutableMethod(
+                presenterType,
+                "dDirect",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    // p0 = v2, p1 = v3
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        val directSite = resolveInlineActionLongClickHookSite(handlerWithDirectP0, longClickType)
+        assertEquals(2, directSite.hookIndex)
+        assertEquals(0, directSite.castRegister)
+        assertEquals(2, directSite.presenterRegister)
+
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(handlerWithDirectP0, "Lcom/x/inlineactionbar/Missing;")
+        }
+        val ambiguousHandler =
+            ImmutableMethod(
+                presenterType,
+                "dAmbiguous",
+                listOf(
+                    ImmutableMethodParameter(presenterType, emptySet(), null),
+                    ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null),
+                ),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(4).apply {
+                    addInstruction("move-object v0, v3".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("check-cast v0, $longClickType".toInstruction())
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+        assertFailsWith<PatchException> {
+            resolveInlineActionLongClickHookSite(ambiguousHandler, longClickType)
+        }
+    }
+
+    @Test
+    fun `gallery item-click consumer resolver matches outlined concrete-event helpers and fails closed on unmatched dispatchers`() {
+        val eventInterfaceType = "Lcom/x/urt/m3;"
+        val eventConcreteType = "Lcom/x/urt/p2;"
+        val itemType = "Lcom/x/models/timelines/items/p0;"
+        val itemField = "$eventConcreteType->a:$itemType"
+        val navType = "Lcom/x/navigation/pq;"
+        val eventInterfaces = setOf(eventInterfaceType)
+
+        fun dispatcherImpl() =
+            MethodImplementationBuilder(2).apply {
+                addInstruction("check-cast v1, $eventConcreteType".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation
+
+        val postDetailOwner = "Lcom/x/postdetail/t;"
+        val postDetailDispatch =
+            ImmutableMethod(
+                postDetailOwner,
+                "d0",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val postDetailClass =
+            ImmutableClassDef(
+                postDetailOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(postDetailOwner, "c", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(postDetailDispatch),
+            )
+
+        // Deliberately placed outside com/x/urt/ to verify resolution does not depend on package names.
+        val timelineOwner = "Lcom/x/repackaged/s0;"
+        val timelineDispatch =
+            ImmutableMethod(
+                timelineOwner,
+                "k",
+                listOf(ImmutableMethodParameter(eventInterfaceType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                dispatcherImpl(),
+            )
+        val timelineOutlined =
+            ImmutableMethod(
+                timelineOwner,
+                "f0",
+                listOf(ImmutableMethodParameter(eventConcreteType, emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineObjectNoise =
+            ImmutableMethod(
+                timelineOwner,
+                "ignore",
+                listOf(ImmutableMethodParameter("Ljava/lang/Object;", emptySet(), null)),
+                "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                emptySet(),
+                emptySet(),
+                null,
+            )
+        val timelineClass =
+            ImmutableClassDef(
+                timelineOwner,
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
+                "Ljava/lang/Object;",
+                emptyList(),
+                null,
+                emptySet(),
+                listOf(ImmutableField(timelineOwner, "b", navType, AccessFlags.PUBLIC.value, null, emptySet(), emptySet())),
+                listOf(timelineDispatch, timelineOutlined, timelineObjectNoise),
+            )
+
+        val requiredOwners = resolveRequiredItemEventDispatcherOwners(
+            classDefs = listOf(postDetailClass, timelineClass),
+            itemEventType = eventConcreteType,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+        )
+        assertEquals(setOf(postDetailOwner, timelineOwner), requiredOwners)
+
+        val matched = resolveItemClickConsumerTargets(
+            candidates = listOf(
+                postDetailClass to postDetailDispatch,
+                timelineClass to timelineOutlined,
+                timelineClass to timelineObjectNoise,
+            ),
+            itemEventType = eventConcreteType,
+            itemEventField = itemField,
+            eventInterfaces = eventInterfaces,
+            navigationOwner = navType,
+            requiredDispatcherOwners = requiredOwners,
+        )
+        assertEquals(
+            listOf("$postDetailOwner->d0", "$timelineOwner->f0"),
+            matched.map { "${it.ownerType}->${it.methodName}" },
+        )
+
+        // Missing any CHECK_CAST dispatcher owner must fail closed instead of silently shipping a partial hook.
+        assertFailsWith<PatchException> {
+            resolveItemClickConsumerTargets(
+                candidates = listOf(postDetailClass to postDetailDispatch),
+                itemEventType = eventConcreteType,
+                itemEventField = itemField,
+                eventInterfaces = eventInterfaces,
+                navigationOwner = navType,
+                requiredDispatcherOwners = requiredOwners,
+            )
+        }
+    }
+
+    @Test
+    fun `native text selection menu resolves the context-menu flag as a toolbar read and MainActivity write tuple`() {
+        // Repackaged flags holder outside Landroidx/compose/foundation/: identity comes from linkage.
+        val flagType = "Lo/a;"
+        val flag = "$flagType->c:Z"
+        val unrelated = "Lother/pkg/Unrelated;->enabled:Z"
+        val mainActivityType = "Lcom/x/android/main/MainActivity;"
+
+        fun toolbarMethod(vararg reads: Pair<String, Boolean>): Method {
+            val builder = MethodImplementationBuilder(4)
+            val end = builder.getLabel("end")
+            reads.forEach { (field, gatesBranch) ->
+                builder.addInstruction("sget-boolean v0, $field".toInstruction())
+                builder.addInstruction("const/4 v1, 0x0".toInstruction())
+                if (gatesBranch) builder.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 0, end))
+            }
+            builder.addInstruction("const-string v2, \"toolbarCopy\"".toInstruction())
+            builder.addLabel("end")
+            builder.addInstruction("return-void".toInstruction())
+            return ImmutableMethod(
+                "Landroidx/compose/foundation/text/selection/p1;", "w", emptyList(), "V",
+                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, emptySet(), emptySet(),
+                builder.methodImplementation,
+            )
+        }
+
+        fun onCreateMethod(vararg writes: String): Method =
+            ImmutableMethod(
+                mainActivityType, "onCreate",
+                listOf(ImmutableMethodParameter("Landroid/os/Bundle;", emptySet(), null)), "V",
+                AccessFlags.PUBLIC.value, emptySet(), emptySet(),
+                MethodImplementationBuilder(5).apply {
+                    addInstruction("const/4 v3, 0x0".toInstruction())
+                    writes.forEach { addInstruction("sput-boolean v3, $it".toInstruction()) }
+                    addInstruction("return-void".toInstruction())
+                }.methodImplementation,
+            )
+
+        // An extra branch-gating toolbar read that MainActivity never writes drops out of the tuple,
+        // as does a MainActivity write the toolbar never reads.
+        val toolbar = toolbarMethod(unrelated to true, flag to true)
+        val resolved = resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, "$flagType->d:Z"))
+        assertEquals(flag, resolved.flagField.toString())
+        assertEquals(1, resolved.writeIndex)
+
+        // Zero tuples: no matching write, or the shared field is read without gating a branch.
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod("$flagType->d:Z"))
+        }
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbarMethod(flag to false), onCreateMethod(flag))
+        }
+        // More than one tuple: two shared fields, or a duplicated write of the flag.
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, unrelated))
+        }
+        assertFailsWith<PatchException> {
+            resolveNewContextMenuFlagOverride(toolbar, onCreateMethod(flag, flag))
+        }
+
+        val actionModeCallbackType = "Landroidx/compose/foundation/text/contextmenu/internal/l;"
+        val onCreateActionMode =
+            ImmutableMethod(
+                actionModeCallbackType,
+                "onCreateActionMode",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/ActionMode;", emptySet(), null),
+                    ImmutableMethodParameter("Landroid/view/Menu;", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(3).apply {
+                    addInstruction("invoke-interface {v2}, Landroid/view/Menu;->size()I".toInstruction())
+                    addInstruction("move-result v0".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(0, resolveMenuSizeCallIndex(onCreateActionMode))
+
+        val onPrepareActionMode =
+            ImmutableMethod(
+                actionModeCallbackType,
+                "onPrepareActionMode",
+                listOf(
+                    ImmutableMethodParameter("Landroid/view/ActionMode;", emptySet(), null),
+                    ImmutableMethodParameter("Landroid/view/Menu;", emptySet(), null),
+                ),
+                "Z",
+                AccessFlags.PUBLIC.value,
+                emptySet(),
+                emptySet(),
+                MethodImplementationBuilder(3).apply {
+                    addInstruction("const/4 v0, 0x1".toInstruction())
+                    addInstruction("return v0".toInstruction())
+                }.methodImplementation,
+            )
+        assertEquals(1, resolveBooleanReturnIndex(onPrepareActionMode))
+    }
+
+    @Test
+    fun `native text selection ProcessText builder adapts semantic parameter registers to invoke-static`() {
+        val builderType = "Landroidx/compose/foundation/text/contextmenu/builder/a;"
+        val context = "Landroid/content/Context;"
+        val text = "Ljava/lang/CharSequence;"
+        val recordSelection =
+            "Lapp/morphe/extension/newx/misc/NativeTextSelectionMenu;->recordSelection(" +
+                "Landroid/content/Context;ZLjava/lang/CharSequence;J)Z"
+
+        fun processTextBuilder(
+            parameters: List<String>,
+            locals: Int = 14,
+            static: Boolean = true,
+        ): MutableMethod {
+            val words = parameters.sumOf { if (it == "J" || it == "D") 2L else 1L }.toInt() + if (static) 0 else 1
+            return MutableMethod(
+                ImmutableMethod(
+                    "Landroidx/compose/foundation/text/contextmenu/a;",
+                    "a",
+                    parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+                    "V",
+                    if (static) AccessFlags.PUBLIC.value or AccessFlags.STATIC.value else AccessFlags.PUBLIC.value,
+                    emptySet(),
+                    emptySet(),
+                    MethodImplementationBuilder(locals + words).apply {
+                        addInstruction("return-void".toInstruction())
+                    }.methodImplementation,
+                ),
+            )
+        }
+
+        fun assertRecordSelectionCall(method: MutableMethod, index: Int, expectedRegisters: List<Int>) {
+            val call = method.instructions[index]
+            assertEquals(recordSelection, (call as ReferenceInstruction).reference.toString())
+            assertEquals(expectedRegisters, call.registersUsed)
+            assertEquals(Opcode.MOVE_RESULT, method.instructions[index + 1].opcode)
+            assertEquals(Opcode.IF_EQZ, method.instructions[index + 2].opcode)
+            assertEquals(Opcode.RETURN_VOID, method.instructions[index + 3].opcode)
+        }
+
+        fun assertMoves(method: MutableMethod, expected: List<Pair<Opcode, Pair<Int, Int>>>) {
+            expected.forEachIndexed { index, (opcodes, registers) ->
+                val move = method.instructions[index] as TwoRegisterInstruction
+                assertEquals(opcodes, move.opcode)
+                assertEquals(registers, move.registerA to move.registerB)
+            }
+        }
+
+        // 12.48.1-12.50.0 shape: static a(builder, Context, Z, CharSequence, J) with p0 = v14. The
+        // semantic run v15..v19 is contiguous, so the call stays a direct invoke-static/range.
+        val standard = processTextBuilder(listOf(builderType, context, "Z", text, "J"))
+        assertEquals(listOf(15, 16, 17, 18, 19), resolveProcessTextParameterRegisters(standard).invokeArguments)
+        assertEquals(standard, patchComposeProcessTextBuilder(standard))
+        assertEquals(Opcode.INVOKE_STATIC_RANGE, standard.instructions[0].opcode)
+        assertRecordSelectionCall(standard, 0, listOf(15, 16, 17, 18, 19))
+
+        // A leading wide auxiliary and reordered semantic parameters shift slots; still 4-bit encodable.
+        // this = v2, D = v3..v4, Context = v5, builder = v6, CharSequence = v7, Z = v8, J = v9..v10, I = v11.
+        val shifted =
+            processTextBuilder(listOf("D", context, builderType, text, "Z", "J", "I"), locals = 2, static = false)
+        assertEquals(listOf(5, 8, 7, 9, 10), resolveProcessTextParameterRegisters(shifted).invokeArguments)
+        assertEquals(shifted, patchComposeProcessTextBuilder(shifted))
+        assertEquals(Opcode.INVOKE_STATIC, shifted.instructions[0].opcode)
+        assertRecordSelectionCall(shifted, 0, listOf(5, 8, 7, 9, 10))
+
+        // Auxiliaries inserted between the semantic parameters with locals = 14 scatter them above v15:
+        // builder = v14, Context = v15, I = v16, Z = v17, D = v18..v19, CharSequence = v20, J = v21..v22.
+        // The hook copies them into the entry-dead v0..v4 instead of failing.
+        val scattered = processTextBuilder(listOf(builderType, context, "I", "Z", "D", text, "J"))
+        assertEquals(listOf(15, 17, 20, 21, 22), resolveProcessTextParameterRegisters(scattered).invokeArguments)
+        assertFalse(canInvokeStaticDirectly(listOf(15, 17, 20, 21, 22)))
+        assertEquals(scattered, patchComposeProcessTextBuilder(scattered))
+        assertMoves(
+            scattered,
+            listOf(
+                Opcode.MOVE_OBJECT to (0 to 15),
+                Opcode.MOVE_FROM16 to (1 to 17),
+                Opcode.MOVE_OBJECT_FROM16 to (2 to 20),
+                Opcode.MOVE_WIDE_FROM16 to (3 to 21),
+            ),
+        )
+        assertEquals(Opcode.INVOKE_STATIC, scattered.instructions[4].opcode)
+        assertRecordSelectionCall(scattered, 4, listOf(0, 1, 2, 3, 4))
+        // Not handled: if-eqz falls back to the untouched original body.
+        assertEquals(9, scattered.instructions.size)
+        assertEquals(8, (scattered.instructions[6] as BuilderOffsetInstruction).target.location.index)
+
+        // Fewer than five locals: the method is widened so v0..v4 never alias parameters. Originally
+        // Context = v2, D x7 = v3..v16, Z = v17, CharSequence = v18, J = v19..v20; +3 registers.
+        val cramped = processTextBuilder(listOf(context) + List(7) { "D" } + listOf("Z", text, "J"), locals = 2)
+        val widened = patchComposeProcessTextBuilder(cramped)
+        assertTrue(widened !== cramped)
+        assertEquals(cramped.implementation!!.registerCount + 3, widened.implementation!!.registerCount)
+        assertMoves(
+            widened,
+            listOf(
+                Opcode.MOVE_OBJECT to (0 to 5),
+                Opcode.MOVE_FROM16 to (1 to 20),
+                Opcode.MOVE_OBJECT_FROM16 to (2 to 21),
+                Opcode.MOVE_WIDE_FROM16 to (3 to 22),
+            ),
+        )
+        assertRecordSelectionCall(widened, 4, listOf(0, 1, 2, 3, 4))
+
+        // Missing or duplicated semantic parameters fail closed before any bytecode is emitted.
+        assertFailsWith<PatchException> {
+            patchComposeProcessTextBuilder(processTextBuilder(listOf(builderType, context, "Z", text)))
+        }
+        assertFailsWith<PatchException> {
+            patchComposeProcessTextBuilder(
+                processTextBuilder(listOf(builderType, context, "Z", "I", "Z", text, "J")),
+            )
+        }
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =

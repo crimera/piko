@@ -796,7 +796,7 @@ public final class NavBarEditorFragment extends CustomScreenFragment {
 
             if (destination != null) {
                 iconView.setImageResource(destination.drawableRes);
-                titleView.setText(context.getString(destination.titleResourceId));
+                titleView.setText(destination.resolveTitle(context));
                 return;
             }
             if (tab != null) {

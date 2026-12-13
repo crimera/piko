@@ -6,18 +6,19 @@
 
 package app.crimera.patches.instagram.links.distractionFree
 
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PREF_CALL_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
+import app.crimera.patches.instagram.utils.storyBindingFingerprint
 import app.crimera.patches.instagram.utils.storyComponentType
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -27,14 +28,13 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 
-internal const val HIDE_LIKES = "$PREF_CALL_DESCRIPTOR->hideLikes()Z"
+private const val HIDE_REEL_LIKES = "$PREF_CALL_DESCRIPTOR->hideReelLikes()Z"
 
 @Suppress("unused")
 val hideLikesPatch = patch(
@@ -66,8 +66,8 @@ private fun hideReelLikes() {
         returnType = "L",
         filters = listOf(fieldAccess(type = "Lcom/instagram/clips/intf/ClipsViewerSource;", opcode = Opcode.IGET_OBJECT)),
     ).method
-    count.returnHiddenLikeState()
-    button.returnHiddenLikeState()
+    count.returnHiddenLikeState(HIDE_REEL_LIKES)
+    button.returnHiddenLikeState(HIDE_REEL_LIKES)
 
     // Reject the liked-by row during selection so Instagram can pick the next
     // social context or display the timestamp on its own.
@@ -82,7 +82,7 @@ private fun hideReelLikes() {
         ),
     ).instructionMatches.last().fieldReference
     val selector = Fingerprint(
-        parameters = listOf(USER_SESSION_CLASS, "Lcom/instagram/feed/media/Media;", "L", "Ljava/lang/String;", "Ljava/lang/String;"),
+        parameters = listOf(USER_SESSION_CLASS, MEDIA_CLASS_NAME, "L", "Ljava/lang/String;", "Ljava/lang/String;"),
         returnType = "L",
         filters = listOf(
             string("mutual_follower"),
@@ -100,10 +100,10 @@ private fun hideReelLikes() {
         // The tested candidate (or fallback eligibility result) is consumed by
         // this branch. Both successors overwrite it before its next read.
         val scratch = gate.instruction.registersUsed.first()
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             gate.index + 1,
             """
-            $HIDE_LIKES
+            $HIDE_REEL_LIKES
             move-result v$scratch
             if-nez v$scratch, :reject
             """.trimIndent(),
@@ -112,41 +112,55 @@ private fun hideReelLikes() {
     }
 }
 
-internal fun MutableMethod.returnHiddenLikeState() {
+internal fun MutableMethod.returnHiddenLikeState(preferenceCall: String) {
     val returnOpcode = when {
         returnType == "Z" -> "return"
         returnType.startsWith("L") -> "return-object"
         else -> throw PatchException("Unexpected like state type: $returnType")
     }
-    val scratch = findFreeRegister(0)
-    addInstructionsWithLabels(
+    addInstructions(
         0,
         """
-        $HIDE_LIKES
-        move-result v$scratch
-        if-eqz v$scratch, :original
-        const/4 v$scratch, 0x0
-        $returnOpcode v$scratch
+        $preferenceCall
+        move-result t0
+        if-eqz t0, :original
+        const/4 t0, 0x0
+        $returnOpcode t0
         """.trimIndent(),
         ExternalLabel("original", getInstruction(0)),
     )
 }
 
 private fun hideStoryLikes() {
-    val component = storyComponentType("StoryLikeButtonViewComponent")
-    val regular = Fingerprint(
-        parameters = listOf("Ljava/lang/Object;", "Ljava/lang/Object;"),
-        returnType = "V",
+    // The regular toolbar reserves a fixed-width slot around the like icon.
+    val toolbar = Fingerprint(
+        name = "<init>",
         filters = listOf(
-            checkCast(component),
+            resourceLiteral(ResourceType.ID, "toolbar_like_container"),
+            methodCall(smali = "Landroid/view/View;->requireViewById(I)Landroid/view/View;", location = MatchAfterImmediately()),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+        ),
+    ).match()
+    val container = toolbar.instructionMatches.last()
+    val view = container.instruction.registersUsed.single()
+    toolbar.method.addInstructions(
+        container.index + 1,
+        "invoke-static/range {v$view .. v$view}, $PREF_DESCRIPTOR->hideStoryLikeContainer(Landroid/view/View;)V",
+    )
+
+    val component = storyComponentType("StoryLikeButtonViewComponent")
+    val regular = storyBindingFingerprint(
+        component,
+        filters = listOf(
+            opcode(Opcode.CHECK_CAST),
             fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
             fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
             methodCall(
                 definingClass = component,
-                opcode = Opcode.INVOKE_STATIC,
-                parameters = listOf("Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;", component),
+                opcode = Opcode.INVOKE_DIRECT,
+                parameters = listOf("Lcom/instagram/ui/widget/bouncyufibutton/IgBouncyUfiButtonImageView;"),
                 returnType = "V",
                 location = MatchAfterImmediately(),
             ),
@@ -177,7 +191,7 @@ private fun hideStoryLikes() {
         binding.method.addInstructions(
             branch.index,
             """
-            invoke-static {v$visible}, $PREF_DESCRIPTOR->showLikeButton(Z)Z
+            invoke-static {v$visible}, $PREF_DESCRIPTOR->showStoryLikeButton(Z)Z
             move-result v$visible
             """.trimIndent(),
         )

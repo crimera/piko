@@ -75,6 +75,20 @@ public class NewXTimelineFilterTest {
     }
 
     @Test
+    public void hidesVideosForYouCarouselOnly() {
+        FakeModule videos = module("video-carousel-2127221464624005120", item(post("video")));
+        FakeModule whoToFollow = module("who-to-follow-1", item(post("suggested")));
+        FakePost plain = post("plain");
+        List<Object> input = items(videos, whoToFollow, plain);
+
+        @SuppressWarnings("unchecked")
+        List<Object> filtered = (List<Object>) NewXTimelineFilter.filterVideosForYou(input, true, MODELS);
+
+        assertEquals(List.of(whoToFollow, plain), filtered);
+        assertSame(input, NewXTimelineFilter.filterVideosForYou(input, false, MODELS));
+    }
+
+    @Test
     public void removesNestedModuleAndReconstructsParent() {
         FakeModule outer = module(
                 "conversationthread-1",

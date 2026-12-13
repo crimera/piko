@@ -15,7 +15,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -24,7 +23,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -42,7 +40,6 @@ private const val PHOTO_ENDPOINT = "direct_v2/threads/broadcast/photo_attachment
 private const val INPUT_CONTENT_INFO_CLASS = "Landroid/view/inputmethod/InputContentInfo;"
 private const val BITMAP_CLASS = "Landroid/graphics/Bitmap;"
 private const val STRING_CLASS = "Ljava/lang/String;"
-private const val COMPOSER_TEXT_VIEW_CLASS = "Lcom/instagram/ui/widget/textview/IgAutoCompleteTextView;"
 private const val PROVENANCE_CLASS = "Lcom/instagram/unifieddatamodel/video/ProvenanceMetadata;"
 
 /**
@@ -59,7 +56,7 @@ private object ComposerContentListenerFingerprint : Fingerprint(
         opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
         string("unsupportedGifError"),
         // Starts the background task for content that is not a GIF.
-        methodCall(name = "<init>", parameters = listOf("L", USER_SESSION_CLASS, COMPOSER_TEXT_VIEW_CLASS, "L")),
+        methodCall(name = "<init>", parameters = listOf("Landroid/content/Context;", "L", USER_SESSION_CLASS, "L")),
     ),
 )
 
@@ -243,19 +240,18 @@ val sendKeyboardGifsPatch = patch(
             val pathRegister = mimeTypeMatch.getInstruction<FiveRegisterInstruction>().registerC
             val pendingMediaRegister = it.instructionMatches[5].getInstruction<TwoRegisterInstruction>().registerB
             val index = mimeTypeMatch.index
-            val freeRegister = it.method.findFreeRegister(index, pathRegister, pendingMediaRegister)
 
             // The path register is replaced too, so the mime type that follows is guessed from the GIF file.
-            it.method.addInstructionsWithLabels(
+            it.method.addInstructions(
                 index,
                 """
                     invoke-static {v$pathRegister}, $EXTENSION_CLASS->keyboardGifPath($STRING_CLASS)$STRING_CLASS
-                    move-result-object v$freeRegister
-                    if-eqz v$freeRegister, :not_keyboard_gif
-                    move-object v$pathRegister, v$freeRegister
+                    move-result-object t0
+                    if-eqz t0, :not_keyboard_gif
+                    move-object v$pathRegister, t0
                     iput-object v$pathRegister, v$pendingMediaRegister, $pathField
-                    sget-object v$freeRegister, $animatedMedia
-                    iput-object v$freeRegister, v$pendingMediaRegister, $pendingMediaType->${mediaTypeField.name}:${mediaTypeField.type}
+                    sget-object t0, $animatedMedia
+                    iput-object t0, v$pendingMediaRegister, $pendingMediaType->${mediaTypeField.name}:${mediaTypeField.type}
                 """,
                 ExternalLabel("not_keyboard_gif", it.method.getInstruction(index)),
             )

@@ -23,6 +23,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
+import app.morphe.extension.crimera.sheet.MediaDiskCache;
+
 /**
  * Focused checks for {@code docs/newx-profile-photos-cache-spec.md}.
  *

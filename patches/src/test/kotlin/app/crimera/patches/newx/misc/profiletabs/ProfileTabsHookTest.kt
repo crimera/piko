@@ -6,7 +6,7 @@ package app.crimera.patches.newx.misc.profiletabs
 // skipping the filter, and the tabId bridge must check-cast the Object parameter before the
 // release-specific field read.
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
@@ -61,7 +61,7 @@ class ProfileTabsHookTest {
     fun `branch targeting the consumer is relocated onto the hook`() {
         val method = consumerFixture()
         val consumer = method.instructions[4]
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             0,
             """
                 const/4 v0, 0x0
@@ -139,7 +139,7 @@ class ProfileTabsHookTest {
     /** `filled-new-array` / `move-result-object` / `listOfNotNull` / `move-result-object` / consumer. */
     private fun consumerFixture(): MutableMethod {
         val method = fixture()
-        method.addInstructionsWithLabels(
+        method.addInstructions(
             0,
             """
                 filled-new-array/range {v1 .. v1}, [Lcom/x/profile/FixtureTab;

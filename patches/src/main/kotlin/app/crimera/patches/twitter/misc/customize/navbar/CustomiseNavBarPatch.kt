@@ -23,7 +23,6 @@ import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.getFreeRegisterProvider
 import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -168,23 +167,19 @@ val customiseNavBarPatch =
                     it.method.apply {
                         val listIndex = it.instructionMatches.last().index
                         val listRegister = getInstruction<OneRegisterInstruction>(listIndex).registerA
-                        val mapRegister = getFreeRegisterProvider(listIndex, 1).getFreeRegister()
-                        val freeRegisterProvider = getFreeRegisterProvider(listIndex, 2, listRegister, mapRegister)
-                        val freeRegister1 = freeRegisterProvider.getFreeRegister()
-                        val freeRegister2 = freeRegisterProvider.getFreeRegister()
 
                         addInstructions(
                             listIndex,
                             """
-                                const-string v$freeRegister1, "$navBarFieldName1"
-                                const-string v$freeRegister2, "$navBarFieldName2"
-                                invoke-static { v$listRegister, v$freeRegister1, v$freeRegister2 }, $CUSTOMISE_DESCRIPTOR;->navBar(Ljava/util/ArrayList;Ljava/lang/String;Ljava/lang/String;)Ljava/util/ArrayList;
+                                const-string t1, "$navBarFieldName1"
+                                const-string t2, "$navBarFieldName2"
+                                invoke-static { v$listRegister, t1, t2 }, $CUSTOMISE_DESCRIPTOR;->navBar(Ljava/util/ArrayList;Ljava/lang/String;Ljava/lang/String;)Ljava/util/ArrayList;
                                 move-result-object v$listRegister
                                 iput-object v$listRegister, p0, $listField
-                                iget-object v$mapRegister, p0, $mapField
-                                invoke-static { v$mapRegister }, $CUSTOMISE_DESCRIPTOR;->navBar(Ljava/util/Map;)Ljava/util/Map;
-                                move-result-object v$mapRegister
-                                iput-object v$mapRegister, p0, $mapField                                
+                                iget-object t0, p0, $mapField
+                                invoke-static { t0 }, $CUSTOMISE_DESCRIPTOR;->navBar(Ljava/util/Map;)Ljava/util/Map;
+                                move-result-object t0
+                                iput-object t0, p0, $mapField                                
                             """,
                         )
 

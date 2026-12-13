@@ -12,7 +12,6 @@ import app.crimera.patches.twitter.utils.Constants.CUSTOMISE_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
@@ -70,7 +69,7 @@ val customiseProfileTabsPatch =
                 method.removeInstruction(last_if_eqz)
                 method.removeInstruction(last_if_eqz)
 
-                method.addInstructionsWithLabels(
+                method.addInstructions(
                     last_if_eqz,
                     """
                     if-eqz v$r1, :check2
@@ -83,7 +82,7 @@ val customiseProfileTabsPatch =
             } else { // after 10.43
                 method.removeInstruction(last_if_nez_loc)
 
-                method.addInstructionsWithLabels(
+                method.addInstructions(
                     last_if_nez_loc,
                     """
                     if-nez v$r2, :check1
