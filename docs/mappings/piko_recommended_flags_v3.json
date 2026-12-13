@@ -36,7 +36,7 @@
     "code" : "125004"
   },
   {
-    "category" : "other",
+    "category" : "navigation",
     "name" : "Use a lined icon for the options menu",
     "desc" : "",
     "_comment" : {
@@ -273,7 +273,7 @@
     "code" : "46551"
   },
   {
-    "category" : "feed",
+    "category" : "search",
     "name" : "Explore zoom animation",
     "desc" : "",
     "_comment" : {
@@ -282,7 +282,7 @@
     "code" : "93842"
   },
   {
-    "category" : "feed",
+    "category" : "search",
     "name" : "Saved button in Explore",
     "desc" : "",
     "_comment" : {
@@ -314,7 +314,7 @@
     ]
   },
   {
-    "category" : "feed",
+    "category" : "search",
     "name" : "Redesign in the explore tab",
     "desc" : "",
     "_comment" : {
@@ -574,7 +574,7 @@
     "type" : "long"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Swipeable tab layout",
     "desc" : "Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed",
     "_comment" : {
@@ -583,7 +583,7 @@
     "code" : "79665::16"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Floating tab bar",
     "desc" : "Unavailable when Reels is your home feed",
     "_comment" : {
@@ -592,7 +592,7 @@
     "code" : "126024::12"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Pill background for the selected tab",
     "desc" : "",
     "_comment" : {
@@ -601,7 +601,7 @@
     "code" : "126411::0",
     "parameters" : [
       {
-        "category" : "profile",
+        "category" : "navigation",
         "name" : "Tall Reels tab icon",
         "desc" : "Availability depends on the navigation layout",
         "_comment" : {
@@ -630,7 +630,7 @@
     "code" : "78393::3"
   },
   {
-    "category" : "profile",
+    "category" : "navigation",
     "name" : "Edge-to-edge layout",
     "desc" : "Extends the main screen into the status bar and system navigation bar areas on Android 15 or later",
     "_comment" : {
@@ -1132,7 +1132,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Inverse tone mapping method (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1142,7 +1142,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Limit inverse tone mapping to HD-capable devices (call video processor)",
         "desc" : "",
         "_comment" : {
@@ -1152,7 +1152,7 @@
         "type" : "long"
       },
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Inverse tone mapping method (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1162,7 +1162,7 @@
         "type" : "long"
       },
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Limit inverse tone mapping to HD-capable devices (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1174,7 +1174,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Inverse tone mapping for I420 video (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1184,7 +1184,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Inverse tone mapping for I420 video (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1196,7 +1196,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "HDR display mode (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1206,7 +1206,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "HDR display mode (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1218,7 +1218,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "HDR-compatible buffer mode (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1228,7 +1228,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "HDR-compatible buffer mode (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1240,7 +1240,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Pause inverse tone mapping in picture-in-picture (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1250,7 +1250,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Pause inverse tone mapping in picture-in-picture (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1262,7 +1262,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Target peak brightness (nits) (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1272,7 +1272,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Target peak brightness (nits) (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1284,7 +1284,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Suspend inverse tone mapping on low battery (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1294,7 +1294,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Low battery threshold (%) (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1304,7 +1304,7 @@
         "type" : "long"
       },
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Battery level to resume (%) (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1314,7 +1314,7 @@
         "type" : "long"
       },
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Suspend inverse tone mapping on low battery (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1326,7 +1326,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Inverse tone mapping during screen sharing (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1336,7 +1336,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Inverse tone mapping during screen sharing (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1348,7 +1348,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Inverse tone mapping passthrough mode (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1358,7 +1358,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Inverse tone mapping passthrough mode (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1370,7 +1370,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Adjust peak brightness to ambient light (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1380,7 +1380,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Adjust peak brightness to ambient light (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1392,7 +1392,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Target peak brightness in the dark (nits) (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1402,7 +1402,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Target peak brightness in the dark (nits) (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1414,7 +1414,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Highlight threshold in bright conditions (%) (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1424,7 +1424,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Highlight threshold in bright conditions (%) (call tone mapper)",
         "desc" : "",
         "_comment" : {
@@ -1436,7 +1436,7 @@
     ]
   },
   {
-    "category" : "quality",
+    "category" : "video_calls",
     "name" : "Highlight ceiling in dark conditions (%) (call video processor)",
     "desc" : "",
     "_comment" : {
@@ -1446,7 +1446,7 @@
     "type" : "long",
     "parameters" : [
       {
-        "category" : "quality",
+        "category" : "video_calls",
         "name" : "Highlight ceiling in dark conditions (%) (call tone mapper)",
         "desc" : "",
         "_comment" : {

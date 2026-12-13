@@ -11,27 +11,14 @@ import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAllOrNull
+import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.crimera.bytecode.Target
-import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
-import app.morphe.patcher.methodCall
-import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
-import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-
-private const val FEATURE_SWITCHES_SCOPE = "Lcom/x/featureswitches/"
-private const val SUBSCRIPTIONS_SCOPE = "Lcom/x/subscriptions/"
 
 private const val HOME_STATE_SCOPE = "Lcom/x/home/"
 private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
@@ -57,69 +44,6 @@ private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
             },
     )
 }
-
-private object NewXHomeNavUpsellTypeFingerprint : Fingerprint(
-    definingClass = SUBSCRIPTIONS_SCOPE,
-    interfaces = listOf(SUBSCRIPTIONS_SCOPE),
-    returnType = "L",
-    filters =
-        listOf(
-            string("subscriptions_enabled"),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = FEATURE_SWITCHES_SCOPE,
-                name = "getBoolean",
-                parameters = listOf("Ljava/lang/String;", "Z"),
-                returnType = "Z",
-            ),
-            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-            string("subscriptions_upsells_home_nav_premium_tier_check_enabled"),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = FEATURE_SWITCHES_SCOPE,
-                name = "getBoolean",
-                parameters = listOf("Ljava/lang/String;", "Z"),
-                returnType = "Z",
-            ),
-            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-            string("subscriptions_upsells_premium_home_nav"),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = FEATURE_SWITCHES_SCOPE,
-                name = "getString",
-                parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;"),
-                returnType = "Ljava/lang/String;",
-            ),
-            opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
-        )
-)
-
-/** The feature-switch interface's obfuscated short name changes between releases. */
-private object NewXHomeNavUpsellEnabledFingerprint : Fingerprint(
-    definingClass = SUBSCRIPTIONS_SCOPE,
-    interfaces = listOf(SUBSCRIPTIONS_SCOPE),
-    returnType = "Z",
-    parameters = listOf("L"),
-    filters =
-        listOf(
-            string("subscriptions_enabled"),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                name = "getBoolean",
-                parameters = listOf("Ljava/lang/String;", "Z"),
-                returnType = "Z",
-            ),
-            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-            string("subscriptions_upsells_premium_home_nav_enabled"),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                name = "getBoolean",
-                parameters = listOf("Ljava/lang/String;", "Z"),
-                returnType = "Z",
-            ),
-            opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
-        )
-)
 
 private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
     definingClass = "Lcom/x/home/tabbed/",
@@ -156,41 +80,6 @@ private object NewXHomeNavUpsellComposableFingerprint : Fingerprint(
     },
 )
 
-private fun MutableMethod.disabledUpsellField(startIndex: Int): FieldReference {
-    val candidates =
-        instructions
-            .drop(startIndex)
-            .zipWithNext()
-            .mapIndexedNotNull { offset, (loadInstruction, returnInstruction) ->
-                if (loadInstruction.opcode != Opcode.SGET_OBJECT ||
-                    returnInstruction.opcode != Opcode.RETURN_OBJECT
-                ) {
-                    return@mapIndexedNotNull null
-                }
-                val loadRegister = (loadInstruction as? OneRegisterInstruction)?.registerA
-                val returnRegister = (returnInstruction as? OneRegisterInstruction)?.registerA
-                if (loadRegister == null || loadRegister != returnRegister) {
-                    return@mapIndexedNotNull null
-                }
-                val field = loadInstruction.getReference<FieldReference>()
-                    ?: return@mapIndexedNotNull null
-                field to (startIndex + offset)
-            }
-    val fields = candidates.map { it.first }.distinctBy(FieldReference::toString)
-    if (fields.size != 1) {
-        val descriptions =
-            candidates
-                .joinToString { (field, index) -> "$field at instruction $index" }
-                .ifEmpty { "<none>" }
-        throw PatchException(
-            "Expected exactly one NewX disabled home-nav upsell field after instruction $startIndex, " +
-                "found ${fields.size}: $descriptions",
-        )
-    }
-
-    return fields.single()
-}
-
 @Suppress("unused")
 val hidePremiumUpsellPatch =
     patch(
@@ -212,74 +101,30 @@ val hidePremiumUpsellPatch =
             )
 
         execute {
-            val composeMatches = NewXHomeNavUpsellComposableFingerprint.scopedMatchAllOrNull().orEmpty()
-            if (composeMatches.isNotEmpty()) {
-                val composeMatch =
-                    requireExactlyOne(
-                        label = "NewX home-nav upsell composable",
-                        candidates = composeMatches,
-                    )
-                composeMatch.method.apply {
-                    // The fingerprint guarantees this register holds the nullable home-nav state.
-                    val stateIndex =
-                        homeNavStateParameterIndex(parameterDescriptors())
-                            ?: throw PatchException("NewX home-nav upsell composable lost its state parameter")
-                    val stateRegister =
-                        p0Register +
-                            parameterDescriptors().take(stateIndex).fold(0) { width, descriptor ->
-                                width + if (descriptor == "J" || descriptor == "D") 2 else 1
-                            }
-                    val read =
-                        hidePremiumUpsell.injectRead(
-                            method = this,
-                            index = 0,
-                            registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
-                        )
-                    insertHook(index = read.nextIndex, relocateBranchTargets = false) {
-                        ifEqz(read.register, Target.Original)
-                        constInt(stateRegister, 0)
-                    }
-                }
-                return@execute
-            }
-
-            val typeMatches = NewXHomeNavUpsellTypeFingerprint.scopedMatchAllOrNull().orEmpty()
-            val enabledMatches = NewXHomeNavUpsellEnabledFingerprint.scopedMatchAllOrNull().orEmpty()
-            val matches = typeMatches + enabledMatches
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX home-nav upsell checker, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
+            val composeMatch =
+                requireExactlyOne(
+                    label = "NewX home-nav upsell composable",
+                    candidates = NewXHomeNavUpsellComposableFingerprint.scopedMatchAll(),
                 )
-            }
-
-            val match = matches.single()
-            match.method.apply {
-                val disabledFieldDescriptor =
-                    if (match in typeMatches) {
-                        disabledUpsellField(match.instructionMatches.first().index).let { field ->
-                            "${field.definingClass}->${field.name}:${field.type}"
+            composeMatch.method.apply {
+                // The fingerprint guarantees this register holds the nullable home-nav state.
+                val stateIndex =
+                    homeNavStateParameterIndex(parameterDescriptors())
+                        ?: throw PatchException("NewX home-nav upsell composable lost its state parameter")
+                val stateRegister =
+                    p0Register +
+                        parameterDescriptors().take(stateIndex).fold(0) { width, descriptor ->
+                            width + if (descriptor == "J" || descriptor == "D") 2 else 1
                         }
-                    } else {
-                        null
-                    }
                 val read =
                     hidePremiumUpsell.injectRead(
                         method = this,
                         index = 0,
                         registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
                     )
-                val disabledField =
-                    disabledFieldDescriptor?.let { descriptor -> fieldReference(descriptor) }
                 insertHook(index = read.nextIndex, relocateBranchTargets = false) {
                     ifEqz(read.register, Target.Original)
-                    if (disabledField != null) {
-                        sget(read.register, disabledField)
-                        returnObject(read.register)
-                    } else {
-                        constInt(read.register, 0)
-                        returnValue(read.register)
-                    }
+                    constInt(stateRegister, 0)
                 }
             }
         }

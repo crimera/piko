@@ -2,6 +2,8 @@ package app.morphe.extension.newx.misc;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import app.morphe.extension.crimera.sheet.MediaPickerDialog;
+import app.morphe.extension.crimera.sheet.MediaPickerItem;
 import app.morphe.extension.newx.ui.Theme;
 import app.morphe.extension.newx.utils.NewXUtils;
 import android.app.AlertDialog;
@@ -151,7 +153,7 @@ public final class InlineDownloadButton {
             // native share handler does not run for the download action.
             Context applicationContext = context.getApplicationContext();
             Context safeContext = applicationContext != null ? applicationContext : context;
-            CLICK_EXECUTOR.execute(() -> resolveAndPresent(safeContext, post, longPress));
+            CLICK_EXECUTOR.execute(() -> resolveAndPresent(safeContext, post, null, longPress, false));
             return true;
         } catch (RuntimeException exception) {
             NewXLogger.printException(() -> "Failed to process inline download action", exception);
@@ -160,13 +162,37 @@ public final class InlineDownloadButton {
         }
     }
 
-    private static void resolveAndPresent(Context context, Object post, boolean longPress) {
+    /**
+     * Triggers the native download flow (single-item auto-download or {@link MediaPickerDialog}
+     * bottom sheet when there are multiple media items) for a pre-extracted post and media list,
+     * silently doing nothing when the post has no downloadable media.
+     */
+    public static void downloadPostMedia(
+            Context context,
+            Object post,
+            List<?> media
+    ) {
+        if (context == null || post == null || media == null || media.isEmpty()) return;
+        Context applicationContext = context.getApplicationContext();
+        Context safeContext = applicationContext != null ? applicationContext : context;
+        List<Object> mediaCopy = new ArrayList<>(media);
+        CLICK_EXECUTOR.execute(() -> resolveAndPresent(safeContext, post, mediaCopy, false, true));
+    }
+
+    private static void resolveAndPresent(
+            Context context,
+            Object post,
+            List<?> preExtractedMedia,
+            boolean longPress,
+            boolean silentIfEmpty
+    ) {
         final List<DownloadItem> downloads;
         final DownloadFileName.PostContext postContext;
         final String username;
         try {
             String postText = post.toString();
-            downloads = downloadItems(mediaFor(post));
+            List<?> media = preExtractedMedia != null ? preExtractedMedia : mediaFor(post);
+            downloads = downloadItems(media);
             postContext = DownloadFileName.PostContext.fromText(postText);
             username = NewXUtils.sourceUsername(postText);
         } catch (RuntimeException exception) {
@@ -175,8 +201,10 @@ public final class InlineDownloadButton {
             return;
         }
         if (downloads.isEmpty()) {
-            NewXUtils.runOnUiThread(() ->
-                    NewXInAppNotification.showForUser("No downloadable media found", username));
+            if (!silentIfEmpty) {
+                NewXUtils.runOnUiThread(() ->
+                        NewXInAppNotification.showForUser("No downloadable media found", username));
+            }
             return;
         }
 
@@ -803,11 +831,14 @@ public final class InlineDownloadButton {
             String username,
             DownloadFileName.PostContext postContext
     ) {
+        Activity activity = NewXUtils.findActivity(context);
+        if (activity == null) activity = currentActivity();
         MediaPickerDialog.show(
-                context,
+                activity,
                 downloads,
                 username,
-                new MediaPickerDialog.OnMediaSelectedListener() {
+                NewXMediaPicker.options(),
+                new MediaPickerDialog.Listener<DownloadItem>() {
                     @Override
                     public void onDownloadItem(int index) {
                         if (index >= 0 && index < downloads.size()) {
@@ -1282,7 +1313,7 @@ public final class InlineDownloadButton {
         return NewXUtils.findUsableActivity(null);
     }
 
-    static final class DownloadItem {
+    static final class DownloadItem implements MediaPickerItem {
         final String url;
         final String extension;
         final String mimeType;
@@ -1358,6 +1389,46 @@ public final class InlineDownloadButton {
             this.resolutionOptions = resolutionOptions == null
                     ? java.util.Collections.emptyList()
                     : resolutionOptions;
+        }
+
+        @Override
+        public String url() {
+            return url;
+        }
+
+        @Override
+        public String extension() {
+            return extension;
+        }
+
+        @Override
+        public String mimeType() {
+            return mimeType;
+        }
+
+        @Override
+        public String label() {
+            return label;
+        }
+
+        @Override
+        public String thumbnailUrl() {
+            return thumbnailUrl;
+        }
+
+        @Override
+        public String thumbnailCacheUrl() {
+            return thumbnailCacheUrl;
+        }
+
+        @Override
+        public String resolution() {
+            return resolution;
+        }
+
+        @Override
+        public List<DownloadItem> resolutionOptions() {
+            return resolutionOptions;
         }
     }
 

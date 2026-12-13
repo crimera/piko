@@ -79,12 +79,6 @@ private data class PostOptionContribution(
     val order: Int,
 )
 
-private data class IconAssignment(
-    val index: Int,
-    val instruction: TwoRegisterInstruction,
-    val field: FieldReference,
-)
-
 private object PostOptionContributionIndex {
     private val contributions = ApkScoped { LinkedHashMap<String, PostOptionContribution>() }
 
@@ -377,29 +371,58 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
                     ),
                 custom = { method, _ -> postOptionsFeedbackLookups(method, feedbackField, isMap).size == 1 },
             )
-    val originalRenderer = requireSingleMatch(
+    val renderer = requireSingleMatch(
         "NewX post-options label renderer",
         rendererFingerprint.matchAll(),
-    ).method
-    val iconCheckRegister = originalRenderer.implementation?.registerCount
-        ?: throw PatchException("NewX post-options label renderer has no implementation")
-    if (iconCheckRegister > 255) {
-        throw PatchException("NewX post-options icon check requires a byte-encodable register")
-    }
-    // cloneParameters copies the arguments into their old slots. The new parameter slots are
-    // unused by the original body, so this hook does not depend on finding a dead live-frame local.
-    originalRenderer.cloneParameters()
-    rendererFingerprint.clearMatch()
-    val renderer = requireSingleMatch(
-        "NewX post-options label renderer after parameter preservation",
-        rendererFingerprint.matchAll(),
     )
-    val lookup = requireExactlyOne("NewX post-options feedback lookup",
-        postOptionsFeedbackLookups(renderer.method, feedbackField, isMap))
+    val lookup = requireExactlyOne(
+        "NewX post-options feedback lookup",
+        postOptionsFeedbackLookups(renderer.method, feedbackField, isMap),
+    )
     val actionRegister = lookup.actionRegister
     val labelHookIndex = lookup.resultIndex + 1
 
-    fun app.crimera.bytecode.Block.emitLabelRewrites() {
+    // 12.45-12.48 delegate icon selection to a row helper that receives the action and resolved
+    // label; 12.49+ inlines the XDS row call directly into the renderer. Handle both shapes over
+    // the same label + icon rewrite.
+    val postActionType = resolvedNewXInlineActionModels().postActionTypeDescriptor
+    val row = resolvePostOptionsRowDelegateOrNull(renderer.method, lookup, postActionType)
+    if (row != null) {
+        injectDelegatedRowIcons(row, contributions)
+    } else {
+        val inlineConsumer = resolveInlinePostOptionsIconConsumer(renderer.method, lookup)
+        val iconFields = contributions.associateWith { resolveIconField(it.iconResourceName, inlineConsumer.iconType) }
+        val consumerCall = renderer.method.instructions[inlineConsumer.index]
+        renderer.method.insertHook(
+            index = inlineConsumer.index,
+            excludedRegisters = (consumerCall.registersUsed + inlineConsumer.actionRegister).distinct(),
+            relocateBranchTargets = true,
+        ) {
+            val checkRegister = scratchRegister(app.crimera.bytecode.RegisterLimit.BYTE)
+            contributions.forEachIndexed { index, contribution ->
+                if (index > 0) label(iconContinuationLabel(index))
+                invokeStatic(
+                    methodReference("${contribution.handlerDescriptor}->$USES_ICON_SIGNATURE"),
+                    inlineConsumer.actionRegister,
+                )
+                moveResult(checkRegister, "Z")
+                ifEqz(
+                    checkRegister,
+                    if (index == contributions.lastIndex) {
+                        Target.Original
+                    } else {
+                        Target.Local(iconContinuationLabel(index + 1))
+                    },
+                )
+                sget(inlineConsumer.iconRegister, iconFields.getValue(contribution))
+            }
+        }
+    }
+    renderer.method.insertHook(
+        index = labelHookIndex,
+        excludedRegisters = listOf(actionRegister, lookup.labelRegister),
+        relocateBranchTargets = true,
+    ) {
         contributions.forEach { contribution ->
             invokeStatic(
                 methodReference("${contribution.handlerDescriptor}->$LABEL_FOR_SIGNATURE"),
@@ -407,139 +430,6 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
                 lookup.labelRegister,
             )
             moveResult(lookup.labelRegister, STRING_DESCRIPTOR)
-        }
-    }
-
-    fun findIconAssignments(range: IntRange): List<IconAssignment> =
-        renderer.method.instructions.withIndex().mapNotNull { (index, instruction) ->
-            if (instruction.opcode !in OBJECT_MOVE_OPCODES ||
-                index !in range ||
-                renderer.method.instructions.getOrNull(index + 1)?.opcode !in
-                setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
-            ) {
-                return@mapNotNull null
-            }
-            val assignment = instruction as? TwoRegisterInstruction
-                ?: throw PatchException(
-                    "NewX post-options icon assignment has no registers at instruction $index",
-                )
-            val field = renderer.method.instructions.resolveFieldReadOrNull(
-                register = assignment.registerB,
-                untilIndex = index,
-            )?.takeIf { it.type.startsWith("Lcom/x/icons/") } ?: return@mapNotNull null
-            IconAssignment(index = index, instruction = assignment, field = field)
-        }
-
-    val beforeLookup = findIconAssignments(0 until lookup.callIndex)
-    val afterLookup = findIconAssignments((lookup.resultIndex + 1) until renderer.method.instructions.size)
-    if (beforeLookup.isNotEmpty() && afterLookup.isNotEmpty()) {
-        throw PatchException(
-            "Expected NewX post-options icon assignments exclusively before or after lookup " +
-                "(before=${beforeLookup.size}, after=${afterLookup.size})",
-        )
-    }
-    if (beforeLookup.isEmpty() && afterLookup.isEmpty()) {
-        // 12.45 moved the icon `when` out of the renderer: it hands the action and the resolved
-        // label to a row helper, which selects the icon itself. Rewrite labels here and icons there.
-        val row = resolvePostOptionsRowDelegate(
-            renderer.method,
-            lookup,
-            resolvedNewXInlineActionModels().postActionTypeDescriptor,
-        )
-        injectDelegatedRowIcons(row, contributions)
-        renderer.method.insertHook(
-            index = labelHookIndex,
-            excludedRegisters = listOf(actionRegister, lookup.labelRegister),
-            relocateBranchTargets = true,
-        ) {
-            emitLabelRewrites()
-        }
-        return
-    }
-    val iconAssignments = beforeLookup.ifEmpty { afterLookup }
-    val iconResultRegister =
-        requireExactlyOne(
-            label = "NewX post-options icon result register",
-            candidates = iconAssignments.map { assignment -> assignment.instruction.registerA }.distinct(),
-        )
-    val iconType =
-        requireExactlyOne(
-            label = "NewX post-options icon type",
-            candidates = iconAssignments.map { assignment -> assignment.field.type }.distinct(),
-        )
-
-    val iconFields = contributions.associateWith { resolveIconField(it.iconResourceName, iconType) }
-
-    fun app.crimera.bytecode.Block.emitIconRewrites() {
-        // The icon checks share the reserved byte register; if-eqz and move-result both encode it.
-        contributions.forEachIndexed { index, contribution ->
-            if (index > 0) label(iconContinuationLabel(index))
-            invokeStatic(
-                methodReference("${contribution.handlerDescriptor}->$USES_ICON_SIGNATURE"),
-                actionRegister,
-            )
-            moveResult(iconCheckRegister, "Z")
-            ifEqz(
-                iconCheckRegister,
-                if (index == contributions.lastIndex) {
-                    Target.Original
-                } else {
-                    Target.Local(iconContinuationLabel(index + 1))
-                },
-            )
-            sget(iconResultRegister, iconFields.getValue(contribution))
-        }
-    }
-
-    if (beforeLookup.isNotEmpty()) {
-        // The label and icon rewrites land in front of the instruction that consumes the resolved
-        // label, so they run with both the action and the original label live.
-        renderer.method.insertHook(
-            index = labelHookIndex,
-            excludedRegisters = listOf(actionRegister, lookup.labelRegister, iconResultRegister),
-            // A branch into the label lookup must run the rewrite too, or the custom options keep
-            // their upstream label and icon.
-            relocateBranchTargets = true,
-        ) {
-            emitLabelRewrites()
-            emitIconRewrites()
-        }
-    } else {
-        val lastIconAssignmentIndex = afterLookup.maxOf(IconAssignment::index)
-        val sheetRowCallIndex =
-            requireExactlyOne(
-                label = "NewX post-options sheet row constructor call",
-                candidates =
-                    renderer.method.instructions.withIndex().mapNotNull { (index, instruction) ->
-                        if (index <= lastIconAssignmentIndex) return@mapNotNull null
-                        if (instruction.opcode !in setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)) {
-                            return@mapNotNull null
-                        }
-                        val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
-                        val parameters = reference.parameterTypes.map(CharSequence::toString)
-                        index.takeIf {
-                            reference.name == "<init>" &&
-                                parameters.take(3) == listOf(OBJECT_DESCRIPTOR, iconType, STRING_DESCRIPTOR) &&
-                                iconResultRegister in instruction.registersUsed
-                        }
-                    },
-            )
-        // Insert the icon hook first so the label hook index stays valid.
-        renderer.method.insertHook(
-            index = sheetRowCallIndex,
-            excludedRegisters =
-                (renderer.method.instructions[sheetRowCallIndex].registersUsed +
-                    listOf(actionRegister, iconResultRegister)).distinct(),
-            relocateBranchTargets = true,
-        ) {
-            emitIconRewrites()
-        }
-        renderer.method.insertHook(
-            index = labelHookIndex,
-            excludedRegisters = listOf(actionRegister, lookup.labelRegister),
-            relocateBranchTargets = true,
-        ) {
-            emitLabelRewrites()
         }
     }
 }
@@ -555,14 +445,33 @@ internal fun resolvePostOptionsRowDelegate(
     method: Method,
     lookup: PostOptionsFeedbackLookup,
     postActionType: String,
-): MethodReference {
+): MethodReference =
+    requireExactlyOne(
+        "NewX post-options row delegate",
+        resolvePostOptionsRowDelegateCandidates(method, lookup, postActionType),
+    )
+
+private fun resolvePostOptionsRowDelegateOrNull(
+    method: Method,
+    lookup: PostOptionsFeedbackLookup,
+    postActionType: String,
+): MethodReference? =
+    requireAtMostOne(
+        "NewX post-options row delegate",
+        resolvePostOptionsRowDelegateCandidates(method, lookup, postActionType),
+    )
+
+private fun resolvePostOptionsRowDelegateCandidates(
+    method: Method,
+    lookup: PostOptionsFeedbackLookup,
+    postActionType: String,
+): List<MethodReference> {
     val code = method.instructions.toList()
     val actionOrigin = method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
         ?: throw PatchException(
             "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
         )
-    val delegates =
-        ((lookup.resultIndex + 1) until code.size).mapNotNull { index ->
+    return ((lookup.resultIndex + 1) until code.size).mapNotNull { index ->
             val call = code[index]
             if (call.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) return@mapNotNull null
             val reference = call.getReference<MethodReference>() ?: return@mapNotNull null
@@ -586,8 +495,61 @@ internal fun resolvePostOptionsRowDelegate(
                 },
             ) != null
             reference.takeIf { hasActionSlot && hasLabelSlot }
+        }.distinctBy(MethodReference::toString)
+}
+
+/**
+ * Resolves the inlined XDS row consumer inside the renderer when no separate row helper exists
+ * (12.49+): an `invoke-static(/range)` receiving both the rewritten label and a native `Lcom/x/icons/`
+ * value while `lookup.actionRegister` still holds the proven `PostActionType`.
+ */
+private fun resolveInlinePostOptionsIconConsumer(
+    method: Method,
+    lookup: PostOptionsFeedbackLookup,
+): PostOptionsRowIconConsumer {
+    val code = method.instructions.toList()
+    val actionOrigin = method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
+        ?: throw PatchException(
+            "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
+        )
+    val consumers =
+        ((lookup.resultIndex + 1) until code.size).mapNotNull { index ->
+            val call = code[index]
+            if (call.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) return@mapNotNull null
+            val reference = call.getReference<MethodReference>() ?: return@mapNotNull null
+            val parameters = reference.parameterTypes.map(CharSequence::toString)
+            val slots = call.parameterSlotRegisters(reference) ?: return@mapNotNull null
+            val iconSlot = requireAtMostOne(
+                label = "NewX inline post-options icon parameter in $reference",
+                candidates = parameters.indices.filter { parameters[it].startsWith("Lcom/x/icons/") },
+            ) ?: return@mapNotNull null
+            val hasLabelSlot = requireAtMostOne(
+                label = "NewX inline post-options label parameter in $reference",
+                candidates = parameters.indices.filter { slot ->
+                    parameters[slot] == STRING_DESCRIPTOR &&
+                        method.valueReachesOnSomePath(lookup.resultIndex, lookup.labelRegister, index, slots[slot])
+                },
+            ) != null
+            if (!hasLabelSlot) return@mapNotNull null
+            if (!method.originProvesRegister(actionOrigin, lookup.actionRegister, index, lookup.actionRegister)) {
+                return@mapNotNull null
+            }
+            val iconType = parameters[iconSlot]
+            val iconRegister = slots[iconSlot]
+            val rendersNativeIcon = code.take(index).withIndex().any { (loadIndex, load) ->
+                load.opcode == Opcode.SGET_OBJECT && load.getReference<FieldReference>()?.type == iconType &&
+                    method.provesValueFromInstructionOnSourcePaths(
+                        loadIndex, (load as OneRegisterInstruction).registerA, index, iconRegister,
+                    )
+            }
+            PostOptionsRowIconConsumer(index, reference.toString(), iconRegister, iconType, lookup.actionRegister)
+                .takeIf { rendersNativeIcon }
         }
-    return requireExactlyOne("NewX post-options row delegate", delegates.distinctBy(MethodReference::toString))
+    val consumer = requireExactlyOne("NewX inline post-options row icon consumer in $method", consumers)
+    if (consumer.iconRegister > 255) {
+        throw PatchException("NewX inline post-options row icon v${consumer.iconRegister} is not byte-encodable")
+    }
+    return consumer
 }
 
 /**
@@ -924,54 +886,6 @@ private fun resolveIconField(resourceName: String, iconType: String): FieldRefer
         }.distinctBy(FieldReference::toString)
     return requireExactlyOne("NewX $resourceName icon field", fields)
 }
-
-private fun List<Instruction>.resolveFieldRead(
-    register: Int,
-    untilIndex: Int,
-): FieldReference {
-    var trackedRegister = register
-    for (index in untilIndex - 1 downTo 0) {
-        val instruction = this[index]
-        val field = instruction.getReference<FieldReference>()
-        val destination = when (instruction.opcode) {
-            Opcode.SGET_OBJECT -> (instruction as? OneRegisterInstruction)?.registerA
-            Opcode.IGET_OBJECT -> (instruction as? TwoRegisterInstruction)?.registerA
-            else -> null
-        }
-        if (destination == trackedRegister && field != null) return field
-
-        if (instruction.opcode in OBJECT_MOVE_OPCODES) {
-            val move = instruction as? TwoRegisterInstruction
-                ?: throw PatchException("NewX post-options icon move has no registers at instruction $index")
-            if (move.registerA == trackedRegister) {
-                trackedRegister = move.registerB
-                continue
-            }
-        }
-        val writesTrackedRegister = when (instruction.opcode) {
-            Opcode.SGET_OBJECT -> (instruction as? OneRegisterInstruction)?.registerA == trackedRegister
-            Opcode.IGET_OBJECT,
-            Opcode.MOVE_RESULT_OBJECT,
-            -> (instruction as? OneRegisterInstruction)?.registerA == trackedRegister ||
-                (instruction as? TwoRegisterInstruction)?.registerA == trackedRegister
-            else -> false
-        }
-        if (writesTrackedRegister) break
-    }
-    throw PatchException(
-        "NewX post-options icon assignment has no reaching field for v$register before instruction $untilIndex",
-    )
-}
-
-private fun List<Instruction>.resolveFieldReadOrNull(
-    register: Int,
-    untilIndex: Int,
-): FieldReference? =
-    try {
-        resolveFieldRead(register, untilIndex)
-    } catch (_: PatchException) {
-        null
-    }
 
 private fun resolveKotlinUnitField(): FieldReference {
     val match =

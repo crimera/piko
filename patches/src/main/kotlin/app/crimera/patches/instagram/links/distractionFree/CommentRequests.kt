@@ -56,7 +56,7 @@ internal fun disableCommentReads(preferenceCall: String) {
         definingClass = "Lcom/instagram/comments/mvvm/data/network/MediaChildCommentNetworkFetcherKt;",
         filters = listOf(
             string("media/%s/comments/%s/inline_fb_child_comments/"),
-            methodCall(opcode = Opcode.INVOKE_VIRTUAL_RANGE, parameters = listOf("L", "I", "I", "Z", "Z"), returnType = "Ljava/lang/Object;"),
+            methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("L", "I", "I"), returnType = "Ljava/lang/Object;"),
             string("media/%s/comments/%s/inline_child_comments/"),
             instanceOf(networkFailure),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),

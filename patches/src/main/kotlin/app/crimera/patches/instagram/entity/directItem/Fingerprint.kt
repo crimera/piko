@@ -32,8 +32,8 @@ internal object SetHideInThreadExtension : Fingerprint(name = "setHideInThread",
 internal object GetItemTypeExtension : Fingerprint(name = "getItemType", definingClass = DIRECT_ITEM_CLASS)
 internal object GetThreadKeyExtension : Fingerprint(name = "getThreadKey", definingClass = DIRECT_ITEM_CLASS)
 internal object GetThreadIdExtension : Fingerprint(name = "getThreadId", definingClass = DIRECT_ITEM_CLASS)
-// Media resolution: concrete item class (X/6fW) + one field-name provider per supported shape.
-// All resolved by stable JSON key + the unobfuscated com.instagram.feed.media.Media type.
+
+// Media fields belong to the concrete item, while scalar fields belong to its base class.
 internal object GetMediaClassNameExtension : Fingerprint(name = "mediaClassName", definingClass = DIRECT_ITEM_CLASS)
 internal object FieldMediaExtension : Fingerprint(name = "fieldMedia", definingClass = DIRECT_ITEM_CLASS)
 internal object FieldMediaShareExtension : Fingerprint(name = "fieldMediaShare", definingClass = DIRECT_ITEM_CLASS)
@@ -54,8 +54,29 @@ internal object DirectItemJsonParserFingerprint : Fingerprint(
     name = "unsafeParseFromJson",
     returnType = "Ljava/lang/Object;",
     parameters = listOf("L"),
-    filters = listOf("item_id", "client_context", "timestamp", "user_id", "text", "hide_in_thread", "thread_key")
-        .map { string(it) } + opcode(Opcode.RETURN_OBJECT),
+    filters = listOf(
+        string("voice_media"),
+        string("raven_media"),
+        string("xma_media_share"),
+        // The base parser handles scalar keys. Save deleted messages captures the item at the final return.
+        methodCall(parameters = listOf("L", "L", "Ljava/lang/String;"), returnType = "V", opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.RETURN_OBJECT),
+    ),
+)
+
+// The only key read from a string table between these two booleans is is_sent_by_viewer.
+internal fun sentByViewerFieldFingerprint(parserClass: String, baseClass: String) = Fingerprint(
+    definingClass = parserClass,
+    isStatic = true,
+    parameters = listOf("L", baseClass, "Ljava/lang/String;"),
+    returnType = "V",
+    filters = listOf(
+        string("is_replyable_in_bc"),
+        methodCall(parameters = listOf("I"), returnType = "Ljava/lang/String;", opcode = Opcode.INVOKE_STATIC),
+        fieldAccess(definingClass = baseClass, type = "Z", opcode = Opcode.IPUT_BOOLEAN),
+        opcode(Opcode.RETURN_VOID, MatchAfterImmediately()),
+        string("is_shh_mode", location = MatchAfterImmediately()),
+    ),
 )
 
 private val FIELD_WRITE_OPCODES = listOf(

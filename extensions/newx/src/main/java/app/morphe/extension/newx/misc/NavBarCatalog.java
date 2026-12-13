@@ -1,5 +1,7 @@
 package app.morphe.extension.newx.misc;
 
+import android.content.Context;
+
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
@@ -10,6 +12,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import app.morphe.extension.shared.StringRef;
 
 /**
  * Patch-time resolved NewX navigation bar metadata: drawer destinations and the native tab slots
@@ -22,14 +26,29 @@ public final class NavBarCatalog {
     public static final class Destination {
         public final String id;
         public final int titleResourceId;
+        @Nullable public final String titleResourceName;
         public final Object icon;
         public final int drawableRes;
 
-        Destination(String id, int titleResourceId, Object icon, int drawableRes) {
+        Destination(
+                String id,
+                int titleResourceId,
+                @Nullable String titleResourceName,
+                Object icon,
+                int drawableRes
+        ) {
             this.id = id;
             this.titleResourceId = titleResourceId;
+            this.titleResourceName = titleResourceName;
             this.icon = icon;
             this.drawableRes = drawableRes;
+        }
+
+        public String resolveTitle(Context context) {
+            if (titleResourceName != null) {
+                return StringRef.str(titleResourceName);
+            }
+            return context.getString(titleResourceId);
         }
     }
 
@@ -62,7 +81,24 @@ public final class NavBarCatalog {
         if (id == null || icon == null || drawableRes == 0) {
             throw new IllegalArgumentException("Navigation bar destination needs an id, icon, and drawable");
         }
-        if (DESTINATIONS.put(id, new Destination(id, titleResourceId, icon, drawableRes)) == null) {
+        if (DESTINATIONS.put(id, new Destination(id, titleResourceId, null, icon, drawableRes)) == null) {
+            DESTINATION_ORDER.add(id);
+        }
+    }
+
+    /** Injection point: registers an extension-owned destination whose label lives in patch resources. */
+    public static void registerDestination(
+            String id,
+            String titleResourceName,
+            Object icon,
+            int drawableRes
+    ) {
+        if (id == null || titleResourceName == null || icon == null || drawableRes == 0) {
+            throw new IllegalArgumentException(
+                    "Navigation bar destination needs an id, title resource name, icon, and drawable"
+            );
+        }
+        if (DESTINATIONS.put(id, new Destination(id, 0, titleResourceName, icon, drawableRes)) == null) {
             DESTINATION_ORDER.add(id);
         }
     }

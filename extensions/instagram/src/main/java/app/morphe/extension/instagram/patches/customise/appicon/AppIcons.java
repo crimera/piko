@@ -75,6 +75,7 @@ public final class AppIcons {
     static void initialize(Application app, Executor executor) {
         if (Build.VERSION.SDK_INT >= 28 && !app.getApplicationInfo().processName.equals(Application.getProcessName())) return;
         try {
+            if (!isSupported(app)) return;
             IntentFilter filter = new IntentFilter(Intent.ACTION_PACKAGE_CHANGED);
             filter.addDataScheme("package");
             filter.addDataSchemeSpecificPart(app.getPackageName(), PatternMatcher.PATTERN_LITERAL);
@@ -172,6 +173,11 @@ public final class AppIcons {
         } catch (PackageManager.NameNotFoundException | RuntimeException e) {
             Logger.printException(() -> "Could not restore the launcher icon", e);
         }
+    }
+
+    public static boolean isSupported(Context context) {
+        // Mount installs can leave Android with only Instagram's original manifest.
+        return isAvailable(context, INITIAL);
     }
 
     private static boolean isAvailable(Context context, String name) {

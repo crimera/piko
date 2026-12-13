@@ -43,7 +43,7 @@ public class CommentData extends Entity implements GifMediaInterface {
 
     public MediaData getImageMedia() throws Exception {
         Entity imageDataEntity = super.getFieldAsEntity("fieldName");
-        if (imageDataEntity != null) {
+        if (imageDataEntity.getObject() != null) {
             Object mediaObj = imageDataEntity.getField("fieldName2");
             if (mediaObj != null) {
                 return new MediaData(mediaObj);

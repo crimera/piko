@@ -77,6 +77,11 @@ public final class DrawerEditorFragment extends CustomScreenFragment {
                     "piko_newx_nav_bar_notifications",
                     "DRAWER_SHORTCUT_NOTIFICATIONS"
             ),
+            new Shortcut(
+                    "newx.bookmarks.show_in_drawer",
+                    "piko_newx_bookmark_folders_title",
+                    "DRAWER_SHORTCUT_BOOKMARK_FOLDERS"
+            ),
     };
 
     @Nullable private LinearLayout rowsContainer;

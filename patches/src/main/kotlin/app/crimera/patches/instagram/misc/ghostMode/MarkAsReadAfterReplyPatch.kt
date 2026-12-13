@@ -64,7 +64,8 @@ val markAsReadAfterReplyPatch = patch(
         val threadsGetter = sendClass.methods.singleOrNull { method ->
             !AccessFlags.STATIC.isSet(method.accessFlags) &&
                 method.parameterTypes.isEmpty() && method.returnType == "Ljava/util/List;" &&
-                method.implementation?.instructions?.toList()?.let { instructions ->
+                // One subtype returns an unmodifiable list before the direct field return.
+                method.implementation?.instructions?.toList()?.takeLast(2)?.let { instructions ->
                     instructions.size == 2 && instructions[0].opcode == Opcode.IGET_OBJECT &&
                         instructions[0].getReference<FieldReference>()?.type == "Ljava/util/List;" &&
                         instructions[1].opcode == Opcode.RETURN_OBJECT

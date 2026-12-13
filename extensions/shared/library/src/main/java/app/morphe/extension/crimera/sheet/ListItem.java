@@ -1,4 +1,4 @@
-package app.morphe.extension.newx.ui;
+package app.morphe.extension.crimera.sheet;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -18,7 +18,6 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
-import app.morphe.extension.newx.misc.UpdateFont;
 
 /**
  * Reusable List Item component.
@@ -27,7 +26,7 @@ import app.morphe.extension.newx.misc.UpdateFont;
  */
 public class ListItem extends LinearLayout {
 
-    private final Theme.SettingsSnapshot themeSettings;
+    private final SheetTheme.Palette themeSettings;
     private FrameLayout leadingContainer;
     private IconView leadingIconView;
     private ImageView leadingImageView;
@@ -37,10 +36,10 @@ public class ListItem extends LinearLayout {
     private FrameLayout trailingContainer;
 
     public ListItem(Context context) {
-        this(context, Theme.snapshot());
+        this(context, SheetTheme.palette());
     }
 
-    public ListItem(Context context, Theme.SettingsSnapshot themeSettings) {
+    public ListItem(Context context, SheetTheme.Palette themeSettings) {
         super(context);
         if (themeSettings == null) {
             throw new IllegalArgumentException("Theme settings snapshot is required");
@@ -53,10 +52,10 @@ public class ListItem extends LinearLayout {
         Context context = getContext();
         setOrientation(LinearLayout.HORIZONTAL);
         setGravity(Gravity.CENTER_VERTICAL);
-        setMinimumHeight(Theme.dpToPx(context, 72f));
+        setMinimumHeight(SheetTheme.dpToPx(context, 72f));
 
-        int padHoriz = Theme.dpToPx(context, 16f);
-        int padVert = Theme.dpToPx(context, 12f);
+        int padHoriz = SheetTheme.dpToPx(context, 16f);
+        int padVert = SheetTheme.dpToPx(context, 12f);
         setPadding(padHoriz, padVert, padHoriz, padVert);
 
         // Rectangular Ripple Background (no rounded corners)
@@ -73,19 +72,19 @@ public class ListItem extends LinearLayout {
 
         // 1. Leading Container (40dp x 40dp Tonal Badge)
         leadingContainer = new FrameLayout(context);
-        int badgeSize = Theme.dpToPx(context, 40f);
+        int badgeSize = SheetTheme.dpToPx(context, 40f);
         LinearLayout.LayoutParams leadingParams = new LinearLayout.LayoutParams(badgeSize, badgeSize);
-        leadingParams.setMarginEnd(Theme.dpToPx(context, 16f));
+        leadingParams.setMarginEnd(SheetTheme.dpToPx(context, 16f));
         leadingContainer.setLayoutParams(leadingParams);
 
         GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setCornerRadius(Theme.dpToPx(context, 12f));
+        badgeBg.setCornerRadius(SheetTheme.dpToPx(context, 12f));
         badgeBg.setColor(themeSettings.surfaceVariant(context));
         leadingContainer.setBackground(badgeBg);
         leadingContainer.setClipToOutline(true);
 
         leadingIconView = new IconView(context);
-        int iconSize = Theme.dpToPx(context, 24f);
+        int iconSize = SheetTheme.dpToPx(context, 24f);
         FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(iconSize, iconSize);
         iconParams.gravity = Gravity.CENTER;
         leadingContainer.addView(leadingIconView, iconParams);
@@ -108,12 +107,12 @@ public class ListItem extends LinearLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 1f
         );
-        textParams.setMarginEnd(Theme.dpToPx(context, 12f));
+        textParams.setMarginEnd(SheetTheme.dpToPx(context, 12f));
         textContainer.setLayoutParams(textParams);
 
         titleView = new TextView(context);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        titleView.setTypeface(UpdateFont.customTypefaceOr(android.graphics.Typeface.DEFAULT_BOLD));
+        titleView.setTypeface(SheetTheme.typeface(android.graphics.Typeface.DEFAULT_BOLD));
         titleView.setTextColor(themeSettings.primaryText(context));
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -121,11 +120,11 @@ public class ListItem extends LinearLayout {
 
         subtitleView = new TextView(context);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        subtitleView.setTypeface(UpdateFont.customTypefaceOr(subtitleView.getTypeface()));
+        subtitleView.setTypeface(SheetTheme.typeface(subtitleView.getTypeface()));
         subtitleView.setTextColor(themeSettings.secondaryText(context));
         subtitleView.setSingleLine(true);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-        subtitleView.setPadding(0, Theme.dpToPx(context, 2f), 0, 0);
+        subtitleView.setPadding(0, SheetTheme.dpToPx(context, 2f), 0, 0);
         subtitleView.setVisibility(View.GONE);
         textContainer.addView(subtitleView);
 
@@ -140,6 +139,10 @@ public class ListItem extends LinearLayout {
         trailingContainer.setLayoutParams(trailingParams);
         trailingContainer.setVisibility(View.GONE);
         addView(trailingContainer);
+    }
+
+    public View getLeadingView() {
+        return leadingContainer;
     }
 
     public void setTitle(CharSequence title) {
@@ -197,7 +200,7 @@ public class ListItem extends LinearLayout {
 
     private void setLeadingContainerBackground(@Nullable Integer containerBgColor) {
         GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setCornerRadius(Theme.dpToPx(getContext(), 12f));
+        badgeBg.setCornerRadius(SheetTheme.dpToPx(getContext(), 12f));
         badgeBg.setColor(containerBgColor != null
                 ? containerBgColor
                 : themeSettings.surfaceVariant(getContext()));
@@ -247,7 +250,7 @@ public class ListItem extends LinearLayout {
     private View buildTrailingIconButton(IconView.IconType iconType, int iconColor, OnClickListener listener) {
         Context context = getContext();
         FrameLayout btnContainer = new FrameLayout(context);
-        int btnSize = Theme.dpToPx(context, 40f);
+        int btnSize = SheetTheme.dpToPx(context, 40f);
         btnContainer.setLayoutParams(new ViewGroup.LayoutParams(btnSize, btnSize));
 
         GradientDrawable mask = new GradientDrawable();
@@ -263,7 +266,7 @@ public class ListItem extends LinearLayout {
         btnContainer.setFocusable(true);
 
         IconView iconView = new IconView(context, iconType, iconColor);
-        int iconSize = Theme.dpToPx(context, 20f);
+        int iconSize = SheetTheme.dpToPx(context, 20f);
         FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(iconSize, iconSize);
         iconParams.gravity = Gravity.CENTER;
         btnContainer.addView(iconView, iconParams);

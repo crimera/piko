@@ -100,6 +100,7 @@ internal val materialYouNeutralConstantsHex =
         "piko_dynamic_neutral_mid" to "#ff8b929b",
         "piko_dynamic_neutral_dark" to "#ff3f4750",
         "piko_dynamic_neutral_deep" to "#ff2b3036",
+        "piko_dynamic_prism_gray_09" to "#ff25292e",
     )
 
 private val materialYouNeutralConstantsDynamic =
@@ -108,12 +109,17 @@ private val materialYouNeutralConstantsDynamic =
         "piko_dynamic_neutral_mid" to "@android:color/system_neutral2_400",
         "piko_dynamic_neutral_dark" to "@android:color/system_neutral2_700",
         "piko_dynamic_neutral_deep" to "@android:color/system_neutral2_800",
+        "piko_dynamic_prism_gray_09" to "@android:color/system_neutral1_800",
     )
+
+// Instagram 458 shares the Prism grey scale with camera settings.
+internal const val PRISM_BLACK = "camera_settings_background"
+internal const val PRISM_GRAY_09 = "camera_settings_secondary_background"
 
 private val materialYouBaseMappings =
     mapOf(
         "bds_black" to "@color/piko_dynamic_prism_black",
-        "bds_white" to "@color/piko_dynamic_prism_white",
+        // Direct reads bds_white for outgoing text and the camera glyph. Only tint the greys.
         "bds_grey_0" to "@color/piko_dynamic_prism_white",
         "bds_grey_1" to "@color/piko_dynamic_prism_white",
         "bds_grey_2" to "@color/piko_dynamic_neutral_light",
@@ -131,21 +137,23 @@ private val materialYouBaseMappings =
         "bds_grey_21" to "@color/piko_dynamic_prism_black",
         "bds_grey_22" to "@color/piko_dynamic_prism_black",
         "bds_grey_24" to "@color/piko_dynamic_prism_black",
-        "igds_prism_gray_00" to "@color/piko_dynamic_prism_white",
-        "igds_prism_gray_08" to "@color/piko_dynamic_neutral_deep",
+        "camera_settings_control_selected" to "@color/piko_dynamic_prism_white",
+        "camera_settings_switch_track_off" to "@color/piko_dynamic_neutral_deep",
         "igds_prism_gray_10" to "@color/piko_dynamic_prism_black",
         "bds_blue_0" to "@color/piko_dynamic_primary",
         "bds_blue_1" to "@color/piko_dynamic_primary_pressed",
         "bds_blue_2" to "@color/piko_dynamic_primary_container",
         "badge_color" to "@color/piko_dynamic_primary",
-        "igds_prism_indigo_1000" to "@color/piko_dynamic_primary_container",
+        // Prism and legacy styles use both aliases of Indigo 1000.
+        "gallerykit_selection_circle_selected" to "@color/piko_dynamic_primary_container",
+        "ai_command_from_others_end_color" to "@color/piko_dynamic_primary_container",
     )
 
 private val materialYouAccentMappings =
     mapOf(
         "igds_primary_button" to "@color/piko_dynamic_primary",
         "igds_link" to "@color/piko_dynamic_primary",
-        "igds_prism_black" to "@color/piko_dynamic_prism_black",
+        PRISM_BLACK to "@color/piko_dynamic_prism_black",
         "fds_blue_60" to "@color/piko_dynamic_primary",
     )
 
@@ -185,7 +193,8 @@ private val materialYouSurfaceBaselineMappings =
         "material_grey_850" to "@color/piko_dynamic_background",
         "material_grey_900" to "@color/piko_dynamic_background",
         "igds_prism_gray_07" to "@color/piko_dynamic_prism_black",
-        "igds_prism_gray_09" to "@color/piko_dynamic_pressed_background",
+        // Reels reads this color directly for its dark tab bar, even in light mode.
+        PRISM_GRAY_09 to "@color/piko_dynamic_prism_gray_09",
         "igds_prism_gray_13" to "@color/piko_dynamic_prism_black",
         "igds_prism_gray_14" to "@color/piko_dynamic_prism_black",
         "igds_prism_gray_1500" to "@color/piko_dynamic_prism_black",
@@ -240,7 +249,7 @@ internal fun amoledMaterialYouOverlayMappings(): Map<String, String> =
 internal val amoledSplashMappings =
     mapOf("ig_splash_screen_background" to "@color/bds_black")
 
-internal fun dynamicOverlayMappings(night: Boolean): Map<String, String> {
+internal fun dynamicOverlayMappings(night: Boolean, whiteBackground: Boolean = false): Map<String, String> {
     val aliases =
         if (night) {
             materialYouDarkDynamicAliases + materialYouNeutralConstantsDynamic
@@ -250,6 +259,6 @@ internal fun dynamicOverlayMappings(night: Boolean): Map<String, String> {
 
     return materialYouNamedMappings.mapValues { (_, value) ->
         val alias = value.removePrefix("@color/")
-        aliases[alias] ?: value
+        if (!night && whiteBackground && alias == "piko_dynamic_background") "#ffffffff" else aliases[alias] ?: value
     }
 }

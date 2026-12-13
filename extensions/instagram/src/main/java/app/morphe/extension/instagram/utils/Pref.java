@@ -514,7 +514,7 @@ public class Pref {
     }
 
     public static boolean commentCopyMediaButton() {
-        return SharedPref.getBooleanPref(Settings.COMMENT_COPY_MEDIA_BUTTON) && SettingsStatus.copyMediaCommentButton;
+        return SettingsStatus.copyMediaCommentButton && SharedPref.getBooleanPref(Settings.COMMENT_COPY_MEDIA_BUTTON);
     }
 
     public static String changeLikeAnimation() {

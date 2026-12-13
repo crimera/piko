@@ -116,6 +116,7 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
 
         }
+        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
     }
 }

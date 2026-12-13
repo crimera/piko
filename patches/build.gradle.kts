@@ -47,6 +47,13 @@ dependencies {
 }
 
 tasks {
+    processResources {
+        from(rootProject.file("NOTICE"))
+        from(rootProject.file("extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE")) {
+            into("licenses/material-color-utilities")
+        }
+    }
+
     matching { it.name == "check" || it.name == "buildAndroid" || it.name == "jar" }.configureEach {
         dependsOn("animalsnifferMain")
     }

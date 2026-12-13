@@ -228,7 +228,7 @@ public class ButtonPref extends Preference {
             return UI.DRAWABLE_DOWNLOAD_ICON;
         }
         if (key.equals(Constants.PIKO_FRAGMENT_NAV_BTNS)) {
-            return UI.DRAWABLE_STACK_ICON;
+            return UI.DRAWABLE_NAVIGATION_ICON;
         }
         if (key.equals(Constants.PIKO_FRAGMENT_DEV_OPTIONS)) {
             return UI.DRAWABLE_GEAR_ICON;

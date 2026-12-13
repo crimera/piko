@@ -62,27 +62,45 @@ internal fun hideFeedLikes() {
 }
 
 private fun hideFeedLikeSummary() {
+    val mixed = Fingerprint(
+        isStatic = true,
+        parameters = listOf("Landroid/content/Context;", "L", "L", "Ljava/lang/String;"),
+        returnType = "Ljava/lang/CharSequence;",
+        filters = listOf(
+            string("itas-android"),
+            methodCall(smali = "Ljava/util/List;->isEmpty()Z"),
+            opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+            opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
+            methodCall(name = "put", definingClass = "Landroid/util/LruCache;"),
+        ),
+    ).match()
+    val videoText = Fingerprint(
+        parameters = listOf("Landroid/content/Context;"),
+        returnType = "Ljava/lang/CharSequence;",
+        filters = listOf(methodCall(reference = mixed.originalMethod)),
+    ).originalMethod
     val summary = Fingerprint(
+        classFingerprint = Fingerprint(filters = listOf(string("row_feed_textview_likes"))),
         parameters = listOf("L"),
         returnType = "L",
         filters = listOf(
-            string("row_feed_textview_likes"),
-            methodCall(
-                opcode = Opcode.INVOKE_STATIC,
-                parameters = listOf("Landroid/content/Context;", "L", "L", "Ljava/lang/String;"),
-                returnType = "Ljava/lang/CharSequence;",
-            ),
+            methodCall(reference = videoText),
             opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-            opcode(Opcode.GOTO_16, location = MatchAfterImmediately()),
+            opcode(Opcode.GOTO, location = MatchAfterImmediately()),
             fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
             opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
             fieldAccess(opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
-            opcode(Opcode.CONST_16, location = MatchAfterImmediately()),
+            methodCall(
+                definingClass = videoText.definingClass,
+                parameters = listOf("Landroid/content/Context;", "Z"),
+                returnType = "Ljava/lang/CharSequence;",
+                location = MatchAfterImmediately(),
+            ),
         ),
     ).match()
     // This row also renders follower, tagged-user and ad text. Only omit the row
     // after Instagram has picked the likes-only branch.
-    val likesOnly = summary.instructionMatches[6].index
+    val likesOnly = summary.instructionMatches[5].index
     summary.method.addInstructions(
         likesOnly,
         """
@@ -97,21 +115,9 @@ private fun hideFeedLikeSummary() {
 
     // Video posts can append likes to the view count. Select the native
     // views-only path before the formatter caches the combined text.
-    val formatter = summary.instructionMatches[1].methodReference
-    val mixed = Fingerprint(
-        definingClass = formatter.definingClass,
-        name = formatter.name,
-        parameters = formatter.parameterTypes.map { it.toString() },
-        returnType = formatter.returnType,
-        filters = listOf(
-            methodCall(smali = "Ljava/util/List;->isEmpty()Z"),
-            opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
-            opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
-        ),
-    ).match()
-    val branch = mixed.instructionMatches.last()
+    val branch = mixed.instructionMatches[3]
     val empty = branch.instruction.registersUsed.single()
-    if (mixed.instructionMatches[1].instruction.registersUsed.single() != empty) {
+    if (mixed.instructionMatches[2].instruction.registersUsed.single() != empty) {
         throw PatchException("Unexpected liked-by list check")
     }
     mixed.method.addInstructions(
@@ -165,13 +171,13 @@ private fun hideComposeLikeButton() {
         returnType = "V",
         filters = listOf(
             fieldAccess(reference = feedUfiStateField(", isSaveEnabled="), opcode = Opcode.IGET_BOOLEAN),
-            methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("L", "L", "L", "L", "L", "L", "L", "I", "I"), returnType = "V"),
+            methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("L", "L", "L", "L", "L", "L", "L", "I", "I", "Z"), returnType = "V"),
         ),
     ).instructionMatches.last().methodReference
     val iconType = layout.parameterTypes[2].toString()
     val row = Fingerprint(
         definingClass = layout.definingClass,
-        parameters = listOf(layout.parameterTypes[0].toString(), "L") + List(5) { iconType } + listOf("I", "I"),
+        parameters = listOf(layout.parameterTypes[0].toString(), "L") + List(5) { iconType } + listOf("I", "I", "Z"),
         returnType = "V",
         filters = listOf(
             opcode(Opcode.FILLED_NEW_ARRAY),

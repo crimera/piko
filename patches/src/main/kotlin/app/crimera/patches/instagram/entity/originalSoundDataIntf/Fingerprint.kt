@@ -65,4 +65,6 @@ internal object OriginalSoundMapperFingerprint : Fingerprint(
         string("progressive_download_url"),
         methodCall(opcode = Opcode.INVOKE_INTERFACE, location = MatchAfterImmediately()),
     ),
-)
+) {
+    val userGetter get() = instructionMatches[7].methodReference
+}

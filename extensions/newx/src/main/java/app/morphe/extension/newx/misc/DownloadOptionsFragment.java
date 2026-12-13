@@ -18,12 +18,12 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import app.morphe.extension.crimera.settings.CustomScreenFragment;
+import app.morphe.extension.crimera.sheet.IconView;
+import app.morphe.extension.crimera.sheet.ListItem;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.crimera.settings.SettingsUi;
 import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.crimera.ui.DialogView;
-import app.morphe.extension.newx.ui.IconView;
-import app.morphe.extension.newx.ui.ListItem;
 import app.morphe.extension.newx.ui.Theme;
 import app.morphe.extension.shared.StringRef;
 import app.morphe.extension.shared.Utils;

@@ -24,12 +24,6 @@ public final class ComposeSettingsHook {
     private ComposeSettingsHook() {
     }
 
-    public static boolean isAdditionalResourcesTitle(String title) {
-        return title != null
-                && ResourceUtils.getStringOrThrow("settings_additional_resources_item_title")
-                .equals(title);
-    }
-
     public static String getSettingsTitle() {
         return ResourceUtils.getStringOrThrow("piko_newx_settings_title");
     }
