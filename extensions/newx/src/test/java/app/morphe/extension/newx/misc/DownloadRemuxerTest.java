@@ -114,7 +114,7 @@ public final class DownloadRemuxerTest {
             sequence.add("remux");
             assertFalse(sequence.contains("completed"));
             return remuxOutcome.get();
-        });
+        }, (context, reservation) -> sequence.add("finalize"));
         DownloadEvents events = new DownloadEvents(error -> { throw new AssertionError(error); });
         events.register(new DownloadListener() {
             @Override public void onCompleted(DownloadEvent.Completed event) { sequence.add("completed"); }
@@ -130,7 +130,7 @@ public final class DownloadRemuxerTest {
         DownloadEngine engine = new DownloadEngine(null, destination, transfer, events, Runnable::run, () -> 0L);
         DownloadRequest gif = request("https://video.twimg.com/tweet_video/HTjaqUHaAAAl49C.mp4");
         engine.enqueue(gif);
-        assertEquals(List.of("remux", "completed"), sequence);
+        assertEquals(List.of("remux", "finalize", "completed"), sequence);
 
         sequence.clear();
         remuxOutcome.set(TransferOutcome.failed(new IOException("write-back failed")));
@@ -144,7 +144,7 @@ public final class DownloadRemuxerTest {
 
         sequence.clear();
         engine.enqueue(request("https://video.twimg.com/ext_tw_video/123/clip.mp4"));
-        assertEquals(List.of("completed"), sequence);
+        assertEquals(List.of("finalize", "completed"), sequence);
 
         sequence.clear();
         download.outcome = TransferOutcome.failed(new IOException("network failed"));
@@ -160,7 +160,7 @@ public final class DownloadRemuxerTest {
             running.get().cancel(7);
             assertTrue(cancelled.getAsBoolean());
             return TransferOutcome.saved();
-        });
+        }, (context, reservation) -> { });
         running.set(transfer);
         Reservation reservation = new Reservation(null, "clip.mp4", "video/mp4");
         DownloadRequest gif = request("https://video.twimg.com/tweet_video/HTjaqUHaAAAl49C.mp4");
