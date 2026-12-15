@@ -147,6 +147,8 @@
     <string name="piko_newx_profile_post_sort_popular">Popular</string>
     <string name="piko_newx_disable_video_scrolling_title">Disable video player scrolling</string>
     <string name="piko_newx_disable_video_scrolling_summary">Prevents vertical swipes from advancing to the next video in the NewX player</string>
+    <string name="piko_newx_native_player_for_video_website_cards_title">Native player for video website cards</string>
+    <string name="piko_newx_native_player_for_video_website_cards_summary">Treats single-video unified cards as standard media tweets with normal embedded and fullscreen video controls</string>
     <string name="piko_newx_media_tab_photos">Photos</string>
     <string name="piko_newx_media_tab_videos">Videos</string>
     <string name="piko_newx_hide_premium_upsell_title">Hide premium upsell</string>
