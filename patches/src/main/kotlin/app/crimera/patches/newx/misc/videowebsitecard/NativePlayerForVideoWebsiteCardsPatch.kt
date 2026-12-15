@@ -146,6 +146,13 @@ val nativePlayerForVideoWebsiteCardsPatch =
             val postClass = mutableClassDefBy(postMatch.originalClassDef.type)
             val postIdField = postMatch.fieldForToStringLabel("CanonicalPost(id=")
             val mediaField = postMatch.fieldForToStringLabel(", media=")
+            val entityListField = postMatch.fieldForToStringLabel(", entityList=")
+            val postIdClass = classDefByOrNull(postIdField.type)
+                ?: throw PatchException("Missing PostIdentifier class ${postIdField.type}")
+            val postIdValueField = requireExactlyOne(
+                "NewX PostIdentifier long value field",
+                postIdClass.fields.filter { it.type == "J" },
+            )
 
             val legacyCardMatch = requireExactlyOne(
                 "NewX LegacyCard toString",
@@ -202,6 +209,55 @@ val nativePlayerForVideoWebsiteCardsPatch =
                 MediaContentVideoToStringFingerprint.scopedMatchAllOrNull().orEmpty(),
             )
             val sourcePostIdField = mediaContentVideoMatch.fieldForToStringLabel(", sourcePostIdentifier=")
+            val videoMediaIdField = resolveFirstFieldOfTypeAfterLabel(
+                mediaContentVideoMatch.method,
+                mediaContentVideoMatch.originalClassDef.type,
+                "MediaContentVideo(mediaId=",
+                STRING_DESC,
+            )
+
+            val entityListClass = classDefByOrNull(entityListField.type)
+                ?: throw PatchException("Missing PostEntityList class ${entityListField.type}")
+            val entityListToString = entityListClass.methods.firstOrNull {
+                it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == STRING_DESC
+            } ?: throw PatchException("Missing toString() on ${entityListClass.type}")
+            val entityListMediaField = resolveFirstFieldOfTypeAfterLabel(
+                entityListToString,
+                entityListClass.type,
+                ", hashtags=",
+                LIST_DESC,
+            )
+
+            val mediaEntityClasses = mutableListOf<Pair<ClassDef, com.android.tools.smali.dexlib2.iface.Method>>()
+            classDefForEach { cls ->
+                if (!cls.type.startsWith("Lcom/x/models/")) return@classDefForEach
+                val toString = cls.methods.firstOrNull {
+                    it.name == "toString" && it.parameterTypes.isEmpty() && it.returnType == STRING_DESC
+                } ?: return@classDefForEach
+                val strings = toString.implementation?.instructions
+                    ?.filter { it.opcode == Opcode.CONST_STRING }
+                    ?.mapNotNull { it.getReference<StringReference>()?.string }
+                    ?.toSet()
+                    ?: return@classDefForEach
+                if (
+                    "MediaEntity(id=" in strings &&
+                    ", displayUrl=" in strings &&
+                    ", expandedUrl=" in strings &&
+                    ", url=" in strings
+                ) {
+                    mediaEntityClasses += cls to toString
+                }
+            }
+            val (mediaEntityClass, mediaEntityToString) = requireExactlyOne(
+                "NewX MediaEntity toString",
+                mediaEntityClasses,
+            )
+            val mediaEntityIdField = resolveFirstFieldOfTypeAfterLabel(
+                mediaEntityToString,
+                mediaEntityClass.type,
+                "MediaEntity(id=",
+                STRING_DESC,
+            )
 
             // 5. Patch VideoWebsiteCardPlayer.initConfig() to return the resolved runtime Config.
             val configArgs = listOf(
@@ -220,6 +276,13 @@ val nativePlayerForVideoWebsiteCardsPatch =
                 descriptorToClassName(mediaContentVideoMatch.originalClassDef.type),
                 sourcePostIdField.name,
                 descriptorToClassName(mediaField.type),
+                videoMediaIdField.name,
+                postIdField.name,
+                postIdValueField.name,
+                entityListField.name,
+                entityListMediaField.name,
+                descriptorToClassName(mediaEntityClass.type),
+                mediaEntityIdField.name,
             )
             patchInitConfig(configArgs)
 
@@ -248,10 +311,10 @@ val nativePlayerForVideoWebsiteCardsPatch =
 
             for (ctor in baseCtors) {
                 val thisReg = ctor.p0Register
-                val (tmpA, tmpB, tmpC) = if (thisReg >= 3) {
-                    Triple(0, 1, 2)
+                val (tmpA, tmpB) = if (thisReg >= 2) {
+                    0 to 1
                 } else {
-                    Triple(thisReg + 1, thisReg + 2, thisReg + 3)
+                    (thisReg + 1) to (thisReg + 2)
                 }
 
                 val returnIndices = ctor.instructions.indices
@@ -266,8 +329,7 @@ val nativePlayerForVideoWebsiteCardsPatch =
                         iget(tmpA, thisReg, legacyCardField)
                         ifEqz(tmpA, Target.Original)
                         iget(tmpB, thisReg, mediaField)
-                        iget(tmpC, thisReg, postIdField)
-                        invokeStatic(helperMethodRef, tmpB, tmpA, tmpC)
+                        invokeStatic(helperMethodRef, tmpB, tmpA, thisReg)
                         moveResult(tmpA, OBJECT_DESC)
                         ifEqz(tmpA, Target.Original)
                         checkCast(tmpA, mediaListDescriptor)

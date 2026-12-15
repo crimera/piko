@@ -6,8 +6,10 @@
 
 package app.morphe.extension.newx.misc;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -19,8 +21,8 @@ import app.morphe.extension.crimera.settings.SettingsRegistry;
 /**
  * Promotes single-video unified cards (e.g. {@code video_website}) into standard post media
  * so they render and behave identically to normal media tweets:
- * no browser launch on tap, normal embedded controls, and native fullscreen viewer with full
- * seek/progress/duration/play-pause controls.
+ * no browser launch on tap, normal embedded controls, native fullscreen viewer with full
+ * seek/progress/duration/play-pause controls, and long-press Copy Video Link support.
  *
  * <p>All obfuscated model class, field, and method names are resolved semantically at patch time
  * and injected via {@link #initConfig()} so this class contains no release-specific R8 names.
@@ -67,41 +69,13 @@ public final class VideoWebsiteCardPlayer {
         public final String mediaContentVideoClass;
         public final String sourcePostIdField;
         public final String mediaListInterface;
-
-        public Config(
-            String legacyCardBindingsField,
-            String bindingKeyField,
-            String bindingValueField,
-            String unifiedCardTypeNameField,
-            String unifiedCardValueField,
-            String unifiedCardDataClass,
-            String layoutField,
-            String layoutComponentsMethod,
-            String mediaComponentClass,
-            String mediaComponentMediaField,
-            String unifiedVideoClass,
-            String unifiedVideoMediaField,
-            String mediaContentVideoClass,
-            String sourcePostIdField
-        ) {
-            this(
-                legacyCardBindingsField,
-                bindingKeyField,
-                bindingValueField,
-                unifiedCardTypeNameField,
-                unifiedCardValueField,
-                unifiedCardDataClass,
-                layoutField,
-                layoutComponentsMethod,
-                mediaComponentClass,
-                mediaComponentMediaField,
-                unifiedVideoClass,
-                unifiedVideoMediaField,
-                mediaContentVideoClass,
-                sourcePostIdField,
-                null
-            );
-        }
+        public final String videoMediaIdField;
+        public final String postIdField;
+        public final String postIdValueField;
+        public final String entityListField;
+        public final String entityListMediaField;
+        public final String mediaEntityClass;
+        public final String mediaEntityIdField;
 
         public Config(
             String legacyCardBindingsField,
@@ -118,7 +92,14 @@ public final class VideoWebsiteCardPlayer {
             String unifiedVideoMediaField,
             String mediaContentVideoClass,
             String sourcePostIdField,
-            String mediaListInterface
+            String mediaListInterface,
+            String videoMediaIdField,
+            String postIdField,
+            String postIdValueField,
+            String entityListField,
+            String entityListMediaField,
+            String mediaEntityClass,
+            String mediaEntityIdField
         ) {
             this.legacyCardBindingsField = legacyCardBindingsField;
             this.bindingKeyField = bindingKeyField;
@@ -135,6 +116,13 @@ public final class VideoWebsiteCardPlayer {
             this.mediaContentVideoClass = mediaContentVideoClass;
             this.sourcePostIdField = sourcePostIdField;
             this.mediaListInterface = mediaListInterface;
+            this.videoMediaIdField = videoMediaIdField;
+            this.postIdField = postIdField;
+            this.postIdValueField = postIdValueField;
+            this.entityListField = entityListField;
+            this.entityListMediaField = entityListMediaField;
+            this.mediaEntityClass = mediaEntityClass;
+            this.mediaEntityIdField = mediaEntityIdField;
         }
     }
 
@@ -171,14 +159,13 @@ public final class VideoWebsiteCardPlayer {
         if (raw == null) {
             return null;
         }
-        String[] parts = raw.split("\\|", -1);
-        if (parts.length != 15) {
+        String[] p = raw.split("\\|", -1);
+        if (p.length != 22) {
             return null;
         }
         current = new Config(
-            parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], parts[6],
-            parts[7], parts[8], parts[9], parts[10], parts[11], parts[12], parts[13],
-            parts[14]
+            p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10],
+            p[11], p[12], p[13], p[14], p[15], p[16], p[17], p[18], p[19], p[20], p[21]
         );
         config = current;
         return current;
@@ -187,11 +174,12 @@ public final class VideoWebsiteCardPlayer {
     /**
      * If the setting is enabled, {@code existingMedia} is empty, and {@code legacyCard} is a
      * single-video unified card, returns a new immutable media list containing the extracted
-     * video entity. Also populates {@code sourcePostIdentifier} when absent so post-linked
-     * actions (such as Copy Video Link) can resolve the owning tweet. Otherwise returns {@code null}.
+     * video entity. Also backfills {@code sourcePostIdentifier} and {@code entityList.media}
+     * when absent so post-linked actions (such as Copy Video Link) work natively.
+     * Otherwise returns {@code null}.
      */
-    public static Object promoteUnifiedCardMedia(Object existingMedia, Object legacyCard, Object postId) {
-        if (legacyCard == null || existingMedia == null) {
+    public static Object promoteUnifiedCardMedia(Object existingMedia, Object legacyCard, Object canonicalPost) {
+        if (legacyCard == null || existingMedia == null || canonicalPost == null) {
             return null;
         }
         if (!settingSupplier.getAsBoolean()) {
@@ -211,12 +199,19 @@ public final class VideoWebsiteCardPlayer {
             return null;
         }
 
+        Object result = appendToImmutableList(existingMedia, video, cfg);
+        if (result == null) {
+            return null;
+        }
+
+        Object postId = getFieldValueQuietly(canonicalPost, cfg.postIdField);
         ensureSourcePostIdentifier(video, postId, cfg);
-        return appendToImmutableList(existingMedia, video, cfg);
+        ensureMediaEntity(canonicalPost, video, postId, cfg);
+        return result;
     }
 
     private static void ensureSourcePostIdentifier(Object video, Object postId, Config cfg) {
-        if (postId == null || cfg.sourcePostIdField == null) {
+        if (postId == null || cfg.sourcePostIdField == null || cfg.sourcePostIdField.isEmpty()) {
             return;
         }
         try {
@@ -230,6 +225,72 @@ public final class VideoWebsiteCardPlayer {
             }
         } catch (Throwable ignored) {
             // Best-effort only; video promotion still succeeds without it.
+        }
+    }
+
+    /**
+     * Populates {@code entityList.media} with a {@code MediaEntity} matching {@code video.mediaId}
+     * when absent, because X's long-press menu builder only adds Copy Video Link if a matching
+     * {@code MediaEntity} with an {@code expandedUrl} exists in {@code CanonicalPost.entityList}.
+     */
+    private static void ensureMediaEntity(Object canonicalPost, Object video, Object postId, Config cfg) {
+        if (postId == null
+            || cfg.entityListField == null || cfg.entityListField.isEmpty()
+            || cfg.entityListMediaField == null || cfg.entityListMediaField.isEmpty()
+            || cfg.mediaEntityClass == null || cfg.mediaEntityClass.isEmpty()
+            || cfg.videoMediaIdField == null || cfg.videoMediaIdField.isEmpty()
+            || cfg.postIdValueField == null || cfg.postIdValueField.isEmpty()
+        ) {
+            return;
+        }
+        try {
+            Object mediaIdObj = getFieldValue(video, cfg.videoMediaIdField);
+            if (!(mediaIdObj instanceof String mediaId) || mediaId.isEmpty()) {
+                return;
+            }
+            Object postIdVal = getFieldValue(postId, cfg.postIdValueField);
+            if (postIdVal == null) {
+                return;
+            }
+            Object entityList = getFieldValue(canonicalPost, cfg.entityListField);
+            if (entityList == null) {
+                return;
+            }
+            Field mediaListField = findField(entityList.getClass(), cfg.entityListMediaField);
+            if (mediaListField == null) {
+                return;
+            }
+            mediaListField.setAccessible(true);
+            Object currentMediaObj = mediaListField.get(entityList);
+            List<Object> updated = new ArrayList<>();
+            if (currentMediaObj instanceof List<?> existing) {
+                for (Object entry : existing) {
+                    if (entry != null) {
+                        Object entryId = getFieldValue(entry, cfg.mediaEntityIdField);
+                        if (mediaId.equals(entryId)) {
+                            return; // Already present.
+                        }
+                    }
+                    updated.add(entry);
+                }
+            }
+
+            String fullUrl = "https://x.com/i/status/" + postIdVal + "/video/1";
+            String displayUrl = "x.com/i/status/" + postIdVal + "/video/1";
+            Class<?> mediaEntityCls = Class.forName(
+                cfg.mediaEntityClass,
+                false,
+                entityList.getClass().getClassLoader()
+            );
+            Constructor<?> ctor = mediaEntityCls.getConstructor(
+                int.class, int.class,
+                String.class, String.class, String.class, String.class, String.class
+            );
+            Object mediaEntity = ctor.newInstance(0, 0, mediaId, displayUrl, fullUrl, fullUrl, null);
+            updated.add(mediaEntity);
+            mediaListField.set(entityList, Collections.unmodifiableList(updated));
+        } catch (Throwable ignored) {
+            // Best-effort only; video playback promotion still succeeds without it.
         }
     }
 
@@ -368,6 +429,17 @@ public final class VideoWebsiteCardPlayer {
             return false;
         }
         return list.get(0) == expectedItem;
+    }
+
+    private static Object getFieldValueQuietly(Object obj, String name) {
+        if (obj == null || name == null || name.isEmpty()) {
+            return null;
+        }
+        try {
+            return getFieldValue(obj, name);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static Object getFieldValue(Object obj, String name) throws Exception {
