@@ -356,6 +356,6 @@ val navigationBarPatch =
             installTransform(navigationMatch)
             installInitialTabPosition()
             installSavedShortcut()
-            enableSettings("hideNavigationButtons")
+            enableSettings("customizeNavigationBar")
         }
     }

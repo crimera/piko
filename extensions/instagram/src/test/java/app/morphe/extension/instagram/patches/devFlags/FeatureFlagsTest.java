@@ -17,6 +17,7 @@ import android.preference.EditTextPreference;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -43,7 +44,7 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
 import app.morphe.extension.instagram.utils.Pref;
@@ -62,6 +63,12 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = 30, manifest = Config.NONE)
 public class FeatureFlagsTest {
     private final SharedPreferences settings = RuntimeEnvironment.getApplication().getSharedPreferences(Constants.PIKO_SETTINGS, 0);
+
+    @After
+    public void resetPatchStatus() {
+        SettingsStatus.recommendedFlags = false;
+        SettingsStatus.disableDiscoverPeople = false;
+    }
 
     @Test
     public void readingV3On456FiltersRemovedFlagsWithoutChangingTheCatalog() throws Exception {
@@ -340,7 +347,7 @@ public class FeatureFlagsTest {
 
     private static PreferenceScreen open(Host host, String fragmentName) {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragmentName);
+        new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(fragmentName);
         return screen;
     }
 

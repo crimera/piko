@@ -42,7 +42,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.InstagramButton;
 import app.morphe.extension.instagram.entity.InstagramButtonStyleEnum;
 import app.morphe.extension.instagram.entity.UserData;
@@ -166,7 +166,7 @@ public class ProfilePictureViewer {
         int padding = dp(context, 10);
         close.setPadding(padding, padding, padding, padding);
         close.setContentDescription(str("piko_close"));
-        UI.setThemedIcon(close, UI.DRAWABLE_CLEAR);
+        InstagramUi.setThemedIcon(close, InstagramUi.DRAWABLE_CLEAR);
 
         FrameLayout.LayoutParams closeParams = new FrameLayout.LayoutParams(dp(context, 40), dp(context, 40));
         closeParams.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
