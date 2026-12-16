@@ -26,7 +26,22 @@ private const val EXTENSION_SCOPE = "Lapp/morphe/extension/"
 // abandonAudioFocus return when the request succeeds.
 private const val AUDIO_FOCUS_REQUEST_GRANTED = 1
 
-private val AUDIO_FOCUS_METHODS = setOf("requestAudioFocus", "abandonAudioFocus")
+private val AUDIO_FOCUS_METHODS =
+    setOf("requestAudioFocus", "abandonAudioFocus", "abandonAudioFocusRequest")
+
+private val INVOKE_OPCODES =
+    setOf(
+        Opcode.INVOKE_VIRTUAL,
+        Opcode.INVOKE_VIRTUAL_RANGE,
+        Opcode.INVOKE_SUPER,
+        Opcode.INVOKE_SUPER_RANGE,
+        Opcode.INVOKE_DIRECT,
+        Opcode.INVOKE_DIRECT_RANGE,
+        Opcode.INVOKE_STATIC,
+        Opcode.INVOKE_STATIC_RANGE,
+        Opcode.INVOKE_INTERFACE,
+        Opcode.INVOKE_INTERFACE_RANGE,
+    )
 
 private data class AudioFocusCallSite(
     val classType: String,
@@ -54,9 +69,8 @@ val newXIgnoreAudioFocusPatch =
         description =
             "Keeps videos playing with sound during calls and over other apps by never " +
                 "requesting audio focus.",
-        default = false,
     ) {
-        unsupportedOnMount(default = false)
+        unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
         category("NewX patches")
 
@@ -68,7 +82,9 @@ val newXIgnoreAudioFocusPatch =
                     val implementation = method.implementation ?: return@forEach
                     val instructions = implementation.instructions.toList()
                     instructions.forEachIndexed { index, instruction ->
-                        if (!instruction.opcode.name.startsWith("INVOKE")) return@forEachIndexed
+                        // Opcode.name is the dexlib2 mnemonic ("invoke-virtual"), not the
+                        // enum constant name, so compare opcodes directly.
+                        if (instruction.opcode !in INVOKE_OPCODES) return@forEachIndexed
                         val reference =
                             instruction.getReference<MethodReference>()
                                 ?: return@forEachIndexed
