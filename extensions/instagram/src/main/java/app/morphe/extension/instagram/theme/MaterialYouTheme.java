@@ -285,7 +285,9 @@ public final class MaterialYouTheme {
         if (MaterialYouState.hasAmoled(effectiveMode)) {
             modeKey = "Amoled";
         } else if (effectiveMode == ThemeMode.MATERIAL_YOU) {
-            modeKey = instagramDark ? "MaterialYouDark" : "MaterialYouLight";
+            modeKey = instagramDark
+                    ? "MaterialYouDark"
+                    : (whiteBackground(context) ? "Light" : "MaterialYouLight");
         } else {
             modeKey = instagramDark ? "Dark" : "Light";
         }
@@ -359,6 +361,20 @@ public final class MaterialYouTheme {
             return 0xff000000;
         }
         if (MaterialYouState.hasMaterialYou(effectiveMode)) {
+            int backgroundResourceId = ResourceUtils.getIdentifier(
+                    context,
+                    ResourceType.COLOR,
+                    "igds_secondary_background"
+            );
+            if (backgroundResourceId != 0) {
+                try {
+                    return context.getColor(backgroundResourceId);
+                } catch (Resources.NotFoundException ignored) {
+                }
+            }
+            if (!instagramDark && whiteBackground(context)) {
+                return 0xffffffff;
+            }
             int dynamicColorId = instagramDark
                     ? android.R.color.system_neutral1_900
                     : android.R.color.system_accent1_50;

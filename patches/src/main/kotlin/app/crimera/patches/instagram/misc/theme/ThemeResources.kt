@@ -692,10 +692,14 @@ internal fun amoledOverlayValues(snapshot: Api31BaseSnapshot): OverlayValues =
 private fun applyLegacyAmoledTheme() {
     document("res/values-night/colors.xml").use { document ->
         val colors = document.getElementsByTagName("color")
+        val existing =
+            (0 until colors.length)
+                .mapNotNull { index -> colors.item(index) as? Element }
+                .associateBy { it.getAttribute("name") }
         amoledNightOverrides
             .filterKeys { it != PRISM_BLACK }
             .forEach { (name, value) ->
-                colors.findElementByAttributeValueOrThrow("name", name).textContent = value
+                existing[name]?.textContent = value
             }
     }
 
