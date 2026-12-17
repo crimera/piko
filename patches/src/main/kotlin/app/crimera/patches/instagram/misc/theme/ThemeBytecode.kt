@@ -93,7 +93,7 @@ internal fun installSplashThemeHook() {
     method.addInstructions(
         callIndex,
         """
-        invoke-static {v$themeRegister}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->resolveSplashThemeId(I)I
+        invoke-static/range {v$themeRegister .. v$themeRegister}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->resolveSplashThemeId(I)I
         move-result v$themeRegister
         """.trimIndent(),
     )
