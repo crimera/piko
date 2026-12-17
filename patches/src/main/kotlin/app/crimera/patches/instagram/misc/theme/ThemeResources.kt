@@ -86,6 +86,9 @@ private val amoledNightOverrides =
     mapOf(
         "igds_secondary_background" to "@color/bds_black",
         "igds_elevated_background" to "@color/bds_black",
+        "ig_splash_screen_background" to "@color/bds_black",
+        "main_activity_splash_background" to "@color/bds_black",
+        "basel_splash_screen_background" to "@color/bds_black",
         PRISM_BLACK to "#ff000000",
     )
 
@@ -265,6 +268,244 @@ internal fun preserveLightPrimaryButtonStates() {
     source.copyTo(resourceFile("res/color").resolve(target), overwrite = true)
     document("res/color/$target").use { it.tintDefaultButtonColor() }
     document("res/values/public.xml").use { it.ensurePublicResource("color", LIGHT_PRIMARY_BUTTON_BACKGROUND) }
+}
+
+private const val SPLASH_STYLE_PREFIX = "Piko.Theme.Splash."
+private const val SPLASH_MONOCHROME_COLOR_REF =
+    "@color/ig_splash_system_monochrome_foreground"
+
+private data class SplashThemeMode(
+    val key: String,
+    val background: String,
+    val lightSystemBars: Boolean,
+    val lightMonochrome: Boolean,
+    val monochromeBranding: String,
+)
+
+private enum class SplashStyleVariant(
+    val key: String,
+) {
+    Default("Default"),
+    PulseGradient("PulseGradient"),
+    PulseMonochrome("PulseMonochrome"),
+    ViewFinderMonochrome("ViewFinderMonochrome"),
+}
+
+private data class MonochromeSplashCopy(
+    val source: String,
+    val baseResource: String,
+    val animatedResource: String,
+    val color: String,
+)
+
+private val splashThemeModes =
+    listOf(
+        SplashThemeMode(
+            key = "Light",
+            background = "#ffffffff",
+            lightSystemBars = true,
+            lightMonochrome = true,
+            monochromeBranding = "from_meta_black_padded",
+        ),
+        SplashThemeMode(
+            key = "Dark",
+            background = "#ff1a1a1a",
+            lightSystemBars = false,
+            lightMonochrome = false,
+            monochromeBranding = "from_meta_white_padded",
+        ),
+        SplashThemeMode(
+            key = "Amoled",
+            background = "#ff000000",
+            lightSystemBars = false,
+            lightMonochrome = false,
+            monochromeBranding = "from_meta_white_padded",
+        ),
+        SplashThemeMode(
+            key = "MaterialYouLight",
+            background = "@android:color/system_accent1_50",
+            lightSystemBars = true,
+            lightMonochrome = true,
+            monochromeBranding = "from_meta_black_padded",
+        ),
+        SplashThemeMode(
+            key = "MaterialYouDark",
+            background = "@android:color/system_neutral1_900",
+            lightSystemBars = false,
+            lightMonochrome = false,
+            monochromeBranding = "from_meta_white_padded",
+        ),
+    )
+
+private val monochromeSplashCopies =
+    listOf(
+        MonochromeSplashCopy(
+            source = "ig_splash_pulse_black_system_animated",
+            baseResource = "piko_splash_pulse_monochrome_base_light",
+            animatedResource = "piko_splash_pulse_monochrome_light",
+            color = "#ff000000",
+        ),
+        MonochromeSplashCopy(
+            source = "ig_splash_pulse_black_system_animated",
+            baseResource = "piko_splash_pulse_monochrome_base_dark",
+            animatedResource = "piko_splash_pulse_monochrome_dark",
+            color = "#ffffffff",
+        ),
+        MonochromeSplashCopy(
+            source = "ig_splash_view_finder_black_system_animated",
+            baseResource = "piko_splash_view_finder_monochrome_base_light",
+            animatedResource = "piko_splash_view_finder_monochrome_light",
+            color = "#ff000000",
+        ),
+        MonochromeSplashCopy(
+            source = "ig_splash_view_finder_black_system_animated",
+            baseResource = "piko_splash_view_finder_monochrome_base_dark",
+            animatedResource = "piko_splash_view_finder_monochrome_dark",
+            color = "#ffffffff",
+        ),
+    )
+
+private fun splashStyleName(mode: SplashThemeMode, variant: SplashStyleVariant): String =
+    "$SPLASH_STYLE_PREFIX${mode.key}.${variant.key}"
+
+private fun splashIconResource(
+    mode: SplashThemeMode,
+    variant: SplashStyleVariant,
+): String =
+    when (variant) {
+        SplashStyleVariant.Default -> "instagram_padded"
+        SplashStyleVariant.PulseGradient -> "ig_splash_pulse_gradient_system_animated"
+        SplashStyleVariant.PulseMonochrome ->
+            if (mode.lightMonochrome) {
+                "piko_splash_pulse_monochrome_light"
+            } else {
+                "piko_splash_pulse_monochrome_dark"
+            }
+        SplashStyleVariant.ViewFinderMonochrome ->
+            if (mode.lightMonochrome) {
+                "piko_splash_view_finder_monochrome_light"
+            } else {
+                "piko_splash_view_finder_monochrome_dark"
+            }
+    }
+
+private fun splashBrandingResource(
+    mode: SplashThemeMode,
+    variant: SplashStyleVariant,
+): String =
+    when (variant) {
+        SplashStyleVariant.Default, SplashStyleVariant.PulseGradient ->
+            "from_meta_gradient_padded"
+        SplashStyleVariant.PulseMonochrome, SplashStyleVariant.ViewFinderMonochrome ->
+            mode.monochromeBranding
+    }
+
+private fun writeMonochromeSplashDrawables() {
+    val drawableDir = resourceFile("res/drawable-v31")
+    monochromeSplashCopies.forEach { copy ->
+        val baseXml = resourceFile("res/drawable-v31/\$${copy.source}__0.xml")
+        val animatedXml = resourceFile("res/drawable-v31/${copy.source}.xml")
+        check(baseXml.isFile && animatedXml.isFile) {
+            "Unable to find splash monochrome drawable ${copy.source}"
+        }
+
+        val baseContent = baseXml.readText()
+        check(baseContent.contains(SPLASH_MONOCHROME_COLOR_REF)) {
+            "Unexpected splash monochrome vector ${copy.source}"
+        }
+        drawableDir
+            .resolve("${copy.baseResource}.xml")
+            .writeText(baseContent.replace(SPLASH_MONOCHROME_COLOR_REF, copy.color))
+
+        val animatedReference = "@drawable/\$${copy.source}__0"
+        val animatedContent = animatedXml.readText()
+        check(animatedContent.contains(animatedReference)) {
+            "Unexpected splash monochrome animation ${copy.source}"
+        }
+        drawableDir
+            .resolve("${copy.animatedResource}.xml")
+            .writeText(animatedContent.replace(animatedReference, "@drawable/${copy.baseResource}"))
+    }
+}
+
+private fun writeSplashStyles() {
+    val stylesPath = "res/values-v31/styles.xml"
+    document(stylesPath).use { document ->
+        val existingStyles =
+            document.getElementsByTagName("style").let { styles ->
+                (0 until styles.length)
+                    .mapNotNull { index -> (styles.item(index) as? Element)?.getAttribute("name") }
+                    .toSet()
+            }
+        val resources = document.documentElement
+        splashThemeModes.forEach { mode ->
+            SplashStyleVariant.entries.forEach { variant ->
+                val styleName = splashStyleName(mode, variant)
+                if (styleName in existingStyles) {
+                    return@forEach
+                }
+                resources.appendChild(
+                    document.createElement("style").apply {
+                        setAttribute("name", styleName)
+                        setAttribute("parent", "@style/Base.Theme.Launcher")
+                        addSplashItem("android:windowSplashScreenBackground", mode.background)
+                        addSplashItem(
+                            "android:windowSplashScreenAnimatedIcon",
+                            "@drawable/${splashIconResource(mode, variant)}",
+                        )
+                        addSplashItem(
+                            "android:windowSplashScreenBrandingImage",
+                            "@drawable/${splashBrandingResource(mode, variant)}",
+                        )
+                        addSplashItem(
+                            "android:windowSplashScreenIconBackgroundColor",
+                            mode.background,
+                        )
+                        addSplashItem("android:windowBackground", mode.background)
+                        addSplashItem("android:statusBarColor", mode.background)
+                        addSplashItem("android:navigationBarColor", mode.background)
+                        addSplashItem(
+                            "android:windowLightStatusBar",
+                            mode.lightSystemBars.toString(),
+                        )
+                        addSplashItem(
+                            "android:windowLightNavigationBar",
+                            mode.lightSystemBars.toString(),
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun Element.addSplashItem(name: String, value: String) {
+    appendChild(
+        ownerDocument.createElement("item").apply {
+            setAttribute("name", name)
+            textContent = value
+        },
+    )
+}
+
+private fun writeSplashPublicResources() {
+    document("res/values/public.xml").use { document ->
+        splashThemeModes.forEach { mode ->
+            SplashStyleVariant.entries.forEach { variant ->
+                document.ensurePublicResource("style", splashStyleName(mode, variant))
+            }
+        }
+        monochromeSplashCopies.forEach { copy ->
+            document.ensurePublicResource("drawable", copy.baseResource)
+            document.ensurePublicResource("drawable", copy.animatedResource)
+        }
+    }
+}
+
+internal fun writeSplashThemes() {
+    writeMonochromeSplashDrawables()
+    writeSplashStyles()
+    writeSplashPublicResources()
 }
 
 internal fun preserveLightClipsComposerContrast() {

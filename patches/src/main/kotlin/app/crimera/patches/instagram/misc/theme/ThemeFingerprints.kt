@@ -127,6 +127,25 @@ internal object CurrentSystemUiModeFingerprint : Fingerprint(
     ),
 )
 
+internal object SplashScreenThemeFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/window/SplashScreen;",
+            name = "setSplashScreenTheme",
+            parameters = listOf("I"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_INTERFACE,
+        ),
+    ),
+)
+
+internal object SplashScreenExitFingerprint : Fingerprint(
+    name = "onSplashScreenExit",
+    returnType = "V",
+    parameters = listOf("Landroid/window/SplashScreenView;"),
+)
+
 internal object DarkModeSectionFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",

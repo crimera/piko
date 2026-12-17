@@ -17,6 +17,8 @@ import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 internal const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 internal const val STRING_DESCRIPTOR = "Ljava/lang/String;"
@@ -59,6 +61,40 @@ internal fun installThemeLifecycleHooks() {
         0,
         """
         invoke-static {p0}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->applyToActivity(Landroid/app/Activity;)V
+        """.trimIndent(),
+    )
+
+    SplashScreenExitFingerprint.method.addInstruction(
+        0,
+        """
+        invoke-static {p1}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->applyToSplashScreenView(Landroid/view/View;)V
+        """.trimIndent(),
+    )
+
+    installSplashThemeHook()
+}
+
+internal fun installSplashThemeHook() {
+    val method = SplashScreenThemeFingerprint.method
+    val callIndex =
+        method.indexOfFirstInstructionOrThrow {
+            val reference =
+                (this as? ReferenceInstruction)?.reference as? MethodReference
+            reference != null &&
+                reference.definingClass == "Landroid/window/SplashScreen;" &&
+                reference.name == "setSplashScreenTheme"
+        }
+    val registers = method.getInstruction(callIndex).registersUsed
+    check(registers.size >= 2) { "Unexpected SplashScreen.setSplashScreenTheme call" }
+    val themeRegister = registers[1]
+    check(themeRegister in 0..0xff) {
+        "Unexpected SplashScreen theme register: v$themeRegister"
+    }
+    method.addInstructions(
+        callIndex,
+        """
+        invoke-static {v$themeRegister}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->resolveSplashThemeId(I)I
+        move-result v$themeRegister
         """.trimIndent(),
     )
 }

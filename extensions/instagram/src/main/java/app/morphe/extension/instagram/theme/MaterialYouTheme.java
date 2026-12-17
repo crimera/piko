@@ -15,6 +15,7 @@ import android.content.res.Resources;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
+import android.view.View;
 import android.widget.RadioGroup;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
@@ -49,6 +50,14 @@ public final class MaterialYouTheme {
     private static boolean themeTransitionPikoRecreate;
     private static int lastComposePrismOverrideArgb = Integer.MIN_VALUE;
     private static int lastComposeSearchRowOverrideArgb = Integer.MIN_VALUE;
+    private static final String SPLASH_VARIANT_KEY = "piko_splash_variant";
+    private static final String SPLASH_STYLE_PREFIX = "Piko.Theme.Splash.";
+    private static final String SPLASH_VARIANT_DEFAULT = "default";
+    private static final String SPLASH_VARIANT_PULSE_GRADIENT = "pulse_gradient";
+    private static final String SPLASH_VARIANT_PULSE_MONOCHROME = "pulse_monochrome";
+    private static final String SPLASH_VARIANT_VIEWFINDER_MONOCHROME = "viewfinder_monochrome";
+    private static Context appContext;
+    private static int lastSplashThemeId = Integer.MIN_VALUE;
 
     private static final Application.ActivityLifecycleCallbacks ACTIVITY_CALLBACKS =
             new Application.ActivityLifecycleCallbacks() {
@@ -105,6 +114,7 @@ public final class MaterialYouTheme {
             if (applicationContext == null) {
                 applicationContext = context;
             }
+            appContext = applicationContext;
             MaterialYouThemeAPI31.initialize(
                     applicationContext,
                     seeds(colorPreferences(applicationContext).getAll())
@@ -168,7 +178,198 @@ public final class MaterialYouTheme {
             return;
         }
         applyComposePrismMode(activity, requestedEffectiveMode);
+        applySplashScreenTheme(activity, requestedEffectiveMode, instagramDark);
         ACTIVITY_GENERATIONS.recordCreated(activity);
+    }
+
+    public static int resolveSplashThemeId(int originalThemeId) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return originalThemeId;
+        }
+
+        try {
+            Context context = appContext;
+            if (context == null) {
+                return originalThemeId;
+            }
+            String variant = splashVariantForThemeId(context, originalThemeId);
+            if (variant != null) {
+                setSplashVariant(variant);
+            } else {
+                variant = currentSplashVariant();
+            }
+            boolean instagramDark = resolveSplashDark(context);
+            ThemeMode effectiveMode = resolveSplashMode(instagramDark);
+            int styleId = findSplashStyle(context, effectiveMode, instagramDark, variant);
+            if (styleId != 0) {
+                lastSplashThemeId = styleId;
+                return styleId;
+            }
+        } catch (Exception exception) {
+            Logger.printException(() -> "Failed to resolve splash theme: ", exception);
+        }
+        return originalThemeId;
+    }
+
+    private static void applySplashScreenTheme(
+            Activity activity,
+            ThemeMode effectiveMode,
+            boolean instagramDark
+    ) {
+        if (Build.VERSION.SDK_INT < 31 || activity == null) {
+            return;
+        }
+
+        try {
+            Context context = activity.getApplicationContext();
+            if (context == null) {
+                context = activity;
+            }
+            if (appContext == null) {
+                appContext = context;
+            }
+            int styleId = findSplashStyle(
+                    context,
+                    effectiveMode,
+                    instagramDark,
+                    currentSplashVariant()
+            );
+            if (styleId == 0 || styleId == lastSplashThemeId) {
+                return;
+            }
+            activity.getSplashScreen().setSplashScreenTheme(styleId);
+            lastSplashThemeId = styleId;
+        } catch (Exception exception) {
+            Logger.printException(() -> "Failed to apply splash theme: ", exception);
+        }
+    }
+
+    private static String splashVariantForThemeId(Context context, int originalThemeId) {
+        if (originalThemeId == 0) {
+            return SPLASH_VARIANT_DEFAULT;
+        }
+        try {
+            String entryName = context.getResources().getResourceEntryName(originalThemeId);
+            if (entryName.endsWith("Pulse.Gradient")) {
+                return SPLASH_VARIANT_PULSE_GRADIENT;
+            }
+            if (entryName.endsWith("Pulse.Monochrome")) {
+                return SPLASH_VARIANT_PULSE_MONOCHROME;
+            }
+            if (entryName.endsWith("ViewFinder.Monochrome")) {
+                return SPLASH_VARIANT_VIEWFINDER_MONOCHROME;
+            }
+        } catch (Resources.NotFoundException ignored) {
+        }
+        return null;
+    }
+
+    private static String currentSplashVariant() {
+        String value = SharedPref.getStringPref(SPLASH_VARIANT_KEY, SPLASH_VARIANT_DEFAULT);
+        return value == null ? SPLASH_VARIANT_DEFAULT : value;
+    }
+
+    private static void setSplashVariant(String variant) {
+        if (!variant.equals(currentSplashVariant())) {
+            SharedPref.setStringPref(SPLASH_VARIANT_KEY, variant);
+        }
+    }
+
+    private static int findSplashStyle(
+            Context context,
+            ThemeMode effectiveMode,
+            boolean instagramDark,
+            String variant
+    ) {
+        final String modeKey;
+        if (MaterialYouState.hasAmoled(effectiveMode)) {
+            modeKey = "Amoled";
+        } else if (effectiveMode == ThemeMode.MATERIAL_YOU) {
+            modeKey = instagramDark ? "MaterialYouDark" : "MaterialYouLight";
+        } else {
+            modeKey = instagramDark ? "Dark" : "Light";
+        }
+        final String variantKey;
+        switch (variant) {
+            case SPLASH_VARIANT_PULSE_GRADIENT:
+                variantKey = "PulseGradient";
+                break;
+            case SPLASH_VARIANT_PULSE_MONOCHROME:
+                variantKey = "PulseMonochrome";
+                break;
+            case SPLASH_VARIANT_VIEWFINDER_MONOCHROME:
+                variantKey = "ViewFinderMonochrome";
+                break;
+            default:
+                variantKey = "Default";
+                break;
+        }
+        String name = SPLASH_STYLE_PREFIX + modeKey + "." + variantKey;
+        return context.getResources().getIdentifier(
+                name,
+                "style",
+                context.getPackageName()
+        );
+    }
+
+    public static void applyToSplashScreenView(View splashView) {
+        if (Build.VERSION.SDK_INT < 31 || splashView == null) {
+            return;
+        }
+
+        try {
+            Context context = splashView.getContext();
+            boolean instagramDark = resolveSplashDark(context);
+            ThemeMode effectiveMode = resolveSplashMode(instagramDark);
+            splashView.setBackgroundColor(
+                    resolveSplashBackgroundColor(context, effectiveMode, instagramDark)
+            );
+        } catch (Exception exception) {
+            Logger.printException(() -> "Failed to apply splash theme: ", exception);
+        }
+    }
+
+    private static ThemeMode resolveSplashMode(boolean instagramDark) {
+        ThemeMode requestedMode = availableRequestedModeOrFallback(
+                currentMode(),
+                instagramDark
+        );
+        return MaterialYouState.modeForEffectiveTheme(requestedMode, instagramDark);
+    }
+
+    private static boolean resolveSplashDark(Context context) {
+        Activity activity = getActivity(context);
+        if (activity != null) {
+            return resolveInstagramDark(activity);
+        }
+        return MaterialYouState.resolveInstagramDark(
+                observedInstagramDark,
+                currentInstagramThemeMode(),
+                isInstagramThemeModeSynchronized(),
+                getSystemUiMode()
+        );
+    }
+
+    private static int resolveSplashBackgroundColor(
+            Context context,
+            ThemeMode effectiveMode,
+            boolean instagramDark
+    ) {
+        if (MaterialYouState.hasAmoled(effectiveMode)) {
+            return 0xff000000;
+        }
+        if (MaterialYouState.hasMaterialYou(effectiveMode)) {
+            int dynamicColorId = instagramDark
+                    ? android.R.color.system_neutral1_900
+                    : android.R.color.system_accent1_50;
+            try {
+                return context.getColor(dynamicColorId);
+            } catch (Resources.NotFoundException ignored) {
+                return instagramDark ? 0xff121316 : 0xffeef1f8;
+            }
+        }
+        // Stock Instagram splash colors: day bds_white, night #1a1a1a.
+        return instagramDark ? 0xff1a1a1a : 0xffffffff;
     }
 
     public static int getSystemUiMode() {

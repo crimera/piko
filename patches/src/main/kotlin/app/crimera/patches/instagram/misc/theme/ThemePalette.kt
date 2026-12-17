@@ -222,11 +222,19 @@ internal val amoledSurfaceBaselineMappings =
         }
         .mapValues { "@color/bds_black" }
 
+private val materialYouSplashMappings =
+    mapOf(
+        "ig_splash_screen_background" to "@color/piko_dynamic_background",
+        "main_activity_splash_background" to "@color/piko_dynamic_background",
+        "basel_splash_screen_background" to "@color/piko_dynamic_background",
+    )
+
 internal val materialYouNamedMappings =
     materialYouBaseMappings +
         materialYouAccentMappings +
         materialYouThemeMappings +
-        materialYouSurfaceBaselineMappings
+        materialYouSurfaceBaselineMappings +
+        materialYouSplashMappings
 
 private val amoledMaterialYouAliases =
     materialYouDarkDynamicAliases +
@@ -247,7 +255,11 @@ internal fun amoledMaterialYouOverlayMappings(): Map<String, String> =
     }
 
 internal val amoledSplashMappings =
-    mapOf("ig_splash_screen_background" to "@color/bds_black")
+    mapOf(
+        "ig_splash_screen_background" to "@color/bds_black",
+        "main_activity_splash_background" to "@color/bds_black",
+        "basel_splash_screen_background" to "@color/bds_black",
+    )
 
 internal fun dynamicOverlayMappings(night: Boolean, whiteBackground: Boolean = false): Map<String, String> {
     val aliases =
