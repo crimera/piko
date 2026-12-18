@@ -350,6 +350,9 @@
     <string name="piko_newx_post_option_boost">Boost</string>
     <string name="piko_newx_post_option_highlight">Highlight</string>
 
+    <string name="piko_newx_hide_fullscreen_video_status_bar_title">Hide status bar in fullscreen video</string>
+    <string name="piko_newx_hide_fullscreen_video_status_bar_summary">Fades the status bar and gesture indicator when you hide fullscreen video controls</string>
+
     <string name="piko_newx_media_sheet_items_title">Media menu items to hide</string>
     <string name="piko_newx_media_sheet_items_summary">Choose which items are hidden from the NewX photo and video long-press menu</string>
     <string name="piko_newx_media_sheet_post_photo">Post photo</string>
