@@ -141,6 +141,16 @@
     <string name="piko_newx_profile_post_sort_default_summary">选择个人资料页的默认帖子排序方式（最新或热门）</string>
     <string name="piko_newx_profile_post_sort_latest">最新</string>
     <string name="piko_newx_profile_post_sort_popular">热门</string>
+    <string name="piko_newx_video_speed_title">默认视频倍速</string>
+    <string name="piko_newx_video_speed_summary">初始化视频时优先使用所选倍速，覆盖 X 记住的值。播放中仍可手动调整。</string>
+    <string name="piko_newx_video_speed_system">跟随 X</string>
+    <string name="piko_newx_video_speed_x_5">0.5×</string>
+    <string name="piko_newx_video_speed_x1">1×</string>
+    <string name="piko_newx_video_speed_x1_25">1.25×</string>
+    <string name="piko_newx_video_speed_x1_5">1.5×</string>
+    <string name="piko_newx_video_speed_x2">2×</string>
+    <string name="piko_newx_video_speed_x2_5">2.5×</string>
+    <string name="piko_newx_video_speed_x3">3×</string>
     <string name="piko_newx_disable_video_scrolling_title">关闭视频播放器滑动切换</string>
     <string name="piko_newx_disable_video_scrolling_summary">在 NewX 视频播放器中，上下滑动时不再切换到下一个视频</string>
     <string name="piko_newx_media_tab_photos">照片</string>
