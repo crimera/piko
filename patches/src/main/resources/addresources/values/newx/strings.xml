@@ -525,6 +525,24 @@
     <string name="piko_newx_translation_translator_title">Translator</string>
     <string name="piko_newx_translation_translator_summary">Choose a free or custom translator and the target language</string>
 
+    <string name="piko_newx_group_withheld_bypass_title">Withheld bypass</string>
+    <string name="piko_newx_group_withheld_bypass_summary">Unblock country-withheld posts and profiles without a system VPN</string>
+    <string name="piko_newx_withheld_bypass_enabled_title">Bypass withheld restrictions</string>
+    <string name="piko_newx_withheld_bypass_enabled_summary">Unblocks country-withheld posts and profiles via fallback lookups, an optional serverless relay, or a per-app proxy</string>
+    <string name="piko_newx_withheld_tutorial_title">Setup tutorial (Open guide)</string>
+    <string name="piko_newx_withheld_tutorial_summary">Beginner step-by-step guide to deploy a free US relay on Cloudflare Workers, Deno Deploy, or AWS Lambda</string>
+    <string name="piko_newx_withheld_tutorial_open_failed">Could not open browser. Visit https://github.com/crimera/piko/blob/dev/docs/withheld_bypass_relay.md</string>
+    <string name="piko_newx_withheld_relay_url_title">API relay URL</string>
+    <string name="piko_newx_withheld_relay_url_summary">HTTPS serverless relay URL (pre-configured with a US Cloudflare Worker, or paste your own AWS Lambda, Deno Deploy, or Cloudflare Workers URL). Leave blank to disable. Restart app after changing.</string>
+    <string name="piko_newx_withheld_selective_relay_title">Selective on-demand relay</string>
+    <string name="piko_newx_withheld_selective_relay_summary">Routes normal X traffic directly and only uses the API relay when withheld content or a blocked Space is encountered, reducing relay requests by ~95%.</string>
+    <string name="piko_newx_withheld_proxy_url_title">Per-app proxy URL</string>
+    <string name="piko_newx_withheld_proxy_url_summary">Optional SOCKS5 or HTTP proxy for X API domains only (for example socks5://user:pass@host:1080 or http://host:8080). Leave blank to disable. Restart app after changing.</string>
+    <string name="piko_newx_withheld_fallback_url_title">Fallback API base URL</string>
+    <string name="piko_newx_withheld_fallback_url_summary">FxTwitter-compatible API base URL used when a post or profile bio is withheld. Leave blank to disable fallback lookups.</string>
+    <string name="piko_newx_withheld_url_invalid">Enter a valid http:// or https:// URL or leave blank</string>
+    <string name="piko_newx_withheld_proxy_url_invalid">Use socks5://, socks://, or http:// with host and port (1–65535), or leave blank</string>
+
     <string name="piko_newx_group_bookmark_folders_title">Bookmark folders</string>
     <string name="piko_newx_group_bookmark_folders_summary">Organize posts into local bookmark folders without Premium</string>
     <string name="piko_newx_bookmark_folders_title">Bookmark folders</string>

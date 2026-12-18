@@ -31,6 +31,11 @@ Then patch Twitter/X or Instagram:
 2. Download original APKM file from ApkMirror. Do _not_ unspilt or modify the file, Morphe patches APKM directly
 3. Wait for patching to complete, install
 
+### 📖 Guides
+- [NewX: Bypass withheld restrictions — Beginner Relay Setup Guide](docs/withheld_bypass_relay.md)
+- [Import/Export login token guide](docs/about_login_token_patch.md)
+- [Piko Twitter deep links](docs/twitter_deep_links.md)
+
 ### Morphe CLI
 
 ```sh
