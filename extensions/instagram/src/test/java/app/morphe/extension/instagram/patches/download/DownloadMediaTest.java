@@ -28,6 +28,7 @@ import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest.Source;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.entity.ImageData;
+import app.morphe.extension.instagram.entity.ImageResolution;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -92,6 +93,53 @@ public class DownloadMediaTest {
         assertEquals(original, request.url);
         assertEquals(1, request.sameResolutionFallbacks);
         assertEquals(List.of(new Source(alternative, null)), request.fallbackSources);
+    }
+
+    @Test
+    public void prefersLargerCarouselPhotoBeforeCachedFeedAlternatives() {
+        String feed = "https://example.invalid/feed.jpg";
+        Source cached = new Source("https://example.invalid/cached.jpg", null);
+        String full = "https://example.invalid/full.jpg";
+        String backup = "https://example.invalid/backup.jpg";
+        DownloadRequest request = new DownloadRequest(feed, null, "photo.jpg");
+        request.fallbackSources.add(cached);
+        request.sameResolutionFallbacks = 1;
+
+        ImageResolution larger = ImageResolution.group(List.of(
+                image(full, 4096, 2730), image(backup, 4096, 2730))).get(0);
+        DownloadSources.preferLargerImage(request, 1080, 720, larger);
+
+        assertEquals(full, request.url);
+        assertEquals(1, request.sameResolutionFallbacks);
+        assertEquals(List.of(new Source(backup, null), new Source(feed, null), cached), request.fallbackSources);
+        assertTrue(request.qualitySources.isEmpty());
+    }
+
+    @Test
+    public void keepsFeedSourcesWhenRefreshFailsOrChangesCrop() {
+        String feed = "https://example.invalid/feed.jpg";
+        Source cached = new Source("https://example.invalid/cached.jpg", null);
+        DownloadRequest request = new DownloadRequest(feed, null, "photo.jpg");
+        request.fallbackSources.add(cached);
+        request.sameResolutionFallbacks = 1;
+
+        DownloadSources.preferLargerImage(request, 1080, 720, null);
+        for (ImageResolution size : ImageResolution.group(List.of(
+                image("https://example.invalid/square.jpg", 4096, 4096),
+                image("https://example.invalid/same.jpg", 1080, 720),
+                image("https://example.invalid/small.jpg", 540, 360)))) {
+            DownloadSources.preferLargerImage(request, 1080, 720, size);
+        }
+        assertEquals(feed, request.url);
+        assertEquals(1, request.sameResolutionFallbacks);
+        assertEquals(List.of(cached), request.fallbackSources);
+
+        String full = "https://example.invalid/full.jpg";
+        DownloadSources.preferLargerImage(request, 1080, 720,
+                ImageResolution.group(List.of(image(full, 4096, 2730))).get(0));
+        assertEquals(full, request.url);
+        assertEquals(0, request.sameResolutionFallbacks);
+        assertEquals(List.of(new Source(feed, null), cached), request.fallbackSources);
     }
 
     private static ImageData image(String url, int width, int height) {

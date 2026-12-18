@@ -121,6 +121,7 @@ public class DownloadUtils {
                             subFolder,
                             fileName,
                             data,
+                            null,
                             System.currentTimeMillis()
                     );
                     enqueueDownload(context, request);
@@ -330,13 +331,14 @@ public class DownloadUtils {
         String username = group.username();
         String subFolder = getSubfolderName(username);
         List<DownloadRequest> requests = new ArrayList<>(indexes.size());
+        CarouselImageDownload carousel = CarouselImageDownload.forPost(group.carouselParent);
         long downloadTimestampMillis = System.currentTimeMillis();
         for (int index : new TreeSet<>(indexes)) {
             if (index < 0 || index >= total) throw new IllegalArgumentException("Invalid media index");
             MediaData child = group.itemAt(index);
             MediaData root = group.carouselParent == null ? child : group.carouselParent;
             requests.add(buildMediaRequest(root, child, group.carouselParent == null ? 0 : index, index, MediaType.ANY,
-                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, downloadTimestampMillis));
+                    subFolder, username + "_" + child.getDownloadFilename(MediaType.ANY), null, carousel, downloadTimestampMillis));
         }
         InstagramDownloadBatch.enqueue(context, requests);
     }
@@ -371,6 +373,7 @@ public class DownloadUtils {
                     subFolder,
                     fileName,
                     null,
+                    mediaType == MediaType.ANY ? CarouselImageDownload.forPost(mediaInfo) : null,
                     System.currentTimeMillis()
             );
             if (mediaType == MediaType.IMAGE && mediaData.isVideo()) {
@@ -417,6 +420,7 @@ public class DownloadUtils {
             String subFolder,
             String fallbackFileName,
             MediaInterface variant,
+            CarouselImageDownload carousel,
             long downloadTimestampMillis
     ) throws Exception {
         boolean isVideo = mediaType.equals(MediaType.VIDEO)
@@ -501,7 +505,7 @@ public class DownloadUtils {
             if (originalImage != null && !originalImage.getUrl().equals(mediaUrl)) request.fallbackUrl = originalImage.getUrl();
         }
         if (!isVideo && variant == null && (mediaType == MediaType.ANY || mediaType == MediaType.IMAGE)) {
-            DownloadSources.addBestImageFallbacks(request, childMediaData);
+            DownloadSources.addBestImageFallbacks(request, childMediaData, carousel);
         }
         if (originalImage != null) {
             DownloadSources.addFinalImageFallbacks(request, childMediaData, originalImage);

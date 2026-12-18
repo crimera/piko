@@ -35,15 +35,38 @@ final class DownloadSources {
     }
 
     static void addBestImageFallbacks(DownloadRequest request, MediaData media) {
+        addBestImageFallbacks(request, media, null);
+    }
+
+    static void addBestImageFallbacks(DownloadRequest request, MediaData media, CarouselImageDownload carousel) {
         try {
             MediaInterface image = media.getBestImage();
             if (image != null && request.url != null && request.url.equals(image.getUrl())) {
-                addImageFallbacks(request, media, image.getWidth(), image.getHeight());
+                Integer width = image.getWidth();
+                Integer height = image.getHeight();
+                addImageFallbacks(request, media, width, height);
                 request.sameResolutionFallbacks = request.fallbackSources.size();
+                if (carousel != null) carousel.prepare(request, media.getPostID(), width, height);
             }
         } catch (Exception | LinkageError ignored) {
             // The download can still use the selected image URL if fallback lookup fails.
         }
+    }
+
+    static void preferLargerImage(DownloadRequest request, int width, int height, ImageResolution larger) {
+        if (larger == null || larger.getWidth() <= width || larger.getHeight() <= height) return;
+        double expected = (double) larger.getHeight() * width;
+        if (Math.abs((double) larger.getWidth() * height - expected) > expected * MediaData.ROUNDING_TOLERANCE) return;
+
+        List<String> urls = larger.getCandidateUrls();
+        if (urls.contains(request.url)) return;
+        // Only peers of the new size may be selected from cache before trying the network.
+        request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
+        for (int i = 1; i < urls.size(); i++) {
+            request.fallbackSources.add(i - 1, new DownloadRequest.Source(urls.get(i), null));
+        }
+        request.url = larger.getUrl();
+        request.sameResolutionFallbacks = urls.size() - 1;
     }
 
     static void addFinalImageFallbacks(DownloadRequest request, MediaData mediaData,

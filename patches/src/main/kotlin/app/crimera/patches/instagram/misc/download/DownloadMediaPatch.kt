@@ -77,6 +77,7 @@ val downloadMediaPatch =
             settingsPatch,
             instagramDialogBoxEntity,
             mediaDataEntity,
+            carouselImageDownloadPatch,
             videoDataEntity,
             originalSoundDataIntfEntity,
             trackDataIntfEntity,
