@@ -8,11 +8,13 @@ package app.morphe.extension.instagram.patches.download;
 
 import com.instagram.common.session.UserSession;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
+import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.entity.ImageResolution;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -22,7 +24,7 @@ public final class CarouselImageDownload {
     private static final int DOWNLOAD_SIZE = 4096;
     private final UserSession session;
     private final String postId;
-    private Map<String, ImageResolution> images;
+    private Map<String, List<ImageResolution>> images;
     private List<?> posts;
 
     private CarouselImageDownload(UserSession session, String postId) {
@@ -33,8 +35,8 @@ public final class CarouselImageDownload {
     static CarouselImageDownload forPost(MediaData post) {
         try {
             if (post == null || post.getUserSession() == null || !SettingsStatus.improveImageViewing
-                    || Pref.userAgentScreenSize(0) == 0
-                    || post.getCarouselSize() <= 1) return null;
+                    || Pref.userAgentScreenSize(0) == 0) return null;
+            if (post.getCarouselSize() <= 1 && (post.getKnownPostType() != PostType.POST || post.isVideo())) return null;
             String id = post.getPostID();
             if (!id.isEmpty() && !"0".equals(id)) return new CarouselImageDownload(post.getUserSession(), id);
         } catch (Exception | LinkageError ignored) {
@@ -64,10 +66,10 @@ public final class CarouselImageDownload {
                 DownloadSources.preferLargerImage(request, width, height, imageFor(childId));
     }
 
-    private synchronized ImageResolution imageFor(String childId) {
+    private synchronized List<ImageResolution> imageFor(String childId) {
         // Refresh once on the download worker, even if the request fails or some items are missing.
         if (images == null) {
-            images = new HashMap<>();
+            images = Collections.emptyMap();
             try {
                 String agent = downloadUserAgent(currentUserAgent());
                 if (agent == null) return null;
@@ -76,7 +78,7 @@ public final class CarouselImageDownload {
                 for (Object item : posts) {
                     MediaData post = new MediaData(item);
                     if (!postId.equals(post.getPostID())) continue;
-                    collectImages(post);
+                    images = photosById(post.getCarouselMediaData());
                     break;
                 }
             } catch (Exception | LinkageError ignored) {
@@ -88,16 +90,19 @@ public final class CarouselImageDownload {
         return images.get(childId);
     }
 
-    private void collectImages(MediaData post) throws Exception {
-        for (Object child : post.getMediaList()) {
+    static Map<String, List<ImageResolution>> photosById(List<MediaData> items) {
+        Map<String, List<ImageResolution>> photos = new HashMap<>();
+        for (MediaData media : items) {
             try {
-                MediaData media = new MediaData(child);
                 if (media.isVideo()) continue;
+                String id = media.getPostID();
+                if (id.isEmpty() || "0".equals(id)) continue;
                 List<ImageResolution> sizes = ImageResolution.group(media.getImageVariants());
-                if (!sizes.isEmpty()) images.put(media.getPostID(), sizes.get(0));
+                if (!sizes.isEmpty()) photos.put(id, sizes);
             } catch (Exception | LinkageError ignored) {
                 // An unreadable child must not hide the remaining photos.
             }
         }
+        return photos;
     }
 }

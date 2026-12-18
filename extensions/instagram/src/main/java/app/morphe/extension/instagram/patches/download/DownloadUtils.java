@@ -186,10 +186,11 @@ public class DownloadUtils {
                     String selectedOption = options.get(which);
 
                     if (selectedOption.equals(str("piko_download_current_media"))) {
-                        downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.ANY);
+                        downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.ANY,
+                                CarouselImageDownload.forPost(group.carouselParent));
 
                     } else if (selectedOption.equals(str("piko_download_as_image"))) {
-                        downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.IMAGE);
+                        downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.IMAGE, null);
 
                     } else if (selectedOption.equals(str("piko_copy_media_link"))) {
                         InstaUtils.setClipboard(MediaUrls.forViewing(currentMediaData.getMediaLink()));
@@ -344,11 +345,12 @@ public class DownloadUtils {
     }
 
     public static void downloadMedia(Context context, MediaData mediaInfo, int position, MediaType mediaType) throws Exception {
-        downloadMedia(context, mediaInfo, position, position, mediaType);
+        downloadMedia(context, mediaInfo, position, position, mediaType,
+                mediaType == MediaType.ANY ? CarouselImageDownload.forPost(mediaInfo) : null);
     }
 
     private static void downloadMedia(Context context, MediaData mediaInfo, int position, int filenameIndex,
-                                      MediaType mediaType) throws Exception {
+                                      MediaType mediaType, CarouselImageDownload photos) throws Exception {
         String username = mediaInfo.getUserData().getUsername();
         String subFolder = getSubfolderName(username);
 
@@ -373,7 +375,7 @@ public class DownloadUtils {
                     subFolder,
                     fileName,
                     null,
-                    mediaType == MediaType.ANY ? CarouselImageDownload.forPost(mediaInfo) : null,
+                    photos,
                     System.currentTimeMillis()
             );
             if (mediaType == MediaType.IMAGE && mediaData.isVideo()) {
@@ -491,7 +493,7 @@ public class DownloadUtils {
             request.audioUrl = variant == null ? null : variant.getAudioUrl();
             request.readDashIndexes = childMediaData.getDashIndexReader();
             request.audioToAacLc = Pref.dashAudioAacLc();
-            DownloadSources.addVideoSources(request, childMediaData, variant);
+            DownloadSources.addVideoSources(request, rootMediaData, childMediaData, variant);
         } else if (variant instanceof ImageResolution) {
             List<String> urls = ((ImageResolution) variant).getCandidateUrls();
             for (int i = 1; i < urls.size(); i++) {
@@ -752,7 +754,7 @@ public class DownloadUtils {
                 int filenameIndex = template != null && template.contains(DownloadFileNameFormatter.Token.CAROUSEL_INDEX.placeholder())
                         ? DownloadMediaGroup.stories(current, reel, userSession).currentFilenameIndex(0)
                         : 0;
-                downloadMedia(activity, current, 0, filenameIndex, MediaType.ANY);
+                downloadMedia(activity, current, 0, filenameIndex, MediaType.ANY, null);
                 return;
             }
             DownloadMediaGroup group = DownloadMediaGroup.stories(current, reel, userSession);

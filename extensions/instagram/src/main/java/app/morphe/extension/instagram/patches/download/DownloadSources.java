@@ -53,20 +53,24 @@ final class DownloadSources {
         }
     }
 
-    static void preferLargerImage(DownloadRequest request, int width, int height, ImageResolution larger) {
-        if (larger == null || larger.getWidth() <= width || larger.getHeight() <= height) return;
-        double expected = (double) larger.getHeight() * width;
-        if (Math.abs((double) larger.getWidth() * height - expected) > expected * MediaData.ROUNDING_TOLERANCE) return;
+    static void preferLargerImage(DownloadRequest request, int width, int height, List<ImageResolution> sizes) {
+        if (sizes == null) return;
+        for (ImageResolution larger : sizes) {
+            if (larger.getWidth() <= width || larger.getHeight() <= height) continue;
+            double expected = (double) larger.getHeight() * width;
+            if (Math.abs((double) larger.getWidth() * height - expected) > expected * MediaData.ROUNDING_TOLERANCE) continue;
 
-        List<String> urls = larger.getCandidateUrls();
-        if (urls.contains(request.url)) return;
-        // Only peers of the new size may be selected from cache before trying the network.
-        request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
-        for (int i = 1; i < urls.size(); i++) {
-            request.fallbackSources.add(i - 1, new DownloadRequest.Source(urls.get(i), null));
+            List<String> urls = larger.getCandidateUrls();
+            if (urls.contains(request.url)) continue;
+            // Only peers of the new size may be selected from cache before trying the network.
+            request.fallbackSources.add(0, new DownloadRequest.Source(request.url, null));
+            for (int i = 1; i < urls.size(); i++) {
+                request.fallbackSources.add(i - 1, new DownloadRequest.Source(urls.get(i), null));
+            }
+            request.url = larger.getUrl();
+            request.sameResolutionFallbacks = urls.size() - 1;
+            return;
         }
-        request.url = larger.getUrl();
-        request.sameResolutionFallbacks = urls.size() - 1;
     }
 
     static void addFinalImageFallbacks(DownloadRequest request, MediaData mediaData,
@@ -111,8 +115,9 @@ final class DownloadSources {
         }
     }
 
-    static void addVideoSources(DownloadRequest request, MediaData media, MediaInterface selected) {
+    static void addVideoSources(DownloadRequest request, MediaData post, MediaData media, MediaInterface selected) {
         boolean allowDash = Pref.preferDashFormat();
+        boolean preferQuality = allowDash && post.getKnownPostType() != null;
         try {
             List<VideoVariant> videos = new ArrayList<>();
             if (selected instanceof VideoResolution) {
@@ -131,6 +136,7 @@ final class DownloadSources {
             }
             List<VideoResolution> resolutions = VideoResolution.group(videos);
             request.prepareQualitySources = () -> {
+                int rank = 0;
                 for (VideoResolution resolution : resolutions) {
                     List<VideoVariant> candidates = resolution.getCandidates();
                     if (candidates.size() > 1) {
@@ -143,13 +149,18 @@ final class DownloadSources {
                             }
                         }
                     }
-                    for (VideoVariant candidate : resolution.rankedCandidates()) {
-                        try {
-                            request.qualitySources.add(new DownloadRequest.Source(candidate.getUrl(),
-                                    candidate.getAudioUrl(), !allowDash && candidate instanceof DashVideoData));
-                        } catch (Exception | LinkageError ignored) {
-                            // An unreadable rendition must not hide the other candidates.
+                    for (List<VideoVariant> tier : resolution.qualityTiers(preferQuality)) {
+                        for (VideoVariant candidate : tier) {
+                            try {
+                                DownloadRequest.Source source = new DownloadRequest.Source(candidate.getUrl(),
+                                        candidate.getAudioUrl(), !allowDash && candidate instanceof DashVideoData);
+                                if (preferQuality) request.addQualitySource(source, rank);
+                                else request.qualitySources.add(source);
+                            } catch (Exception | LinkageError ignored) {
+                                // An unreadable rendition must not hide the other candidates.
+                            }
                         }
+                        rank++;
                     }
                 }
                 // Some posts expose a playable URL without a readable rendition list.
