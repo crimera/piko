@@ -216,6 +216,8 @@ public class FeatureFlagsTest {
                 "130063::2", true, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
                 "33903::2", true, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", true, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", true, // ig_android_stories_midcard_platform::enable_su_midcard
                 "111509::3", true)); // ig_search_ta_nullstate_suggestions::is_android_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, true);
@@ -223,6 +225,8 @@ public class FeatureFlagsTest {
                 "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
                 "63806::0", false, // ig_su_in_search_null_state::is_enabled
                 "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "80010::0", true), overrides); // ig4a_direct_remove_suggestions::should_remove_suggestions
         assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
@@ -266,6 +270,8 @@ public class FeatureFlagsTest {
                 "130063::3", false, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
                 "130063::2", false, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "33903::2", false)); // ig_account_discovery_launcher::self_profile_chaining_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
