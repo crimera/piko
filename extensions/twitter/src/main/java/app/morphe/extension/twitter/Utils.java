@@ -300,7 +300,7 @@ public class Utils {
             publicFolder = Pref.getPublicFolder();
             subFolder = Utils.getStringPref(Settings.VID_SUBFOLDER);
         }
-        request.setDestinationInExternalPublicDir(publicFolder, subFolder + "/" + "temp_" + filename);
+        request.setDestinationInExternalPublicDir(publicFolder, subFolder + "/" + filename + ".part");
 
         File file = new File(Environment.getExternalStorageDirectory(), getPath(publicFolder, subFolder, filename));
         if (file.exists()) {
@@ -310,7 +310,7 @@ public class Utils {
 
         File tempFile = new File(
                 Environment.getExternalStorageDirectory(),
-                getPath(publicFolder, subFolder, "temp_" + filename));
+                getPath(publicFolder, subFolder, filename + ".part"));
         if (tempFile.exists()) {
             tempFile.delete();
         }

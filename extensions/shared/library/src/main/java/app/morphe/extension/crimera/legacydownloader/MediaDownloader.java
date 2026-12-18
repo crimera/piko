@@ -160,9 +160,9 @@ public final class MediaDownloader {
     private void runDownloadTask(DownloadRequest request, Predicate<DownloadRequest> prepare) {
         int notificationId = notificationIds.incrementAndGet();
         Uri outputDocumentUri = null;
+        Uri finalDocumentUri = null;
         boolean downloadCompleted = false;
         boolean replacing = false;
-        File replacement = null;
         File cover = null;
         try {
             Notification.Builder builder;
@@ -192,20 +192,30 @@ public final class MediaDownloader {
                 return;
             }
             replacing = existing != null && request.conflictPolicy == DownloadRequest.ConflictPolicy.OVERWRITE;
+            String partFileName;
             if (replacing) {
-                outputDocumentUri = existing;
+                partFileName = DownloadFileNames.findAvailable(
+                        request.fileName + ".part", listing.children.keySet());
+                outputDocumentUri = DocumentsContract.createDocument(
+                        context.getContentResolver(), targetDirectoryUri,
+                        getMimeType(request.fileName), partFileName);
             } else {
                 request.fileName = DownloadFileNames.findAvailable(request.fileName, listing.children.keySet());
                 outputDocumentUri = DocumentsContract.createDocument(
                         context.getContentResolver(), targetDirectoryUri,
-                        getMimeType(request.fileName), request.fileName
-                );
+                        getMimeType(request.fileName), request.fileName);
+                if (listing.partial && outputDocumentUri != null) {
+                    request.fileName = createdFileName(outputDocumentUri, request.fileName);
+                }
+                partFileName = DownloadFileNames.findAvailable(
+                        request.fileName + ".part", listing.children.keySet());
+                Uri partUri = DocumentsContract.renameDocument(
+                        context.getContentResolver(), outputDocumentUri, partFileName);
+                if (partUri == null) throw new IOException("Could not mark download as incomplete");
+                outputDocumentUri = partUri;
             }
             if (outputDocumentUri == null) {
                 throw new IOException("Could not create download file");
-            }
-            if (listing.partial) {
-                request.fileName = createdFileName(outputDocumentUri, request.fileName);
             }
 
             String downloadStartString = ExtensionStrings.DOWNLOAD_ONGOING + request.fileName;
@@ -213,12 +223,20 @@ public final class MediaDownloader {
             notificationManager.notify(notificationId, builder.build());
             showToast(downloadStartString);
             if (replacing) {
-                // Finish all network and conversion work before touching the saved file.
-                replacement = File.createTempFile("piko-replacement-", ".tmp", context.getCacheDir());
-                downloadSources(request, Uri.fromFile(replacement), builder, notificationId);
-                replaceDocument(replacement, outputDocumentUri);
+                downloadSources(request, outputDocumentUri, builder, notificationId);
+                replaceDocument(outputDocumentUri, existing);
+                if (!DocumentsContract.deleteDocument(context.getContentResolver(), outputDocumentUri)) {
+                    throw new IOException("Could not remove completed part file");
+                }
+                finalDocumentUri = existing;
             } else {
                 downloadSources(request, outputDocumentUri, builder, notificationId);
+                finalDocumentUri = DocumentsContract.renameDocument(
+                        context.getContentResolver(), outputDocumentUri, request.fileName);
+                if (finalDocumentUri == null) {
+                    throw new IOException("Could not finalize download file");
+                }
+                outputDocumentUri = finalDocumentUri;
             }
             downloadCompleted = true;
 
@@ -227,7 +245,7 @@ public final class MediaDownloader {
             final String finalFileName = request.fileName;
             final String downloadCompletedString = ExtensionStrings.DOWNLOAD_COMPLETED + finalFileName;
             // Built here and not in the posted task, it queries the provider for the mime type.
-            final Intent viewFileIntent = buildViewFileIntent(outputDocumentUri, finalFileName);
+            final Intent viewFileIntent = buildViewFileIntent(finalDocumentUri, finalFileName);
 
             mainHandler.post(() -> {
                 builder.setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -245,7 +263,7 @@ public final class MediaDownloader {
                 } catch (Exception ignored) {}
             });
         } catch (Exception | LinkageError e) {
-            if (!downloadCompleted && !replacing && outputDocumentUri != null) {
+            if (!downloadCompleted && outputDocumentUri != null) {
                 try {
                     DocumentsContract.deleteDocument(context.getContentResolver(), outputDocumentUri);
                 } catch (Exception ignored) {}
@@ -261,7 +279,6 @@ public final class MediaDownloader {
             closeCached(request.cachedMedia);
             closeCached(request.cachedAudio);
             if (cover != null) cover.delete();
-            if (replacement != null) replacement.delete();
         }
     }
 
@@ -305,7 +322,7 @@ public final class MediaDownloader {
         return new Intent(ACTION_COMPLETION_DISMISSED).setPackage(context.getPackageName());
     }
 
-    private void replaceDocument(File replacement, Uri destination) throws IOException {
+    private void replaceDocument(Uri replacement, Uri destination) throws IOException {
         File backup = File.createTempFile("piko-backup-", ".tmp", context.getCacheDir());
         boolean keepBackup = false;
         try {
@@ -317,7 +334,7 @@ public final class MediaDownloader {
                 while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
             }
             try {
-                copyRawFile(replacement, destination);
+                copyRawDocument(replacement, destination);
             } catch (IOException | RuntimeException failure) {
                 // SAF has no atomic replace; restore the original if writing the replacement fails.
                 try {
@@ -330,6 +347,16 @@ public final class MediaDownloader {
             }
         } finally {
             if (!keepBackup) backup.delete();
+        }
+    }
+
+    private void copyRawDocument(Uri inputUri, Uri outputUri) throws IOException {
+        try (InputStream input = context.getContentResolver().openInputStream(inputUri);
+             OutputStream output = openOutput(outputUri)) {
+            if (input == null) throw new IOException("Could not read completed part file");
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
         }
     }
 
