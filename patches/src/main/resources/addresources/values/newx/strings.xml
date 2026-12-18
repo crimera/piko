@@ -145,6 +145,16 @@
     <string name="piko_newx_profile_post_sort_default_summary">Default order shown when opening profile posts (Most recent or Popular)</string>
     <string name="piko_newx_profile_post_sort_latest">Most recent</string>
     <string name="piko_newx_profile_post_sort_popular">Popular</string>
+    <string name="piko_newx_video_speed_title">Default video speed</string>
+    <string name="piko_newx_video_speed_summary">Start videos at this speed even if X saved a different speed. You can still change it during playback.</string>
+    <string name="piko_newx_video_speed_system">Follow X</string>
+    <string name="piko_newx_video_speed_x_5">0.5×</string>
+    <string name="piko_newx_video_speed_x1">1×</string>
+    <string name="piko_newx_video_speed_x1_25">1.25×</string>
+    <string name="piko_newx_video_speed_x1_5">1.5×</string>
+    <string name="piko_newx_video_speed_x2">2×</string>
+    <string name="piko_newx_video_speed_x2_5">2.5×</string>
+    <string name="piko_newx_video_speed_x3">3×</string>
     <string name="piko_newx_disable_video_scrolling_title">Disable video player scrolling</string>
     <string name="piko_newx_disable_video_scrolling_summary">Prevents vertical swipes from advancing to the next video in the NewX player</string>
     <string name="piko_newx_media_tab_photos">Photos</string>
