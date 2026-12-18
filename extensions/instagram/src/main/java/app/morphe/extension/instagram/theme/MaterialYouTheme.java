@@ -50,12 +50,10 @@ public final class MaterialYouTheme {
     private static boolean themeTransitionPikoRecreate;
     private static int lastComposePrismOverrideArgb = Integer.MIN_VALUE;
     private static int lastComposeSearchRowOverrideArgb = Integer.MIN_VALUE;
-    private static final String SPLASH_VARIANT_KEY = "piko_splash_variant";
-    private static final String SPLASH_STYLE_PREFIX = "Piko.Theme.Splash.";
-    private static final String SPLASH_VARIANT_DEFAULT = "default";
-    private static final String SPLASH_VARIANT_PULSE_GRADIENT = "pulse_gradient";
-    private static final String SPLASH_VARIANT_PULSE_MONOCHROME = "pulse_monochrome";
-    private static final String SPLASH_VARIANT_VIEWFINDER_MONOCHROME = "viewfinder_monochrome";
+    private static final String[] SPLASH_VARIANTS = {
+            "Default", "PulseGradient", "PulseMonochrome", "ViewFinderMonochrome"
+    };
+    private static int splashVariant = -1;
     private static Context appContext;
     private static int lastSplashThemeId = Integer.MIN_VALUE;
 
@@ -178,29 +176,23 @@ public final class MaterialYouTheme {
             return;
         }
         applyComposePrismMode(activity, requestedEffectiveMode);
-        applySplashScreenTheme(activity, requestedEffectiveMode, instagramDark);
+        applySplashScreenTheme(activity, requestedMode, instagramDark);
         ACTIVITY_GENERATIONS.recordCreated(activity);
     }
 
-    public static int resolveSplashThemeId(int originalThemeId) {
-        if (Build.VERSION.SDK_INT < 31) {
+    public static int resolveSplashThemeId(int originalThemeId, int variant) {
+        if (Build.VERSION.SDK_INT < 31 || variant < 0 || variant >= SPLASH_VARIANTS.length) {
             return originalThemeId;
         }
 
+        splashVariant = variant;
         try {
             Context context = appContext;
             if (context == null) {
                 return originalThemeId;
             }
-            String variant = splashVariantForThemeId(context, originalThemeId);
-            if (variant != null) {
-                setSplashVariant(variant);
-            } else {
-                variant = currentSplashVariant();
-            }
-            boolean instagramDark = resolveSplashDark(context);
-            ThemeMode effectiveMode = resolveSplashMode(instagramDark);
-            int styleId = findSplashStyle(context, effectiveMode, instagramDark, variant);
+            boolean dark = resolveSplashDark(context);
+            int styleId = findSplashStyle(context, availableRequestedModeOrFallback(currentMode(), dark), dark);
             if (styleId != 0) {
                 lastSplashThemeId = styleId;
                 return styleId;
@@ -211,29 +203,12 @@ public final class MaterialYouTheme {
         return originalThemeId;
     }
 
-    private static void applySplashScreenTheme(
-            Activity activity,
-            ThemeMode effectiveMode,
-            boolean instagramDark
-    ) {
-        if (Build.VERSION.SDK_INT < 31 || activity == null) {
-            return;
-        }
-
+    private static void applySplashScreenTheme(Activity activity, ThemeMode requestedMode, boolean instagramDark) {
         try {
-            Context context = activity.getApplicationContext();
-            if (context == null) {
-                context = activity;
-            }
             if (appContext == null) {
-                appContext = context;
+                appContext = activity.getApplicationContext();
             }
-            int styleId = findSplashStyle(
-                    context,
-                    effectiveMode,
-                    instagramDark,
-                    currentSplashVariant()
-            );
+            int styleId = findSplashStyle(activity, requestedMode, instagramDark);
             if (styleId == 0 || styleId == lastSplashThemeId) {
                 return;
             }
@@ -244,74 +219,38 @@ public final class MaterialYouTheme {
         }
     }
 
-    private static String splashVariantForThemeId(Context context, int originalThemeId) {
-        if (originalThemeId == 0) {
-            return SPLASH_VARIANT_DEFAULT;
-        }
-        try {
-            String entryName = context.getResources().getResourceEntryName(originalThemeId);
-            if (entryName.endsWith("Pulse.Gradient")) {
-                return SPLASH_VARIANT_PULSE_GRADIENT;
-            }
-            if (entryName.endsWith("Pulse.Monochrome")) {
-                return SPLASH_VARIANT_PULSE_MONOCHROME;
-            }
-            if (entryName.endsWith("ViewFinder.Monochrome")) {
-                return SPLASH_VARIANT_VIEWFINDER_MONOCHROME;
-            }
-        } catch (Resources.NotFoundException ignored) {
-        }
-        return null;
+    // The patch supplies Instagram's own preference reader. The animation is not a Piko setting.
+    private static int readSplashVariant(Context context) {
+        return 0;
     }
 
-    private static String currentSplashVariant() {
-        String value = SharedPref.getStringPref(SPLASH_VARIANT_KEY, SPLASH_VARIANT_DEFAULT);
-        return value == null ? SPLASH_VARIANT_DEFAULT : value;
+    private static int findSplashStyle(Context context, ThemeMode requestedMode, boolean instagramDark) {
+        if (splashVariant < 0) {
+            splashVariant = Build.VERSION.SDK_INT >= 34 ? readSplashVariant(context) : 0;
+        }
+        if (splashVariant < 0 || splashVariant >= SPLASH_VARIANTS.length) {
+            return 0;
+        }
+        boolean followSystem = currentInstagramThemeMode() == -1
+                && (isInstagramThemeModeSynchronized()
+                    || instagramDark == MaterialYouState.isEffectiveDark(-1, getSystemUiMode()));
+        String mode = splashModeKey(requestedMode, followSystem, instagramDark,
+                MaterialYouState.hasMaterialYou(requestedMode) && whiteBackground(context));
+        String name = "Piko.Theme.Splash." + mode + "." + SPLASH_VARIANTS[splashVariant];
+        return context.getResources().getIdentifier(name, "style", context.getPackageName());
     }
 
-    private static void setSplashVariant(String variant) {
-        if (!variant.equals(currentSplashVariant())) {
-            SharedPref.setStringPref(SPLASH_VARIANT_KEY, variant);
+    static String splashModeKey(ThemeMode requestedMode, boolean followSystem, boolean dark, boolean white) {
+        boolean materialYou = MaterialYouState.hasMaterialYou(requestedMode);
+        boolean amoled = MaterialYouState.hasAmoled(requestedMode);
+        if (followSystem) {
+            String day = materialYou ? (white ? "MaterialYouWhite" : "MaterialYou") : "";
+            return "System" + day + (amoled ? "Amoled" : "");
         }
-    }
-
-    private static int findSplashStyle(
-            Context context,
-            ThemeMode effectiveMode,
-            boolean instagramDark,
-            String variant
-    ) {
-        final String modeKey;
-        if (MaterialYouState.hasAmoled(effectiveMode)) {
-            modeKey = "Amoled";
-        } else if (effectiveMode == ThemeMode.MATERIAL_YOU) {
-            modeKey = instagramDark
-                    ? "MaterialYouDark"
-                    : (whiteBackground(context) ? "Light" : "MaterialYouLight");
-        } else {
-            modeKey = instagramDark ? "Dark" : "Light";
+        if (dark) {
+            return amoled ? "Amoled" : (materialYou ? "MaterialYouDark" : "Dark");
         }
-        final String variantKey;
-        switch (variant) {
-            case SPLASH_VARIANT_PULSE_GRADIENT:
-                variantKey = "PulseGradient";
-                break;
-            case SPLASH_VARIANT_PULSE_MONOCHROME:
-                variantKey = "PulseMonochrome";
-                break;
-            case SPLASH_VARIANT_VIEWFINDER_MONOCHROME:
-                variantKey = "ViewFinderMonochrome";
-                break;
-            default:
-                variantKey = "Default";
-                break;
-        }
-        String name = SPLASH_STYLE_PREFIX + modeKey + "." + variantKey;
-        return context.getResources().getIdentifier(
-                name,
-                "style",
-                context.getPackageName()
-        );
+        return materialYou && !white ? "MaterialYouLight" : "Light";
     }
 
     public static void applyToSplashScreenView(View splashView) {
@@ -445,8 +384,12 @@ public final class MaterialYouTheme {
                 currentInstagramThemeMode(),
                 observedMode,
                 isInstagramThemeModeSynchronized()
-        )) {
-            persistInstagramThemeMode(observedMode);
+        ) && persistInstagramThemeMode(observedMode) && Build.VERSION.SDK_INT >= 31) {
+            Activity activity = Utils.getActivity();
+            if (activity != null && Looper.myLooper() == Looper.getMainLooper()) {
+                boolean dark = resolveInstagramDark(activity);
+                applySplashScreenTheme(activity, availableRequestedModeOrFallback(currentMode(), dark), dark);
+            }
         }
     }
 
@@ -667,8 +610,8 @@ public final class MaterialYouTheme {
         SharedPreferences preferences = colorPreferences(context);
         Map<String, ?> previous = preferences.getAll();
         boolean instagramDark = resolveInstagramDark(activity);
-        ThemeMode effectiveMode = MaterialYouState.modeForEffectiveTheme(
-                availableRequestedModeOrFallback(currentMode(), instagramDark), instagramDark);
+        ThemeMode requestedMode = availableRequestedModeOrFallback(currentMode(), instagramDark);
+        ThemeMode effectiveMode = MaterialYouState.modeForEffectiveTheme(requestedMode, instagramDark);
         boolean applied = false;
         boolean refresh;
         try {
@@ -681,7 +624,11 @@ public final class MaterialYouTheme {
                 Logger.printException(() -> "Unable to restore Material You colors");
             }
         }
-        if (!applied || !refresh) return applied;
+        if (!applied) return false;
+        if (changes.containsKey(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key)) {
+            applySplashScreenTheme(activity, requestedMode, instagramDark);
+        }
+        if (!refresh) return true;
 
         applyComposePrismMode(activity, effectiveMode);
         // Views in the back stack may have cached colors from the previous palette.
@@ -872,9 +819,11 @@ public final class MaterialYouTheme {
         if (MaterialYouState.shouldPersistNativeThemeAfterAction(
                 nativeMode != null,
                 nativeAction != null
-        )) {
-            return persistInstagramThemeMode(requestedNativeMode);
+        ) && !persistInstagramThemeMode(requestedNativeMode)) {
+            return false;
         }
+        // A change between fixed and system mode can leave the current colors unchanged.
+        applySplashScreenTheme(activity, requestedMode, requestedInstagramDark);
         return true;
     }
 

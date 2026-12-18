@@ -298,44 +298,42 @@ private data class MonochromeSplashCopy(
     val color: String,
 )
 
+private val lightSplash = SplashThemeMode(
+    key = "Light",
+    background = "#ffffffff",
+    lightSystemBars = true,
+    lightMonochrome = true,
+    monochromeBranding = "from_meta_black_padded",
+)
+private val darkSplash = SplashThemeMode(
+    key = "Dark",
+    background = "#ff1a1a1a",
+    lightSystemBars = false,
+    lightMonochrome = false,
+    monochromeBranding = "from_meta_white_padded",
+)
+private val amoledSplash = darkSplash.copy(key = "Amoled", background = "#ff000000")
+private val materialLightSplash = lightSplash.copy(
+    key = "MaterialYouLight",
+    background = "@android:color/system_accent1_50",
+)
+private val materialDarkSplash = darkSplash.copy(
+    key = "MaterialYouDark",
+    background = "@android:color/system_neutral1_900",
+)
+
+// Android resolves the persisted name before Instagram can observe a system night-mode change.
+private val systemSplashModes = mapOf(
+    "System" to (lightSplash to darkSplash),
+    "SystemAmoled" to (lightSplash to amoledSplash),
+    "SystemMaterialYou" to (materialLightSplash to materialDarkSplash),
+    "SystemMaterialYouAmoled" to (materialLightSplash to amoledSplash),
+    "SystemMaterialYouWhite" to (lightSplash to materialDarkSplash),
+    "SystemMaterialYouWhiteAmoled" to (lightSplash to amoledSplash),
+)
 private val splashThemeModes =
-    listOf(
-        SplashThemeMode(
-            key = "Light",
-            background = "#ffffffff",
-            lightSystemBars = true,
-            lightMonochrome = true,
-            monochromeBranding = "from_meta_black_padded",
-        ),
-        SplashThemeMode(
-            key = "Dark",
-            background = "#ff1a1a1a",
-            lightSystemBars = false,
-            lightMonochrome = false,
-            monochromeBranding = "from_meta_white_padded",
-        ),
-        SplashThemeMode(
-            key = "Amoled",
-            background = "#ff000000",
-            lightSystemBars = false,
-            lightMonochrome = false,
-            monochromeBranding = "from_meta_white_padded",
-        ),
-        SplashThemeMode(
-            key = "MaterialYouLight",
-            background = "@android:color/system_accent1_50",
-            lightSystemBars = true,
-            lightMonochrome = true,
-            monochromeBranding = "from_meta_black_padded",
-        ),
-        SplashThemeMode(
-            key = "MaterialYouDark",
-            background = "@android:color/system_neutral1_900",
-            lightSystemBars = false,
-            lightMonochrome = false,
-            monochromeBranding = "from_meta_white_padded",
-        ),
-    )
+    listOf(lightSplash, darkSplash, amoledSplash, materialLightSplash, materialDarkSplash) +
+        systemSplashModes.map { (key, modes) -> modes.first.copy(key = key) }
 
 private val monochromeSplashCopies =
     listOf(
@@ -428,8 +426,7 @@ private fun writeMonochromeSplashDrawables() {
     }
 }
 
-private fun writeSplashStyles() {
-    val stylesPath = "res/values-v31/styles.xml"
+private fun writeSplashStyles(stylesPath: String, modes: List<SplashThemeMode>) {
     document(stylesPath).use { document ->
         val existingStyles =
             document.getElementsByTagName("style").let { styles ->
@@ -438,11 +435,11 @@ private fun writeSplashStyles() {
                     .toSet()
             }
         val resources = document.documentElement
-        splashThemeModes.forEach { mode ->
-            SplashStyleVariant.entries.forEach { variant ->
+        modes.forEach { mode ->
+            SplashStyleVariant.entries.forEach variantLoop@{ variant ->
                 val styleName = splashStyleName(mode, variant)
                 if (styleName in existingStyles) {
-                    return@forEach
+                    return@variantLoop
                 }
                 resources.appendChild(
                     document.createElement("style").apply {
@@ -504,7 +501,11 @@ private fun writeSplashPublicResources() {
 
 internal fun writeSplashThemes() {
     writeMonochromeSplashDrawables()
-    writeSplashStyles()
+    writeSplashStyles("res/values-v31/styles.xml", splashThemeModes)
+    writeSplashStyles(
+        "res/values-night-v31/styles.xml",
+        systemSplashModes.map { (key, modes) -> modes.second.copy(key = key) },
+    )
     writeSplashPublicResources()
 }
 

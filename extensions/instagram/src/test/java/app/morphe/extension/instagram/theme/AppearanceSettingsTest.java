@@ -151,6 +151,33 @@ public class AppearanceSettingsTest {
     }
 
     @Test
+    public void systemSplashKeepsTheSameStyleAcrossNightChanges() {
+        for (boolean dark : new boolean[] {false, true}) {
+            assertEquals("System", MaterialYouTheme.splashModeKey(ThemeMode.BASE, true, dark, false));
+            assertEquals("SystemAmoled", MaterialYouTheme.splashModeKey(ThemeMode.AMOLED, true, dark, false));
+            assertEquals("SystemMaterialYou",
+                    MaterialYouTheme.splashModeKey(ThemeMode.MATERIAL_YOU, true, dark, false));
+            assertEquals("SystemMaterialYouWhite",
+                    MaterialYouTheme.splashModeKey(ThemeMode.MATERIAL_YOU, true, dark, true));
+            assertEquals("SystemMaterialYouAmoled",
+                    MaterialYouTheme.splashModeKey(ThemeMode.AMOLED_MATERIAL_YOU, true, dark, false));
+            assertEquals("SystemMaterialYouWhiteAmoled",
+                    MaterialYouTheme.splashModeKey(ThemeMode.AMOLED_MATERIAL_YOU, true, dark, true));
+        }
+    }
+
+    @Test
+    public void fixedSplashUsesInstagramColorsAndSuspendsAmoledInLightMode() {
+        assertEquals("Light", MaterialYouTheme.splashModeKey(ThemeMode.AMOLED, false, false, false));
+        assertEquals("Dark", MaterialYouTheme.splashModeKey(ThemeMode.BASE, false, true, false));
+        assertEquals("MaterialYouLight",
+                MaterialYouTheme.splashModeKey(ThemeMode.AMOLED_MATERIAL_YOU, false, false, false));
+        assertEquals("Light", MaterialYouTheme.splashModeKey(ThemeMode.MATERIAL_YOU, false, false, true));
+        assertEquals("MaterialYouDark", MaterialYouTheme.splashModeKey(ThemeMode.MATERIAL_YOU, false, true, true));
+        assertEquals("Amoled", MaterialYouTheme.splashModeKey(ThemeMode.AMOLED_MATERIAL_YOU, false, true, true));
+    }
+
+    @Test
     public void lightModeSuspendsOnlyAmoled() {
         ThemeMode saved = MaterialYouState.resolveMode(true, true);
         assertEquals(ThemeMode.MATERIAL_YOU, MaterialYouState.modeForEffectiveTheme(saved, false));
