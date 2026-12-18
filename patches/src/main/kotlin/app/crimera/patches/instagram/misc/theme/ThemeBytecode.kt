@@ -13,6 +13,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
@@ -59,6 +60,67 @@ internal fun installThemeLifecycleHooks() {
         0,
         """
         invoke-static {p0}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->applyToActivity(Landroid/app/Activity;)V
+        """.trimIndent(),
+    )
+
+    SplashScreenExitFingerprint.method.addInstruction(
+        0,
+        """
+        invoke-static {p1}, Lapp/morphe/extension/instagram/theme/MaterialYouTheme;->applyToSplashScreenView(Landroid/view/View;)V
+        """.trimIndent(),
+    )
+
+    installSplashThemeHook()
+}
+
+private fun installSplashThemeHook() {
+    val themeClass = "Lapp/morphe/extension/instagram/theme/MaterialYouTheme;"
+    val matches = SplashScreenThemeFingerprint.instructionMatches
+    val style = matches[1]
+    val setter = matches[2]
+    val variant = matches.last()
+    val (styleRegister, enumRegister) = style.instruction.registersUsed
+    val setterRegisters = setter.instruction.registersUsed
+    check(
+        setterRegisters.size == 2 && setterRegisters[1] == styleRegister &&
+            variant.fieldReference.definingClass == style.fieldReference.definingClass &&
+            variant.instruction.registersUsed[1] == enumRegister && enumRegister != styleRegister
+    ) {
+        "Expected splash style and preference value from the same enum instance"
+    }
+    SplashScreenThemeFingerprint.method.addInstructions(
+        setter.index,
+        """
+        iget t0, v$enumRegister, ${variant.fieldReference}
+        invoke-static {v$styleRegister, t0}, $themeClass->resolveSplashThemeId(II)I
+        move-result v$styleRegister
+        """.trimIndent(),
+    )
+
+    // Instagram skips the setter when the selected animation is already saved.
+    val preferences = SplashScreenPreferencesFingerprint.instructionMatches
+    val factory = preferences.first().methodReference
+    val open = preferences[1].methodReference
+    val read = preferences.last().methodReference
+    check(factory.returnType == open.definingClass) { "Unexpected splash preference factory" }
+    val reader = mutableClassDefBy(themeClass).methods.single {
+        it.name == "readSplashVariant" &&
+            it.parameterTypes.map(CharSequence::toString) == listOf("Landroid/content/Context;") &&
+            it.returnType == "I"
+    }
+    reader.addInstructions(
+        0,
+        """
+        invoke-static {p0}, $factory
+        move-result-object t0
+        const-string/jumbo t1, "ig_system_pulse_splash"
+        invoke-virtual {t0, t1}, $open
+        move-result-object t0
+        const-string/jumbo t1, "theme"
+        const/4 t2, 0x0
+        invoke-virtual {t0, t1, t2}, $read
+        move-result t0
+        return t0
         """.trimIndent(),
     )
 }
