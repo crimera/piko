@@ -595,4 +595,8 @@
     <string name="piko_newx_bookmark_folders_sort_oldest">Oldest first</string>
     <string name="piko_newx_bookmark_folders_move_up">Move up</string>
     <string name="piko_newx_bookmark_folders_move_down">Move down</string>
+    <string name="piko_newx_glass_navigation_bar_title">Glass navigation bar</string>
+    <string name="piko_newx_glass_navigation_bar_summary">Uses a compact, translucent glass bottom navigation bar</string>
+    <string name="piko_newx_glass_navigation_bar_keep_expanded_title">Keep glass navigation bar expanded</string>
+    <string name="piko_newx_glass_navigation_bar_keep_expanded_summary">Prevents the glass navigation bar from shrinking to the home button while scrolling</string>
 </resources>
