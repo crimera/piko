@@ -65,6 +65,8 @@
     <string name="piko_newx_show_sensitive_media_summary">Shows sensitive and age-restricted media without confirmation</string>
     <string name="piko_newx_show_poll_results_title">Show poll results without voting</string>
     <string name="piko_newx_show_poll_results_summary">Shows poll percentages before you vote when results are available</string>
+    <string name="piko_newx_disable_count_abbreviations_title">Disable count abbreviations</string>
+    <string name="piko_newx_disable_count_abbreviations_summary">Shows exact numbers instead of abbreviated counts like 1K</string>
     <string name="piko_newx_default_reply_sorting_title">Default reply sorting</string>
     <string name="piko_newx_default_reply_sorting_summary">Default reply-sort order for tweet detail (Relevance, Recency, or Likes)</string>
     <string name="piko_newx_group_verified_account_filtering_title">Verified account filtering</string>
