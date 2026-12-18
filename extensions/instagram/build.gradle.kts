@@ -20,3 +20,10 @@ dependencies {
     testImplementation(libs.morphe.extensions.library)
     testRuntimeOnly(project(":extensions:instagram:stub"))
 }
+
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("patches/src/main/kotlin/app/crimera/patches/instagram/utils/Constants.kt"))
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(rootProject.fileTree("docs/mappings") { include("*.json") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}

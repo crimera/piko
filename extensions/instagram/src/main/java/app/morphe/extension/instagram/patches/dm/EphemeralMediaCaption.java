@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -140,7 +140,7 @@ public final class EphemeralMediaCaption {
         TextView caption = new TextView(placeholder.getContext());
         caption.setTag(CAPTION_TAG);
         caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        caption.setTextColor(UI.getThemedColour("igds_color_secondary_text"));
+        caption.setTextColor(InstagramUi.getThemedColor("igds_color_secondary_text"));
         caption.setPadding(0, Dim.dp4, 0, Dim.dp4);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);

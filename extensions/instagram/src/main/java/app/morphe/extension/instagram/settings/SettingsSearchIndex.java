@@ -17,14 +17,14 @@ import java.util.List;
 
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
-import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
+import app.morphe.extension.instagram.settings.preference.SettingsCategory;
+import app.morphe.extension.instagram.settings.preference.fragments.FragmentHook;
 import app.morphe.extension.instagram.settings.preference.widgets.ButtonPref;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 public final class SettingsSearchIndex {
-    private static final String PIKO_FRAGMENT_KEY_PREFIX = "piko_frag_";
-
     private final List<IndexedResult> results;
 
     public interface ScreenFactory {
@@ -59,7 +59,7 @@ public final class SettingsSearchIndex {
 
             String fragmentName = preference.getKey();
             String title = preferenceText(preference.getTitle());
-            if (!isFragmentKey(fragmentName) || isEmpty(title)) {
+            if (!FragmentHook.isFragmentKey(fragmentName) || isEmpty(title)) {
                 continue;
             }
 
@@ -69,7 +69,7 @@ public final class SettingsSearchIndex {
                     "",
                     fragmentName,
                     null,
-                    ButtonPref.iconResourceNameForKey(fragmentName)
+                    SettingsCategory.iconResourceNameForKey(fragmentName)
             );
 
             PreferenceScreen screen = factory.build(fragmentName);
@@ -156,10 +156,10 @@ public final class SettingsSearchIndex {
                 continue;
             }
 
-            if (preference instanceof ButtonPref && isFragmentKey(preferenceKey)) {
+            if (preference instanceof ButtonPref && FragmentHook.isFragmentKey(preferenceKey)) {
                 PreferenceScreen nestedScreen = factory.build(preferenceKey);
                 if (nestedScreen != null) {
-                    String nestedIcon = ButtonPref.iconResourceNameForKey(preferenceKey);
+                    String nestedIcon = SettingsCategory.iconResourceNameForKey(preferenceKey);
                     Result nestedCategory = new Result(
                             title,
                             preferenceText(preference.getSummary()),
@@ -194,10 +194,6 @@ public final class SettingsSearchIndex {
             ));
         }
         return order;
-    }
-
-    private static boolean isFragmentKey(String key) {
-        return key != null && key.startsWith(PIKO_FRAGMENT_KEY_PREFIX);
     }
 
     private static boolean isExcludedPreference(String preferenceKey) {

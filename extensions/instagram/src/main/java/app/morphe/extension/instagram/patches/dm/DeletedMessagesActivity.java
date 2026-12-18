@@ -53,12 +53,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.db.PikoMessageDb;
 import app.morphe.extension.instagram.db.PikoMessageDb.DeletedMessage;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -264,7 +265,7 @@ public final class DeletedMessagesActivity {
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
 
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> handleBack());
             backAction = back;
 
@@ -330,7 +331,7 @@ public final class DeletedMessagesActivity {
             adapter = new MessageAdapter();
             messageList.setAdapter(adapter);
             messageList.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            messageList.setDivider(new ColorDrawable(UI.getThemedColour("igds_color_separator")));
+            messageList.setDivider(new ColorDrawable(InstagramUi.getThemedColor("igds_color_separator")));
             messageList.setDividerHeight(1);
             messageList.setChoiceMode(ListView.CHOICE_MODE_NONE);
             messageList.setOnItemClickListener((parent, view, position, id) -> {
@@ -372,7 +373,7 @@ public final class DeletedMessagesActivity {
             deleteAction = new Button(activity);
             deleteAction.setText(str("piko_delete"));
             deleteAction.setAllCaps(false);
-            deleteAction.setTextColor(UI.getThemedColour("igds_color_error_or_destructive"));
+            deleteAction.setTextColor(InstagramUi.getThemedColor("igds_color_error_or_destructive"));
             deleteAction.setBackgroundTintList(null);
             GradientDrawable deleteBackground = new GradientDrawable();
             deleteBackground.setColor(InstagramPreferenceStyle.pressedBackgroundColor());
@@ -560,7 +561,7 @@ public final class DeletedMessagesActivity {
                                 String fileName = "piko_" + messageId + guessExtension(url, type);
                                 DownloadUtils.downloadMediaUrl(activity, url, Constants.DEFAULT_DM_FOLDER, fileName);
                             } else if (which == 2) {
-                                Utils.setClipboard(MediaUrls.forViewing(url));
+                                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                                 Utils.showToastShort(str("piko_copied_media_link"));
                             } else {
                                 Uri uri = Uri.parse(url);

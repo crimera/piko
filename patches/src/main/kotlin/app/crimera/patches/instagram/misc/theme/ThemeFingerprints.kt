@@ -127,6 +127,55 @@ internal object CurrentSystemUiModeFingerprint : Fingerprint(
     ),
 )
 
+internal object SplashScreenThemeFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        methodCall(
+            definingClass = "Landroid/app/Activity;",
+            name = "getSplashScreen",
+            parameters = emptyList(),
+            returnType = "Landroid/window/SplashScreen;",
+            opcode = Opcode.INVOKE_VIRTUAL,
+        ),
+        fieldAccess(type = "I", opcode = Opcode.IGET, location = MatchAfterWithin(2)),
+        methodCall(
+            definingClass = "Landroid/window/SplashScreen;",
+            name = "setSplashScreenTheme",
+            parameters = listOf("I"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_INTERFACE,
+            location = MatchAfterImmediately(),
+        ),
+        string("theme"),
+        fieldAccess(type = "I", opcode = Opcode.IGET, location = MatchAfterImmediately()),
+    ),
+)
+
+private const val SPLASH_PREFERENCES = "Lcom/facebook/crudolib/prefs/LightSharedPreferencesImpl;"
+
+internal object SplashScreenPreferencesFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        methodCall(parameters = listOf("Landroid/content/Context;"), returnType = "L", opcode = Opcode.INVOKE_STATIC),
+        methodCall(parameters = listOf(STRING_DESCRIPTOR), returnType = SPLASH_PREFERENCES, opcode = Opcode.INVOKE_VIRTUAL),
+        string("has_ever_launched_via_splash_activity"),
+        string("theme"),
+        methodCall(
+            definingClass = SPLASH_PREFERENCES,
+            parameters = listOf(STRING_DESCRIPTOR, "I"),
+            returnType = "I",
+            opcode = Opcode.INVOKE_VIRTUAL,
+            location = MatchAfterImmediately(),
+        ),
+    ),
+)
+
+internal object SplashScreenExitFingerprint : Fingerprint(
+    name = "onSplashScreenExit",
+    returnType = "V",
+    parameters = listOf("Landroid/window/SplashScreenView;"),
+)
+
 internal object DarkModeSectionFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC, AccessFlags.FINAL),
     returnType = "V",

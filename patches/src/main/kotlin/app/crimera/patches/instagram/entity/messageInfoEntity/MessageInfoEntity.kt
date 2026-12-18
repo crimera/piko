@@ -7,6 +7,7 @@
 package app.crimera.patches.instagram.entity.messageInfoEntity
 
 import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
+import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.changeStringAt
 import app.morphe.patcher.patch.classDefBy
@@ -16,12 +17,13 @@ val messageInfoEntity =
     patch(
         description = "This patch is used for decoding obfuscated code of message info",
     ) {
+        dependsOn(decoderEntity)
         execute {
             val voiceMediaField = StellaDirectMessagingServiceAudioRelatedFingerprint.instructionMatches.last().fieldReference
             GetAudioMediaExtension.changeFirstString(voiceMediaField.name)
             GetAudioMediaExtension.changeStringAt(
                 1,
-                classDefBy(voiceMediaField.type).fields.first { it.type == MEDIA_CLASS_NAME }.name,
+                classDefBy(voiceMediaField.type).instanceFields.single { it.type == MEDIA_CLASS_NAME }.name,
             )
         }
     }

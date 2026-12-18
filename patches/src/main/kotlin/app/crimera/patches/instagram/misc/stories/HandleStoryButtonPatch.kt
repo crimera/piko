@@ -46,6 +46,12 @@ private object OtherStoryMenuFingerprint : Fingerprint(
     filters = listOf(
         // The first ordinary menu entry follows the branches for recommendations and other special cards.
         opcode(Opcode.IF_EQ),
+        methodCall(
+            definingClass = REEL_ITEM, parameters = emptyList(), returnType = "Z",
+            opcode = Opcode.INVOKE_VIRTUAL, location = MatchAfterImmediately(),
+        ),
+        opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, location = MatchAfterImmediately()),
         fieldAccess(
             definingClass = "this", type = "Landroid/content/res/Resources;",
             opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately(),
@@ -73,9 +79,9 @@ internal object OnCLickStoryButtonFingerprint : Fingerprint(
     isStatic = true,
     returnType = "V",
     filters = listOf(
-        string("branded_content_click"),
         string("ReelOptionsDialog"),
         string("[INTERNAL] Pause Playback"),
+        string("mute_story_failure"),
     ),
 )
 
