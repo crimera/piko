@@ -36,6 +36,7 @@ import app.crimera.patches.newx.misc.drawer.parseItemBranches
 import app.crimera.patches.newx.timeline.resolveSpacesBarItemsStateFlowUpdate
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineActionKindRenderCall
 import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
+import app.crimera.patches.newx.misc.inlineactions.resolveGalleryViewerSaveSite
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
 import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
@@ -4524,6 +4525,209 @@ class NewXResolverLinterTest {
                 processTextBuilder(listOf(builderType, context, "Z", "I", "Z", text, "J")),
             )
         }
+    }
+
+    @Test
+    fun `gallery viewer save resolver isolates the launched coroutine case and follows its extracted helper`() {
+        // inline: 12.48/12.50 arm in invokeSuspend; folded: R8 moved the case to the switch default;
+        // extracted: 12.49 private helper; interface: accessor owner is an interface.
+        for (variant in listOf("inline", "folded", "extracted", "interface")) {
+            val (host, classes) = galleryViewerFixture(variant)
+            val site = resolveGalleryViewerSaveSite(
+                host, galleryWatermarked, galleryNative, galleryFlag, galleryPost, classes::get,
+            )
+            val code = site.method.implementation!!.instructions.toList()
+            assertEquals(if (variant == "extracted") "save" else "invokeSuspend", site.method.name, variant)
+            assertEquals(galleryFlag, ((code[site.hookIndex] as ReferenceInstruction).reference as StringReference).string, variant)
+            assertEquals(10, site.urlRegister, variant)
+            assertEquals(11, site.mimeRegister, variant)
+            assertEquals(1, site.viewModelRegister, variant)
+            assertEquals("state", site.postContainerField.name, variant)
+            assertEquals("post", site.postAccessor.name, variant)
+            assertEquals(variant == "interface", site.postAccessorIsInterface, variant)
+        }
+    }
+
+    @Test
+    fun `gallery viewer save resolver rejects other cases, shared helpers, unguarded URLs and unproven post reads`() {
+        // wrongSelector selects the decoy case, which dispatches without the watermark gate.
+        val reasons = mapOf(
+            "wrongSelector" to "dispatches without the $galleryFlag gate",
+            "sharedHelper" to "is shared outside its case",
+            "noGuard" to "download branch guarding the URL",
+            "viewModelClobbered" to "contextual-post read feeding the watermarked dispatch",
+            "postUnrelated" to "contextual-post read feeding the watermarked dispatch",
+        )
+        for ((variant, reason) in reasons) {
+            val (host, classes) = galleryViewerFixture(variant)
+            val failure = assertFailsWith<PatchException>(variant) {
+                resolveGalleryViewerSaveSite(host, galleryWatermarked, galleryNative, galleryFlag, galleryPost, classes::get)
+            }
+            assertTrue(failure.message!!.contains(reason), "$variant: ${failure.message}")
+        }
+    }
+
+    private val galleryFlag = "subscriptions_watermarked_video_download_enabled"
+    private val galleryPost = "Lfixture/models/ContextualPost;"
+    private val galleryWatermarked = ImmutableMethodReference(
+        "Lfixture/download/Manager;", "dispatch",
+        listOf("Ljava/lang/String;", "Ljava/lang/String;", "Lfixture/download/Payload;", "Lfixture/download/Callback;"), "V",
+    )
+    private val galleryNative = ImmutableMethodReference(
+        "Lfixture/network/Net;", "download", listOf("Ljava/lang/String;", "Ljava/lang/String;"), "V",
+    )
+
+    private fun galleryViewerFixture(variant: String): Pair<Method, Map<String, ImmutableClassDef>> {
+        val merged = "Lfixture/coroutines/Merged;"
+        val offline = "Lfixture/coroutines/Offline;"
+        val viewModel = "Lfixture/viewer/ViewModel;"
+        val state = "Lfixture/viewer/State;"
+        val suspendLambda = "Lkotlin/coroutines/jvm/internal/SuspendLambda;"
+        val objectType = "Ljava/lang/Object;"
+        val continuation = "Lkotlin/coroutines/Continuation;"
+        val selector = 2
+        fun MethodImplementationBuilder.add(instruction: String) = addInstruction(instruction.toInstruction())
+        fun method(
+            owner: String, name: String, parameters: List<String>, returnType: String, registers: Int,
+            flags: Int = AccessFlags.PUBLIC.value, body: MethodImplementationBuilder.() -> Unit,
+        ) = ImmutableMethod(
+            owner, name, parameters.map { ImmutableMethodParameter(it, emptySet(), null) }, returnType, flags,
+            emptySet(), emptySet(), MethodImplementationBuilder(registers).apply(body).methodImplementation,
+        )
+        fun field(owner: String, name: String, type: String, final: Boolean = false) = ImmutableField(
+            owner, name, type, AccessFlags.PUBLIC.value or (if (final) AccessFlags.FINAL.value else 0), null, emptySet(), emptySet(),
+        )
+
+        // Registers: p0 = v14, p1 = v15; v6 holds Unit from the method entry.
+        fun MethodImplementationBuilder.saveArm() {
+            add("iget-object v1, v14, $merged->v:$objectType")
+            add("check-cast v1, $viewModel")
+            add("iget-object v2, v1, $viewModel->downloader:Lfixture/download/Manager;")
+            add("const/4 v4, 0x0")
+            add("invoke-static {v15}, Lfixture/media/Urls;->url(Ljava/lang/Object;)Ljava/lang/String;")
+            add("move-result-object v10")
+            add("invoke-static {v10}, Lfixture/media/Urls;->mime(Ljava/lang/String;)Ljava/lang/String;")
+            add("move-result-object v11")
+            if (variant != "noGuard") {
+                addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 10, getLabel("download")))
+                add("return-object v6")
+            }
+            addLabel("download")
+            add("const-string v3, \"$galleryFlag\"")
+            add("invoke-static {v3}, Lfixture/Flags;->get(Ljava/lang/String;)Z")
+            add("move-result v3")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 3, getLabel("native")))
+            if (variant == "viewModelClobbered") add("iget-object v1, v14, $merged->w:$objectType")
+            add("iget-object v0, v1, $viewModel->state:$state")
+            val invoke = if (variant == "interface") "invoke-interface" else "invoke-virtual"
+            add("$invoke {v0}, $state->post()$galleryPost")
+            add("move-result-object v0")
+            if (variant == "postUnrelated") {
+                add("invoke-static {v0}, Lfixture/Log;->post($galleryPost)V")
+                add("invoke-static {v2}, Lfixture/download/Payloads;->empty(Lfixture/download/Manager;)Lfixture/download/Payload;")
+            } else {
+                add("invoke-static {v2, v0}, Lfixture/download/Payloads;->of(Lfixture/download/Manager;$galleryPost)Lfixture/download/Payload;")
+            }
+            add("move-result-object v0")
+            add("invoke-virtual {v2, v10, v11, v0, v4}, $galleryWatermarked")
+            add("return-object v6")
+            addLabel("native")
+            add("invoke-static {v10, v11}, $galleryNative")
+            add("return-object v6")
+        }
+        fun MethodImplementationBuilder.decoyArm() {
+            add("const-string v10, \"https://decoy\"")
+            add("invoke-static {v10, v10}, $galleryNative")
+            if (variant == "sharedHelper") add("invoke-direct {v14, v15}, $merged->save(Ljava/lang/Object;)Ljava/lang/Object;")
+            add("return-object v6")
+        }
+        fun MethodImplementationBuilder.selectedArm() {
+            if (variant == "extracted" || variant == "sharedHelper") {
+                add("invoke-direct {v14, v15}, $merged->save(Ljava/lang/Object;)Ljava/lang/Object;")
+                add("move-result-object v0")
+                add("return-object v0")
+            } else {
+                saveArm()
+            }
+        }
+
+        val invokeSuspend = method(merged, "invokeSuspend", listOf(objectType), objectType, 16, AccessFlags.PUBLIC.value or AccessFlags.FINAL.value) {
+            add("sget-object v6, Lkotlin/Unit;->a:Lkotlin/Unit;")
+            add("iget-byte v9, v14, $merged->t:B")
+            addInstruction(BuilderInstruction31t(Opcode.PACKED_SWITCH, 9, getLabel("payload")))
+            if (variant == "folded") selectedArm() else add("return-object v6")
+            addLabel("decoy")
+            decoyArm()
+            addLabel("selected")
+            if (variant == "folded") add("return-object v6") else selectedArm()
+            addLabel("payload")
+            // folded: the payload ends before the selector, so the fall-through arm is the save case.
+            val firstKey = if (variant == "folded") selector - 2 else selector - 1
+            addInstruction(BuilderPackedSwitchPayload(firstKey, listOf(getLabel("decoy"), getLabel("selected"))))
+        }
+        val helper = method(merged, "save", listOf(objectType), objectType, 16, AccessFlags.PRIVATE.value or AccessFlags.FINAL.value) {
+            add("sget-object v6, Lkotlin/Unit;->a:Lkotlin/Unit;")
+            saveArm()
+        }
+        val mergedInit = method(
+            merged, "<init>", listOf(objectType, objectType, continuation, "B"), "V", 5,
+            AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+        ) {
+            add("iput-byte v4, v0, $merged->t:B")
+            add("iput-object v1, v0, $merged->v:$objectType")
+            add("iput-object v2, v0, $merged->w:$objectType")
+            add("return-void")
+        }
+        val mergedClass = ImmutableClassDef(
+            merged, AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, suspendLambda, null, null, emptySet(),
+            listOf(field(merged, "t", "B", final = true), field(merged, "v", objectType), field(merged, "w", objectType, final = true)),
+            listOfNotNull(mergedInit, invokeSuspend, helper.takeIf { variant == "extracted" || variant == "sharedHelper" }),
+        )
+
+        val offlineInit = method(
+            offline, "<init>", listOf(objectType, objectType, objectType, continuation, "B"), "V", 6,
+            AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+        ) {
+            add("iput-byte v5, v0, $offline->t:B")
+            add("return-void")
+        }
+        val offlineInvoke = method(offline, "invokeSuspend", listOf(objectType), objectType, 4) {
+            add("sget-object v0, Lkotlin/Unit;->a:Lkotlin/Unit;")
+            add("iget-byte v1, v2, $offline->t:B")
+            addInstruction(BuilderInstruction31t(Opcode.PACKED_SWITCH, 1, getLabel("payload")))
+            add("return-object v0")
+            addLabel("offline")
+            add("invoke-static {v3}, Lfixture/Offline;->save(Ljava/lang/Object;)V")
+            add("return-object v0")
+            addLabel("payload")
+            addInstruction(BuilderPackedSwitchPayload(0x11, listOf(getLabel("offline"))))
+        }
+        val offlineClass = ImmutableClassDef(
+            offline, AccessFlags.PUBLIC.value or AccessFlags.FINAL.value, suspendLambda, null, null, emptySet(),
+            listOf(field(offline, "t", "B", final = true)), listOf(offlineInit, offlineInvoke),
+        )
+        val stateClass = ImmutableClassDef(
+            state,
+            if (variant == "interface") AccessFlags.PUBLIC.value or AccessFlags.INTERFACE.value or AccessFlags.ABSTRACT.value
+            else AccessFlags.PUBLIC.value,
+            objectType, null, null, emptySet(), emptyList(), emptyList(),
+        )
+
+        val host = method("Lfixture/viewer/Host;", "save", listOf("Lfixture/Media;"), "V", 8) {
+            add("new-instance v0, $offline")
+            add("move-object v1, v6")
+            add("move-object v2, v7")
+            add("move-object v3, v7")
+            add("const/4 v4, 0x0")
+            add("const/16 v5, 0x11")
+            add("invoke-direct/range {v0 .. v5}, $offline-><init>($objectType$objectType$objectType${continuation}B)V")
+            add("const/4 v3, 0x0")
+            add("new-instance v0, $merged")
+            add("const/4 v4, ${if (variant == "wrongSelector") selector - 1 else selector}")
+            add("invoke-direct {v0, v6, v7, v3, v4}, $merged-><init>($objectType$objectType${continuation}B)V")
+            add("return-void")
+        }
+        return host to listOf(mergedClass, offlineClass, stateClass).associateBy { it.type }
     }
 
     private fun lint(source: String): List<ResolverLinter.Finding> =

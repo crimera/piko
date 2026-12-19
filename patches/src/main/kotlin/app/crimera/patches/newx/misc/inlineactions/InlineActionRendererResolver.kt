@@ -407,9 +407,9 @@ private fun ClassDef.isInlineActionSizingModel(): Boolean =
             } == true
     }
 
-private fun Method.parameterRegister(parameterIndex: Int): Int {
+internal fun Method.parameterRegister(parameterIndex: Int): Int {
     if (parameterIndex !in parameterTypes.indices) {
-        throw PatchException("NewX captured inline-action parameter index is out of range: $parameterIndex in $this")
+        throw PatchException("NewX parameter index is out of range: $parameterIndex in $this")
     }
     val firstParameterRegister = p0Register + if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
     return firstParameterRegister + parameterTypes.take(parameterIndex).sumOf { parameter ->
