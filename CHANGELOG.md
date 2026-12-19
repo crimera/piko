@@ -1,3 +1,21 @@
+## [3.13.0-dev.3](https://github.com/crimera/piko/compare/v3.13.0-dev.2...v3.13.0-dev.3) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Download carousel photos at higher resolution ([3859a7d](https://github.com/crimera/piko/commit/3859a7d16202f7204f2b270923f708cb73258aaa))
+* **Instagram:** Hide suggested accounts between stories ([c9fc1df](https://github.com/crimera/piko/commit/c9fc1dff83cea8474f097f128467aaabedf8cbdd))
+* **Instagram:** Preserve custom app icon edge colors during launcher animations ([216f3ed](https://github.com/crimera/piko/commit/216f3ed555fe6bdd76b09d9479b90251deb18649))
+
+### ✨ New Features
+
+* **Instagram:** make splash screen follow active appearance settings ([#2584](https://github.com/crimera/piko/issues/2584)) ([d5136e4](https://github.com/crimera/piko/commit/d5136e4e14586bc7e10c644e61a21e1df8025b9a))
+* **Twitter:** Add NewX support for X 12.53.0 ([#2600](https://github.com/crimera/piko/issues/2600)) ([fe53540](https://github.com/crimera/piko/commit/fe53540ee56a5f76c28baad412491d67de555042))
+* **Twitter:** Redirect NewX gallery viewer Save button downloads ([fee93e9](https://github.com/crimera/piko/commit/fee93e96cc17a1a93bcbd083e3102ca72108b1ab))
+
+### 🔧 Improvements
+
+* **Instagram:** Prefer higher-quality photos and videos when downloading ([3210304](https://github.com/crimera/piko/commit/3210304ad9ade7b934e81254d1e57d64e4e11b5a))
+
 ## [3.13.0-dev.2](https://github.com/crimera/piko/compare/v3.13.0-dev.1...v3.13.0-dev.2) (2026-12-13)
 
 ### 🐛 Bug Fixes
