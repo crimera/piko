@@ -697,6 +697,12 @@ private fun Method.hasInlineActionCollectionResultFlow(
                     valueRegisters += resultRegister
                 }
             }
+        } else if (instruction.opcode == Opcode.NEW_INSTANCE &&
+            instruction.getReference<TypeReference>()?.type == elementType
+        ) {
+            // 12.52+ builds the Dislike replacement entry in a scratch register and moves it into
+            // the element register, so a freshly constructed entry is part of the value flow.
+            (instruction as? OneRegisterInstruction)?.registerA?.let(valueRegisters::add)
         } else {
             updateObjectAliases(instruction, valueRegisters)
         }
