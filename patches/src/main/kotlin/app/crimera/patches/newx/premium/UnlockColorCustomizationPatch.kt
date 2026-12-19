@@ -28,6 +28,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 // unrelated settings screens (privacy/chats/notifications) share it, so the feature segment is
 // the discriminator and the premium-result shape below is the cardinality guard.
 private const val DISPLAY_SETTINGS_SCOPE = "/accessibility/display/"
+private const val FUNCTION5_DESCRIPTOR = "Lkotlin/jvm/functions/Function5;"
 private const val FUNCTION6_DESCRIPTOR = "Lkotlin/jvm/functions/Function6;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val BOOLEAN_DESCRIPTOR = "Ljava/lang/Boolean;"
@@ -35,7 +36,7 @@ private const val CONTINUATION_DESCRIPTOR = "Lkotlin/coroutines/Continuation;"
 
 /**
  * The display settings state combines the premium flow with the theme preferences before the
- * Compose screen consumes it. The fifth Function6 argument is the all-tier premium result; it is
+ * Compose screen consumes it. The Boolean argument before the continuation is the all-tier premium result; it is
  * copied into DisplaySettingsState and controls whether the color selector is enabled.
  */
 private fun premiumResultIndices(
@@ -82,21 +83,39 @@ private fun premiumResultIndices(
         }
 
         val newLambda = instructions.getOrNull(invokeIndex + 3)
-        newLambda?.opcode == Opcode.NEW_INSTANCE &&
-            newLambda.getReference<TypeReference>()?.type == constructedType
+        if (newLambda?.opcode != Opcode.NEW_INSTANCE ||
+            newLambda.getReference<TypeReference>()?.type != constructedType
+        ) {
+            return@filter false
+        }
+
+        // 12.52 R8 merges the combiner into lambda classes outside the display-settings package;
+        // the premium case still casts its captured display-settings view model.
+        constructedType.contains(DISPLAY_SETTINGS_SCOPE) ||
+            instructions.drop(invokeIndex + 4)
+                .takeWhile { it.opcode != Opcode.RETURN_OBJECT }
+                .any { instruction ->
+                    instruction.opcode == Opcode.CHECK_CAST &&
+                        instruction.getReference<TypeReference>()?.type?.contains(DISPLAY_SETTINGS_SCOPE) == true
+                }
     }
 
 private fun isDisplaySettingsStateCombiner(method: Method, classDef: ClassDef): Boolean {
-    if (!classDef.interfaces.contains(FUNCTION6_DESCRIPTOR)) return false
+    // Function6 through 12.50; 12.52 dropped one theme preference and made it a Function5.
+    if (classDef.interfaces.none { it == FUNCTION6_DESCRIPTOR || it == FUNCTION5_DESCRIPTOR }) return false
+    if (method.parameterTypes.size !in 5..6 ||
+        method.parameterTypes.any { it.toString() != OBJECT_DESCRIPTOR }
+    ) {
+        return false
+    }
 
     val instructions = method.implementation?.instructions?.toList().orEmpty()
     return premiumResultIndices(instructions, classDef.type).isNotEmpty()
 }
 
 private object NewXDisplaySettingsPremiumStateFingerprint : Fingerprint(
-    definingClass = DISPLAY_SETTINGS_SCOPE,
+    definingClass = "Lcom/x/",
     returnType = OBJECT_DESCRIPTOR,
-    parameters = List(6) { OBJECT_DESCRIPTOR },
     custom = { method, classDef -> isDisplaySettingsStateCombiner(method, classDef) },
 )
 
