@@ -17,6 +17,7 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
+import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.inlineactions.controlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
@@ -1033,31 +1034,56 @@ val restoreTimelinePositionPatch =
                 (saveMethod.implementation?.registerCount
                     ?: throw PatchException("NewX save-scroll-position clone has no implementation")) -
                     originalSaveMethod.numberOfParameterRegisters - SAVE_SCRATCH_LOCALS
+            val saveInstructions = saveMethod.instructions.toList()
             val mapPutCandidates =
-                saveMethod.instructions.withIndex().filter { indexedInstruction ->
-                    if (indexedInstruction.value.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
-                    val reference = indexedInstruction.value.getReference<MethodReference>() ?: return@filter false
-                    reference.definingClass == CONCURRENT_HASH_MAP_DESCRIPTOR &&
-                        reference.name == "put" &&
-                        reference.parameterTypes.map(CharSequence::toString) ==
-                            listOf("Ljava/lang/Object;", "Ljava/lang/Object;") &&
-                        reference.returnType == "Ljava/lang/Object;"
+                saveInstructions.withIndex().filter { (putIndex, instruction) ->
+                    if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
+                    val reference = instruction.getReference<MethodReference>() ?: return@filter false
+                    if (reference.definingClass != CONCURRENT_HASH_MAP_DESCRIPTOR ||
+                        reference.name != "put" ||
+                        reference.parameterTypes.map(CharSequence::toString) !=
+                            listOf("Ljava/lang/Object;", "Ljava/lang/Object;") ||
+                        reference.returnType != "Ljava/lang/Object;"
+                    ) {
+                        return@filter false
+                    }
+                    val putInvoke = instruction as? FiveRegisterInstruction ?: return@filter false
+                    if (putInvoke.registerCount != 3) return@filter false
+                    val keyRegister = putInvoke.registerD
+                    // 12.53 added an unrelated ConcurrentHashMap.put in the same dispatcher; only
+                    // the timeline-position write is keyed by repository.timelineType().
+                    saveInstructions.indices.any { readIndex ->
+                        if (readIndex + 2 >= putIndex) return@any false
+                        val read = saveInstructions[readIndex]
+                        if (read.opcode != Opcode.IGET_OBJECT) return@any false
+                        if (read.getReference<FieldReference>()?.toString() != repositoryField.toString()) {
+                            return@any false
+                        }
+                        val fieldInstruction = read as? TwoRegisterInstruction ?: return@any false
+                        val getterInstruction = saveInstructions[readIndex + 1]
+                        val getterReference =
+                            getterInstruction.getReference<MethodReference>() ?: return@any false
+                        if (getterReference.toString() != timelineGetterReference.toString()) {
+                            return@any false
+                        }
+                        val getterInvoke = getterInstruction as? FiveRegisterInstruction ?: return@any false
+                        if (getterInvoke.registerCount != 1 ||
+                            getterInvoke.registerC != fieldInstruction.registerA
+                        ) {
+                            return@any false
+                        }
+                        val resultInstruction =
+                            saveInstructions[readIndex + 2] as? OneRegisterInstruction ?: return@any false
+                        if (resultInstruction.opcode != Opcode.MOVE_RESULT_OBJECT) return@any false
+                        saveInstructions.valueReachesRegister(
+                            readIndex + 2,
+                            resultInstruction.registerA,
+                            putIndex,
+                            keyRegister,
+                        )
+                    }
                 }
-            // 12.53 added an unrelated ConcurrentHashMap write later in the same dispatcher; the
-            // timeline-position write is the first one after the save log line.
-            val saveLogIndex =
-                requireExactlyOne(
-                    "NewX save-scroll-position log line",
-                    saveMethod.instructions.withIndex().filter { indexedInstruction ->
-                        indexedInstruction.value.getReference<StringReference>()?.string ==
-                            "Saving scrolling positions for "
-                    },
-                ).index
-            val mapPutCandidate =
-                requireExactlyOne(
-                    "NewX timeline-position map write",
-                    listOfNotNull(mapPutCandidates.filter { it.index > saveLogIndex }.minByOrNull { it.index }),
-                )
+            val mapPutCandidate = requireExactlyOne("NewX timeline-position map write", mapPutCandidates)
             val mapPutIndex = mapPutCandidate.index
             val mapPutInstruction =
                 mapPutCandidate.value as? FiveRegisterInstruction
@@ -1131,16 +1157,17 @@ val restoreTimelinePositionPatch =
                         if (flowRead.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
                         val flowField = flowRead.getReference<FieldReference>() ?: return@mapNotNull null
                         if (flowField.definingClass != componentDescriptor) return@mapNotNull null
-                        // Through 12.50 the flow field is cast to StateFlow before an invoke-virtual
-                        // getValue; 12.52 types the field as the interface and calls invoke-interface.
+                        // Through 12.50 the flow field is cast to a concrete StateFlow before an
+                        // invoke-virtual getValue; 12.52 types the field as the interface and calls
+                        // invoke-interface. Pick the invoke opcode from the owner's access flags.
                         val flowCast = saveMethod.instructions.getOrNull(index + 1)
                             ?.takeIf { it.opcode == Opcode.CHECK_CAST }
                         val getValueIndex = if (flowCast != null) index + 2 else index + 1
                         val getValue = saveMethod.instructions.getOrNull(getValueIndex)
                         val result = saveMethod.instructions.getOrNull(getValueIndex + 1)
                         val stateCast = saveMethod.instructions.getOrNull(getValueIndex + 2)
-                        val expectedInvoke = if (flowCast != null) Opcode.INVOKE_VIRTUAL else Opcode.INVOKE_INTERFACE
-                        if (getValue?.opcode != expectedInvoke ||
+                        if ((getValue?.opcode != Opcode.INVOKE_VIRTUAL &&
+                                getValue?.opcode != Opcode.INVOKE_INTERFACE) ||
                             result?.opcode != Opcode.MOVE_RESULT_OBJECT ||
                             stateCast?.opcode != Opcode.CHECK_CAST
                         ) {
@@ -1158,9 +1185,13 @@ val restoreTimelinePositionPatch =
                         ) {
                             return@mapNotNull null
                         }
+                        val ownerIsInterface =
+                            classDefByOrNull(getValueReference.definingClass)
+                                ?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) }
+                                ?: (getValue.opcode == Opcode.INVOKE_INTERFACE)
                         val stateType = stateCast.getReference<TypeReference>()?.type ?: return@mapNotNull null
                         if (!stateType.startsWith("Lcom/x/urt/")) return@mapNotNull null
-                        Triple(flowField, getValueReference, stateType) to (flowCast == null)
+                        Triple(flowField, getValueReference, stateType) to ownerIsInterface
                     }.distinctBy { (read, _) -> "${read.first}|${read.second}|${read.third}" },
                 )
             val (stateFlowField, stateGetValueReference, stateInterface) = stateRead.first

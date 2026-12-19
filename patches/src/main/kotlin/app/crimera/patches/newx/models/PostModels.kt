@@ -715,10 +715,14 @@ private fun Method.hasInlineActionCollectionResultFlow(
             replacementRegisters.remove(instruction.registerB)
         } else {
             updateObjectAliases(instruction, valueRegisters)
-            (instruction as? OneRegisterInstruction)
-                ?.takeIf { instruction.opcode.setsRegister() }
-                ?.registerA
-                ?.let(replacementRegisters::remove)
+            if (instruction.opcode.setsRegister()) {
+                (instruction as? OneRegisterInstruction)?.registerA?.let { dest ->
+                    replacementRegisters.remove(dest)
+                    if (instruction.opcode.setsWideRegister()) {
+                        replacementRegisters.remove(dest + 1)
+                    }
+                }
+            }
         }
     }
     return consumerIndices.size == 1

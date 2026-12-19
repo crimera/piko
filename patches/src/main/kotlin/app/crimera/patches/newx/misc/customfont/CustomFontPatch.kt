@@ -196,7 +196,10 @@ val customFontPatch =
             }
             val paragraphMatch = paragraphMatches.single()
             val paragraphMethod = paragraphMatch.method
-            if (paragraphMethod.name != "<init>" || paragraphMethod.parameterTypes.size !in 6..8) {
+            if (paragraphMethod.name != "<init>" ||
+                paragraphMethod.parameterTypes.size < 6 ||
+                paragraphMethod.parameterTypes.firstOrNull()?.toString() != "Ljava/lang/String;"
+            ) {
                 throw PatchException(
                     "NewX compose paragraph typeface anchor is not the expected intrinsics " +
                         "constructor: ${paragraphMethod}",

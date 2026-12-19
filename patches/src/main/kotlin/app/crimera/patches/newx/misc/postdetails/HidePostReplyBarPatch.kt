@@ -187,18 +187,44 @@ internal fun resolveMediaInlineComposerSlotSkip(instructions: List<Instruction>)
     ) {
         throw PatchException("NewX media inline-composer slot checks are not contiguous")
     }
-    // The null fall-through is only reached when every check saw zero/null, so the skip reproduces
-    // that state for the registers it bypasses instead of leaving them with their earlier values.
-    val skippedWrites =
-        (firstBranch + 1 until lastBranch).mapNotNull { index ->
+    // Every register written between firstBranch and lastBranch must be proven zero/null on the
+    // original fall-through path (tested by an IF_NEZ into slotBlockStart and not overwritten
+    // afterward before skipIndex), so zeroing it on the skip reproduces the exact null-path state
+    // without clobbering any live non-null register.
+    val branchIndices = branches.map { it.first }.toSet()
+    val skippedWrites = buildList {
+        for (index in firstBranch + 1 until lastBranch) {
             val insn = instructions[index]
-            if (!insn.opcode.setsRegister()) return@mapNotNull null
+            if (!insn.opcode.setsRegister()) continue
             if (insn.opcode.setsWideRegister()) {
                 throw PatchException("NewX media inline-composer slot checks write a wide register")
             }
-            (insn as? OneRegisterInstruction)?.registerA
+            val dest = (insn as? OneRegisterInstruction)?.registerA
                 ?: throw PatchException("NewX media inline-composer slot check write has no destination: $insn")
-        }.distinct()
+            val provenZeroOnFallThrough =
+                (index + 1..lastBranch).any { checkIndex ->
+                    if (checkIndex !in branchIndices) return@any false
+                    val check = instructions[checkIndex]
+                    check.opcode == Opcode.IF_NEZ &&
+                        (check as? OneRegisterInstruction)?.registerA == dest &&
+                        (index + 1 until checkIndex).none { mid ->
+                            instructions[mid].opcode.setsRegister() &&
+                                (instructions[mid] as? OneRegisterInstruction)?.registerA == dest
+                        } &&
+                        (checkIndex + 1..lastBranch).none { after ->
+                            instructions[after].opcode.setsRegister() &&
+                                (instructions[after] as? OneRegisterInstruction)?.registerA == dest
+                        }
+                }
+            if (!provenZeroOnFallThrough) {
+                throw PatchException(
+                    "NewX media inline-composer slot check writes v$dest at index $index without " +
+                        "proving it zero on the null fall-through path",
+                )
+            }
+            add(dest)
+        }
+    }.distinct()
     return MediaInlineComposerSlotSkip(
         firstBranchIndex = firstBranch,
         skipIndex = lastBranch + 1,
