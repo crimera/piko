@@ -660,6 +660,7 @@ private fun Method.hasInlineActionCollectionResultFlow(
 
     val (elementCastIndex, elementRegister) = elementCastIndices.single()
     val valueRegisters = linkedSetOf(elementRegister)
+    val replacementRegisters = mutableSetOf<Int>()
     val pendingEntryResults = mutableMapOf<Int, Int>()
     val consumerIndices = mutableListOf<Int>()
     for (index in elementCastIndex + 1 until methodInstructions.size) {
@@ -693,16 +694,42 @@ private fun Method.hasInlineActionCollectionResultFlow(
             val resultRegister = (instruction as? OneRegisterInstruction)?.registerA
             if (resultRegister != null) {
                 valueRegisters.remove(resultRegister)
+                replacementRegisters.remove(resultRegister)
                 if (pendingEntryResults.remove(index) == resultRegister) {
                     valueRegisters += resultRegister
                 }
             }
+        } else if (instruction.opcode == Opcode.NEW_INSTANCE &&
+            instruction.getReference<TypeReference>()?.type == elementType
+        ) {
+            // 12.52+ builds the Dislike replacement entry in a scratch register and then moves it
+            // into the element register; only that move keeps the replacement in the value flow.
+            // Through 12.50 the entry is rebuilt in place in an already tracked register.
+            (instruction as? OneRegisterInstruction)?.registerA
+                ?.takeIf { it !in valueRegisters }
+                ?.let(replacementRegisters::add)
+        } else if (instruction.isObjectMove() &&
+            (instruction as TwoRegisterInstruction).registerB in replacementRegisters &&
+            instruction.registerA in valueRegisters
+        ) {
+            replacementRegisters.remove(instruction.registerB)
         } else {
             updateObjectAliases(instruction, valueRegisters)
+            if (instruction.opcode.setsRegister()) {
+                (instruction as? OneRegisterInstruction)?.registerA?.let { dest ->
+                    replacementRegisters.remove(dest)
+                    if (instruction.opcode.setsWideRegister()) {
+                        replacementRegisters.remove(dest + 1)
+                    }
+                }
+            }
         }
     }
     return consumerIndices.size == 1
 }
+
+private fun Instruction.isObjectMove(): Boolean =
+    opcode == Opcode.MOVE_OBJECT || opcode == Opcode.MOVE_OBJECT_FROM16 || opcode == Opcode.MOVE_OBJECT_16
 
 private fun updateObjectAliases(
     instruction: Instruction,

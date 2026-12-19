@@ -13,14 +13,18 @@ import app.crimera.patches.newx.misc.bringbacktwitter.hasObjectAndIntParameterSh
 import app.crimera.patches.newx.misc.bringbacktwitter.isLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRenderer
 import app.crimera.patches.newx.misc.bringbacktwitter.resolveLaunchRevealRendererCandidates
+import app.crimera.patches.newx.misc.dynamiccolor.collectNamedAccentGetters
 import app.crimera.patches.newx.misc.dynamiccolor.isDefaultPaletteConstructorAdapter
 import app.crimera.patches.newx.misc.dynamiccolor.isMediaViewerButtonContent
+import app.crimera.patches.newx.misc.dynamiccolor.resolveFoldedDarkBackgroundSite
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructions
 import app.crimera.patches.newx.misc.dynamiccolor.defaultPaletteConstructorRejection
 import app.crimera.patches.newx.misc.postdetails.MediaInlineComposerFactoryGate
+import app.crimera.patches.newx.misc.postdetails.MediaInlineComposerSlotSkip
 import app.crimera.patches.newx.misc.postdetails.resolveMediaInlineComposerFactoryGate
+import app.crimera.patches.newx.misc.postdetails.resolveMediaInlineComposerSlotSkip
 import app.crimera.patches.newx.misc.mediatab.isInitialSubTabSeed
 import app.crimera.patches.newx.misc.mediatab.isPendingSubTabStore
 import app.crimera.patches.newx.misc.mediatab.resolveItemClickConsumerTargets
@@ -35,6 +39,7 @@ import app.crimera.patches.newx.misc.inlineactions.resolveInlineIconSizeHook
 import app.crimera.patches.newx.misc.inlineactions.isCapturedInlineActionEntryRenderer
 import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
 import app.crimera.patches.newx.timeline.isPostDividerContentHelper
+import app.crimera.patches.newx.timeline.resolvePostDividerVisibilityParameterIndex
 import app.crimera.patches.newx.settings.resolveNavigateToIntentConstructor
 import app.crimera.patches.newx.settings.resolveRowModelFullConstructor
 import app.crimera.patches.newx.settings.resolveSettingsRowModelTargetInMethod
@@ -1014,8 +1019,102 @@ class NewXResolverLinterTest {
                 "Lfixture/Like;", "render", emptyList(), "V", AccessFlags.STATIC.value,
                 emptySet(), emptySet(), code.methodImplementation,
             ))
-            assertEquals("active", method.injectActivatedLikeTint(0).field.name)
+            assertEquals("active", method.injectActivatedLikeTint(0).field?.name)
         }
+
+        // 12.52+ R8 folds the active like tint field into a const-wide literal.
+        val literalValue = -0x0006e78000000000L
+        val literalCode = MethodImplementationBuilder(9).apply {
+            addInstruction("sget-object v1, Lfixture/Action;->Unfavorite:Lfixture/Action;".toInstruction())
+            addInstruction(BuilderInstruction22t(Opcode.IF_NE, 0, 1, getLabel("inactive")))
+            addInstruction("const/4 v2, 0x1".toInstruction())
+            addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("join")))
+            addLabel("inactive")
+            addInstruction("const/4 v2, 0x0".toInstruction())
+            addLabel("join")
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 2, getLabel("normal")))
+            addInstruction("const-wide v3, -0x6e78000000000L".toInstruction())
+            addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("render")))
+            addLabel("normal")
+            addInstruction("const-wide/16 v3, 0x0".toInstruction())
+            addLabel("render")
+            addInstruction(
+                "invoke-static {v5, v6, v3, v4}, Lcom/fixture/Icons;->render(Ljava/lang/String;Landroidx/compose/ui/Modifier;J)V"
+                    .toInstruction(),
+            )
+            addInstruction("return-void".toInstruction())
+        }
+        val literalMethod = MutableMethod(ImmutableMethod(
+            "Lfixture/Like;", "renderLiteral", emptyList(), "V", AccessFlags.STATIC.value,
+            emptySet(), emptySet(), literalCode.methodImplementation,
+        ))
+        val literalTint = literalMethod.injectActivatedLikeTint(0)
+        assertNull(literalTint.field)
+        assertEquals(literalValue, literalTint.literal)
+    }
+
+    @Test
+    fun `12_52 theme accent lookup and folded dark background resolver fail closed`() {
+        val paletteInterface = "Lfixture/Palette;"
+        val lookupCode = MethodImplementationBuilder(5).apply {
+            addInstruction("const-string v0, \"blue0\"".toInstruction())
+            addInstruction("invoke-virtual {v4, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z".toInstruction())
+            addInstruction("move-result v1".toInstruction())
+            addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("next")))
+            addInstruction("invoke-interface {v3}, $paletteInterface->getBlue0()J".toInstruction())
+            addInstruction("move-result-wide v1".toInstruction())
+            addInstruction("return-wide v1".toInstruction())
+            addLabel("next")
+            // Unchecked string followed by a return must not leak into a later palette call.
+            addInstruction("const-string v0, \"blue1100\"".toInstruction())
+            addInstruction("return-wide v1".toInstruction())
+            addInstruction("invoke-interface {v3}, $paletteInterface->leaked()J".toInstruction())
+            addInstruction("return-wide v1".toInstruction())
+        }
+        val lookupMethod = ImmutableMethod(
+            "Lfixture/Lookup;", "byName",
+            listOf(ImmutableMethodParameter("Ljava/lang/String;", emptySet(), null)),
+            "J", AccessFlags.STATIC.value, emptySet(), emptySet(), lookupCode.methodImplementation,
+        )
+        assertEquals(mapOf("blue0" to setOf("getBlue0")), lookupMethod.collectNamedAccentGetters(paletteInterface))
+
+        val schemeType = "Lfixture/Scheme;"
+        val storingCtor = ImmutableMethod(
+            schemeType, "<init>",
+            listOf("Z", "J").map { ImmutableMethodParameter(it, emptySet(), null) },
+            "V", AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value, emptySet(), emptySet(), null,
+        )
+        fun buildFoldedOverload(forwardColor: Boolean): MutableMethod {
+            val code = MethodImplementationBuilder(8).apply {
+                // p0=v6 (this), p1=v7 (mask)
+                addInstruction("move/from16 v0, v7".toInstruction())
+                addInstruction("and-int/lit8 v1, v0, 0x2".toInstruction())
+                addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 1, getLabel("explicitDark")))
+                addInstruction("const/4 v4, 0x1".toInstruction())
+                addInstruction("const-wide v2, -0x100000000L".toInstruction())
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("merge")))
+                addLabel("explicitDark")
+                addInstruction("const-wide v2, -0xfcfcfd00000000L".toInstruction())
+                addLabel("merge")
+                addInstruction("move-object/from16 v0, v6".toInstruction())
+                addInstruction("const/4 v1, 0x0".toInstruction())
+                if (!forwardColor) {
+                    addInstruction("const-wide/16 v2, 0x0".toInstruction())
+                }
+                addInstruction("invoke-direct/range {v0 .. v3}, $schemeType-><init>(ZJ)V".toInstruction())
+                addInstruction("return-void".toInstruction())
+            }
+            return MutableMethod(ImmutableMethod(
+                schemeType, "<init>",
+                listOf(ImmutableMethodParameter("I", emptySet(), null)),
+                "V", AccessFlags.PUBLIC.value or AccessFlags.CONSTRUCTOR.value,
+                emptySet(), emptySet(), code.methodImplementation,
+            ))
+        }
+        val folded = buildFoldedOverload(forwardColor = true).resolveFoldedDarkBackgroundSite(storingCtor, colorIndex = 1)
+        assertEquals(6, folded?.literalIndex)
+        assertEquals(2, folded?.colorRegister)
+        assertNull(buildFoldedOverload(forwardColor = false).resolveFoldedDarkBackgroundSite(storingCtor, colorIndex = 1))
     }
 
     @Test
@@ -1122,6 +1221,32 @@ class NewXResolverLinterTest {
         )
         assertFailsWith<PatchException> {
             resolveMediaInlineComposerFactoryGate(owner, buildInstructions(skipPastSlotString = false))
+        }
+
+        // 12.52+ two-check slot skip: accepts proven-zero skipped write (v13) and rejects unproven writes.
+        fun buildSlotSkip(unprovenWrite: Boolean) =
+            MethodImplementationBuilder(16).apply {
+                addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 13, getLabel("slot")))
+                if (unprovenWrite) {
+                    addInstruction("iget-object v7, v0, $owner->h:Ljava/lang/Object;".toInstruction())
+                }
+                addInstruction("invoke-interface {v10}, Lkotlin/Lazy;->getValue()Ljava/lang/Object;".toInstruction())
+                addInstruction("move-result-object v13".toInstruction())
+                addInstruction(BuilderInstruction21t(Opcode.IF_NEZ, 13, getLabel("slot")))
+                addInstruction("const/4 v0, 0x0".toInstruction())
+                addInstruction(BuilderInstruction10t(Opcode.GOTO, getLabel("after")))
+                addLabel("slot")
+                addInstruction("const-string v9, \"inline-composer-slot\"".toInstruction())
+                addLabel("after")
+                addInstruction("return-void".toInstruction())
+            }.methodImplementation.instructions.toList()
+
+        assertEquals(
+            MediaInlineComposerSlotSkip(firstBranchIndex = 0, skipIndex = 4, skippedWrites = listOf(13)),
+            resolveMediaInlineComposerSlotSkip(buildSlotSkip(unprovenWrite = false)),
+        )
+        assertFailsWith<PatchException> {
+            resolveMediaInlineComposerSlotSkip(buildSlotSkip(unprovenWrite = true))
         }
     }
 
@@ -1848,28 +1973,59 @@ class NewXResolverLinterTest {
     fun `post divider discovery survives merged callers and rejects unguarded drawing`() {
         // Both 12.35 prod and 12.36 beta have this same helper; only their synthetic callers moved.
         assertTrue(dividerContentFixture(guarded = true).isPostDividerContentHelper())
+        assertEquals(5, dividerContentFixture(guarded = true).resolvePostDividerVisibilityParameterIndex())
         assertFalse(dividerContentFixture(guarded = false).isPostDividerContentHelper())
         assertFalse(dividerContentFixture(guarded = true, overwriteVisibility = true).isPostDividerContentHelper())
+
+        // 12.52+ adds a second boolean (drawWithModifier) checked with if-nez before HorizontalDivider;
+        // the resolver must still match and select the showDivider parameter (index 5).
+        val twoBoolHelper = dividerContentFixture(guarded = true, extraDrawModeFlag = true)
+        assertTrue(twoBoolHelper.isPostDividerContentHelper())
+        assertEquals(5, twoBoolHelper.resolvePostDividerVisibilityParameterIndex())
+        // Two if-eqz boolean guards are ambiguous and must be rejected.
+        assertFalse(dividerContentFixture(guarded = true, extraDrawModeFlag = true, secondFlagAlsoIfEqz = true).isPostDividerContentHelper())
     }
 
-    private fun dividerContentFixture(guarded: Boolean, overwriteVisibility: Boolean = false): Method {
-        val implementation = MethodImplementationBuilder(15)
+    private fun dividerContentFixture(
+        guarded: Boolean,
+        overwriteVisibility: Boolean = false,
+        extraDrawModeFlag: Boolean = false,
+        secondFlagAlsoIfEqz: Boolean = false,
+    ): Method {
+        val registerCount = if (extraDrawModeFlag) 16 else 15
+        val contentReg = if (extraDrawModeFlag) 12 else 12
+        val composerReg = if (extraDrawModeFlag) 11 else 11
+        val visibleReg = 14
+        val drawModeReg = 15
+        val implementation = MethodImplementationBuilder(registerCount)
         implementation.addInstruction(
-            "invoke-virtual {v12, v11, v0}, Landroidx/compose/runtime/internal/Fixture;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;".toInstruction(),
+            "invoke-virtual {v$contentReg, v$composerReg, v0}, Landroidx/compose/runtime/internal/Fixture;->invoke(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;".toInstruction(),
         )
-        if (overwriteVisibility) implementation.addInstruction("const/4 v14, 0x0".toInstruction())
+        if (overwriteVisibility) implementation.addInstruction("const/4 v$visibleReg, 0x0".toInstruction())
         if (guarded) {
-            implementation.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, 14, implementation.getLabel("afterDivider")))
+            implementation.addInstruction(BuilderInstruction21t(Opcode.IF_EQZ, visibleReg, implementation.getLabel("afterDivider")))
+        }
+        if (extraDrawModeFlag) {
+            val opcode = if (secondFlagAlsoIfEqz) Opcode.IF_EQZ else Opcode.IF_NEZ
+            implementation.addInstruction(BuilderInstruction21t(opcode, drawModeReg, implementation.getLabel("afterDivider")))
         }
         implementation.addInstruction(
             "invoke-static/range {v0 .. v6}, Landroidx/compose/material3/Fixture;->draw(FIIJLandroidx/compose/runtime/Composer;Landroidx/compose/ui/Modifier;)V".toInstruction(),
         )
         implementation.addLabel("afterDivider")
         implementation.addInstruction("return-void".toInstruction())
+        val params = buildList {
+            add("I")
+            add("I")
+            add("Landroidx/compose/runtime/Composer;")
+            add("Landroidx/compose/runtime/internal/Fixture;")
+            add("Landroidx/compose/ui/Modifier;")
+            add("Z")
+            if (extraDrawModeFlag) add("Z")
+        }
         return ImmutableMethod(
             "Lfixture/MovedContentDivider;", "render",
-            listOf("I", "I", "Landroidx/compose/runtime/Composer;", "Landroidx/compose/runtime/internal/Fixture;", "Landroidx/compose/ui/Modifier;", "Z")
-                .map { ImmutableMethodParameter(it, emptySet(), null) },
+            params.map { ImmutableMethodParameter(it, emptySet(), null) },
             "V", AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
             emptySet<ImmutableAnnotation>(), emptySet<HiddenApiRestriction>(), implementation.methodImplementation,
         )
@@ -2563,6 +2719,24 @@ class NewXResolverLinterTest {
             }
 
         assertEquals(listOf(10), selected)
+
+        // 12.52+ Compose adds an explicit String key before Object contentType (5-parameter shape).
+        val fiveParamInstructions =
+            listOf(
+                "const/4 v0, 0x0".toInstruction(),
+                "new-instance v2, Lfixture/DividerAdapter;".toInstruction(),
+                "const/16 v3, 0x7".toInstruction(),
+                "invoke-direct {v2, v4, v3}, Lfixture/DividerAdapter;-><init>(Ljava/lang/Object;I)V".toInstruction(),
+                "new-instance v5, Landroidx/compose/runtime/internal/g;".toInstruction(),
+                "const v6, 0x1".toInstruction(),
+                "const/4 v7, 0x1".toInstruction(),
+                "invoke-direct {v5, v6, v7, v2}, Landroidx/compose/runtime/internal/g;-><init>(IZLjava/lang/Object;)V".toInstruction(),
+                "invoke-static {v10, v0, v11, v5, v7}, Landroidx/compose/foundation/lazy/d0;->c(Landroidx/compose/foundation/lazy/d0;Ljava/lang/String;Ljava/lang/Object;Lkotlin/jvm/functions/Function3;I)V".toInstruction(),
+            )
+        assertEquals(
+            listOf(8),
+            fiveParamInstructions.timelineModuleDividerItemIndices(::dividerAdapterCaseBlock),
+        )
     }
 
     @Test

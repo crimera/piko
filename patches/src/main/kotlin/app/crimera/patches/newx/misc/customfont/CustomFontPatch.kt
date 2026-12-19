@@ -38,7 +38,8 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 /**
  * Matches the Compose paragraph intrinsics constructor (AndroidParagraphIntrinsics, obfuscated
  * to `androidx/compose/ui/text/platform/d` through 12.26.x and moved to `androidx/compose/ui/text/c`
- * with an added trailing boolean parameter in 12.27.0-alpha.01). The constructor resolves the
+ * with an added trailing boolean parameter in 12.27.0-alpha.01, and to `androidx/compose/ui/text/b`
+ * with a second trailing boolean in 12.52.0). The constructor resolves the
  * paragraph's [android.graphics.Typeface] from the text style and applies it to the
  * paragraph TextPaint. NewX renders Compose-first, so this single constructor carries every
  * text surface (timeline, buttons, settings). Legacy View text has its own dedicated patch
@@ -195,7 +196,10 @@ val customFontPatch =
             }
             val paragraphMatch = paragraphMatches.single()
             val paragraphMethod = paragraphMatch.method
-            if (paragraphMethod.name != "<init>" || paragraphMethod.parameterTypes.size !in 6..7) {
+            if (paragraphMethod.name != "<init>" ||
+                paragraphMethod.parameterTypes.size < 6 ||
+                paragraphMethod.parameterTypes.firstOrNull()?.toString() != "Ljava/lang/String;"
+            ) {
                 throw PatchException(
                     "NewX compose paragraph typeface anchor is not the expected intrinsics " +
                         "constructor: ${paragraphMethod}",
