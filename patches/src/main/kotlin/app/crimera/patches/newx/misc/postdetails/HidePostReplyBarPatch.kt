@@ -118,6 +118,8 @@ private fun mediaInlineComposerFactoryGateCandidates(
 internal data class MediaInlineComposerSlotSkip(
     val firstBranchIndex: Int,
     val skipIndex: Int,
+    // Registers the skipped checks write; the skip zeroes them, as on the original null path.
+    val skippedWrites: List<Int>,
 )
 
 /**
@@ -185,7 +187,23 @@ internal fun resolveMediaInlineComposerSlotSkip(instructions: List<Instruction>)
     ) {
         throw PatchException("NewX media inline-composer slot checks are not contiguous")
     }
-    return MediaInlineComposerSlotSkip(firstBranchIndex = firstBranch, skipIndex = lastBranch + 1)
+    // The null fall-through is only reached when every check saw zero/null, so the skip reproduces
+    // that state for the registers it bypasses instead of leaving them with their earlier values.
+    val skippedWrites =
+        (firstBranch + 1 until lastBranch).mapNotNull { index ->
+            val insn = instructions[index]
+            if (!insn.opcode.setsRegister()) return@mapNotNull null
+            if (insn.opcode.setsWideRegister()) {
+                throw PatchException("NewX media inline-composer slot checks write a wide register")
+            }
+            (insn as? OneRegisterInstruction)?.registerA
+                ?: throw PatchException("NewX media inline-composer slot check write has no destination: $insn")
+        }.distinct()
+    return MediaInlineComposerSlotSkip(
+        firstBranchIndex = firstBranch,
+        skipIndex = lastBranch + 1,
+        skippedWrites = skippedWrites,
+    )
 }
 
 private val CONDITIONAL_BRANCH_OPCODES = setOf(
@@ -431,7 +449,9 @@ val newXHidePostReplyBarPatch =
                         mediaSettingRegister,
                     )
                     moveResult(mediaSettingRegister, "Z")
-                    ifNez(mediaSettingRegister, Target.AfterOriginal(skip.skipIndex - skip.firstBranchIndex))
+                    ifEqz(mediaSettingRegister, Target.Original)
+                    skip.skippedWrites.forEach { register -> constInt(register, 0) }
+                    goto(Target.AfterOriginal(skip.skipIndex - skip.firstBranchIndex))
                 }
             } else {
                 val gate = gates.single()

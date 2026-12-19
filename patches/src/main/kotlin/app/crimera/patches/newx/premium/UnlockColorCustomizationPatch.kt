@@ -17,6 +17,8 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
@@ -28,6 +30,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 // unrelated settings screens (privacy/chats/notifications) share it, so the feature segment is
 // the discriminator and the premium-result shape below is the cardinality guard.
 private const val DISPLAY_SETTINGS_SCOPE = "/accessibility/display/"
+private val GOTO_OPCODES = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
 private const val FUNCTION5_DESCRIPTOR = "Lkotlin/jvm/functions/Function5;"
 private const val FUNCTION6_DESCRIPTOR = "Lkotlin/jvm/functions/Function6;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -93,7 +96,7 @@ private fun premiumResultIndices(
         // the premium case still casts its captured display-settings view model.
         constructedType.contains(DISPLAY_SETTINGS_SCOPE) ||
             instructions.drop(invokeIndex + 4)
-                .takeWhile { it.opcode != Opcode.RETURN_OBJECT }
+                .takeWhile { it.opcode != Opcode.RETURN_OBJECT && it.opcode !in GOTO_OPCODES }
                 .any { instruction ->
                     instruction.opcode == Opcode.CHECK_CAST &&
                         instruction.getReference<TypeReference>()?.type?.contains(DISPLAY_SETTINGS_SCOPE) == true
@@ -135,13 +138,20 @@ private fun unlockColorCustomization(match: Match) {
 
     val overrides =
         resultIndices.mapIndexed { position, resultIndex ->
-            val nextResultIndex = resultIndices.getOrNull(position + 1) ?: instructions.size
+            // Each case ends at its own return; never scan into a following merged-lambda case.
+            val caseEndIndex =
+                (resultIndex + 1 until instructions.size).firstOrNull { index ->
+                    instructions[index].opcode == Opcode.RETURN_OBJECT
+                } ?: instructions.size
+            val nextResultIndex = minOf(resultIndices.getOrNull(position + 1) ?: instructions.size, caseEndIndex)
+            // The unboxed premium value lives in the move-result destination, not the Boolean receiver.
             val resultRegister =
-                instructions[resultIndex].registersUsed.firstOrNull()
+                (instructions[resultIndex + 1] as? OneRegisterInstruction)?.registerA
                     ?: throw PatchException("NewX display-settings premium result has no destination register")
             val stateWriteIndices =
                 (resultIndex + 1 until nextResultIndex).filter { index ->
-                    instructions[index].opcode == Opcode.IPUT_BOOLEAN
+                    instructions[index].opcode == Opcode.IPUT_BOOLEAN &&
+                        (instructions[index] as? TwoRegisterInstruction)?.registerA == resultRegister
                 }
             if (stateWriteIndices.size != 1) {
                 throw PatchException(
