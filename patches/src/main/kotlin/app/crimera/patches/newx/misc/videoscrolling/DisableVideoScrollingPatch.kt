@@ -66,11 +66,16 @@ private val VERTICAL_PAGER_PARAMETERS_17 =
         "I",
     )
 
+// 12.52 bundles a Compose foundation release whose pager takes one more pager-package parameter
+// after the overscroll effect.
+private val VERTICAL_PAGER_PARAMETERS_18 =
+    VERTICAL_PAGER_PARAMETERS_17.take(12) + PAGER_PARAMETER_PREFIX + VERTICAL_PAGER_PARAMETERS_17.drop(12)
+
 private const val GESTURES_CLASS_PREFIX = "Landroidx/compose/foundation/gestures/"
 
-private object VerticalPager17Fingerprint : Fingerprint(
+private fun verticalPagerFingerprint(parameters: List<String>) = Fingerprint(
     returnType = "V",
-    parameters = VERTICAL_PAGER_PARAMETERS_17,
+    parameters = parameters,
     filters = listOf(
         // Orientation.Vertical
         fieldAccess(
@@ -84,6 +89,9 @@ private object VerticalPager17Fingerprint : Fingerprint(
             method.parameterTypes[9].startsWith(PAGER_PARAMETER_PREFIX)
     },
 )
+
+private val VerticalPager17Fingerprint = verticalPagerFingerprint(VERTICAL_PAGER_PARAMETERS_17)
+private val VerticalPager18Fingerprint = verticalPagerFingerprint(VERTICAL_PAGER_PARAMETERS_18)
 
 private fun patchVerticalPager(
     match: Match,
@@ -164,7 +172,9 @@ val newXDisableVideoScrollingPatch =
             )
 
         execute {
-            val matches = VerticalPager17Fingerprint.scopedMatchAllOrNull().orEmpty()
+            val matches =
+                VerticalPager17Fingerprint.scopedMatchAllOrNull().orEmpty() +
+                    VerticalPager18Fingerprint.scopedMatchAllOrNull().orEmpty()
             if (matches.size != 1) {
                 throw PatchException(
                     "Expected one NewX VerticalPager implementation, found ${matches.size}: " +

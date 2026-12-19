@@ -36,11 +36,17 @@ private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val X_PACKAGE_SCOPE = "Lcom/x/"
 
+private const val IMMUTABLE_COLLECTIONS_SCOPE = "Lkotlinx/collections/immutable/"
+
+// 12.52 R8 moved the converter from an X utility class into kotlinx.collections.immutable.
 private object TimelineItemsImmutableListConverterFingerprint : Fingerprint(
-    definingClass = X_PACKAGE_SCOPE,
     parameters = listOf(ITERABLE_DESCRIPTOR),
     custom = { method, _ ->
-        AccessFlags.STATIC.isSet(method.accessFlags) &&
+        (
+            method.definingClass.startsWith(X_PACKAGE_SCOPE) ||
+                method.definingClass.startsWith(IMMUTABLE_COLLECTIONS_SCOPE)
+        ) &&
+            AccessFlags.STATIC.isSet(method.accessFlags) &&
             method.returnType.startsWith("Lkotlinx/collections/immutable/")
     },
 )

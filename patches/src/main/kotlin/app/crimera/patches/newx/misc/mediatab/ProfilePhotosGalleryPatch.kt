@@ -533,13 +533,13 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
                 // The scroll state (LazyListState) is obfuscated too; match it by the
                 // stable lazy scope instead of its release-specific short name. The
                 // lazy/grid state lives deeper and is excluded by the direct-scope check.
+                // 12.53 R8 reorders the parameters, so only their roles are compared.
                 val parameters = method.parameterDescriptors()
+                val lazyStates = parameters.filter { isDirectDescriptorInScope(it, COMPOSE_LAZY_SCOPE) }
                 parameters.size == 5 &&
-                    parameters[0] == stateInterface.type &&
-                    isDirectDescriptorInScope(parameters[1], COMPOSE_LAZY_SCOPE) &&
-                    parameters[2] == FUNCTION2 &&
-                    parameters[3] == COMPOSER &&
-                    parameters[4] == INT_DESCRIPTOR
+                    lazyStates.size == 1 &&
+                    parameters.toSet() ==
+                    setOf(stateInterface.type, lazyStates.single(), FUNCTION2, COMPOSER, INT_DESCRIPTOR)
             }
     val nativeTrigger =
         requireExactlyOne("NewX native bottom paginator scroll trigger", nativeTriggerCandidates)
@@ -1109,7 +1109,8 @@ private fun resolveNativePhotoViewerTarget(
                         if (method.name != "<init>") return@filter false
                         val parameters = method.parameterTypes.map(CharSequence::toString)
                         // Semantic prefix + trailing default-mask int; auxiliary primitive
-                        // parameters (e.g. the Boolean added in 12.41) are adapted, not matched.
+                        // parameters (e.g. the Boolean added in 12.41) and nullable models
+                        // (added in 12.52) are adapted, not matched.
                         parameters.size >= 7 &&
                             parameters[0] == JAVA_LIST &&
                             parameters[1] == INT_DESCRIPTOR &&
@@ -1118,7 +1119,9 @@ private fun resolveNativePhotoViewerTarget(
                             parameters[4] == STRING &&
                             parameters[5] == STRING &&
                             parameters.last() == INT_DESCRIPTOR &&
-                            parameters.subList(6, parameters.size - 1).all { it in INT_LIKE_PRIMITIVES }
+                            parameters.subList(6, parameters.size - 1).all {
+                                it in INT_LIKE_PRIMITIVES || it.startsWith("L")
+                            }
                     }
                     .forEach { constructor ->
                         add(routeClass to constructor)
@@ -1391,7 +1394,7 @@ private fun Block.itemClickViewerInstructions(
     constInt(4, 0)
     constInt(5, 0)
     constInt(6, 0)
-    // Auxiliary primitive constructor parameters (between the strings and the mask) default to 0.
+    // Auxiliary constructor parameters (between the strings and the mask) default to 0 / null.
     for (extra in 7 until event.routeParameterCount) constInt(extra, 0)
     constInt(event.routeParameterCount, event.viewerFlags)
     invokeDirect(
