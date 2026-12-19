@@ -141,7 +141,8 @@ private fun unlockColorCustomization(match: Match) {
             // Each case ends at its own return; never scan into a following merged-lambda case.
             val caseEndIndex =
                 (resultIndex + 1 until instructions.size).firstOrNull { index ->
-                    instructions[index].opcode == Opcode.RETURN_OBJECT
+                    instructions[index].opcode == Opcode.RETURN_OBJECT ||
+                        instructions[index].opcode in GOTO_OPCODES
                 } ?: instructions.size
             val nextResultIndex = minOf(resultIndices.getOrNull(position + 1) ?: instructions.size, caseEndIndex)
             // The unboxed premium value lives in the move-result destination, not the Boolean receiver.

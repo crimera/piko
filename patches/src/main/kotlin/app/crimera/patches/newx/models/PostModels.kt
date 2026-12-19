@@ -694,6 +694,7 @@ private fun Method.hasInlineActionCollectionResultFlow(
             val resultRegister = (instruction as? OneRegisterInstruction)?.registerA
             if (resultRegister != null) {
                 valueRegisters.remove(resultRegister)
+                replacementRegisters.remove(resultRegister)
                 if (pendingEntryResults.remove(index) == resultRegister) {
                     valueRegisters += resultRegister
                 }
