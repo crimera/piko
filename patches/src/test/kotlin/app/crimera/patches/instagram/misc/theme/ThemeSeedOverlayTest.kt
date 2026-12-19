@@ -6,6 +6,8 @@
 
 package app.crimera.patches.instagram.misc.theme
 
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import java.nio.file.Files
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
@@ -252,6 +254,32 @@ class ThemeSeedOverlayTest {
             assertEquals("#015a0003", light[alias])
             assertEquals("#015a000a", dark[alias])
         }
+    }
+
+    @Test
+    fun composePrismColorBridgeBuildsWithAccentOverrides() {
+        val owner = "Lcom/example/Theme;"
+        val holderField = ImmutableFieldReference("Lcom/example/Holder;", "A00", "Lcom/example/Palette;")
+        val refresh = ImmutableMethodReference("Lcom/example/Holder;", "pikoRefreshPrismPalette", emptyList(), "V")
+        val backgroundField = ImmutableFieldReference("Lcom/example/Palette;", "A00", "J")
+        val accentField = ImmutableFieldReference("Lcom/example/Colors;", "INDIGO_1000", "J")
+        val originalField = ImmutableFieldReference(owner, "pikoPrismOriginal0", "J")
+        val method = createComposePrismColorBridge(
+            owner = owner,
+            paletteRuntime = ComposePrismPaletteRuntime(
+                backgroundFields = listOf(backgroundField),
+                holders = listOf(ComposePrismPaletteHolder(holderField, refresh)),
+            ),
+            colorOverrides = listOf(
+                ComposePrismColorOverride(
+                    field = accentField,
+                    shadeSlot = 8,
+                    originalField = originalField,
+                ),
+            ),
+        )
+        assertEquals(listOf("I", "Z", "[I"), method.parameterTypes.map { it.toString() })
+        assertTrue(method.implementation!!.instructions.count() > 20)
     }
 
     @Test

@@ -21,6 +21,8 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.toInstruction
@@ -28,6 +30,7 @@ import app.morphe.util.findInstructionIndicesReversed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
+import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -37,12 +40,16 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
 // GRAY_1600 is compiled into Compose, so runtime themes override only its background uses.
+private const val PRISM_COLORS_CLASS = "Lcom/instagram/compose/core/theme/BasePrismColors;"
 private const val PRISM_COLORS_V2_CLASS = "Lcom/instagram/compose/core/theme/BasePrismColorsV2;"
+private const val PRISM_ORIGINALS_SAVED_FIELD = "pikoPrismOriginalsSaved"
 private const val GRAY_1600_FIELD_NAME = "GRAY_1600"
 private const val GRAY_0100_FIELD_NAME = "GRAY_0100"
 private const val MATERIAL_YOU_THEME_CLASS =
@@ -119,44 +126,98 @@ internal data class ComposePrismPaletteRuntime(
     val holders: List<ComposePrismPaletteHolder>,
 )
 
+internal data class ComposePrismColorOverride(
+    val field: FieldReference,
+    val shadeSlot: Int,
+    val originalField: FieldReference,
+)
+
 internal fun createComposePrismColorBridge(
     owner: String,
     paletteRuntime: ComposePrismPaletteRuntime,
+    colorOverrides: List<ComposePrismColorOverride>,
 ): MutableMethod {
     val implementation =
-        MethodImplementationBuilder(7).apply {
+        MethodImplementationBuilder(12).apply {
+            // Save the stock Prism colors once so disabling Material You can restore them.
+            addInstruction("sget-boolean v0, $owner->$PRISM_ORIGINALS_SAVED_FIELD:Z".toInstruction())
+            addInstruction(
+                BuilderInstruction21t(
+                    Opcode.IF_NEZ,
+                    0,
+                    getLabel("piko_prism_originals_saved"),
+                ),
+            )
+            colorOverrides.forEach { override ->
+                addInstruction("sget-wide v2, ${override.field}".toInstruction())
+                addInstruction("sput-wide v2, ${override.originalField}".toInstruction())
+            }
+            addInstruction("const/4 v0, 1".toInstruction())
+            addInstruction("sput-boolean v0, $owner->$PRISM_ORIGINALS_SAVED_FIELD:Z".toInstruction())
+            addLabel("piko_prism_originals_saved")
+
+            // A null accent array restores the stock Prism palette.
             addInstruction(
                 BuilderInstruction21t(
                     Opcode.IF_EQZ,
-                    6,
-                    getLabel("piko_compose_prism_write"),
+                    11,
+                    getLabel("piko_prism_restore"),
+                ),
+            )
+            colorOverrides.forEach { override ->
+                addInstruction("const/16 v5, ${override.shadeSlot}".toInstruction())
+                addInstruction("aget v1, v11, v5".toInstruction())
+                addInstruction("int-to-long v2, v1".toInstruction())
+                addInstruction("const/16 v4, 0x20".toInstruction())
+                addInstruction("shl-long/2addr v2, v4".toInstruction())
+                addInstruction("sput-wide v2, ${override.field}".toInstruction())
+            }
+            addInstruction(
+                BuilderInstruction10t(
+                    Opcode.GOTO,
+                    getLabel("piko_prism_colors_applied"),
+                ),
+            )
+            addLabel("piko_prism_restore")
+            colorOverrides.forEach { override ->
+                addInstruction("sget-wide v2, ${override.originalField}".toInstruction())
+                addInstruction("sput-wide v2, ${override.field}".toInstruction())
+            }
+            addLabel("piko_prism_colors_applied")
+
+            addInstruction(
+                BuilderInstruction21t(
+                    Opcode.IF_EQZ,
+                    10,
+                    getLabel("piko_prism_palettes_refreshed"),
                 ),
             )
             paletteRuntime.holders.forEach { holder ->
                 addInstruction("invoke-static {}, ${holder.refreshMethod}".toInstruction())
             }
-            addLabel("piko_compose_prism_write")
+            addLabel("piko_prism_palettes_refreshed")
+
             addInstruction(
                 BuilderInstruction21t(
                     Opcode.IF_EQZ,
-                    5,
-                    getLabel("piko_compose_prism_return"),
+                    9,
+                    getLabel("piko_prism_return"),
                 ),
             )
-            addInstruction("int-to-long v0, v5".toInstruction())
-            addInstruction("const/16 v3, 0x20".toInstruction())
-            addInstruction("shl-long/2addr v0, v3".toInstruction())
+            addInstruction("int-to-long v2, v9".toInstruction())
+            addInstruction("const/16 v4, 0x20".toInstruction())
+            addInstruction("shl-long/2addr v2, v4".toInstruction())
             paletteRuntime.holders.forEach { holder ->
                 addInstruction(
-                    "sget-object v2, ${holder.cachedPaletteField}".toInstruction(),
+                    "sget-object v0, ${holder.cachedPaletteField}".toInstruction(),
                 )
                 paletteRuntime.backgroundFields.forEach { backgroundField ->
                     addInstruction(
-                        "iput-wide v0, v2, $backgroundField".toInstruction(),
+                        "iput-wide v2, v0, $backgroundField".toInstruction(),
                     )
                 }
             }
-            addLabel("piko_compose_prism_return")
+            addLabel("piko_prism_return")
             addInstruction("return-void".toInstruction())
         }.methodImplementation
     return MutableMethod(
@@ -166,6 +227,7 @@ internal fun createComposePrismColorBridge(
             listOf(
                 ImmutableMethodParameter("I", emptySet(), null),
                 ImmutableMethodParameter("Z", emptySet(), null),
+                ImmutableMethodParameter("[I", emptySet(), null),
             ),
             "V",
             AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
@@ -193,10 +255,11 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
     installComposeSearchRowBackgroundOverride()
 
     val extensionClass = mutableClassDefBy(MATERIAL_YOU_THEME_CLASS)
+    val colorOverrides = installComposePrismAccentOverrides(extensionClass)
     val bridgeCandidates =
         extensionClass.methods.filter {
             it.name == COMPOSE_PRISM_COLOR_BRIDGE_NAME &&
-                it.parameterTypes.map(CharSequence::toString) == listOf("I", "Z") &&
+                it.parameterTypes.map(CharSequence::toString) == listOf("I", "Z", "[I") &&
                 it.returnType == "V"
         }
     if (bridgeCandidates.size != 1) {
@@ -218,8 +281,164 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
         createComposePrismColorBridge(
             owner = MATERIAL_YOU_THEME_CLASS,
             paletteRuntime = paletteRuntime,
+            colorOverrides = colorOverrides,
         ),
     )
+}
+
+// Slots match MaterialYouThemeAPI31.ACCENT1_RESOURCES / SeedPalette TONES:
+// 0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000.
+private val prismIndigoShadeSlotsV2 =
+    mapOf(
+        "INDIGO_0000" to 2,
+        "INDIGO_0100" to 2,
+        "INDIGO_0200" to 3,
+        "INDIGO_0300" to 3,
+        "INDIGO_0400" to 4,
+        "INDIGO_0500" to 4,
+        "INDIGO_0600" to 5,
+        "INDIGO_0700" to 6,
+        "INDIGO_0800" to 7,
+        "INDIGO_0900" to 8,
+        "INDIGO_1000" to 8,
+        "INDIGO_1100" to 9,
+        "INDIGO_1200" to 9,
+        "INDIGO_1300" to 10,
+        "INDIGO_1400" to 10,
+        "INDIGO_1500" to 11,
+        "INDIGO_1600" to 11,
+    )
+
+private val prismBlueShadeSlotsV2 =
+    mapOf(
+        "BLUE_0000" to 2,
+        "BLUE_0100" to 2,
+        "BLUE_0200" to 3,
+        "BLUE_0300" to 3,
+        "BLUE_0400" to 3,
+        "BLUE_0500" to 4,
+        "BLUE_0600" to 4,
+        "BLUE_0700" to 5,
+        "BLUE_0800" to 6,
+        "BLUE_0900" to 7,
+        "BLUE_1000" to 8,
+        "BLUE_1100" to 9,
+        "BLUE_1200" to 10,
+        "BLUE_1300" to 10,
+        "BLUE_1400" to 11,
+        "BLUE_1500" to 11,
+        "BLUE_1600" to 11,
+    )
+
+private val prismIndigoShadeSlotsLegacy =
+    mapOf(
+        "INDIGO_000" to 2,
+        "INDIGO_050" to 3,
+        "INDIGO_400" to 7,
+        "INDIGO_0" to 2,
+        "INDIGO_1" to 4,
+        "INDIGO_2" to 5,
+        "INDIGO_3" to 6,
+        "INDIGO_4" to 8,
+        "INDIGO_5" to 8,
+        "INDIGO_6" to 9,
+        "INDIGO_7" to 10,
+        "INDIGO_8" to 10,
+        "INDIGO_9" to 11,
+    )
+
+private val prismBlueShadeSlotsLegacy =
+    mapOf(
+        "BLUE_0" to 2,
+        "BLUE_1" to 3,
+        "BLUE_2" to 4,
+        "BLUE_3" to 5,
+        "BLUE_4" to 6,
+        "BLUE_5" to 7,
+        "BLUE_6" to 8,
+        "BLUE_7" to 9,
+        "BLUE_8" to 10,
+        "BLUE_9" to 11,
+    )
+
+private fun installComposePrismAccentOverrides(
+    extensionClass: MutableClass,
+): List<ComposePrismColorOverride> {
+    val originalFields =
+        extensionClass.fields.filter { field ->
+            field.name.startsWith("pikoPrismOriginal") && field.type == "J"
+        }
+    check(originalFields.isEmpty()) {
+        "Compose prism accent originals already exist in MaterialYouTheme"
+    }
+    if (
+        extensionClass.fields.none {
+            it.name == PRISM_ORIGINALS_SAVED_FIELD && it.type == "Z"
+        }
+    ) {
+        extensionClass.fields.add(
+            ImmutableField(
+                MATERIAL_YOU_THEME_CLASS,
+                PRISM_ORIGINALS_SAVED_FIELD,
+                "Z",
+                AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                null,
+                emptySet(),
+                emptySet(),
+            ).toMutable(),
+        )
+    }
+
+    val classMappings =
+        listOf(
+            PRISM_COLORS_V2_CLASS to (prismIndigoShadeSlotsV2 + prismBlueShadeSlotsV2),
+            PRISM_COLORS_CLASS to (prismIndigoShadeSlotsLegacy + prismBlueShadeSlotsLegacy),
+        )
+    val overrides = mutableListOf<ComposePrismColorOverride>()
+    classMappings.forEach { (classDescriptor, shadeSlots) ->
+        val classDef = mutableClassDefBy(classDescriptor)
+        shadeSlots.forEach { (fieldName, shadeSlot) ->
+            val field =
+                classDef.fields.singleOrNull {
+                    it.name == fieldName && it.type == "J"
+                } ?: return@forEach
+            if (
+                !AccessFlags.PUBLIC.isSet(field.accessFlags) ||
+                !AccessFlags.STATIC.isSet(field.accessFlags)
+            ) {
+                throw PatchException(
+                    "Prism color field $classDescriptor->$fieldName has an invalid shape",
+                )
+            }
+            field.accessFlags = composePrismBlackFieldAccessFlags(field.accessFlags)
+            val originalName = "pikoPrismOriginal${overrides.size}"
+            val originalField =
+                ImmutableField(
+                    MATERIAL_YOU_THEME_CLASS,
+                    originalName,
+                    "J",
+                    AccessFlags.PRIVATE.value or AccessFlags.STATIC.value,
+                    null,
+                    emptySet(),
+                    emptySet(),
+                )
+            extensionClass.fields.add(originalField.toMutable())
+            overrides +=
+                ComposePrismColorOverride(
+                    field = ImmutableFieldReference(classDescriptor, fieldName, "J"),
+                    shadeSlot = shadeSlot,
+                    originalField = ImmutableFieldReference(MATERIAL_YOU_THEME_CLASS, originalName, "J"),
+                )
+        }
+    }
+    check(
+        overrides.any {
+            it.field.definingClass == PRISM_COLORS_V2_CLASS && it.field.name == "INDIGO_1000"
+        },
+    ) {
+        "Unable to find Prism accent color fields"
+    }
+    return overrides
 }
 
 private fun installComposeSearchRowBackgroundOverride() {
