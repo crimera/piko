@@ -1014,7 +1014,7 @@ class NewXResolverLinterTest {
                 "Lfixture/Like;", "render", emptyList(), "V", AccessFlags.STATIC.value,
                 emptySet(), emptySet(), code.methodImplementation,
             ))
-            assertEquals("active", method.injectActivatedLikeTint(0).field.name)
+            assertEquals("active", method.injectActivatedLikeTint(0).field?.name)
         }
     }
 

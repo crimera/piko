@@ -67,6 +67,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
 import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.WideLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
@@ -1113,6 +1114,10 @@ private fun patchDynamicAccentPalettes() {
             standard to dark
         }
 
+    if (patchConstantAccentGetters(paletteInterfaceDescriptor, standardDescriptor, darkDescriptor)) {
+        return
+    }
+
     val standardConstructor = resolveNoArgConstructor(standardDescriptor)
     val darkConstructor = resolveNoArgConstructor(darkDescriptor)
     val standardAccentFields =
@@ -1150,6 +1155,144 @@ private fun patchDynamicAccentPalettes() {
         tonesByField,
         expandedDark.scratchRegisterStart,
     )
+}
+
+/**
+ * 12.52+ R8 folds the palette color fields into getters that return a wide literal, so the palette
+ * classes no longer read the static color ramp in a constructor. The accent getters are resolved by
+ * the XDS color-name lookup ("blue0" .. "blue1100"), and each palette getter is hooked by the tone
+ * whose standard value it returns, which keeps the reversed dark ramp mapped like the field reads.
+ *
+ * Returns false when the palettes still use the constructor layout.
+ */
+private fun patchConstantAccentGetters(
+    paletteInterfaceDescriptor: String,
+    standardDescriptor: String,
+    darkDescriptor: String,
+): Boolean {
+    val standardClass = mutableClassDefBy(standardDescriptor)
+    val darkClass = mutableClassDefBy(darkDescriptor)
+    val hasConstructorRamp =
+        standardClass.methods.any { method ->
+            method.name == "<init>" &&
+                method.parameterTypes.isEmpty() &&
+                method.instructionsOrNull?.any { it.opcode == Opcode.SGET_WIDE } == true
+        }
+    if (hasConstructorRamp) return false
+
+    val accentGetters = resolveAccentGetterNames(paletteInterfaceDescriptor)
+    val standardGetters = accentGetters.map { name -> standardClass.constantColorGetter(name) }
+    val darkGetters = accentGetters.map { name -> darkClass.constantColorGetter(name) }
+    val standardValues = standardGetters.map { (_, value) -> value }
+    val darkValues = darkGetters.map { (_, value) -> value }
+    if (standardValues.distinct().size != ACCENT_TONE_COUNT || darkValues != standardValues.asReversed()) {
+        throw PatchException(
+            "NewX constant accent getters are not a reversed ramp: " +
+                "standard=${standardValues.map(java.lang.Long::toHexString)}, " +
+                "dark=${darkValues.map(java.lang.Long::toHexString)}",
+        )
+    }
+
+    (standardGetters + darkGetters).forEach { (getter, value) ->
+        getter.injectConstantAccentTone(standardValues.indexOf(value))
+    }
+    return true
+}
+
+private val ACCENT_COLOR_NAMES =
+    listOf(
+        "blue0", "blue50", "blue100", "blue200", "blue300", "blue400", "blue500",
+        "blue600", "blue700", "blue800", "blue900", "blue1000", "blue1100",
+    )
+
+private fun resolveAccentGetterNames(paletteInterfaceDescriptor: String): List<String> {
+    val namedColorGetters = mutableMapOf<String, MutableSet<String>>()
+    classDefForEach { classDef ->
+        if (!classDef.type.startsWith("Lcom/x/")) return@classDefForEach
+        classDef.methods.forEach methods@{ method ->
+            if (method.returnType != "J" || method.parameterTypes.firstOrNull() != "Ljava/lang/String;") {
+                return@methods
+            }
+            val instructions = method.instructionsOrNull ?: return@methods
+            var colorName: String? = null
+            instructions.forEach { instruction ->
+                when (instruction.opcode) {
+                    Opcode.CONST_STRING, Opcode.CONST_STRING_JUMBO ->
+                        colorName = instruction.getReference<StringReference>()?.string
+                            ?.takeIf { name -> name in ACCENT_COLOR_NAMES }
+                    Opcode.INVOKE_INTERFACE -> {
+                        val reference = instruction.getReference<MethodReference>()
+                        val name = colorName
+                        if (name != null &&
+                            reference?.definingClass == paletteInterfaceDescriptor &&
+                            reference.parameterTypes.isEmpty() &&
+                            reference.returnType == "J"
+                        ) {
+                            namedColorGetters.getOrPut(name) { mutableSetOf() }.add(reference.name)
+                            colorName = null
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
+    return ACCENT_COLOR_NAMES.map { name ->
+        namedColorGetters[name]?.singleOrNull()
+            ?: throw PatchException(
+                "Expected one NewX palette getter for color $name, found ${namedColorGetters[name]}",
+            )
+    }.also { names ->
+        if (names.distinct().size != ACCENT_TONE_COUNT) {
+            throw PatchException("NewX accent color getters are not distinct: $names")
+        }
+    }
+}
+
+private val Method.instructionsOrNull: Iterable<Instruction>?
+    get() = implementation?.instructions
+
+private fun app.morphe.patcher.util.proxy.mutableTypes.MutableClass.constantColorGetter(
+    name: String,
+): Pair<MutableMethod, Long> {
+    val getter =
+        methods.singleOrNull { method ->
+            method.name == name && method.parameterTypes.isEmpty() && method.returnType == "J"
+        } ?: throw PatchException("NewX palette $type has no single color getter $name()J")
+    val instructions = getter.instructions.toList()
+    val literal = instructions.getOrNull(0) as? WideLiteralInstruction
+    val returned = instructions.getOrNull(1)
+    if (instructions.size != 2 ||
+        literal == null ||
+        returned?.opcode != Opcode.RETURN_WIDE ||
+        (returned as OneRegisterInstruction).registerA != (literal as OneRegisterInstruction).registerA
+    ) {
+        throw PatchException("NewX palette getter $getter does not return a constant color")
+    }
+    return getter to literal.wideLiteral
+}
+
+private fun MutableMethod.injectConstantAccentTone(tone: Int) {
+    if (tone !in 0 until ACCENT_TONE_COUNT) {
+        throw PatchException("NewX accent tone $tone is out of range for $this")
+    }
+    val colorRegister = (instructions.first() as OneRegisterInstruction).registerA
+    // The getter only returns the literal, so the receiver register is free for the settings flag.
+    val enabledRegister = p0Register
+    if (colorRegister !in 0..14 || enabledRegister > 15 || enabledRegister in colorRegister..colorRegister + 1) {
+        throw PatchException("NewX accent getter $this has unexpected registers")
+    }
+    insertHook(index = 1, relocateBranchTargets = false) {
+        invokeStatic(methodReference(PALETTE_IS_ENABLED_METHOD))
+        moveResult(enabledRegister, "Z")
+        invokeStatic(
+            methodReference("$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->accentTone$tone(JZ)J"),
+            colorRegister,
+            colorRegister + 1,
+            enabledRegister,
+        )
+        moveResult(colorRegister, "J")
+    }
 }
 
 private fun resolveNoArgConstructor(descriptor: String): MutableMethod {
@@ -1356,7 +1499,7 @@ private fun patchInlineActionTints() {
     }
     val activatedTint = tintMethod.injectActivatedLikeTint(unfavoriteRead.index)
     if (likeComposable != null) {
-        patchLikeIconComposable(likeComposable, activatedTint.field)
+        patchLikeIconComposable(likeComposable, activatedTint)
     } else {
         requireExactlyOne(
             "NewX unified like-button renderer receiving the activated tint",
@@ -1621,7 +1764,7 @@ private fun patchXdsChromeBackground(): Pair<MutableMethod, FieldReference> {
         val constructors = schemeClass.methods.filter { method ->
             method.name == "<init>" &&
                 method.returnType == "V" &&
-                method.parameterTypes.firstOrNull()?.toString() == "J" &&
+                method.firstColorParameterIndex() != null &&
                 method.assignsFirstColorParameter(field)
         }
         val constructor =
@@ -1650,7 +1793,8 @@ private fun patchXdsChromeBackground(): Pair<MutableMethod, FieldReference> {
         val darkConstructionCount = classInitializer.findDarkSchemeConstructions(
             schemeClass.type,
             darkSchemeEntryConstructors(schemeClass.methods, constructor),
-        ).size == 1
+        ).size == 1 ||
+            resolveFoldedDarkBackground(schemeClass.type, field) != null
         schemeResolution += "$field: singleton shape=$darkConstructionCount"
         darkConstructionCount
     }
@@ -1670,7 +1814,7 @@ private fun patchXdsChromeBackground(): Pair<MutableMethod, FieldReference> {
             schemeClass.methods.filter { method ->
                 method.name == "<init>" &&
                     method.returnType == "V" &&
-                    method.parameterTypes.firstOrNull()?.toString() == "J" &&
+                    method.firstColorParameterIndex() != null &&
                     method.assignsFirstColorParameter(backgroundField)
             },
         )
@@ -1688,6 +1832,28 @@ private fun patchXdsChromeBackground(): Pair<MutableMethod, FieldReference> {
             schemeClass.type,
             darkSchemeEntryConstructors(schemeClass.methods, constructor),
         )
+    if (darkSchemeConstructions.isEmpty()) {
+        val folded =
+            resolveFoldedDarkBackground(schemeClass.type, backgroundField)
+                ?: throw PatchException(
+                    "NewX XDS scheme has neither a dark scheme construction nor a folded dark " +
+                        "background: ${schemeClass.type}",
+                )
+        folded.overload.insertHook(
+            index = folded.literalIndex + 1,
+            // The default branch jumps past the explicit color, so its label must stay on the
+            // merge instruction and only the explicit (dark) value is routed through the hook.
+            relocateBranchTargets = false,
+        ) {
+            invokeStatic(
+                methodReference(XDS_CHROME_BACKGROUND_METHOD),
+                folded.colorRegister,
+                folded.colorRegister + 1,
+            )
+            moveResult(folded.colorRegister, "J")
+        }
+        return constructor to backgroundField
+    }
     val darkConstruction =
         requireExactlyOne(
             "NewX XDS dark scheme construction for the chrome background",
@@ -2440,6 +2606,137 @@ private fun Instruction.invokeArgumentRegisters(): List<Int>? = when (this) {
     else -> null
 }
 
+/**
+ * Index of the scheme's first color parameter: the first parameter, or the second one when 12.52+
+ * declares `isLight` ahead of the colors.
+ */
+private fun Method.firstColorParameterIndex(): Int? {
+    val parameters = parameterTypes.map(CharSequence::toString)
+    return when {
+        parameters.firstOrNull() == "J" -> 0
+        parameters.getOrNull(0) == "Z" && parameters.getOrNull(1) == "J" -> 1
+        else -> null
+    }
+}
+
+private class XdsFoldedDarkBackground(
+    val overload: MutableMethod,
+    val literalIndex: Int,
+    val colorRegister: Int,
+)
+
+/**
+ * 12.52+ R8 folds the dark scheme's class-init arguments into the default-mask overload: the
+ * static initializer passes only masks, and the branch taken when the first-color mask bit is
+ * clear loads the dark background as a literal. That literal is the dark chrome background, as
+ * long as the static initializer is the only caller of the overload and exactly one of its
+ * constructions clears the bit (together with the `isLight` bit, so it is the dark scheme).
+ */
+private fun resolveFoldedDarkBackground(
+    schemeDescriptor: String,
+    backgroundField: FieldReference,
+): XdsFoldedDarkBackground? {
+    // Branch targets are only resolvable on the mutable copy of the scheme class.
+    val methods = mutableClassDefBy(schemeDescriptor).methods
+    val storingConstructor =
+        methods.filter { method ->
+            method.name == "<init>" &&
+                method.returnType == "V" &&
+                method.firstColorParameterIndex() != null &&
+                method.assignsFirstColorParameter(backgroundField)
+        }.singleOrNull() ?: return null
+    val classInitializer =
+        methods.filter { method ->
+            method.name == "<clinit>" && method.parameterTypes.isEmpty() && method.returnType == "V"
+        }.singleOrNull() ?: return null
+    val colorIndex = storingConstructor.firstColorParameterIndex() ?: return null
+    if (colorIndex != 1) return null
+    val colorBit = 1 shl colorIndex
+    val overloads = methods.filter { method ->
+        method !== storingConstructor &&
+            method.name == "<init>" &&
+            method.returnType == "V" &&
+            method.parameterTypes.firstOrNull()?.toString() == "I" &&
+            method.delegatesToConstructor(storingConstructor)
+    }
+    val overload = overloads.singleOrNull() ?: return null
+    val overloadParameters = overload.parameterTypes.map(CharSequence::toString)
+
+    val initializerInstructions = classInitializer.implementation?.instructions?.toList() ?: return null
+    val masks = initializerInstructions.withIndex().mapNotNull { (index, instruction) ->
+        val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+        if (instruction.opcode !in DIRECT_INVOKE_OPCODES || !reference.isSameConstructorAs(overload)) {
+            return@mapNotNull null
+        }
+        val registers = instruction as? RegisterRangeInstruction ?: return null
+        if (registers.registerCount != 1 + overloadParameters.sumOf(String::registerWidth)) return null
+        initializerInstructions.resolveIntegerLiteralOnCurrentPath(index, registers.startRegister + 1)
+            ?: return null
+    }
+    val explicitColorMasks = masks.filter { mask -> mask and colorBit == 0 }
+    if (masks.size != 2 || explicitColorMasks.size != 1 || explicitColorMasks.single() and 1 != 0) {
+        return null
+    }
+    if (!overload.isOnlyCalledFrom(classInitializer)) return null
+
+    val implementation = overload.implementation ?: return null
+    val instructions = implementation.instructions.toList()
+    val maskRegister =
+        implementation.registerCount - overloadParameters.sumOf(String::registerWidth)
+    val literalIndices = instructions.withIndex().mapNotNull { (index, instruction) ->
+        if (instruction.opcode != Opcode.AND_INT_LIT8 && instruction.opcode != Opcode.AND_INT_LIT16) {
+            return@mapNotNull null
+        }
+        val and = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
+        if ((instruction as? NarrowLiteralInstruction)?.narrowLiteral != colorBit) return@mapNotNull null
+        if (!instructions.integerRegisterResolvesToParameter(index, and.registerB, maskRegister)) {
+            return@mapNotNull null
+        }
+        val branch = instructions.getOrNull(index + 1) as? BuilderOffsetInstruction ?: return@mapNotNull null
+        if (branch.opcode != Opcode.IF_EQZ || (branch as OneRegisterInstruction).registerA != and.registerA) {
+            return@mapNotNull null
+        }
+        branch.target.location.index
+    }
+    val literalIndex = literalIndices.singleOrNull() ?: return null
+    val literal = instructions.getOrNull(literalIndex)
+    val colorRegister =
+        (literal as? WideLiteralInstruction)?.let { (it as OneRegisterInstruction).registerA } ?: return null
+    // Both branches must load the same register pair and meet right after the explicit literal:
+    // the default branch ends with a wide load into it and a goto past the literal.
+    val defaultGoto = instructions.getOrNull(literalIndex - 1) as? BuilderOffsetInstruction ?: return null
+    val defaultLoad = instructions.getOrNull(literalIndex - 2) ?: return null
+    if (defaultGoto.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) ||
+        defaultGoto.target.location.index != literalIndex + 1 ||
+        defaultLoad !is WideLiteralInstruction ||
+        (defaultLoad as OneRegisterInstruction).registerA != colorRegister
+    ) {
+        return null
+    }
+    if (colorRegister !in 0..14) return null
+    return XdsFoldedDarkBackground(overload, literalIndex, colorRegister)
+}
+
+private fun Method.isOnlyCalledFrom(caller: Method): Boolean {
+    var callers = 0
+    classDefForEach { classDef ->
+        classDef.methods.forEach { method ->
+            method.implementation?.instructions?.forEach { instruction ->
+                if (instruction.opcode in DIRECT_INVOKE_OPCODES &&
+                    instruction.getReference<MethodReference>()?.isSameConstructorAs(this) == true
+                ) {
+                    if (method.definingClass != caller.definingClass || method.name != caller.name) {
+                        callers = Int.MAX_VALUE / 2
+                    } else {
+                        callers++
+                    }
+                }
+            }
+        }
+    }
+    return callers in 1 until Int.MAX_VALUE / 2
+}
+
 private fun Method.assignsFirstColorParameter(field: FieldReference): Boolean {
     if (AccessFlags.STATIC.isSet(accessFlags)) return false
     val implementation = implementation ?: return false
@@ -2452,8 +2749,11 @@ private fun Method.assignsFirstColorParameter(field: FieldReference): Boolean {
 
     val (index, instruction) = fieldWrites.single()
     val storedColorRegister = (instruction as? TwoRegisterInstruction)?.registerA ?: return false
+    val colorParameterIndex = firstColorParameterIndex() ?: return false
+    val parameters = parameterTypes.map(CharSequence::toString)
     val firstParameterRegister =
-        implementation.registerCount - parameterTypes.sumOf { it.toString().registerWidth() }
+        implementation.registerCount - parameters.sumOf(String::registerWidth) +
+            parameters.take(colorParameterIndex).sumOf(String::registerWidth)
     if (storedColorRegister == firstParameterRegister) return true
 
     val latestStoredColorWrite = instructions.take(index)
@@ -2701,9 +3001,22 @@ private fun Instruction.isComposeRendererCall(): Boolean {
 }
 
 internal data class ResolvedActivatedLikeTint(
-    val field: FieldReference,
+    /** Static color field of the active tint, or null when 12.52+ R8 folded it into [literal]. */
+    val field: FieldReference?,
+    val literal: Long?,
     val rendererCallIndex: Int,
 )
+
+private fun Instruction.isActiveLikeColorLoad(): Boolean =
+    (opcode == Opcode.SGET_WIDE && getReference<FieldReference>()?.type == "J") ||
+        this is WideLiteralInstruction
+
+private fun Instruction.loadsSameActiveLikeColor(tint: ResolvedActivatedLikeTint): Boolean =
+    if (tint.field != null) {
+        opcode == Opcode.SGET_WIDE && getReference<FieldReference>()?.toString() == tint.field.toString()
+    } else {
+        this is WideLiteralInstruction && wideLiteral == tint.literal
+    }
 
 private fun MutableMethod.composeRendererCallsForWideValue(
     loadIndex: Int,
@@ -2795,8 +3108,7 @@ internal fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolv
 
             methodInstructions.withIndex().filter { indexed ->
                 indexed.index in (unary.index + 1) until activeEnd &&
-                    indexed.value.opcode == Opcode.SGET_WIDE &&
-                    indexed.value.getReference<FieldReference>()?.type == "J"
+                    indexed.value.isActiveLikeColorLoad()
             }.filter { indexed ->
                 val colorRegister = (indexed.value as? OneRegisterInstruction)?.registerA
                     ?: return@filter false
@@ -2806,8 +3118,9 @@ internal fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolv
     }
     val colorLoad =
         requireExactlyOne("NewX activated-like tint load in the active branch of $this", colorCandidates)
-    val activeLikeField = colorLoad.value.getReference<FieldReference>()
-        ?: throw PatchException("NewX activated-like tint field is missing: $this")
+    val activeLikeField = colorLoad.value.takeIf { it.opcode == Opcode.SGET_WIDE }
+        ?.getReference<FieldReference>()
+    val activeLikeLiteral = (colorLoad.value as? WideLiteralInstruction)?.wideLiteral
     val colorRegister = (colorLoad.value as? OneRegisterInstruction)?.registerA
         ?: throw PatchException("NewX activated-like tint is not a one-register wide load: $this")
     val rendererCallIndex = requireExactlyOne(
@@ -2827,7 +3140,7 @@ internal fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolv
         )
         moveResult(colorRegister, "J")
     }
-    return ResolvedActivatedLikeTint(activeLikeField, rendererCallIndex)
+    return ResolvedActivatedLikeTint(activeLikeField, activeLikeLiteral, rendererCallIndex)
 }
 
 private fun List<Instruction>.resolveBooleanNormalizationValue(
@@ -2891,7 +3204,7 @@ private fun MutableMethod.resolveLottieRenderer(): ResolvedLottieRenderer {
 
 private fun patchLikeIconComposable(
     composable: MutableMethod,
-    activeLikeField: FieldReference,
+    activeLikeTint: ResolvedActivatedLikeTint,
 ) {
     val lottieRenderer = composable.resolveLottieRenderer()
     val rangeInstruction = lottieRenderer.instruction as? RegisterRangeInstruction
@@ -2909,14 +3222,13 @@ private fun patchLikeIconComposable(
         invokeStatic(methodReference(INLINE_LIKE_ANIMATION_METHOD), animationRegister)
         moveResult(animationRegister, "Z")
     }
-    lottieRenderer.method.injectLottieFallbackTint(activeLikeField)
+    lottieRenderer.method.injectLottieFallbackTint(activeLikeTint)
 }
 
-private fun MutableMethod.injectLottieFallbackTint(activeLikeField: FieldReference) {
+private fun MutableMethod.injectLottieFallbackTint(activeLikeTint: ResolvedActivatedLikeTint) {
     val colorLoads =
         instructions.withIndex().filter { (_, instruction) ->
-            instruction.opcode == Opcode.SGET_WIDE &&
-                instruction.getReference<FieldReference>()?.toString() == activeLikeField.toString()
+            instruction.loadsSameActiveLikeColor(activeLikeTint)
         }
     val colorLoad = requireExactlyOne("NewX Lottie fallback tint", colorLoads)
     val colorRegister = (colorLoad.value as? OneRegisterInstruction)?.registerA
