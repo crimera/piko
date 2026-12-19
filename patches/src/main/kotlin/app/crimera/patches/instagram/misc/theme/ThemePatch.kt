@@ -38,10 +38,11 @@ val themePatch =
             val originalApi31Base = captureApi31Base()
 
             remapSurfaceAndMediaColors()
+            remapButtonAndLinkColors()
+            retintButtonSelectors()
             preserveCreationButtonContrast()
             preserveLightClipsComposerContrast()
             preserveLightStoryBackground()
-            preserveLightPrimaryButtonStates()
             preserveLightOverflowStampBackgrounds()
             applyLegacyTheme(amoled == true)
             writeSplashThemes()

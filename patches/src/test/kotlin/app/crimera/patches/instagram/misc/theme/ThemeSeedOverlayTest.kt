@@ -6,6 +6,8 @@
 
 package app.crimera.patches.instagram.misc.theme
 
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableFieldReference
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 import java.nio.file.Files
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
@@ -153,7 +155,7 @@ class ThemeSeedOverlayTest {
     }
 
     @Test
-    fun lightButtonOnlyReplacesTheDefaultColor() {
+    fun buttonSelectorStatesFollowSemanticColors() {
         val xml = """
             <selector xmlns:android="http://schemas.android.com/apk/res/android">
                 <item android:state_pressed="true" android:color="@color/igds_prism_indigo_04"/>
@@ -162,30 +164,83 @@ class ThemeSeedOverlayTest {
             </selector>
         """.trimIndent()
         val selector = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-        selector.tintDefaultButtonColor()
+        val changed =
+            selector.retintButtonSelector(
+                ButtonSelectorSpec(
+                    defaultColor = "@color/badge_color",
+                    pressedColor = "@color/bds_blue_1",
+                    disabledColor = "@color/material_unselected_track",
+                ),
+            )
+        assertEquals(3, changed)
         val items = selector.getElementsByTagName("item")
         fun color(index: Int) = (items.item(index) as Element).getAttribute("android:color")
-        assertEquals("@color/igds_prism_indigo_04", color(0))
-        assertEquals("@color/igds_prism_indigo_01", color(1))
+        assertEquals("@color/bds_blue_1", color(0))
+        assertEquals("@color/material_unselected_track", color(1))
         assertEquals("@color/badge_color", color(2))
     }
 
     @Test
-    fun lightFollowAndCommentSendButtonsUseThePrimaryActionColorForContrast() {
-        val background = "igds_prism_primary_button_background_indigo"
+    fun buttonAndLinkAttrsUseThePrimaryActionColor() {
+        val xml = """
+            <resources>
+                <style name="IgdsSemanticColorsLight">
+                    <item name="igds_color_background_primary_button_strong">@color/igds_prism_indigo_1100</item>
+                    <item name="igds_color_text_and_icon_borderless_button">@color/igds_prism_indigo_1100</item>
+                    <item name="igds_color_link">@color/igds_prism_bright_text_link_light</item>
+                    <item name="igds_color_prism_pill_active_background">@color/igds_prism_indigo_000</item>
+                </style>
+            </resources>
+        """.trimIndent()
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        assertEquals(3, document.remapButtonAndLinkColors())
+        val items = document.getElementsByTagName("item")
+        fun value(index: Int) = items.item(index).textContent
+        assertEquals("@color/badge_color", value(0))
+        assertEquals("@color/badge_color", value(1))
+        assertEquals("@color/badge_color", value(2))
+        assertEquals("@color/igds_prism_indigo_000", value(3))
+    }
+
+    @Test
+    fun buttonStatesFollowTheActivePalette() {
         for (white in listOf(false, true)) {
             val light = materialYouOverlayValues(night = false, whiteBackground = white)
-            for (colors in listOf(light.day, light.night, light.dayApi34!!, light.nightApi34!!)) {
-                assertEquals("@color/piko_light_primary_button_background", colors[background])
+            for (colors in listOf(light.day, light.night)) {
                 assertEquals("@android:color/system_accent1_600", colors["badge_color"])
-                assertNull(colors["igds_prism_primary_button_label_indigo"])
+                assertEquals("@android:color/system_accent1_700", colors["bds_blue_1"])
+                assertEquals("@android:color/system_neutral1_100", colors["material_unselected_track"])
+                assertEquals("@android:color/system_neutral2_700", colors["igds_secondary_text"])
+                assertEquals("@android:color/system_accent1_200", colors["igds_prism_indigo_06"])
+                assertNull(colors["igds_prism_primary_button_background_indigo"])
+            }
+            for (colors in listOf(light.dayApi34!!, light.nightApi34!!)) {
+                assertEquals("@android:color/system_surface_container_highest_light", colors["material_unselected_track"])
+                assertEquals("@android:color/system_accent1_700", colors["bds_blue_1"])
+                assertEquals("@android:color/system_accent1_200", colors["igds_prism_indigo_06"])
             }
             val seeded = seededOverlayValues(light).day
-            assertEquals("@color/piko_light_primary_button_background", seeded[background])
             assertEquals("#015a0008", seeded["badge_color"])
+            assertEquals("#015a0009", seeded["bds_blue_1"])
+            assertEquals("#015a0303", seeded["material_unselected_track"])
+            assertEquals("#015a0004", seeded["igds_prism_indigo_06"])
         }
-        assertNull(materialYouOverlayValues(night = true).night[background])
-        assertNull(amoledMaterialYouOverlayValues().night[background])
+        val dark = materialYouOverlayValues(night = true)
+        for (colors in listOf(dark.day, dark.night)) {
+            assertEquals("@android:color/system_accent1_200", colors["badge_color"])
+            assertEquals("@android:color/system_accent1_100", colors["bds_blue_1"])
+            assertEquals("@android:color/system_neutral1_800", colors["material_unselected_track"])
+            assertEquals("@android:color/system_neutral2_200", colors["igds_secondary_text"])
+            assertEquals("@android:color/system_accent1_700", colors["igds_prism_indigo_06"])
+        }
+        for (colors in listOf(dark.dayApi34!!, dark.nightApi34!!)) {
+            assertEquals("@android:color/system_surface_container_highest_dark", colors["material_unselected_track"])
+            assertEquals("@android:color/system_accent1_100", colors["bds_blue_1"])
+            assertEquals("@android:color/system_accent1_700", colors["igds_prism_indigo_06"])
+        }
+        val amoled = amoledMaterialYouOverlayValues()
+        assertEquals("@android:color/system_accent1_700", amoled.day["igds_prism_indigo_06"])
+        assertEquals("@android:color/system_neutral1_800", amoled.day["material_unselected_track"])
     }
 
     @Test
@@ -199,6 +254,32 @@ class ThemeSeedOverlayTest {
             assertEquals("#015a0003", light[alias])
             assertEquals("#015a000a", dark[alias])
         }
+    }
+
+    @Test
+    fun composePrismColorBridgeBuildsWithAccentOverrides() {
+        val owner = "Lcom/example/Theme;"
+        val holderField = ImmutableFieldReference("Lcom/example/Holder;", "A00", "Lcom/example/Palette;")
+        val refresh = ImmutableMethodReference("Lcom/example/Holder;", "pikoRefreshPrismPalette", emptyList(), "V")
+        val backgroundField = ImmutableFieldReference("Lcom/example/Palette;", "A00", "J")
+        val accentField = ImmutableFieldReference("Lcom/example/Colors;", "INDIGO_1000", "J")
+        val originalField = ImmutableFieldReference(owner, "pikoPrismOriginal0", "J")
+        val method = createComposePrismColorBridge(
+            owner = owner,
+            paletteRuntime = ComposePrismPaletteRuntime(
+                backgroundFields = listOf(backgroundField),
+                holders = listOf(ComposePrismPaletteHolder(holderField, refresh)),
+            ),
+            colorOverrides = listOf(
+                ComposePrismColorOverride(
+                    field = accentField,
+                    shadeSlot = 8,
+                    originalField = originalField,
+                ),
+            ),
+        )
+        assertEquals(listOf("I", "Z", "[I"), method.parameterTypes.map { it.toString() })
+        assertTrue(method.implementation!!.instructions.count() > 20)
     }
 
     @Test
