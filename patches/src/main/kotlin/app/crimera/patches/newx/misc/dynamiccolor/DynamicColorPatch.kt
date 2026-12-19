@@ -1199,6 +1199,13 @@ private fun patchConstantAccentGetters(
     return true
 }
 
+// NarrowLiteralInstruction extends WideLiteralInstruction, so colors are matched by opcode.
+private val WIDE_COLOR_LITERAL_OPCODES =
+    setOf(Opcode.CONST_WIDE, Opcode.CONST_WIDE_16, Opcode.CONST_WIDE_32, Opcode.CONST_WIDE_HIGH16)
+
+private fun Instruction.wideColorLiteralOrNull(): Long? =
+    if (opcode in WIDE_COLOR_LITERAL_OPCODES) (this as? WideLiteralInstruction)?.wideLiteral else null
+
 private val ACCENT_COLOR_NAMES =
     listOf(
         "blue0", "blue50", "blue100", "blue200", "blue300", "blue400", "blue500",
@@ -1260,16 +1267,17 @@ private fun app.morphe.patcher.util.proxy.mutableTypes.MutableClass.constantColo
             method.name == name && method.parameterTypes.isEmpty() && method.returnType == "J"
         } ?: throw PatchException("NewX palette $type has no single color getter $name()J")
     val instructions = getter.instructions.toList()
-    val literal = instructions.getOrNull(0) as? WideLiteralInstruction
+    val literal = instructions.getOrNull(0)
+    val value = literal?.wideColorLiteralOrNull()
     val returned = instructions.getOrNull(1)
     if (instructions.size != 2 ||
-        literal == null ||
+        value == null ||
         returned?.opcode != Opcode.RETURN_WIDE ||
         (returned as OneRegisterInstruction).registerA != (literal as OneRegisterInstruction).registerA
     ) {
         throw PatchException("NewX palette getter $getter does not return a constant color")
     }
-    return getter to literal.wideLiteral
+    return getter to value
 }
 
 private fun MutableMethod.injectConstantAccentTone(tone: Int) {
@@ -2700,20 +2708,42 @@ private fun resolveFoldedDarkBackground(
     }
     val literalIndex = literalIndices.singleOrNull() ?: return null
     val literal = instructions.getOrNull(literalIndex)
-    val colorRegister =
-        (literal as? WideLiteralInstruction)?.let { (it as OneRegisterInstruction).registerA } ?: return null
+    if (literal?.wideColorLiteralOrNull() == null) return null
+    val colorRegister = (literal as OneRegisterInstruction).registerA
     // Both branches must load the same register pair and meet right after the explicit literal:
     // the default branch ends with a wide load into it and a goto past the literal.
     val defaultGoto = instructions.getOrNull(literalIndex - 1) as? BuilderOffsetInstruction ?: return null
     val defaultLoad = instructions.getOrNull(literalIndex - 2) ?: return null
     if (defaultGoto.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) ||
         defaultGoto.target.location.index != literalIndex + 1 ||
-        defaultLoad !is WideLiteralInstruction ||
+        defaultLoad.wideColorLiteralOrNull() == null ||
         (defaultLoad as OneRegisterInstruction).registerA != colorRegister
     ) {
         return null
     }
     if (colorRegister !in 0..14) return null
+
+    // The explicit literal must be what the overload forwards as the storing constructor's first
+    // color, after the receiver and the leading isLight flag.
+    val delegations = instructions.withIndex().filter { (_, instruction) ->
+        instruction.opcode in DIRECT_INVOKE_OPCODES &&
+            instruction.getReference<MethodReference>()?.isSameConstructorAs(storingConstructor) == true
+    }
+    val delegation = delegations.singleOrNull() ?: return null
+    val delegationRegisters = delegation.value as? RegisterRangeInstruction ?: return null
+    val storingParameters = storingConstructor.parameterTypes.map(CharSequence::toString)
+    if (delegationRegisters.registerCount != 1 + storingParameters.sumOf(String::registerWidth)) return null
+    val colorArgumentRegister = delegationRegisters.startRegister + 1 +
+        storingParameters.take(colorIndex).sumOf(String::registerWidth)
+    if (!overload.provesValueFromInstructionOnSourcePaths(
+            literalIndex,
+            colorRegister,
+            delegation.index,
+            colorArgumentRegister,
+        )
+    ) {
+        return null
+    }
     return XdsFoldedDarkBackground(overload, literalIndex, colorRegister)
 }
 
@@ -3009,13 +3039,13 @@ internal data class ResolvedActivatedLikeTint(
 
 private fun Instruction.isActiveLikeColorLoad(): Boolean =
     (opcode == Opcode.SGET_WIDE && getReference<FieldReference>()?.type == "J") ||
-        this is WideLiteralInstruction
+        wideColorLiteralOrNull() != null
 
 private fun Instruction.loadsSameActiveLikeColor(tint: ResolvedActivatedLikeTint): Boolean =
     if (tint.field != null) {
         opcode == Opcode.SGET_WIDE && getReference<FieldReference>()?.toString() == tint.field.toString()
     } else {
-        this is WideLiteralInstruction && wideLiteral == tint.literal
+        tint.literal != null && wideColorLiteralOrNull() == tint.literal
     }
 
 private fun MutableMethod.composeRendererCallsForWideValue(
@@ -3120,7 +3150,7 @@ internal fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolv
         requireExactlyOne("NewX activated-like tint load in the active branch of $this", colorCandidates)
     val activeLikeField = colorLoad.value.takeIf { it.opcode == Opcode.SGET_WIDE }
         ?.getReference<FieldReference>()
-    val activeLikeLiteral = (colorLoad.value as? WideLiteralInstruction)?.wideLiteral
+    val activeLikeLiteral = colorLoad.value.wideColorLiteralOrNull()
     val colorRegister = (colorLoad.value as? OneRegisterInstruction)?.registerA
         ?: throw PatchException("NewX activated-like tint is not a one-register wide load: $this")
     val rendererCallIndex = requireExactlyOne(
