@@ -26,6 +26,7 @@ internal val materialYouLightFallbackAliases =
         "piko_dynamic_primary" to "#ff4557a5",
         "piko_dynamic_primary_pressed" to "#ff36468c",
         "piko_dynamic_primary_container" to "#ffdde1ff",
+        "piko_dynamic_primary_container_pressed" to "#ffc0c7ff",
         "piko_dynamic_on_primary" to "#ffffffff",
         "piko_dynamic_on_primary_container" to "#ff001456",
         "piko_dynamic_background" to "#ffeef1f8",
@@ -44,6 +45,7 @@ internal val materialYouDarkFallbackAliases =
         "piko_dynamic_primary" to "#ff8ea0ff",
         "piko_dynamic_primary_pressed" to "#ffc0c7ff",
         "piko_dynamic_primary_container" to "#ff31448f",
+        "piko_dynamic_primary_container_pressed" to "#ff3f55a8",
         "piko_dynamic_on_primary" to "#ff101a3f",
         "piko_dynamic_on_primary_container" to "#ffe0e0ff",
         "piko_dynamic_background" to "#ff121316",
@@ -62,6 +64,7 @@ private val materialYouLightDynamicAliases =
         "piko_dynamic_primary" to "@android:color/system_accent1_600",
         "piko_dynamic_primary_pressed" to "@android:color/system_accent1_700",
         "piko_dynamic_primary_container" to "@android:color/system_accent1_100",
+        "piko_dynamic_primary_container_pressed" to "@android:color/system_accent1_200",
         "piko_dynamic_on_primary" to "@android:color/system_neutral1_10",
         "piko_dynamic_on_primary_container" to "@android:color/system_accent1_900",
         "piko_dynamic_background" to "@android:color/system_accent1_50",
@@ -80,6 +83,7 @@ private val materialYouDarkDynamicAliases =
         "piko_dynamic_primary" to "@android:color/system_accent1_200",
         "piko_dynamic_primary_pressed" to "@android:color/system_accent1_100",
         "piko_dynamic_primary_container" to "@android:color/system_accent1_800",
+        "piko_dynamic_primary_container_pressed" to "@android:color/system_accent1_700",
         "piko_dynamic_on_primary" to "@android:color/system_neutral1_900",
         "piko_dynamic_on_primary_container" to "@android:color/system_accent1_100",
         "piko_dynamic_background" to "@android:color/system_neutral1_900",
@@ -147,6 +151,16 @@ private val materialYouBaseMappings =
         // Prism and legacy styles use both aliases of Indigo 1000.
         "gallerykit_selection_circle_selected" to "@color/piko_dynamic_primary_container",
         "ai_command_from_others_end_color" to "@color/piko_dynamic_primary_container",
+        // Dark primary buttons use the container fill; keep their pressed shade in the same family.
+        "igds_prism_indigo_06" to "@color/piko_dynamic_primary_container_pressed",
+        "bds_blue_1_70_transparent" to "@color/piko_dynamic_primary_container",
+        "baseline_primary_40" to "@color/piko_dynamic_primary",
+        "baseline_primary_80" to "@color/piko_dynamic_primary",
+        "default_control_color_active_light" to "@color/piko_dynamic_primary",
+        "default_control_color_active_dark" to "@color/piko_dynamic_primary",
+        "ripple_color_blue" to "@color/piko_dynamic_primary",
+        "default_text_color_link_baseline" to "@color/piko_dynamic_primary",
+        "default_text_color_link_disabled_baseline" to "@color/piko_dynamic_on_surface_variant",
     )
 
 private val materialYouAccentMappings =
@@ -155,6 +169,13 @@ private val materialYouAccentMappings =
         "igds_link" to "@color/piko_dynamic_primary",
         PRISM_BLACK to "@color/piko_dynamic_prism_black",
         "fds_blue_60" to "@color/piko_dynamic_primary",
+        "igds_prism_bright_text_link_light" to "@color/piko_dynamic_primary",
+        "igds_prism_bright_text_link_dark" to "@color/piko_dynamic_primary",
+        "igds_prism_blue_05" to "@color/piko_dynamic_primary",
+        "igds_prism_blue_01" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_0100" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_00" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_0000" to "@color/piko_dynamic_primary_container",
     )
 
 private val materialYouThemeMappings =
