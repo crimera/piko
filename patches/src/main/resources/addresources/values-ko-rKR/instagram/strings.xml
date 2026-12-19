@@ -247,6 +247,7 @@
     <string name="piko_save_media_comment">미디어 댓글 저장 버튼 추가</string>
     <string name="piko_save_media_comment_desc">게시물 및 릴스에서 미디어 댓글을 저장하는 버튼을 추가합니다</string>
     <string name="piko_copy_media_comment">미디어 댓글 복사</string>
+    <string name="piko_copy_media_comment_desc">게시물 및 릴스 댓글에서 이미지와 GIF를 복사할 수 있는 버튼을 추가합니다</string>
     <string name="piko_copy_media">미디어 복사</string>
     <string name="piko_media_copy_failed">미디어를 복사할 수 없습니다</string>
     <string name="piko_enable_direct_download">즉시 다운로드 활성화</string>
@@ -337,6 +338,7 @@
     <string name="piko_navigation_tab_profile">프로필</string>
     <string name="piko_navigation_tab_notifications">알림</string>
     <string name="piko_navigation_tab_create">만들기</string>
+    <string name="piko_navigation_saved_shortcut_label">저장됨</string>
     <string name="piko_navigation_settings_lockout_title">Piko 설정 버튼 없음</string>
     <string name="piko_navigation_settings_lockout_message">이 설정은 표시되는 탭에서 모든 Piko 설정 항목을 제거합니다. 런처에 있는 앱 아이콘을 길게 탭하면 표시되는 메뉴에서 Piko 설정을 선택하면 Piko 설정을 계속 열 수 있습니다</string>
     <!-- Information Section -->
