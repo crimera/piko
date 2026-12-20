@@ -180,6 +180,10 @@ public class SettingsStatus {
     public static void hideFeedPosts() {
         hideFeedPosts = true;
     }
+    public static boolean disableFeedAutoRefresh = false;
+    public static void disableFeedAutoRefresh() {
+        disableFeedAutoRefresh = true;
+    }
     public static boolean hideGroupCreationOnSharesheet = false;
     public static void hideGroupCreationOnSharesheet() {
         hideGroupCreationOnSharesheet = true;
@@ -367,6 +371,7 @@ public class SettingsStatus {
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_reels_follow_button"), SettingsStatus.hideReelsFollowButton);
         PATCH_STATUS_BY_TITLE.put(str("piko_limit_following_feed"), SettingsStatus.limitFollowingFeed);
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_feed_posts"), SettingsStatus.hideFeedPosts);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_feed_auto_refresh"), SettingsStatus.disableFeedAutoRefresh);
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_notes_tray"), SettingsStatus.hideNotesTray);
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_stories_tray"), SettingsStatus.hideStoriesTray);
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_hidden_requests"), SettingsStatus.hideHiddenRequests);

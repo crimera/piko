@@ -53,6 +53,8 @@
     <string name="piko_limit_following_feed_desc">Filters the home feed to display only content from profiles you follow.</string>
     <string name="piko_hide_feed_posts">Hide feed posts</string>
     <string name="piko_hide_feed_posts_desc">Hides posts from the home feed</string>
+    <string name="piko_disable_feed_auto_refresh">Disable feed auto-refresh</string>
+    <string name="piko_disable_feed_auto_refresh_desc">Keep your place when you return to the home feed. Pull down to refresh.</string>
     <string name="piko_disable_discover_people">Hide suggested accounts</string>
     <string name="piko_focus_lock">Focus Lock</string>
     <string name="piko_focus_lock_targets">Settings to lock</string>

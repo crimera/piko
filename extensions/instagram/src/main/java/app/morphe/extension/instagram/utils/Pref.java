@@ -201,6 +201,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.HIDE_FEED_POSTS) && SettingsStatus.hideFeedPosts;
     }
 
+    public static boolean disableFeedAutoRefresh() {
+        return SettingsStatus.disableFeedAutoRefresh && SharedPref.getBooleanPref(Settings.DISABLE_FEED_AUTO_REFRESH);
+    }
+
     public static boolean hideStoriesTray() {
         return lockable(Settings.HIDE_STORIES_TRAY) && SettingsStatus.hideStoriesTray;
     }

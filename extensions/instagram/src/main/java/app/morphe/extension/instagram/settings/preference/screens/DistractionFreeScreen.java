@@ -41,7 +41,8 @@ public final class DistractionFreeScreen {
                 || SettingsStatus.disableHighlights || SettingsStatus.disableStories
                 || SettingsStatus.disableExplore || SettingsStatus.disableComments
                 || SettingsStatus.hideStoriesTray || SettingsStatus.limitFollowingFeed
-                || SettingsStatus.hideFeedPosts || SettingsStatus.disableVideoAutoplay
+                || SettingsStatus.hideFeedPosts || SettingsStatus.disableFeedAutoRefresh
+                || SettingsStatus.disableVideoAutoplay
                 || SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags
                 || SettingsStatus.hideGroupCreationOnSharesheet || SettingsStatus.hideReshareButton
                 || SettingsStatus.hideSaveButtons || SettingsStatus.hideLikes
@@ -84,6 +85,11 @@ public final class DistractionFreeScreen {
         if (SettingsStatus.hideFeedPosts) {
             screen.addPreference(helper.switchPreference(
                     str("piko_hide_feed_posts"), str("piko_hide_feed_posts_desc"), Settings.HIDE_FEED_POSTS));
+        }
+        if (SettingsStatus.disableFeedAutoRefresh) {
+            screen.addPreference(helper.switchPreference(
+                    str("piko_disable_feed_auto_refresh"), str("piko_disable_feed_auto_refresh_desc"),
+                    Settings.DISABLE_FEED_AUTO_REFRESH));
         }
         if (SettingsStatus.limitFollowingFeed) {
             addLockableSwitch(str("piko_limit_following_feed"),

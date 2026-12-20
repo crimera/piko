@@ -73,6 +73,7 @@ public class SettingsScreenTest {
         SettingsStatus.disableAds = installed;
         SettingsStatus.storyFilters = installed;
         SettingsStatus.disableExplore = installed;
+        SettingsStatus.disableFeedAutoRefresh = installed;
         SettingsStatus.disableTypingStatus = installed;
         SettingsStatus.viewStoriesAnonymously = installed;
         SettingsStatus.markStorySeenAfterInteraction = installed;
@@ -122,6 +123,38 @@ public class SettingsScreenTest {
             actual.add(home.getPreference(i).getKey());
         }
         assertEquals(Arrays.asList(keys), actual);
+    }
+
+    @Test
+    public void feedAutoRefreshSwitchWorksIndependentlyAndOnlyWhenPatched() {
+        String key = Settings.DISABLE_FEED_AUTO_REFRESH.key;
+        String title = str("piko_disable_feed_auto_refresh");
+        String category = Constants.PIKO_FRAGMENT_DISTRACTION_FREE;
+        SettingsStatus.disableFeedAutoRefresh();
+        assertNotNull(open(Constants.PIKO_FRAGMENT_SETTINGS).findPreference(category));
+        PreferenceScreen screen = open(category);
+        SwitchPreference toggle = (SwitchPreference) screen.findPreference(key);
+        assertNotNull(toggle);
+        assertEquals(title, toggle.getTitle());
+        assertFalse(toggle.isChecked());
+        assertFalse(Pref.disableFeedAutoRefresh());
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().anyMatch(result -> key.equals(result.preferenceKey)
+                        && category.equals(result.fragmentName)));
+
+        screen.onItemClick(null, null, 0, 0);
+        assertTrue(Pref.disableFeedAutoRefresh());
+        assertTrue(((SwitchPreference) open(category).findPreference(key)).isChecked());
+        SettingsStatus.disableFeedAutoRefresh = false;
+        assertFalse(Pref.disableFeedAutoRefresh());
+        assertNull(open(category).findPreference(key));
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().noneMatch(result -> key.equals(result.preferenceKey)));
+
+        SettingsStatus.disableFeedAutoRefresh();
+        assertTrue(Pref.disableFeedAutoRefresh());
+        open(category).onItemClick(null, null, 0, 0);
+        assertFalse(Pref.disableFeedAutoRefresh());
     }
 
     @Test
