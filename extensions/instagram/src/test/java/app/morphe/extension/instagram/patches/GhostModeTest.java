@@ -53,6 +53,7 @@ public class GhostModeTest {
 
     private static void setPatchesInstalled(boolean installed) {
         SettingsStatus.viewStoriesAnonymously = installed;
+        SettingsStatus.markStorySeenAfterInteraction = installed;
         SettingsStatus.viewLiveAnonymously = installed;
         SettingsStatus.viewDmAnonymously = installed;
         SettingsStatus.pauseReelsWatchHistory = installed;
@@ -72,6 +73,8 @@ public class GhostModeTest {
         assertTrue(Pref.pauseReelsWatchHistory());
         assertTrue(Pref.disableTypingStatus());
         assertTrue(Pref.disableScreenshotDetection());
+        assertTrue(Pref.markStorySeenAfterInteraction());
+        assertTrue(Pref.markAsReadAfterReply());
 
         Pref.setTurnOnAllGhostModes(false);
         assertTrue(Pref.viewStoriesAnonymously());
@@ -80,6 +83,29 @@ public class GhostModeTest {
         assertFalse(Pref.pauseReelsWatchHistory());
         assertFalse(Pref.disableTypingStatus());
         assertFalse(Pref.disableScreenshotDetection());
+        assertFalse(Pref.markStorySeenAfterInteraction());
+        assertFalse(Pref.markAsReadAfterReply());
+    }
+
+    @Test
+    public void individualStoryNotificationsAreIndependentFromDmsAndRequireAnonymousViewing() {
+        SharedPref.setBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY.key, true);
+        SharedPref.setBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY.key, true);
+        assertFalse(Pref.markStorySeenAfterInteraction());
+
+        SharedPref.setBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION.key, true);
+        assertTrue(Pref.markStorySeenAfterInteraction());
+        SharedPref.setBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY.key, false);
+        assertFalse(Pref.markStorySeenAfterInteraction());
+
+        SharedPref.setBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY.key, true);
+        SettingsStatus.markAsReadAfterReply = false;
+        assertTrue(Pref.markStorySeenAfterInteraction());
+        SettingsStatus.markStorySeenAfterInteraction = false;
+        Pref.setTurnOnAllGhostModes(true);
+        assertFalse(Pref.markAsReadAfterReply());
+        assertFalse(Pref.markStorySeenAfterInteraction());
+        assertTrue(Pref.viewStoriesAnonymously());
     }
 
     @Test

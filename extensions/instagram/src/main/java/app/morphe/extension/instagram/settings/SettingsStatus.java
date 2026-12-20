@@ -46,6 +46,10 @@ public class SettingsStatus {
     public static void viewStoriesAnonymously() {
         viewStoriesAnonymously = true;
     }
+    public static boolean markStorySeenAfterInteraction = false;
+    public static void markStorySeenAfterInteraction() {
+        markStorySeenAfterInteraction = true;
+    }
     public static boolean pauseReelsWatchHistory = false;
     public static void pauseReelsWatchHistory() {
         pauseReelsWatchHistory = true;
@@ -380,6 +384,7 @@ public class SettingsStatus {
         PATCH_STATUS_BY_TITLE.put(str("piko_disable_typing_status"), SettingsStatus.disableTypingStatus);
         PATCH_STATUS_BY_TITLE.put(str("piko_view_live_anonymously"), SettingsStatus.viewLiveAnonymously);
         PATCH_STATUS_BY_TITLE.put(str("piko_view_stories_anonymously"), SettingsStatus.viewStoriesAnonymously);
+        PATCH_STATUS_BY_TITLE.put(str("piko_mark_story_seen_after_interaction"), SettingsStatus.markStorySeenAfterInteraction);
         PATCH_STATUS_BY_TITLE.put(str("piko_pause_reels_watch_history"), SettingsStatus.pauseReelsWatchHistory);
         PATCH_STATUS_BY_TITLE.put(str("piko_instants_title"), SettingsStatus.instantsDownload);
 

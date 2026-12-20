@@ -45,25 +45,29 @@ import  app.morphe.extension.instagram.patches.devFlags.FlagsSharedPref;
 
 public class PreferenceHelper {
     private final Context context;
-    private final Map<Preference, BooleanSupplier> availabilityConditions = new LinkedHashMap<>();
+    private final Map<Preference, Runnable> dependencyUpdates = new LinkedHashMap<>();
 
     public PreferenceHelper(Context context) {
         this.context = context;
     }
 
     public Preference availableWhen(Preference preference, BooleanSupplier condition) {
-        availabilityConditions.put(preference, condition);
-        updateAvailability(preference, condition.getAsBoolean());
+        return withDependency(preference, () -> updateAvailability(preference, condition.getAsBoolean()));
+    }
+
+    private Preference withDependency(Preference preference, Runnable update) {
+        dependencyUpdates.put(preference, update);
+        update.run();
         return preference;
     }
 
     public void updateDependencies(PreferenceScreen screen) {
         if (screen == null) return;
 
-        for (Map.Entry<Preference, BooleanSupplier> entry : availabilityConditions.entrySet()) {
+        for (Map.Entry<Preference, Runnable> entry : dependencyUpdates.entrySet()) {
             Preference preference = entry.getKey();
             if (screen.findPreference(preference.getKey()) == preference) {
-                updateAvailability(preference, entry.getValue().getAsBoolean());
+                entry.getValue().run();
             }
         }
     }
@@ -101,17 +105,30 @@ public class PreferenceHelper {
             boolean forced,
             String forcedSummary
     ) {
-        Preference preference = switchPreference(title, forced ? forcedSummary : summary, setting);
-        if (forced && preference instanceof SwitchPref) {
-            SwitchPref switchPreference = (SwitchPref) preference;
-            switchPreference.setPersistent(false);
-            // Attaching the preference initializes it from the default value, which would undo
-            // setChecked(true), so the default has to be true as well while it is forced.
-            switchPreference.setDefaultValue(Boolean.TRUE);
-            switchPreference.setChecked(true);
-            switchPreference.setSwitchInteractionEnabled(false);
-        }
+        SwitchPref preference = (SwitchPref) switchPreference(title, forced ? forcedSummary : summary, setting);
+        if (forced) updateForcedSwitch(preference, setting, true, false);
         return preference;
+    }
+
+    public Preference forcedSwitchPreference(
+            String title, String summary, BooleanSetting setting,
+            BooleanSupplier forced, BooleanSupplier available
+    ) {
+        SwitchPref preference = (SwitchPref) switchPreference(title, summary, setting);
+        return withDependency(preference, () -> updateForcedSwitch(
+                preference, setting, forced.getAsBoolean(), available.getAsBoolean()));
+    }
+
+    private static void updateForcedSwitch(SwitchPref preference, BooleanSetting setting,
+                                           boolean forced, boolean available) {
+        if (forced || !preference.isPersistent()) {
+            // Attachment reads the default. Neither the override nor its removal should persist a value.
+            preference.setPersistent(false);
+            preference.setDefaultValue(forced || setting.defaultValue);
+            preference.setChecked(forced || SharedPref.getBooleanPref(setting));
+            preference.setPersistent(!forced);
+        }
+        preference.setSwitchInteractionEnabled(!forced && available);
     }
 
     public Preference listPreference(String title, String summary, StringSetting setting) {

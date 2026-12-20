@@ -20,6 +20,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
+import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.screens.AppearanceScreen;
@@ -120,41 +121,41 @@ public class ScreenBuilder {
                 str("piko_turn_on_all_ghost_modes"), "", Settings.TURN_ON_ALL_GHOST_MODES));
 
         if (SettingsStatus.viewStoriesAnonymously) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_view_stories_anonymously"), "", Settings.VIEW_STORIES_ANONYMOUSLY));
+            addGhostSwitch(str("piko_view_stories_anonymously"), "", Settings.VIEW_STORIES_ANONYMOUSLY);
+            if (SettingsStatus.markStorySeenAfterInteraction) {
+                screen.addPreference(helper.forcedSwitchPreference(
+                        str("piko_mark_story_seen_after_interaction"), "",
+                        Settings.MARK_STORY_SEEN_AFTER_INTERACTION,
+                        Pref::getTurnOnAllGhostModes, Pref::viewStoriesAnonymously));
+            }
         }
         if (SettingsStatus.pauseReelsWatchHistory) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_pause_reels_watch_history"), "", Settings.PAUSE_REELS_WATCH_HISTORY));
+            addGhostSwitch(str("piko_pause_reels_watch_history"), "", Settings.PAUSE_REELS_WATCH_HISTORY);
         }
         if (SettingsStatus.viewLiveAnonymously) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_view_live_anonymously"), "", Settings.VIEW_LIVE_ANONYMOUSLY));
+            addGhostSwitch(str("piko_view_live_anonymously"), "", Settings.VIEW_LIVE_ANONYMOUSLY);
         }
         if (SettingsStatus.disableTypingStatus) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_disable_typing_status"), "", Settings.DISABLE_TYPING_STATUS));
+            addGhostSwitch(str("piko_disable_typing_status"), "", Settings.DISABLE_TYPING_STATUS);
         }
         if (SettingsStatus.disableScreenshotDetection) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_disable_screenshot_detection"), "", Settings.DISABLE_SCREENSHOT_DETECTION));
+            addGhostSwitch(str("piko_disable_screenshot_detection"), "", Settings.DISABLE_SCREENSHOT_DETECTION);
         }
         if (SettingsStatus.viewDmAnonymously) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_view_dm_anonymously"),
-                    str("piko_view_dm_anonymously_desc"),
-                    Settings.VIEW_DM_ANONYMOUSLY));
+            addGhostSwitch(str("piko_view_dm_anonymously"), str("piko_view_dm_anonymously_desc"),
+                    Settings.VIEW_DM_ANONYMOUSLY);
         }
         if (SettingsStatus.markAsReadAfterReply) {
-            screen.addPreference(helper.availableWhen(
-                    helper.switchPreference(
-                            str("piko_mark_as_read_after_reply"),
-                            str("piko_mark_as_read_after_reply_desc"),
-                            Settings.MARK_AS_READ_AFTER_REPLY),
-                    () -> SharedPref.getBooleanPref(Settings.VIEW_DM_ANONYMOUSLY)
-                            || SharedPref.getBooleanPref(Settings.TURN_ON_ALL_GHOST_MODES)));
+            screen.addPreference(helper.forcedSwitchPreference(
+                    str("piko_mark_as_read_after_reply"), str("piko_mark_as_read_after_reply_desc"),
+                    Settings.MARK_AS_READ_AFTER_REPLY, Pref::getTurnOnAllGhostModes,
+                    () -> SharedPref.getBooleanPref(Settings.VIEW_DM_ANONYMOUSLY)));
         }
+    }
 
+    private void addGhostSwitch(String title, String summary, BooleanSetting setting) {
+        screen.addPreference(helper.forcedSwitchPreference(
+                title, summary, setting, Pref::getTurnOnAllGhostModes, () -> true));
     }
 
     private void buildLinksSection() {

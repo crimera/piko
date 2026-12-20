@@ -262,5 +262,6 @@ val viewStoriesAnonymouslyPatch =
             }
 
             enableSettings("viewStoriesAnonymously")
+            addStoryInteractionHooks()
         }
     }

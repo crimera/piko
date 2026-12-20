@@ -7,42 +7,31 @@
 package app.crimera.patches.instagram.misc.ghostMode
 
 import app.crimera.patches.instagram.entity.directItem.DirectThreadKeyToStringFingerprint
-import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
-import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.typeReference
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
-import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
-@Suppress("unused")
-val markAsReadAfterReplyPatch = patch(
-    name = "Mark as read after reply",
-    description = "Adds an option to mark chats as read after replying or reacting while viewing DMs anonymously.",
-) {
-    compatibleWith(COMPATIBILITY_INSTAGRAM)
-    dependsOn(viewDmAnonymouslyPatch)
-
-    execute {
-        val seen = DMSeenFingerprint.method
+internal fun addReplyReadHooks(seen: MutableMethod) {
+    OptionalGhostModeHooks.install("markAsReadAfterReply") {
         if (seen.parameterTypes.size != 5 || seen.parameterTypes[0] != USER_SESSION_CLASS ||
             !seen.parameterTypes[1].startsWith("L") ||
             seen.parameterTypes.drop(2).any { it != "Ljava/lang/String;" }
         ) {
             throw PatchException("Unexpected DM seen request parameters")
         }
-        seen.addInstructions(
+        seen.queueInstructions(
             0,
             "invoke-static/range {p0 .. p4}, $REPLY_READ_EXTENSION->onSeenRequest(${USER_SESSION_CLASS}Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
         )
-        ReplyReadSendReceiptFingerprint.method.addInstructions(
+        ReplyReadSendReceiptFingerprint.method.queueInstructions(
             0,
             """
             check-cast p1, ${seen.parameterTypes[1]}
@@ -51,7 +40,7 @@ val markAsReadAfterReplyPatch = patch(
         )
 
         val threadId = DirectThreadKeyToStringFingerprint.instructionMatches.first().fieldReference
-        ReplyReadThreadIdFingerprint.method.addInstructions(
+        ReplyReadThreadIdFingerprint.method.queueInstructions(
             0,
             """
             iget-object p0, p0, $threadId
@@ -90,7 +79,7 @@ val markAsReadAfterReplyPatch = patch(
                 it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
             } ?: throw PatchException("Could not uniquely resolve the DM success session field")
             success.method.apply {
-                addInstructions(
+                queueInstructions(
                     0,
                     """
                     move-object/from16 t1, p2
@@ -120,6 +109,5 @@ val markAsReadAfterReplyPatch = patch(
                 )
             }
         }
-        enableSettings("markAsReadAfterReply")
     }
 }

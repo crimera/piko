@@ -19,6 +19,7 @@ import android.os.Looper;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
+import android.preference.SwitchPreference;
 
 import org.junit.After;
 import org.junit.Before;
@@ -73,6 +74,13 @@ public class SettingsScreenTest {
         SettingsStatus.storyFilters = installed;
         SettingsStatus.disableExplore = installed;
         SettingsStatus.disableTypingStatus = installed;
+        SettingsStatus.viewStoriesAnonymously = installed;
+        SettingsStatus.markStorySeenAfterInteraction = installed;
+        SettingsStatus.pauseReelsWatchHistory = installed;
+        SettingsStatus.viewLiveAnonymously = installed;
+        SettingsStatus.disableScreenshotDetection = installed;
+        SettingsStatus.viewDmAnonymously = installed;
+        SettingsStatus.markAsReadAfterReply = installed;
         SettingsStatus.hiddenChats = installed;
         SettingsStatus.followBackIndicator = installed;
         SettingsStatus.moreOptionsOnPost = installed;
@@ -114,6 +122,70 @@ public class SettingsScreenTest {
             actual.add(home.getPreference(i).getKey());
         }
         assertEquals(Arrays.asList(keys), actual);
+    }
+
+    @Test
+    public void storyInteractionSwitchFollowsAnonymousViewingInGhostSettingsAndSearch() {
+        SettingsStatus.viewStoriesAnonymously = true;
+        String key = Settings.MARK_STORY_SEEN_AFTER_INTERACTION.key;
+        String title = str("piko_mark_story_seen_after_interaction");
+        assertNull(open(Constants.PIKO_FRAGMENT_GHOST).findPreference(key));
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().noneMatch(result -> key.equals(result.preferenceKey)));
+
+        SettingsStatus.markStorySeenAfterInteraction = true;
+        PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
+        PreferenceHelper helper = new PreferenceHelper(host);
+        new ScreenBuilder(host, screen, helper).buildFragment(Constants.PIKO_FRAGMENT_GHOST);
+        Preference child = screen.findPreference(key);
+        assertEquals(child, screen.getPreference(2));
+        assertEquals(title, child.getTitle());
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().anyMatch(result -> key.equals(result.preferenceKey)
+                        && Constants.PIKO_FRAGMENT_GHOST.equals(result.fragmentName)));
+
+        screen.onItemClick(null, null, 2, 0);
+        assertFalse(SharedPref.getBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION));
+        screen.onItemClick(null, null, 1, 0);
+        helper.updateDependencies(screen);
+        screen.onItemClick(null, null, 2, 0);
+        assertTrue(Pref.markStorySeenAfterInteraction());
+        screen.onItemClick(null, null, 1, 0);
+        helper.updateDependencies(screen);
+        screen.onItemClick(null, null, 2, 0);
+        assertTrue(SharedPref.getBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION));
+    }
+
+    @Test
+    public void masterShowsEveryGhostOptionAsOnWithoutOverwritingIndividualChoices() {
+        setOptionalPatches(true);
+        SharedPref.setBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY.key, true);
+        PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
+        PreferenceHelper helper = new PreferenceHelper(host);
+        new ScreenBuilder(host, screen, helper).buildFragment(Constants.PIKO_FRAGMENT_GHOST);
+        assertEquals(9, screen.getPreferenceCount());
+
+        screen.onItemClick(null, null, 0, 0);
+        helper.updateDependencies(screen);
+        PreferenceScreen reopened = open(Constants.PIKO_FRAGMENT_GHOST);
+        for (int i = 1; i < screen.getPreferenceCount(); i++) {
+            SwitchPreference child = (SwitchPreference) screen.getPreference(i);
+            assertTrue(child.getKey(), child.isChecked());
+            assertTrue(((SwitchPreference) reopened.findPreference(child.getKey())).isChecked());
+            screen.onItemClick(null, null, i, 0);
+            assertTrue(child.isChecked());
+        }
+        assertTrue(Pref.markStorySeenAfterInteraction());
+        assertTrue(Pref.markAsReadAfterReply());
+        assertFalse(SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY));
+        assertFalse(SharedPref.getBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION));
+
+        screen.onItemClick(null, null, 0, 0);
+        helper.updateDependencies(screen);
+        for (int i = 1; i < screen.getPreferenceCount(); i++) {
+            SwitchPreference child = (SwitchPreference) screen.getPreference(i);
+            assertEquals(child.getKey(), Settings.VIEW_LIVE_ANONYMOUSLY.key.equals(child.getKey()), child.isChecked());
+        }
     }
 
     @Test

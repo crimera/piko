@@ -108,6 +108,12 @@ public class Pref {
                 && (SharedPref.getBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY) || getTurnOnAllGhostModes());
     }
 
+    public static boolean markStorySeenAfterInteraction() {
+        return SettingsStatus.markStorySeenAfterInteraction
+                && (SharedPref.getBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION) || getTurnOnAllGhostModes())
+                && viewStoriesAnonymously();
+    }
+
     public static boolean viewLiveAnonymously() {
         return SettingsStatus.viewLiveAnonymously
                 && (SharedPref.getBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY) || getTurnOnAllGhostModes());
@@ -130,7 +136,8 @@ public class Pref {
     }
 
     public static boolean markAsReadAfterReply() {
-        return SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY) && SettingsStatus.markAsReadAfterReply;
+        return SettingsStatus.markAsReadAfterReply
+                && (SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY) || getTurnOnAllGhostModes());
     }
 
     // Return false = call the message seen api.
