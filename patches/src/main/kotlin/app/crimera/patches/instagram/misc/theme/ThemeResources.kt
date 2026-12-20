@@ -12,7 +12,6 @@ import app.morphe.patcher.patch.resourceFile
 import app.morphe.util.findElementByAttributeValueOrThrow
 import org.w3c.dom.Document
 import org.w3c.dom.Element
-import java.io.File
 import java.io.FileWriter
 import java.nio.file.Files
 
@@ -28,8 +27,6 @@ private const val STOCK_CLIPS_COMPOSER_BACKGROUND =
 private const val STOCK_CLIPS_COMPOSER_BACKGROUND_COLOR = "#ff25292e"
 private const val STORY_LOADING_BACKGROUND = "piko_story_loading_background"
 private const val STOCK_STORY_LOADING_BACKGROUND = "#ff25292e"
-private const val PRIMARY_BUTTON_BACKGROUND = "igds_prism_primary_button_background_indigo"
-private const val LIGHT_PRIMARY_BUTTON_BACKGROUND = "piko_light_primary_button_background"
 // Instagram inlines or drops these aliases in some releases.
 private val optionalStockColors = setOf(
     "baseline_neutral_10_with_surface_tint_dark_alpha_14",
@@ -103,8 +100,6 @@ private val stockLightOverflowStampBackgrounds =
 private val materialYouLightColorMappings =
     mapOf(
         STORY_LOADING_BACKGROUND to STOCK_STORY_LOADING_BACKGROUND,
-        // Follow and comment send need a dark fill behind their white text and arrow.
-        PRIMARY_BUTTON_BACKGROUND to "@color/$LIGHT_PRIMARY_BUTTON_BACKGROUND",
     )
 
 private val materialYouLightDrawableMappings =
@@ -249,25 +244,141 @@ internal fun preserveLightStoryBackground() {
     check(replacements > 0) { "Unable to preserve the light story background" }
 }
 
-internal fun Document.tintDefaultButtonColor() {
-    val items = getElementsByTagName("item")
-    val normal = (0 until items.length).map { items.item(it) as Element }.singleOrNull { item ->
-        item.hasAttribute("android:color") && (0 until item.attributes.length).none {
-            item.attributes.item(it).nodeName.startsWith("android:state_")
+// The same stock color can play different roles, even within a single selector.
+// Keep the original reference per role so disabling Material You restores every state.
+internal class ButtonColors {
+    val stock = mutableMapOf<String, String>()
+    val materialYou = mutableMapOf<String, String>()
+
+    fun reference(original: String, target: String): String {
+        if (original == target) return original
+        check(original.startsWith("@color/")) { "Unexpected button color $original" }
+        val name = "piko_button_${original.substringAfter('/')}__${target.substringAfter('/')}"
+        stock[name] = original
+        materialYou[name] = target
+        return "@color/$name"
+    }
+
+    fun install(legacyAmoled: Boolean) {
+        if (legacyAmoled) {
+            writeColors("res/values", stock)
+        } else {
+            val legacy = materialYou.mapValues { (_, color) ->
+                if (color == LINK_ON_WHITE) materialYouLightFallbackAliases.getValue("piko_dynamic_primary") else color
+            }
+            writeColors("res/values", legacy)
+            writeColors("res/values-v31", stock)
         }
-    } ?: error("Expected a single default color for the light primary button")
-    normal.setAttribute("android:color", "@color/badge_color")
+        document("res/values/public.xml").use { public ->
+            stock.keys.forEach { public.ensurePublicResource("color", it) }
+        }
+    }
 }
 
-internal fun preserveLightPrimaryButtonStates() {
-    // Keep Instagram's pressed and disabled colors without changing the shared stock selector.
-    val stock = readColors("res/values/colors.xml").getValue(PRIMARY_BUTTON_BACKGROUND).removePrefix("@color/")
-    val source = resourceFile("res/color/$stock.xml")
-    check(source.isFile) { "Unable to find the light primary button selector" }
-    val target = "$LIGHT_PRIMARY_BUTTON_BACKGROUND.xml"
-    source.copyTo(resourceFile("res/color").resolve(target), overwrite = true)
-    document("res/color/$target").use { it.tintDefaultButtonColor() }
-    document("res/values/public.xml").use { it.ensurePublicResource("color", LIGHT_PRIMARY_BUTTON_BACKGROUND) }
+private const val LINK_ON_WHITE = "@android:color/system_accent1_600"
+
+private data class ButtonSelectorSpec(
+    val defaultColor: String? = "@color/badge_color",
+    val pressedColor: String? = "@color/bds_blue_1",
+    val disabledColor: String = "@color/igds_secondary_text",
+)
+
+private val textButton = ButtonSelectorSpec()
+
+private val buttonSelectors =
+    mapOf(
+        "emphasized_action_color" to ButtonSelectorSpec(disabledColor = "@color/bds_blue_2"),
+        "reg_blue_text_link_color" to textButton,
+        "igds_prism_indigo_primary_button_background" to
+            ButtonSelectorSpec(disabledColor = "@color/material_unselected_track"),
+        "igds_prism_indigo_primary_button_background_dark" to
+            ButtonSelectorSpec(null, null, "@color/material_unselected_track"),
+        "igds_prism_indigo_primary_button_label" to ButtonSelectorSpec(null, null),
+        "igds_prism_indigo_primary_borderless_button_label" to textButton,
+        "igds_prism_indigo_primary_borderless_button_label_dark" to textButton,
+        "igds_prism_v2_indigo_primary_borderless_button_label" to textButton,
+        "igds_prism_borderless_button_link_indigo" to textButton,
+        "igds_prism_borderless_button_link_indigo_dark" to textButton,
+        "igds_prism_v2_borderless_button_link_indigo" to textButton,
+        "igds_prism_v2_borderless_button_link_indigo_dark" to textButton,
+    )
+
+internal fun Document.retintButtonSelector(name: String, colors: ButtonColors) {
+    val spec = buttonSelectors.getValue(name)
+    val items = getElementsByTagName("item")
+    for (index in 0 until items.length) {
+        val item = items.item(index) as? Element ?: continue
+        val target =
+            when {
+                item.getAttribute("android:state_pressed") == "true" -> spec.pressedColor
+                item.getAttribute("android:state_enabled") == "false" -> spec.disabledColor
+                (0 until item.attributes.length).none {
+                    item.attributes.item(it).nodeName.startsWith("android:state_")
+                } -> spec.defaultColor
+                else -> null
+            } ?: continue
+        item.setAttribute("android:color", colors.reference(item.getAttribute("android:color"), target))
+    }
+}
+
+private val buttonAndLinkColorAttrs =
+    setOf(
+        "igds_color_background_primary_button_strong",
+        "igds_color_background_primary_button_stronger",
+        "igds_color_background_primary_button_weak",
+        "igds_color_background_primary_button_weaker",
+        "igds_color_primary_button_indigo_strong",
+        "igds_color_primary_button_indigo_weak",
+        "igds_color_text_and_icon_borderless_button",
+        "igds_color_text_and_icon_borderless_button_strong",
+        "igds_color_text_and_icon_borderless_button_stronger",
+        "igds_color_text_and_icon_borderless_button_weak",
+        "igds_color_text_and_icon_borderless_button_weaker",
+        "igds_color_text_and_icon_link_strong",
+        "igds_color_text_and_icon_link_stronger",
+        "igds_color_text_and_icon_link_strongest",
+        "igds_color_text_and_icon_link_weak",
+        "igds_color_link",
+        "igds_color_link_on_white",
+    )
+
+internal fun Document.remapButtonAndLinkColors(colors: ButtonColors) {
+    val items = getElementsByTagName("item")
+    for (index in 0 until items.length) {
+        val item = items.item(index) as? Element ?: continue
+        val name = item.getAttribute("name")
+        if (name !in buttonAndLinkColorAttrs) continue
+
+        val value = item.textContent
+        val legacyLink = (name == "igds_color_link" || name == "igds_color_link_on_white") &&
+            (value == "@color/bds_blue_8" || value == "@color/bds_blue_1")
+        if (
+            value.startsWith("@color/igds_prism_indigo_") ||
+            value.startsWith("@color/igds_prism_blue_") ||
+            value.startsWith("@color/igds_prism_bright_text_link_") ||
+            legacyLink
+        ) {
+            // White reply stickers stay white even when the surrounding screen is dark.
+            val target = if (name == "igds_color_link_on_white") LINK_ON_WHITE else "@color/badge_color"
+            item.textContent = colors.reference(value, target)
+        }
+    }
+}
+
+internal fun installButtonColors(legacyAmoled: Boolean): Map<String, String> {
+    val colors = ButtonColors()
+    listOf("res/values/styles.xml", "res/values-night/styles.xml").forEach { path ->
+        if (resourceFile(path).exists()) {
+            document(path).use { it.remapButtonAndLinkColors(colors) }
+        }
+    }
+    buttonSelectors.keys.forEach { name ->
+        val path = "res/color/$name.xml"
+        check(resourceFile(path).isFile) { "Unable to find button color selector $name" }
+        document(path).use { it.retintButtonSelector(name, colors) }
+    }
+    colors.install(legacyAmoled)
+    return colors.materialYou
 }
 
 private const val SPLASH_STYLE_PREFIX = "Piko.Theme.Splash."
@@ -607,33 +718,41 @@ internal fun materialYouOverlayValues(night: Boolean, whiteBackground: Boolean =
     )
 }
 
-internal fun writeMaterialYouOverlay(night: Boolean, whiteBackground: Boolean = false): File =
-    buildThemeOverlayTable(
-        sourceManifest = resourceFile("AndroidManifest.xml"),
-        sourcePublic = resourceFile("res/values/public.xml"),
-        packageName = packageMetadata.packageName,
-        outputFile =
-            resourceFile(
-                when {
-                    night -> "assets/piko/material_you_dark.arsc"
-                    whiteBackground -> "assets/piko/material_you_light_white.arsc"
-                    else -> "assets/piko/material_you_light.arsc"
-                },
-                copy = false,
-            ),
-        values = supportedOverlayValues(materialYouOverlayValues(night, whiteBackground)),
+internal fun OverlayValues.withButtonColors(buttonColors: Map<String, String>): OverlayValues {
+    fun Map<String, String>.withButtons() = this + buttonColors.mapValues { (_, target) ->
+        if (target.startsWith("@color/")) getValue(target.removePrefix("@color/")) else target
+    }
+    return copy(
+        day = day.withButtons(),
+        night = night.withButtons(),
+        dayApi34 = dayApi34?.withButtons(),
+        nightApi34 = nightApi34?.withButtons(),
     )
+}
 
-internal fun writeAmoledOverlay(
-    snapshot: Api31BaseSnapshot,
-): File =
-    buildThemeOverlayTable(
-        sourceManifest = resourceFile("AndroidManifest.xml"),
-        sourcePublic = resourceFile("res/values/public.xml"),
-        packageName = packageMetadata.packageName,
-        outputFile = resourceFile("assets/piko/amoled.arsc", copy = false),
-        values = supportedOverlayValues(amoledOverlayValues(snapshot)),
-    )
+internal fun writeThemeOverlays(snapshot: Api31BaseSnapshot, buttonColors: Map<String, String>) {
+    fun write(name: String, values: OverlayValues) {
+        buildThemeOverlayTable(
+            sourceManifest = resourceFile("AndroidManifest.xml"),
+            sourcePublic = resourceFile("res/values/public.xml"),
+            packageName = packageMetadata.packageName,
+            outputFile = resourceFile("assets/piko/$name.arsc", copy = false),
+            values = supportedOverlayValues(values),
+        )
+    }
+
+    fun writeMaterialYou(name: String, palette: OverlayValues) {
+        val values = palette.withButtonColors(buttonColors)
+        write(name, values)
+        write("${name}_seed", seededOverlayValues(values))
+    }
+
+    writeMaterialYou("material_you_light", materialYouOverlayValues(night = false))
+    writeMaterialYou("material_you_light_white", materialYouOverlayValues(night = false, whiteBackground = true))
+    writeMaterialYou("material_you_dark", materialYouOverlayValues(night = true))
+    writeMaterialYou("amoled_material_you", amoledMaterialYouOverlayValues())
+    write("amoled", amoledOverlayValues(snapshot))
+}
 
 internal fun amoledMaterialYouOverlayValues(): OverlayValues {
     val values =
@@ -669,15 +788,6 @@ private fun materialYouSwitchApi34Mappings(night: Boolean): Map<String, String> 
             "checkbox_unchecked_enabled" to "@android:color/system_outline_light",
         )
     }
-
-internal fun writeAmoledMaterialYouOverlay(): File =
-    buildThemeOverlayTable(
-        sourceManifest = resourceFile("AndroidManifest.xml"),
-        sourcePublic = resourceFile("res/values/public.xml"),
-        packageName = packageMetadata.packageName,
-        outputFile = resourceFile("assets/piko/amoled_material_you.arsc", copy = false),
-        values = supportedOverlayValues(amoledMaterialYouOverlayValues()),
-    )
 
 internal fun amoledOverlayValues(snapshot: Api31BaseSnapshot): OverlayValues =
     (
