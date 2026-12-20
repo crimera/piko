@@ -24,7 +24,7 @@ import android.widget.TextView;
 
 import app.morphe.extension.instagram.patches.feed.ChangeLikeAnimationPatch;
 import app.morphe.extension.instagram.settings.Settings;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 
@@ -38,7 +38,7 @@ public final class LikeAnimationPreference extends ListPref {
 
     public LikeAnimationPreference(Context context) {
         super(context);
-        Helper helper = new Helper(context);
+        PreferenceHelper helper = new PreferenceHelper(context);
         setOnPreferenceChangeListener(helper::setValue);
     }
 

@@ -41,7 +41,7 @@ public class FocusLockTest {
     public void setUp() {
         Utils.setContext(RuntimeEnvironment.getApplication());
         resetStore();
-        SettingsStatus.hideNavigationButtons = true;
+        SettingsStatus.customizeNavigationBar = true;
         SettingsStatus.disableExplore = true;
         SharedPref.setBooleanPref(FocusLock.SELECTION_PREFIX + FocusLockTargets.REELS_TAB_KEY, true);
         SharedPref.setBooleanPref(FocusLock.SELECTION_PREFIX + Settings.DISABLE_EXPLORE.key, true);
@@ -49,7 +49,7 @@ public class FocusLockTest {
 
     @After
     public void tearDown() {
-        SettingsStatus.hideNavigationButtons = false;
+        SettingsStatus.customizeNavigationBar = false;
         SettingsStatus.disableExplore = false;
         resetStore();
     }

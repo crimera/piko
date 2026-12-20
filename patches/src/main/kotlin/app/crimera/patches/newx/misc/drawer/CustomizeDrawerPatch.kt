@@ -22,6 +22,7 @@ import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.navbar.NewXTabDataFingerprint
 import app.crimera.patches.newx.misc.navbar.resolveNavBarItemContent
 import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.hasResourceId
@@ -50,6 +51,7 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
@@ -67,6 +69,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction22x
@@ -517,6 +520,13 @@ private val CASE_END_OPCODES = setOf(Opcode.RETURN_OBJECT, Opcode.RETURN_VOID, O
 
 private val INVOKE_INTERFACE_OPCODES = listOf(Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE)
 
+private val INVOKE_FUNCTION1_OPCODES = INVOKE_INTERFACE_OPCODES + listOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE)
+
+/** Function1 itself, or (12.52+) the concrete lambda class R8 types the tab callback field as. */
+private fun String.implementsFunction1(): Boolean =
+    this == FUNCTION1_DESCRIPTOR ||
+        classDefByOrNull(this)?.interfaces?.contains(FUNCTION1_DESCRIPTOR) == true
+
 /** Item-model drawers dispatch Communities from the landing component's item handler. */
 /**
  * The `main/api` event fields an invoke's [argument] register is proven to hold at [callIndex]:
@@ -561,30 +571,111 @@ private fun resolveItemDrawerTabNavigation(
     val communitiesItem = requireExactlyOne(
         "NewX drawer Communities item", model.branchesWithTitle(communitiesTitle),
     ).itemType
-    val match = requireExactlyOne(
-        "NewX item drawer Communities navigation",
-        Fingerprint(
-            definingClass = "Lcom/x/main/landing/",
-            parameters = listOf(itemType),
-            returnType = "V",
-            isStatic = false,
-            filters = listOf(
-                fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
-                fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = tabData.navigationType, name = "COMMUNITIES"),
-                methodCall(
-                    definingClass = FUNCTION1_DESCRIPTOR,
-                    name = "invoke",
-                    parameters = listOf(OBJECT_DESCRIPTOR),
-                    returnType = OBJECT_DESCRIPTOR,
-                    opcodes = INVOKE_INTERFACE_OPCODES,
-                ),
+    val legacyMatches = Fingerprint(
+        definingClass = "Lcom/x/main/landing/",
+        parameters = listOf(itemType),
+        returnType = "V",
+        isStatic = false,
+        filters = listOf(
+            fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
+            fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = tabData.navigationType, name = "COMMUNITIES"),
+            methodCall(
+                definingClass = FUNCTION1_DESCRIPTOR,
+                name = "invoke",
+                parameters = listOf(OBJECT_DESCRIPTOR),
+                returnType = OBJECT_DESCRIPTOR,
+                opcodes = INVOKE_INTERFACE_OPCODES,
             ),
-        ).scopedMatchAll(),
-    )
-    val method = match.originalMethod
+        ),
+    ).scopedMatchAllOrNull().orEmpty()
+    val method: Method
+    val enumRead: Int
+    val tabChange: Int
+    if (legacyMatches.isNotEmpty()) {
+        val match = requireExactlyOne("NewX item drawer Communities navigation", legacyMatches)
+        method = match.originalMethod
+        enumRead = match.instructionMatches[1].index
+        tabChange = match.instructionMatches[2].index
+    } else {
+        // 12.52+ moves the Communities branch into a no-argument component method called inside
+        // the Communities item guard, and types the tab callback as its concrete Function1 class.
+        val dispatchCandidates =
+            Fingerprint(
+                definingClass = "Lcom/x/main/landing/",
+                parameters = listOf(itemType),
+                returnType = "V",
+                isStatic = false,
+                filters = listOf(
+                    fieldAccess(opcode = Opcode.SGET_OBJECT, definingClass = communitiesItem, type = communitiesItem),
+                ),
+            ).scopedMatchAll().flatMap { candidate ->
+                val dispatchMethod = candidate.originalMethod
+                val dispatchCode = dispatchMethod.instructions.toList()
+                val offsets = dispatchCode.runningFold(0) { acc, insn -> acc + insn.codeUnits }
+                val indexAtOffset = offsets.dropLast(1).withIndex().associate { (i, off) -> off to i }
+                val sgetIndex = candidate.instructionMatches[0].index
+                val guardIndex =
+                    (sgetIndex + 1 until dispatchCode.size).firstOrNull { index ->
+                        val insn = dispatchCode[index]
+                        insn.opcode == Opcode.IF_EQZ || insn.opcode == Opcode.IF_NE ||
+                            insn.opcode in CASE_END_OPCODES
+                    } ?: return@flatMap emptyList()
+                val guard = dispatchCode[guardIndex]
+                if (guard.opcode != Opcode.IF_EQZ && guard.opcode != Opcode.IF_NE) {
+                    return@flatMap emptyList()
+                }
+                val guardOffset = (guard as? OffsetInstruction)?.codeOffset ?: return@flatMap emptyList()
+                val branchEnd = indexAtOffset[offsets[guardIndex] + guardOffset] ?: return@flatMap emptyList()
+                if (branchEnd <= guardIndex) return@flatMap emptyList()
+                (guardIndex + 1 until branchEnd).mapNotNull { callIndex ->
+                    val insn = dispatchCode[callIndex]
+                    if (insn.opcode != Opcode.INVOKE_VIRTUAL && insn.opcode != Opcode.INVOKE_DIRECT) {
+                        return@mapNotNull null
+                    }
+                    val callee = insn.getReference<MethodReference>() ?: return@mapNotNull null
+                    if (callee.definingClass != dispatchMethod.definingClass ||
+                        callee.parameterTypes.isNotEmpty() ||
+                        callee.returnType != "V"
+                    ) {
+                        return@mapNotNull null
+                    }
+                    dispatchMethod to callee
+                }
+            }
+        val (_, callee) = requireExactlyOne(
+            "NewX item drawer Communities dispatch",
+            dispatchCandidates,
+        ) { (owner, target) -> "$owner -> $target" }
+        method = requireExactlyOne(
+            "NewX drawer Communities method $callee",
+            classDefBy(callee.definingClass).methods.filter { candidate ->
+                candidate.name == callee.name && candidate.parameterTypes.isEmpty() && candidate.returnType == "V"
+            },
+        )
+        val calleeCode = method.instructions.toList()
+        enumRead = requireExactlyOne(
+            "NewX drawer Communities enum read in $method",
+            calleeCode.withIndex().filter { (_, instruction) ->
+                instruction.opcode == Opcode.SGET_OBJECT &&
+                    instruction.getReference<FieldReference>()?.let {
+                        it.definingClass == tabData.navigationType && it.name == "COMMUNITIES"
+                    } == true
+            },
+        ).index
+        tabChange = requireExactlyOne(
+            "NewX drawer Communities tab callback in $method",
+            calleeCode.withIndex().filter { (index, instruction) ->
+                val reference = instruction.getReference<MethodReference>() ?: return@filter false
+                index > enumRead &&
+                    instruction.opcode in INVOKE_FUNCTION1_OPCODES &&
+                    reference.name == "invoke" &&
+                    reference.parameterTypes.map(CharSequence::toString) == listOf(OBJECT_DESCRIPTOR) &&
+                    reference.returnType == OBJECT_DESCRIPTOR &&
+                    reference.definingClass.implementsFunction1()
+            },
+        ).index
+    }
     val code = method.instructions.toList()
-    val enumRead = match.instructionMatches[1].index
-    val tabChange = match.instructionMatches[2].index
     val close = method.closeEventCallIndex(tabChange)
     val (tabFunction, tabArgument) = code[tabChange].registersUsed
     val (closeReceiver, closeArgument) = code[close].registersUsed
@@ -614,7 +705,7 @@ private fun resolveItemDrawerTabNavigation(
     val closeArgumentField = method.closeEventFields(close, closeArgument).let { fields ->
         requireExactlyOne("NewX drawer close event in $method", fields)
     }
-    if (tabChangeField.type != FUNCTION1_DESCRIPTOR || closeField.type != closeMethod.definingClass) {
+    if (!tabChangeField.type.implementsFunction1() || closeField.type != closeMethod.definingClass) {
         throw PatchException("NewX item drawer tab-change or close receiver has changed type in $method")
     }
     return DrawerTabNavigation(

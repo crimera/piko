@@ -24,6 +24,7 @@ import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.Pref;
 
 import com.instagram.common.session.UserSession;
@@ -70,7 +71,7 @@ public class MoreOptionsOnPostPatch {
 
                         }
                         if (stringToCopy != null && stringToCopy.length() > 0) {
-                            Utils.setClipboard(stringToCopy);
+                            InstaUtils.setClipboard(stringToCopy);
                             Utils.showToastShort(str("piko_copied"));
                         }
                     } catch (Exception e) {

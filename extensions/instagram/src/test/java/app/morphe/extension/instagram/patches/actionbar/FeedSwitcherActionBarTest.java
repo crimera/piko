@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -57,6 +58,11 @@ public class FeedSwitcherActionBarTest {
         title.addView(tabs);
         bar.addView(title);
         bar.addView(new View(context));
+    }
+
+    @After
+    public void resetPatchStatus() {
+        SettingsStatus.viewStoriesAnonymously = false;
     }
 
     @Test

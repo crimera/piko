@@ -1,3 +1,44 @@
+## [3.13.0-dev.3](https://github.com/crimera/piko/compare/v3.13.0-dev.2...v3.13.0-dev.3) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Download carousel photos at higher resolution ([3859a7d](https://github.com/crimera/piko/commit/3859a7d16202f7204f2b270923f708cb73258aaa))
+* **Instagram:** Hide suggested accounts between stories ([c9fc1df](https://github.com/crimera/piko/commit/c9fc1dff83cea8474f097f128467aaabedf8cbdd))
+* **Instagram:** Preserve custom app icon edge colors during launcher animations ([216f3ed](https://github.com/crimera/piko/commit/216f3ed555fe6bdd76b09d9479b90251deb18649))
+
+### ✨ New Features
+
+* **Instagram:** make splash screen follow active appearance settings ([#2584](https://github.com/crimera/piko/issues/2584)) ([d5136e4](https://github.com/crimera/piko/commit/d5136e4e14586bc7e10c644e61a21e1df8025b9a))
+* **Twitter:** Add NewX support for X 12.53.0 ([#2600](https://github.com/crimera/piko/issues/2600)) ([fe53540](https://github.com/crimera/piko/commit/fe53540ee56a5f76c28baad412491d67de555042))
+* **Twitter:** Redirect NewX gallery viewer Save button downloads ([fee93e9](https://github.com/crimera/piko/commit/fee93e96cc17a1a93bcbd083e3102ca72108b1ab))
+
+### 🔧 Improvements
+
+* **Instagram:** Prefer higher-quality photos and videos when downloading ([3210304](https://github.com/crimera/piko/commit/3210304ad9ade7b934e81254d1e57d64e4e11b5a))
+
+## [3.13.0-dev.2](https://github.com/crimera/piko/compare/v3.13.0-dev.1...v3.13.0-dev.2) (2026-12-13)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Prevent captions from opening comments when disabled ([0d56ba5](https://github.com/crimera/piko/commit/0d56ba54702390e0614b3fbb9cf018a28bfaa871))
+* **Instagram:** Save Focus Lock changes before restarting ([5fe52c6](https://github.com/crimera/piko/commit/5fe52c698d537327e5928a0fd7abe513a2b8a020))
+* **Instagram:** Save media while the download folder is still loading ([9bda6e5](https://github.com/crimera/piko/commit/9bda6e5611005d11018992c710261de0cde59a2a))
+* **Instagram:** Skip app icon changes when launcher aliases are missing ([2280761](https://github.com/crimera/piko/commit/22807615776c8e93b4a602272e2e38b8d1ee169a))
+
+### ✨ New Features
+
+* **Instagram:** Add Copy media comment patch ([#2501](https://github.com/crimera/piko/issues/2501)) ([e0489d7](https://github.com/crimera/piko/commit/e0489d7e18b9e6542e6054b68af20afe1785a04c))
+* **Instagram:** Add Saved shortcut to the navigation bar ([#2524](https://github.com/crimera/piko/issues/2524)) ([ce88017](https://github.com/crimera/piko/commit/ce880176faba73b1b643e3942db7d6aa8d40aa63))
+* **Instagram:** Custom Material You seed color ([#2503](https://github.com/crimera/piko/issues/2503)) ([381d7ca](https://github.com/crimera/piko/commit/381d7ca82d5c15b0b43677ee4346912ccb3f6df7))
+
+### 🚀 Updated App Support
+
+* **Instagram:** Add support for 458.0.0.58.163 ([3be580e](https://github.com/crimera/piko/commit/3be580e8d1f0fa1dab3d5d4b25d80031f08e049a))
+
+### 🔧 Improvements
+
+* **Instagram:** Shorten the Copy media comment description ([2b610ab](https://github.com/crimera/piko/commit/2b610ab37fdcb58ef442c3f3206665dd97bebf10))
+
 ## [3.13.0-dev.1](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0-dev.1) (2026-12-12)
 
 ### 🐛 Bug Fixes

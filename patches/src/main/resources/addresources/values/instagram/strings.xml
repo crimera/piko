@@ -134,6 +134,31 @@
     <string name="piko_app_icon_throwback">Throwback</string>
     <string name="piko_category_posts">Posts</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Material You color</string>
+    <string name="piko_material_you_seed_summary_system">System</string>
+    <string name="piko_material_you_seed_red">Red</string>
+    <string name="piko_material_you_seed_orange">Orange</string>
+    <string name="piko_material_you_seed_yellow">Yellow</string>
+    <string name="piko_material_you_seed_green">Green</string>
+    <string name="piko_material_you_seed_cyan">Cyan</string>
+    <string name="piko_material_you_seed_blue">Blue</string>
+    <string name="piko_material_you_seed_purple">Purple</string>
+    <string name="piko_material_you_seed_pink">Pink</string>
+    <string name="piko_material_you_seed_brown">Brown</string>
+    <string name="piko_material_you_seed_gray">Gray</string>
+    <string name="piko_material_you_seed_custom">Custom</string>
+    <string name="piko_material_you_seed_hue">Hue</string>
+    <string name="piko_material_you_seed_sv">Saturation and brightness</string>
+    <string name="piko_material_you_seed_levels">Saturation %1$d%%, brightness %2$d%%</string>
+    <string name="piko_material_you_seed_common">Use common color</string>
+    <string name="piko_material_you_seed_modes">Light and dark mode colors</string>
+    <string name="piko_material_you_seed_light">Light mode</string>
+    <string name="piko_material_you_seed_dark">Dark mode</string>
+    <string name="piko_material_you_seed_white">White background in light mode</string>
+    <string name="piko_material_you_seed_reset">Reset colors</string>
+    <string name="piko_material_you_seed_reset_confirm">Clear saved colors, use system colors for both modes and turn off the white background?</string>
+    <string name="piko_material_you_seed_hint" translatable="false">#RRGGBB</string>
+    <string name="piko_material_you_seed_save_failed">Could not save the color. Try again</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Enable friendship status indicator</string>
     <string name="piko_follow_back_indicator_desc">Adds a follows you back status label on the profile page and shows a detailed friendship status breakdown on click</string>
@@ -230,6 +255,10 @@
     <string name="piko_download_buttons_stories">Stories</string>
     <string name="piko_save_media_comment">Save media comment</string>
     <string name="piko_save_media_comment_desc">Adds a button to save media comments on posts and reels</string>
+    <string name="piko_copy_media_comment">Copy media comment</string>
+    <string name="piko_copy_media_comment_desc">Adds a button to copy images and GIFs from comments on posts and reels</string>
+    <string name="piko_copy_media">Copy media</string>
+    <string name="piko_media_copy_failed">Could not copy media</string>
     <string name="piko_enable_direct_download">Enable direct download</string>
     <string name="piko_enable_direct_download_desc">Tap the download button on posts, reels, or stories to save the current media. If there are multiple media, hold the button to save them all</string>
     <string name="piko_select_media_download">Select media to download</string>
@@ -320,6 +349,7 @@
     <string name="piko_navigation_tab_profile">Profile</string>
     <string name="piko_navigation_tab_notifications">Notifications</string>
     <string name="piko_navigation_tab_create">Create</string>
+    <string name="piko_navigation_saved_shortcut_label">Saved</string>
     <string name="piko_navigation_settings_lockout_title">No Piko settings button</string>
     <string name="piko_navigation_settings_lockout_message">This setup removes every Piko settings entry from the visible tabs. You can still open Piko settings by long-pressing the app icon and selecting Piko settings.</string>
 
@@ -347,7 +377,10 @@
     <string name="piko_file_picker_unavailable">System file picker unavailable</string>
     <string name="piko_restart_app">The app needs to be restarted for the changes to reflect</string>
     <string name="piko_close">Close</string>
+    <string name="piko_back">Back</string>
     <string name="piko_ok">OK</string>
+    <string name="piko_select">Select</string>
+    <string name="piko_apply">Apply</string>
     <string name="piko_reset">Reset</string>
     <string name="piko_cancel">Cancel</string>
     <string name="piko_debug">Piko debug</string>

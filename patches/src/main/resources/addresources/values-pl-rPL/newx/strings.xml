@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">Ukrywa wybrane wpisy wygenerowane przez AI z osi czasu NewX</string>
     <string name="piko_newx_hide_grok_title">Ukryj przyciski Groka</string>
     <string name="piko_newx_hide_grok_summary">Usuwa przyciski Groka z wpisów, szczegółów wpisów i nagłówków profili</string>
+    <string name="piko_newx_hide_profile_grok_button_title">Ukryj przycisk Grok na profilu</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">Usuwa przycisk Grok z nagłówków profili</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">Oznaczone przez użytkownika</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Wykryte automatycznie</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Niezidentyfikowane źródło AI</string>

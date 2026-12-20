@@ -11,6 +11,7 @@ import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.ModelFieldAccessor
 import app.crimera.patches.newx.models.readModelAccessor
 import app.crimera.patches.newx.models.resolvedNewXTimelineModels
+import app.crimera.patches.newx.models.resolvedNewXPostModels
 import app.crimera.patches.newx.models.resolveFieldAccessor
 import app.crimera.patches.newx.premium.NewXVideoTabDownloadHandlerFingerprint
 import app.crimera.patches.newx.settings.Categories
@@ -58,6 +59,10 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 private const val EXTENSION = "Lapp/morphe/extension/newx/misc/NativeDownloadRouter;"
 private const val NATIVE_DOWNLOAD_ROUTE =
     "$EXTENSION->route(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z"
+private const val CONTEXTUAL_POST_DOWNLOAD_ROUTE =
+    "$EXTENSION->routeContextualPost(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Z"
+private const val OFFLINE_VIDEO_FALLBACK = "offline_videos_download_fallback"
+internal const val SUSPEND_LAMBDA_DESCRIPTOR = "Lkotlin/coroutines/jvm/internal/SuspendLambda;"
 private const val REDIRECT_SETTING = "newx.content.inline_download.redirect_native"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -85,12 +90,24 @@ private object DownloadMimeResolverFingerprint : Fingerprint(
     custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) },
 )
 
+/**
+ * The gallery viewer's save handler: the void method that falls back to the offline-video upsell
+ * and otherwise launches the save coroutine. Owner, name and parameter list are not constrained.
+ */
+private object GalleryViewerSaveHandlerFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(string(OFFLINE_VIDEO_FALLBACK)),
+    custom = { method, _ -> !AccessFlags.STATIC.isSet(method.accessFlags) },
+)
+
 private data class ResolvedNewXNativeDownloader(
     val descriptor: String,
     val mimeResolver: MethodReference,
     val postField: FieldReference,
     val videoDownload: MutableMethod,
     val nativeDispatchIndex: Int,
+    /** The static DownloadManager dispatch shared by the timeline, video-tab and gallery handlers. */
+    val nativeDispatch: MethodReference,
     /** The watermarked-video dispatch shared by the timeline and the video-tab handlers. */
     val watermarkedDispatch: MethodReference,
     val photoDownload: MutableMethod,
@@ -136,8 +153,9 @@ val newXNativeDownloadRedirectPatch =
     patch(
         name = "NewX: Redirect downloads to chosen folder",
         description =
-            "Saves media downloaded with NewX's own download buttons into the folders chosen " +
-                "for the download feature, using the configured filename template.",
+            "Saves media downloaded with NewX's own download buttons, including the gallery " +
+                "viewer's Save button, into the folders chosen for the download feature, using " +
+                "the configured filename template.",
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
@@ -170,9 +188,15 @@ val newXNativeDownloadRedirectPatch =
                     add(resolveVideoDownloadHook(downloader))
                     addAll(resolveVideoTabHooks(downloader, postDescriptor))
                 }
+            val gallerySite = resolveGalleryViewerSaveHook(downloader)
+            // Every site is resolved before any method is mutated, so drift fails without partial edits.
+            if (hooks.any { hook -> hook.method.toString() == gallerySite.method.toString() }) {
+                throw PatchException("NewX gallery save arm unexpectedly shares a method with another download hook: $gallerySite")
+            }
             // Installs mutate the instruction list; later hooks in the same method must land
             // first so earlier insertion indexes stay valid.
             hooks.sortedByDescending(NativeDownloadHook::insertionIndex).forEach(NativeDownloadHook::install)
+            gallerySite.install()
         }
     }
 
@@ -230,6 +254,7 @@ private fun resolveNativeDownloader(): ResolvedNewXNativeDownloader {
         postField = postField,
         videoDownload = videoDownload,
         nativeDispatchIndex = nativeDispatch.first,
+        nativeDispatch = nativeDispatch.second,
         watermarkedDispatch = watermarkedDispatch,
         photoDownload = photoDownload,
     )
@@ -1049,7 +1074,7 @@ private fun List<Instruction>.isCanonicalPostProducer(
 ): Boolean {
     val armIndices = (guardIndex + 1 until gotoIndex).toList()
     if (armIndices.isEmpty() || armIndices.any { index -> this[index].opcode !in PRODUCER_OPCODES }) return false
-    val calls = armIndices.filter { index -> this[index].opcode in INVOKE_OPCODES }
+    val calls = armIndices.filter { index -> this[index].opcode in ACCESSOR_INVOKE_OPCODES }
     val results = armIndices.filter { index -> this[index].opcode == Opcode.MOVE_RESULT_OBJECT }
     val fieldReads = armIndices.filter { index -> this[index].opcode == Opcode.IGET_OBJECT }
     val casts = armIndices.filter { index -> this[index].opcode == Opcode.CHECK_CAST }
@@ -1111,7 +1136,7 @@ private fun List<Instruction>.isCanonicalPostProducer(
     return valueReachesRegister(finalIndex, finalRegister, gotoIndex, metadataPostRegister)
 }
 
-private val INVOKE_OPCODES = setOf(
+internal val ACCESSOR_INVOKE_OPCODES = setOf(
     Opcode.INVOKE_VIRTUAL,
     Opcode.INVOKE_VIRTUAL_RANGE,
     Opcode.INVOKE_INTERFACE,
@@ -1137,7 +1162,7 @@ private val GOTO_OPCODES = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
 
 private val BRANCH_OPCODES = IF_OPCODES + GOTO_OPCODES
 
-private val SWITCH_OPCODES = setOf(Opcode.PACKED_SWITCH, Opcode.SPARSE_SWITCH)
+internal val SWITCH_OPCODES = setOf(Opcode.PACKED_SWITCH, Opcode.SPARSE_SWITCH)
 
 /** Reads and object moves allowed between the source read and the nullable guard. */
 private val STRAIGHT_LINE_OPCODES = OBJECT_MOVE_OPCODES + setOf(
@@ -1151,7 +1176,7 @@ private val STRAIGHT_LINE_OPCODES = OBJECT_MOVE_OPCODES + setOf(
 )
 
 /** The success arm may only hold object moves around the essential producer operations. */
-private val PRODUCER_OPCODES = OBJECT_MOVE_OPCODES + INVOKE_OPCODES + setOf(
+private val PRODUCER_OPCODES = OBJECT_MOVE_OPCODES + ACCESSOR_INVOKE_OPCODES + setOf(
     Opcode.MOVE_RESULT_OBJECT,
     Opcode.IGET_OBJECT,
     Opcode.CHECK_CAST,
@@ -1294,4 +1319,74 @@ private fun app.crimera.bytecode.Block.moveToScratchIfHigh(
     val scratch = scratchRegister()
     move(scratch, register, type)
     return scratch
+}
+
+/**
+ * The gallery viewer's Save button runs after the viewer's own paywall and free-download checks,
+ * inside the coroutine the save handler launches. Its download branch resolves the same URL and
+ * MIME type and calls the same dispatches as the timeline downloader, so it is hooked there rather
+ * than at the handler's entry.
+ */
+private fun resolveGalleryViewerSaveHook(downloader: ResolvedNewXNativeDownloader): GalleryViewerSaveSite {
+    val host =
+        requireExactlyOne(
+            "NewX gallery viewer save handler",
+            GalleryViewerSaveHandlerFingerprint.scopedMatchAll(),
+        ).method
+    return resolveGalleryViewerSaveSite(
+        host = host,
+        watermarkedDispatch = downloader.watermarkedDispatch,
+        nativeDispatch = downloader.nativeDispatch,
+        watermarkFlag = WATERMARKED_DOWNLOAD_FLAG,
+        contextualPostDescriptor = resolvedNewXPostModels().contextualPostDescriptor,
+        // Only coroutine classes can hold the hooked arm; they are resolved mutable so the
+        // indices match the method the hook is inserted into. Other classes are only inspected.
+        classFor = { type ->
+            classDefByOrNull(type)?.let { classDef ->
+                if (classDef.superclass == SUSPEND_LAMBDA_DESCRIPTOR) mutableClassDefBy(type) else classDef
+            }
+        },
+    )
+}
+
+/**
+ * Routes the viewer save with the contextual post the viewer shows. When the router takes the
+ * download, the arm returns the `Unit` it returns after either dispatch; otherwise the stock branch
+ * (toast, watermarked or native dispatch) runs untouched.
+ */
+private fun GalleryViewerSaveSite.install() {
+    val mutableMethod =
+        method as? MutableMethod
+            ?: throw PatchException("NewX gallery save arm was not resolved on a mutable class: $method")
+    mutableMethod.insertHook(
+        hookIndex,
+        excludedRegisters = listOf(urlRegister, mimeRegister, viewModelRegister),
+        relocateBranchTargets = true,
+    ) {
+        val postRegister = scratchRegister()
+        val workRegister = scratchRegister()
+        move(postRegister, viewModelRegister, OBJECT_DESCRIPTOR)
+        checkCast(postRegister, postContainerField.definingClass)
+        iget(postRegister, postRegister, postContainerField)
+        ifEqz(postRegister, Target.Original)
+        if (postContainerField.type != postAccessor.definingClass) {
+            checkCast(postRegister, postAccessor.definingClass)
+        }
+        if (postAccessorIsInterface) {
+            invokeInterface(postAccessor, postRegister)
+        } else {
+            invokeVirtual(postAccessor, postRegister)
+        }
+        moveResult(postRegister, postAccessor.returnType)
+        invokeStatic(
+            methodReference(CONTEXTUAL_POST_DOWNLOAD_ROUTE),
+            postRegister,
+            moveToScratchIfHigh(urlRegister, STRING_DESCRIPTOR),
+            moveToScratchIfHigh(mimeRegister, STRING_DESCRIPTOR),
+        )
+        moveResult(workRegister, "Z")
+        ifEqz(workRegister, Target.Original)
+        sget(postRegister, KOTLIN_UNIT_FIELD)
+        returnObject(postRegister)
+    }
 }

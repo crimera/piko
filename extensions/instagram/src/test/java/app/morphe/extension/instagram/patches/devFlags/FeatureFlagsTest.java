@@ -17,6 +17,7 @@ import android.preference.EditTextPreference;
 import android.preference.PreferenceScreen;
 import android.preference.SwitchPreference;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -38,17 +39,21 @@ import java.util.stream.Collectors;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
+import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
+import app.morphe.extension.instagram.utils.Pref;
 import org.json.JSONObject;
 import app.morphe.extension.shared.Utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -58,6 +63,12 @@ import static org.robolectric.Shadows.shadowOf;
 @Config(sdk = 30, manifest = Config.NONE)
 public class FeatureFlagsTest {
     private final SharedPreferences settings = RuntimeEnvironment.getApplication().getSharedPreferences(Constants.PIKO_SETTINGS, 0);
+
+    @After
+    public void resetPatchStatus() {
+        SettingsStatus.recommendedFlags = false;
+        SettingsStatus.disableDiscoverPeople = false;
+    }
 
     @Test
     public void readingV3On456FiltersRemovedFlagsWithoutChangingTheCatalog() throws Exception {
@@ -143,6 +154,57 @@ public class FeatureFlagsTest {
         assertTrue(FlagsSharedPref.getAll().isEmpty());
     }
 
+    // Stand in for Instagram's ID lookup, using the high word as the test flag's group ID.
+    public static class TestFlagIds {
+        public static int A00(long specifier) {
+            return (int) (specifier >>> 32);
+        }
+    }
+
+    @Test
+    public void captionCommentSheetsFollowDisableCommentsAndFocusLockExpiry() throws Exception {
+        createHost("458.0.0.58.163");
+        long feed = 103882L << 32;
+        long reels = (99585L << 32) | (1L << 16);
+        Map<String, Boolean> original = ReflectionHelpers.getStaticField(HookFlags.class, "BOOL_FLAGS");
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", TestFlagIds.class);
+        try {
+            ReflectionHelpers.setStaticField(HookFlags.class, "BOOL_FLAGS", new HashMap<String, Boolean>());
+            SettingsStatus.disableComments = false;
+            SettingsStatus.recommendedFlags = false;
+            settings.edit().putBoolean(Settings.DISABLE_COMMENTS.key, true).apply();
+            HookFlags.load();
+            assertNull(HookFlags.handleBoolFlags(feed));
+
+            SettingsStatus.disableComments = true;
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(feed));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(reels));
+            assertNull(HookFlags.handleBoolFlags(99585L << 32)); // ig4a_reels_caption_learn_more::is_enabled_for_ads
+            assertNull(HookFlags.handleBoolFlags(86275L << 32)); // ig_android_reels_watch_and_comment::is_enabled
+
+            settings.edit().putBoolean(Settings.DISABLE_COMMENTS.key, false).apply();
+            SettingsStatus.recommendedFlags = true;
+            FlagsSharedPref.setStringPref("103882::0", "enable"); // ig_android_feed_caption_post_tap::show_caption_sheet
+            HookFlags.load();
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(feed));
+            assertNull(HookFlags.handleBoolFlags(reels));
+
+            Pref.setFocusLockFormat("2");
+            SharedPref.setBooleanPref(FocusLock.SELECTION_PREFIX + Settings.DISABLE_COMMENTS.key, true);
+            Pref.setFocusLockUntil(String.valueOf(System.currentTimeMillis() + 60_000));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(feed));
+            assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(reels));
+            Pref.setFocusLockUntil(String.valueOf(System.currentTimeMillis() - 1));
+            assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(feed));
+            assertNull(HookFlags.handleBoolFlags(reels));
+        } finally {
+            SettingsStatus.disableComments = false;
+            SettingsStatus.recommendedFlags = false;
+            ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
+            ReflectionHelpers.setStaticField(HookFlags.class, "BOOL_FLAGS", original);
+        }
+    }
+
     @Test
     public void hidingSuggestionsChangesVisibilityWithoutChangingTheSearchLayout() {
         settings.edit().putBoolean("show_search_suggested_accounts", true)
@@ -154,6 +216,8 @@ public class FeatureFlagsTest {
                 "130063::2", true, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
                 "33903::2", true, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", true, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", true, // ig_android_stories_midcard_platform::enable_su_midcard
                 "111509::3", true)); // ig_search_ta_nullstate_suggestions::is_android_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, true);
@@ -161,6 +225,8 @@ public class FeatureFlagsTest {
                 "130063::0", false, // ig_su_in_search_null_state_fbid::is_enabled
                 "63806::0", false, // ig_su_in_search_null_state::is_enabled
                 "33903::2", false, // ig_account_discovery_launcher::self_profile_chaining_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "80010::0", true), overrides); // ig4a_direct_remove_suggestions::should_remove_suggestions
         assertEquals(Map.of("111509::3", true), previous); // ig_search_ta_nullstate_suggestions::is_android_enabled
     }
@@ -204,6 +270,8 @@ public class FeatureFlagsTest {
                 "130063::3", false, // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
                 "130063::2", false, // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
                 "63806::0", true, // ig_su_in_search_null_state::is_enabled
+                "110765::0", false, // ig_su_stories_netego_migration::is_enabled
+                "119286::4", false, // ig_android_stories_midcard_platform::enable_su_midcard
                 "33903::2", false)); // ig_account_discovery_launcher::self_profile_chaining_enabled
         Map<String, Boolean> overrides = new HashMap<>();
         HookFlags.applyFeatureFlags(settings, previous, overrides, false);
@@ -285,7 +353,7 @@ public class FeatureFlagsTest {
 
     private static PreferenceScreen open(Host host, String fragmentName) {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragmentName);
+        new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(fragmentName);
         return screen;
     }
 

@@ -35,14 +35,21 @@ public class HookFlags {
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
     private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
+    private static final String STORY_NETEGO_SUGGESTIONS = "110765::0"; // ig_su_stories_netego_migration::is_enabled
+    private static final String STORY_MIDCARD_SUGGESTIONS = "119286::4"; // ig_android_stories_midcard_platform::enable_su_midcard
     private static final String REMOVE_INBOX_SUGGESTIONS = "80010::0"; // ig4a_direct_remove_suggestions::should_remove_suggestions
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
     private static volatile boolean hideSuggestedAccounts;
 
+    private static final Set<String> CAPTION_COMMENT_SHEET_FLAGS = Set.of(
+            "103882::0", // ig_android_feed_caption_post_tap::show_caption_sheet
+            "99585::1" // ig4a_reels_caption_learn_more::is_enabled_for_organic
+    );
+
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
-            REMOVE_INBOX_SUGGESTIONS,
+            REMOVE_INBOX_SUGGESTIONS, STORY_NETEGO_SUGGESTIONS, STORY_MIDCARD_SUGGESTIONS,
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
@@ -145,6 +152,8 @@ public class HookFlags {
             overrides.put(PROFILE_SUGGESTIONS, false);
             overrides.put(SEARCH_SUGGESTIONS, false);
             overrides.put(LEGACY_SEARCH_SUGGESTIONS, false);
+            overrides.put(STORY_NETEGO_SUGGESTIONS, false);
+            overrides.put(STORY_MIDCARD_SUGGESTIONS, false);
             overrides.put(REMOVE_INBOX_SUGGESTIONS, true);
         }
         for (ActionBarButton button : ActionBarButton.values()) {
@@ -211,15 +220,12 @@ public class HookFlags {
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {
         try {
             DeveloperOptionsItem developerOptionsItem = new DeveloperOptionsItem(mobileConfigSpecifier);
-            // Sometimes I want to block all the subflags inside a universal ID.
-            // In which case I would only add the universal ID in the BOOL_MAP map.
-            // If a boolean value is found then it will return else it will check for for the usual config ID
-            String universalId = developerOptionsItem.getUniversalId();
-            Boolean universalFlag = BOOL_FLAGS.getOrDefault(universalId, null);
-            if(universalFlag!=null) return universalFlag;
-
             String configId = developerOptionsItem.getConfigId();
-            return BOOL_FLAGS.getOrDefault(configId, null);
+            // Focus Lock can expire while Instagram is running, so leave the saved overrides intact.
+            if (CAPTION_COMMENT_SHEET_FLAGS.contains(configId) && Pref.hideCommentButtons()) return false;
+
+            Boolean universalFlag = BOOL_FLAGS.get(developerOptionsItem.getUniversalId());
+            return universalFlag != null ? universalFlag : BOOL_FLAGS.get(configId);
         } catch (Exception e) {
             PikoUtils.logger(e);
         }

@@ -21,7 +21,7 @@ import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.instagram.settings.ButtonLocationSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.StringSetting;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationSettingsAccessPolicy.ActionBar;
 import app.morphe.extension.instagram.utils.Pref;
 
@@ -30,24 +30,24 @@ import java.util.Set;
 
 
 public class MultiSelectListPref extends MultiSelectListPreference {
-    private static Helper helper;
+    private static PreferenceHelper helper;
     private ActionBarButton[] nativeButtons;
 
     public MultiSelectListPref(Context context) {
         super(InstagramPreferenceStyle.dialogContext(context));
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
     
     public MultiSelectListPref(Context context, AttributeSet attrs) {
         super(context, attrs);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public MultiSelectListPref(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 

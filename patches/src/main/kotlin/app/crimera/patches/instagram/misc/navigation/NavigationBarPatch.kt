@@ -332,7 +332,7 @@ private fun installStartup(
 val navigationBarPatch =
     patch(
         name = "Customize navigation bar",
-        description = "Choose which tabs appear in the bottom navigation bar and reorder them",
+        description = "Choose and reorder bottom navigation tabs and the Saved shortcut",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(settingsPatch)
@@ -355,6 +355,7 @@ val navigationBarPatch =
             installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
-            enableSettings("hideNavigationButtons")
+            installSavedShortcut()
+            enableSettings("customizeNavigationBar")
         }
     }

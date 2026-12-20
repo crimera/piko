@@ -8,6 +8,8 @@ package app.crimera.patches.instagram.misc.comment.copyComment
 
 import app.crimera.patches.instagram.entity.commentDataEntity.commentDataEntity
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
+import app.crimera.patches.instagram.misc.comment.CommentActionButtonFingerprint
+import app.crimera.patches.instagram.misc.comment.HANDLE_COMMENT_BUTTON_EXTENSION_CLASS
 import app.crimera.patches.instagram.misc.comment.addButtonAttribute
 import app.crimera.patches.instagram.misc.comment.addButtonInterface
 import app.crimera.patches.instagram.misc.comment.addCommentPatch
@@ -22,14 +24,13 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.registersUsed
 
-// Thanks to MyInsta.
-@Suppress("unused")
-val copyCommentPatch =
-    patch(
-        name = "Copy comment",
-        description = "Adds buttons to copy comments and their authors' usernames on posts and reels.",
-        default = true,
-    ) {
+internal fun nativeCopyButtonResources() = nativeChatButtonResources(
+    chatButtonConstructorFingerprint(CopyTextChatButtonToStringFingerprint.originalClassDef.type),
+)
+
+// Both copy patches share one label renderer, even when installed together.
+internal val copyCommentLabelsPatch =
+    patch(description = "Resolves custom comment button labels.") {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(
             settingsPatch,
@@ -40,10 +41,35 @@ val copyCommentPatch =
             debugCommentPatch,
         )
         execute {
-
-            val (stringLateral, drawableLateral) = nativeChatButtonResources(
-                chatButtonConstructorFingerprint(CopyTextChatButtonToStringFingerprint.originalClassDef.type),
+            CommentActionButtonFingerprint.clearMatch()
+            val constructor = CommentActionButtonFingerprint.instructionMatches[7].methodReference
+            val label = commentButtonLabelFingerprint(constructor.parameterTypes[2].toString())
+            val getString = label.instructionMatches.last()
+            val registers = getString.instruction.registersUsed
+            val invoke = if (registers.all { it <= 15 }) {
+                "invoke-static {v${registers[0]}, v${registers[1]}}"
+            } else {
+                "invoke-static/range {v${registers[0]} .. v${registers[1]}}"
+            }
+            label.method.replaceInstruction(
+                getString.index,
+                "$invoke, $HANDLE_COMMENT_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
             )
+        }
+    }
+
+// Thanks to MyInsta.
+@Suppress("unused")
+val copyCommentPatch =
+    patch(
+        name = "Copy comment",
+        description = "Adds buttons to copy comments and their authors' usernames on posts and reels.",
+        default = true,
+    ) {
+        compatibleWith(COMPATIBILITY_INSTAGRAM)
+        dependsOn(copyCommentLabelsPatch)
+        execute {
+            val (stringLateral, drawableLateral) = nativeCopyButtonResources()
 
             addButtonAttribute(
                 stringLateral,
@@ -54,7 +80,7 @@ val copyCommentPatch =
 
             addButtonInterface(InitCopyButtonExtensionFingerprint)
 
-            val stringClass = addButtonAttribute(
+            addButtonAttribute(
                 stringLateral,
                 drawableLateral,
                 CopyUsernameButtonExtensionFingerprint,
@@ -62,20 +88,6 @@ val copyCommentPatch =
                 stringIdMethod = "$COPY_USERNAME_BUTTON_EXTENSION_CLASS->getLabelResourceId()I",
             )
             addButtonInterface(CopyUsernameButtonExtensionFingerprint)
-
-            commentButtonLabelFingerprint(stringClass).let {
-                val getString = it.instructionMatches.last()
-                val registers = getString.instruction.registersUsed
-                val invoke = if (registers.all { it <= 15 }) {
-                    "invoke-static {v${registers[0]}, v${registers[1]}}"
-                } else {
-                    "invoke-static/range {v${registers[0]} .. v${registers[1]}}"
-                }
-                it.method.replaceInstruction(
-                    getString.index,
-                    "$invoke, $COPY_USERNAME_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
-                )
-            }
 
             enableSettings("copyCommentButton")
         }

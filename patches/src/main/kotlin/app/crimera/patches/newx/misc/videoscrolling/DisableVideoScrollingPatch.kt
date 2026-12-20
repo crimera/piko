@@ -16,6 +16,8 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.hasComposeShape
+import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
@@ -25,6 +27,7 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.p0Register
 import app.crimera.patches.common.requireExactlyOne
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction23x
 
@@ -34,54 +37,43 @@ private const val FUNCTION4_DESCRIPTOR = "Lkotlin/jvm/functions/Function4;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 
 private const val PAGER_PARAMETER_PREFIX = "Landroidx/compose/foundation/pager/"
-private const val LAYOUT_PARAMETER_PREFIX = "Landroidx/compose/foundation/layout/"
-private const val UI_PARAMETER_PREFIX = "Landroidx/compose/ui/"
 private const val SNAPPING_PARAMETER_PREFIX = "Landroidx/compose/foundation/gestures/snapping/"
-private const val NESTED_SCROLL_PARAMETER_PREFIX = "Landroidx/compose/ui/input/nestedscroll/"
-private const val FOUNDATION_PARAMETER_PREFIX = "Landroidx/compose/foundation/"
+private const val GESTURES_CLASS_PREFIX = "Landroidx/compose/foundation/gestures/"
 
 // R8 merges Compose's PagerKt into a repackaged library holder whose generated package and method
 // name move between releases (12.28: Lcom/google/android/play/core/appupdate/b;, 12.29:
-// Lcom/bumptech/glide/e;). Match the stable Compose ABI parameter roles and the non-obfuscated
-// orientation enum instead of the holder's identity. Prefix declarations use Morphe's
-// STARTS_WITH parameter semantics; primitives stay exact.
-private val VERTICAL_PAGER_PARAMETERS_17 =
-    listOf(
-        PAGER_PARAMETER_PREFIX,
-        MODIFIER_DESCRIPTOR,
-        LAYOUT_PARAMETER_PREFIX,
-        PAGER_PARAMETER_PREFIX,
-        "I",
-        UI_PARAMETER_PREFIX,
-        SNAPPING_PARAMETER_PREFIX,
-        "Z",
-        FUNCTION1_DESCRIPTOR,
-        "L",
-        SNAPPING_PARAMETER_PREFIX,
-        FOUNDATION_PARAMETER_PREFIX,
-        FUNCTION4_DESCRIPTOR,
-        COMPOSER_DESCRIPTOR,
-        "I",
-        "I",
-        "I",
-    )
-
-private const val GESTURES_CLASS_PREFIX = "Landroidx/compose/foundation/gestures/"
-
-private object VerticalPager17Fingerprint : Fingerprint(
+// Lcom/bumptech/glide/e;, 12.52: Lcom/x/main/largescreen/t;), and Compose upgrades add optional
+// parameters (17 -> 18 in 12.52). Match the non-obfuscated Orientation.Vertical read and stable
+// semantic parameter roles without fixing parameter count or position.
+private object VerticalPagerFingerprint : Fingerprint(
     returnType = "V",
-    parameters = VERTICAL_PAGER_PARAMETERS_17,
     filters = listOf(
         // Orientation.Vertical
         fieldAccess(
             opcode = Opcode.SGET_OBJECT,
             definingClass = GESTURES_CLASS_PREFIX,
-            name = "Vertical"
-        )
+            name = "Vertical",
+        ),
     ),
     custom = { method, _ ->
-        method.parameterTypes[9].startsWith(NESTED_SCROLL_PARAMETER_PREFIX) ||
-            method.parameterTypes[9].startsWith(PAGER_PARAMETER_PREFIX)
+        val parameters = method.parameterDescriptors()
+        AccessFlags.STATIC.isSet(method.accessFlags) &&
+            parameters.firstOrNull()?.startsWith(PAGER_PARAMETER_PREFIX) == true &&
+            parameters.hasComposeShape(
+                required = listOf(
+                    MODIFIER_DESCRIPTOR,
+                    FUNCTION1_DESCRIPTOR,
+                    FUNCTION4_DESCRIPTOR,
+                    COMPOSER_DESCRIPTOR,
+                ),
+                last = "I",
+            ) &&
+            parameters.count { it == "Z" } == 1 &&
+            parameters.any { it.startsWith(SNAPPING_PARAMETER_PREFIX) } &&
+            // Excludes the internal Pager(..., Orientation, ...) helper which accepts Orientation directly.
+            parameters.none {
+                it.startsWith(GESTURES_CLASS_PREFIX) && !it.startsWith(SNAPPING_PARAMETER_PREFIX)
+            }
     },
 )
 
@@ -164,13 +156,11 @@ val newXDisableVideoScrollingPatch =
             )
 
         execute {
-            val matches = VerticalPager17Fingerprint.scopedMatchAllOrNull().orEmpty()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX VerticalPager implementation, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            patchVerticalPager(matches.single(), disableVideoScrolling)
+            val match =
+                requireExactlyOne(
+                    "NewX VerticalPager implementation",
+                    VerticalPagerFingerprint.scopedMatchAllOrNull().orEmpty(),
+                ) { it.originalMethod.toString() }
+            patchVerticalPager(match, disableVideoScrolling)
         }
     }

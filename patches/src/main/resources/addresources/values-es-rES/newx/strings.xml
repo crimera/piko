@@ -54,6 +54,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">Oculta las publicaciones generadas por IA seleccionadas de las líneas de tiempo de NewX</string>
     <string name="piko_newx_hide_grok_title">Ocultar los botones de Grok</string>
     <string name="piko_newx_hide_grok_summary">Elimina los botones de Grok de las publicaciones, los detalles de las publicaciones y los encabezados de los perfiles</string>
+    <string name="piko_newx_hide_profile_grok_button_title">Ocultar botón Grok del perfil</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">Elimina el botón Grok de los encabezados de perfil</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">Marcado por el usuario</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Detectado automáticamente</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Fuente de IA no identificada</string>
