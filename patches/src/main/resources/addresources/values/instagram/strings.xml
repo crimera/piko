@@ -435,6 +435,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Profile info icon</string>
     <string name="piko_action_bar_button_create_icon">Create icon</string>
     <string name="piko_action_bar_button_notifications_icon">Notifications icon</string>
+    <string name="piko_action_bar_button_saved_icon">Saved icon</string>
 
     <string name="piko_settings_search_hint">Search</string>
     <string name="piko_settings_search_clear">Clear search</string>

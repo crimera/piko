@@ -63,6 +63,28 @@ public class FeedSwitcherActionBarTest {
     @After
     public void resetPatchStatus() {
         SettingsStatus.viewStoriesAnonymously = false;
+        SettingsStatus.customizeNavigationBar = false;
+    }
+
+    @Test
+    public void inlineHeaderKeepsChoiceOrderWithSavedButton() {
+        SettingsStatus.viewStoriesAnonymously = true;
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_GHOST_MODE_ICON, Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON));
+        ActionBarPatch.feedSwitcherActionBarButtons(tabs, rightId);
+        ViewGroup icons = (ViewGroup) bar.getChildAt(2);
+        assertEquals(3, icons.getChildCount());
+        assertEquals(str("piko_turn_on_all_ghost_modes"), icons.getChildAt(0).getContentDescription());
+        assertEquals(str("piko_title_settings"), icons.getChildAt(1).getContentDescription());
+        assertEquals(str("piko_navigation_saved_shortcut_label"), icons.getChildAt(2).getContentDescription());
+        assertTrue(icons.getChildAt(2).hasOnClickListeners());
+
+        // Without the navigation patch the Saved bridges are stubs, so the button is left out.
+        SettingsStatus.customizeNavigationBar = false;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
+        ActionBarPatch.feedSwitcherActionBarButtons(tabs, rightId);
+        assertEquals(2, bar.getChildCount());
     }
 
     @Test

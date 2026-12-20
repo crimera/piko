@@ -31,6 +31,8 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.patches.dm.JumpToOldestMessage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
+import app.morphe.extension.crimera.sheet.SheetUtils;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.SettingsEntryPoints;
@@ -188,6 +190,15 @@ public class ActionBarPatch {
     private static void addHomeButtons(ViewGroup host, Set<String> buttons) {
         if (buttons.contains(Constants.AB_GHOST_MODE_ICON)) ghostModeToggle(host);
         if (buttons.contains(Constants.AB_SETTINGS_ICON)) SettingsEntryPoints.addSettingsGear(host);
+        if (buttons.contains(Constants.AB_SAVED_ICON)) savedButton(host);
+    }
+
+    private static void savedButton(ViewGroup viewGroup) {
+        // The Saved bridges come from "Customize navigation bar".
+        if (!SettingsStatus.customizeNavigationBar) return;
+        ImageView imageView = InstagramUi.addImageViewToViewGroup(viewGroup, InstagramUi.DRAWABLE_SAVED_ICON,
+                () -> SavedShortcut.open(SheetUtils.findActivity(viewGroup.getContext())));
+        if (imageView != null) imageView.setContentDescription(str("piko_navigation_saved_shortcut_label"));
     }
 
     public static void feedSwitcherActionBarButtons(View tabs, int rightButtonsId) {
@@ -200,6 +211,7 @@ public class ActionBarPatch {
 
         Set<String> buttons = Pref.mainFeedActionBarButtons();
         if (!buttons.contains(Constants.AB_SETTINGS_ICON)
+                && !(buttons.contains(Constants.AB_SAVED_ICON) && SettingsStatus.customizeNavigationBar)
                 && !(buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures())) return;
         LinearLayout actions = new LinearLayout(bar.getContext());
         actions.setTag(FEED_SWITCHER_BUTTONS);
@@ -214,8 +226,12 @@ public class ActionBarPatch {
             bar.addView(actions, index);
         }
         addHomeButtons(actions, buttons);
-        // The shared icon helper inserts before the last child. This host has no trailing native button.
-        if (actions.getChildCount() == 2) actions.bringChildToFront(actions.getChildAt(0));
+        // The shared icon helper inserts before the last child, so the first button ends up last: no trailing native button here.
+        if (actions.getChildCount() > 1) {
+            View first = actions.getChildAt(actions.getChildCount() - 1);
+            actions.removeView(first);
+            actions.addView(first, 0);
+        }
     }
 
     public static String filterHomeAction(String action) {
@@ -301,6 +317,10 @@ public class ActionBarPatch {
 
             if(pref.contains(Constants.AB_GHOST_MODE_ICON)) {
                 ghostModeToggle(viewGroup);
+            }
+
+            if(pref.contains(Constants.AB_SAVED_ICON)) {
+                savedButton(viewGroup);
             }
 
         } catch (Exception e) {

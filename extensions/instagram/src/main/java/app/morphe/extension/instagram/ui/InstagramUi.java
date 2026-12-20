@@ -31,6 +31,7 @@ public final class InstagramUi {
     public static final String DRAWABLE_DEBUG_ICON = "instagram_app_instagram_pano_outline_24";
     public static final String DRAWABLE_BULB_ICON = "instagram_bulb_outline_24";
     public static final String DRAWABLE_GEAR_ICON = "threads_icons_cotton_gear_outline_24";
+    public static final String DRAWABLE_SAVED_ICON = "instagram_save_pano_outline_24";
     public static final String DRAWABLE_ADS_ICON = "instagram_ads_outline_24";
     public static final String DRAWABLE_GHOST_ICON = "piko_ghost_icon";
     public static final String DRAWABLE_NAVIGATION_ICON = "piko_navigation_bar_icon";
