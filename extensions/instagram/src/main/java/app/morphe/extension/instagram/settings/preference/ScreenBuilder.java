@@ -237,6 +237,10 @@ public class ScreenBuilder {
     }
 
     private void buildReelsSection() {
+        if (SettingsStatus.openReelsOnFollowing) {
+            screen.addPreference(helper.switchPreference(
+                    str("piko_open_reels_on_following"), "", Settings.OPEN_REELS_ON_FOLLOWING));
+        }
         if (SettingsStatus.resumeReelsAfterScrolling) {
             screen.addPreference(helper.switchPreference(
                     str("piko_resume_reels_after_scrolling"),

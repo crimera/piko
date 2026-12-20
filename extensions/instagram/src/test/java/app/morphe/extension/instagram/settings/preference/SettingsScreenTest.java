@@ -41,6 +41,7 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.SettingsSearchIndex;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
@@ -88,6 +89,7 @@ public class SettingsScreenTest {
         SettingsStatus.hiddenChats = installed;
         SettingsStatus.followBackIndicator = installed;
         SettingsStatus.moreOptionsOnPost = installed;
+        SettingsStatus.openReelsOnFollowing = installed;
         SettingsStatus.hideReelsCommentBar = installed;
         SettingsStatus.loopStory = installed;
         SettingsStatus.instantsDownload = installed;
@@ -256,6 +258,43 @@ public class SettingsScreenTest {
         assertTrue(Pref.disableFeedAutoRefresh());
         open(category).onItemClick(null, null, 0, 0);
         assertFalse(Pref.disableFeedAutoRefresh());
+    }
+
+    @Test
+    public void openReelsOnFollowingSavesTheSelectionAndRequiresItsPatch() {
+        String category = Constants.PIKO_FRAGMENT_REELS;
+        String key = Settings.OPEN_REELS_ON_FOLLOWING.key;
+        SettingsStatus.openReelsOnFollowing();
+        assertHome(category, Constants.PIKO_FRAGMENT_ACTION_BAR, Constants.PIKO_FRAGMENT_ABOUT);
+
+        PreferenceScreen reels = open(category);
+        SwitchPreference toggle = (SwitchPreference) reels.findPreference(key);
+        assertNotNull(toggle);
+        assertFalse(toggle.isChecked());
+        assertFalse(Pref.openReelsOnFollowing());
+        String title = str("piko_open_reels_on_following");
+        assertEquals(title, toggle.getTitle());
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().anyMatch(result -> key.equals(result.preferenceKey)
+                        && category.equals(result.fragmentName)));
+
+        reels.onItemClick(null, null, 0, 0);
+        assertTrue(SettingsRestart.promptRestartIfPending(host));
+        resetStore();
+        assertTrue(Pref.openReelsOnFollowing());
+        assertTrue(((SwitchPreference) open(category).findPreference(key)).isChecked());
+
+        SettingsStatus.openReelsOnFollowing = false;
+        SettingsStatus.hideReelsCommentBar();
+        assertNull(open(category).findPreference(key));
+        assertFalse(Pref.openReelsOnFollowing());
+        assertTrue(SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open)
+                .search(title).stream().noneMatch(result -> key.equals(result.preferenceKey)));
+
+        SettingsStatus.openReelsOnFollowing();
+        assertTrue(Pref.openReelsOnFollowing());
+        open(category).onItemClick(null, null, 0, 0);
+        assertFalse(Pref.openReelsOnFollowing());
     }
 
     @Test

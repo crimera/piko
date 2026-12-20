@@ -68,6 +68,7 @@ public class FeatureFlagsTest {
     public void resetPatchStatus() {
         SettingsStatus.recommendedFlags = false;
         SettingsStatus.disableDiscoverPeople = false;
+        SettingsStatus.openReelsOnFollowing = false;
     }
 
     @Test
@@ -203,6 +204,24 @@ public class FeatureFlagsTest {
             ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
             ReflectionHelpers.setStaticField(HookFlags.class, "BOOL_FLAGS", original);
         }
+    }
+
+    @Test
+    public void followingStartKeepsBothReelsFeedsAvailableWithoutChangingTheHomeFeed() {
+        createHost();
+        Map<String, Boolean> overrides = new HashMap<>();
+        SettingsStatus.openReelsOnFollowing();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+
+        settings.edit().putBoolean(Settings.OPEN_REELS_ON_FOLLOWING.key, true).apply();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertEquals(Map.of("100761::3", true, "100761::11", true), overrides);
+
+        SettingsStatus.openReelsOnFollowing = false;
+        overrides.clear();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
     }
 
     @Test

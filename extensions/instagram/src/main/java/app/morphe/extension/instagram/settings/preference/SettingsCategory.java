@@ -36,7 +36,7 @@ public enum SettingsCategory {
     POSTS(Constants.PIKO_FRAGMENT_POSTS, "piko_category_posts", InstagramUi.DRAWABLE_POSTS_ICON,
             context -> SettingsStatus.postsSection()),
     REELS(Constants.PIKO_FRAGMENT_REELS, "piko_navigation_tab_reels", InstagramUi.DRAWABLE_REELS_ICON,
-            context -> SettingsStatus.resumeReelsAfterScrolling || SettingsStatus.hideReelsCommentBar),
+            context -> SettingsStatus.reelsSection()),
     STORY(Constants.PIKO_FRAGMENT_STORY, "piko_category_story", InstagramUi.DRAWABLE_STORY_ICON,
             context -> SettingsStatus.storySection()),
     INSTANTS(Constants.PIKO_FRAGMENT_INSTANTS, "piko_instants_title", InstagramUi.DRAWABLE_INSTANTS_ICON,

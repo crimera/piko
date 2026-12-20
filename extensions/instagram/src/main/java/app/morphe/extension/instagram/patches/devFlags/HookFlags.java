@@ -147,6 +147,12 @@ public class HookFlags {
 
     static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
                                   Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        if (Pref.openReelsOnFollowing()) {
+            // Without sticky mode the dropdown drops For You. Inline switching keeps both feeds in the tab.
+            overrides.put("100761::3", true); // enable_reels_sticky_following_subtab
+            overrides.put("100761::11", true); // enable_reels_sticky_following_subtab_inline_switch
+        }
+
         previous.keySet().removeAll(SUGGESTED_ACCOUNT_KEYS);
         if (hideSuggestedAccounts) {
             overrides.put(PROFILE_SUGGESTIONS, false);

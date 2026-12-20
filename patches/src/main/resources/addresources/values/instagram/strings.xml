@@ -172,6 +172,7 @@
     <string name="piko_friendship_status">Friendship status</string>
     <string name="piko_follow_list_non_follower_badge">Show non-followers in Following list</string>
     <string name="piko_follow_list_non_follower_badge_desc">Adds a badge to rows in your own Following list for accounts that don\'t follow you back</string>
+    <string name="piko_open_reels_on_following">Open Reels on Following</string>
     <string name="piko_resume_reels_after_scrolling">Remember playback position in Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Remembers your playback position when you scroll to another Reel</string>
     <string name="piko_hide_reels_comment_bar">Hide Reels comment bar</string>

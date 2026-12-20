@@ -161,6 +161,10 @@ public class Pref {
         return viewDmAnonymously || allGhostModes;
     }
 
+    public static boolean openReelsOnFollowing() {
+        return SettingsStatus.openReelsOnFollowing && SharedPref.getBooleanPref(Settings.OPEN_REELS_ON_FOLLOWING);
+    }
+
     public static boolean resumeReelsAfterScrolling() {
         return SharedPref.getBooleanPref(Settings.RESUME_REELS_AFTER_SCROLLING);
     }
