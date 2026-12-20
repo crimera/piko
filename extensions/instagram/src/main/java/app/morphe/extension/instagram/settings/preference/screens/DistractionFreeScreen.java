@@ -88,8 +88,7 @@ public final class DistractionFreeScreen {
         }
         if (SettingsStatus.disableFeedAutoRefresh) {
             screen.addPreference(helper.switchPreference(
-                    str("piko_disable_feed_auto_refresh"), str("piko_disable_feed_auto_refresh_desc"),
-                    Settings.DISABLE_FEED_AUTO_REFRESH));
+                    str("piko_disable_feed_auto_refresh"), "", Settings.DISABLE_FEED_AUTO_REFRESH));
         }
         if (SettingsStatus.limitFollowingFeed) {
             addLockableSwitch(str("piko_limit_following_feed"),

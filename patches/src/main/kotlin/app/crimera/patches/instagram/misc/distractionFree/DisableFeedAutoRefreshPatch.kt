@@ -42,7 +42,6 @@ private const val KEEP_FEED = "pikoShouldKeepFeed"
 @Suppress("unused")
 val disableFeedAutoRefreshPatch = patch(
     name = "Disable feed auto-refresh",
-    description = "Keeps your place when you return to the home feed. Pull down to refresh.",
 ) {
     dependsOn(settingsPatch)
     compatibleWith(COMPATIBILITY_INSTAGRAM)
