@@ -20,12 +20,15 @@ import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.instagram.settings.ButtonLocationSetting;
 import app.morphe.extension.instagram.settings.Settings;
+import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.StringSetting;
 import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.widgets.NavigationSettingsAccessPolicy.ActionBar;
 import app.morphe.extension.instagram.utils.Pref;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 
@@ -171,6 +174,18 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             entries = ResourceUtils.getStringArray(array);
             entriesValues = ResourceUtils.getStringArray(array + "_val");
             setValues(button.selectedLocations());
+        }
+        if (!SettingsStatus.customizeNavigationBar) {
+            // The Saved button needs the bridges from "Customize navigation bar".
+            List<CharSequence> keptEntries = new ArrayList<>();
+            List<CharSequence> keptValues = new ArrayList<>();
+            for (int i = 0; i < entriesValues.length; i++) {
+                if (Constants.AB_SAVED_ICON.contentEquals(entriesValues[i])) continue;
+                keptEntries.add(entries[i]);
+                keptValues.add(entriesValues[i]);
+            }
+            entries = keptEntries.toArray(new CharSequence[0]);
+            entriesValues = keptValues.toArray(new CharSequence[0]);
         }
         setEntries(entries);
         setEntryValues(entriesValues);
