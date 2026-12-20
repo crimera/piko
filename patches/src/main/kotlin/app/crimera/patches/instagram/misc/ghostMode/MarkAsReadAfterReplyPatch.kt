@@ -10,6 +10,7 @@ import app.crimera.patches.instagram.entity.directItem.DirectThreadKeyToStringFi
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
+import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.patch.PatchException
@@ -24,7 +25,7 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 @Suppress("unused")
 val markAsReadAfterReplyPatch = patch(
     name = "Mark as read after reply",
-    description = "Adds an option to mark chats as read after replying while viewing DMs anonymously.",
+    description = "Adds an option to mark chats as read after replying or reacting while viewing DMs anonymously.",
 ) {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
     dependsOn(viewDmAnonymouslyPatch)
@@ -72,7 +73,19 @@ val markAsReadAfterReplyPatch = patch(
                 } == true
         } ?: throw PatchException("Could not uniquely resolve the DM send thread list getter")
 
+        val reaction = DmReactionSendFingerprint.instructionMatches
+        val reactionClass = classDefBy(reaction.first().typeReference)
+        val reactionStatus = reaction[3].fieldReference
+        fun reactionField(type: String) = reactionClass.fields.singleOrNull {
+            it.type == type && !AccessFlags.STATIC.isSet(it.accessFlags)
+        } ?: throw PatchException("Could not uniquely resolve the DM reaction field of type $type")
+
+        val reactionData = reactionField(reactionStatus.definingClass)
+        val reactionThread = reactionField(threadId.definingClass)
         DmMutationSuccessFingerprint.let { success ->
+            if (reactionClass.superclass != success.method.parameterTypes[1]) {
+                throw PatchException("Unexpected DM reaction mutation type")
+            }
             val sessionField = success.originalClassDef.fields.singleOrNull {
                 it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
             } ?: throw PatchException("Could not uniquely resolve the DM success session field")
@@ -82,13 +95,26 @@ val markAsReadAfterReplyPatch = patch(
                     """
                     move-object/from16 t1, p2
                     instance-of t0, t1, ${sendClass.type}
-                    if-eqz t0, :piko_continue
+                    if-eqz t0, :piko_check_reaction
                     check-cast t1, ${sendClass.type}
                     invoke-virtual {t1}, $threadsGetter
                     move-result-object t1
                     move-object/from16 t0, p0
                     iget-object t0, t0, $sessionField
                     invoke-static {t0, t1}, $REPLY_READ_EXTENSION->onReplySent(${USER_SESSION_CLASS}Ljava/util/List;)V
+                    goto :piko_continue
+
+                    :piko_check_reaction
+                    instance-of t0, t1, ${reactionClass.type}
+                    if-eqz t0, :piko_continue
+                    check-cast t1, ${reactionClass.type}
+                    iget-object t2, t1, $reactionData
+                    if-eqz t2, :piko_continue
+                    iget-object t2, t2, $reactionStatus
+                    iget-object t1, t1, $reactionThread
+                    move-object/from16 t0, p0
+                    iget-object t0, t0, $sessionField
+                    invoke-static {t0, t1, t2}, $REPLY_READ_EXTENSION->onReactionSent(${USER_SESSION_CLASS}${reactionThread.type}Ljava/lang/String;)V
                     """.trimIndent(),
                     ExternalLabel("piko_continue", getInstruction(0)),
                 )
