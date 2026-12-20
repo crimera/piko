@@ -376,9 +376,26 @@ public class Pref {
         return lockable(Settings.HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET);
     }
 
-       public static boolean showReelsFollowButton(boolean original) {
-        boolean hide = lockable(Settings.HIDE_REELS_FOLLOW_BUTTON) && SettingsStatus.hideReelsFollowButton;
-        return original && !hide;
+    private static boolean isFollowButtonHidden(String location) {
+        if (!SettingsStatus.hideFollowButton) return false;
+
+        if ("reels".equals(location) && FocusLock.isForced(Settings.HIDE_REELS_FOLLOW_BUTTON)) {
+            return true;
+        }
+
+        return Settings.HIDE_FOLLOW_BUTTON_SURFACES.selectedLocations().contains(location);
+    }
+
+    public static boolean showFeedFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("posts");
+    }
+
+    public static boolean showReelsFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("reels");
+    }
+
+    public static int storyFollowButtonState(int original) {
+        return isFollowButtonHidden("stories") ? 0 : original;
     }
 
     public static boolean enableDevOptions() {
@@ -412,10 +429,6 @@ public class Pref {
 
     public static boolean loopStory() {
         return SharedPref.getBooleanPref(Settings.LOOP_STORY);
-    }
-
-    public static int storyFollowButtonState(int original) {
-        return SharedPref.getBooleanPref(Settings.HIDE_STORY_FOLLOW_BUTTON) ? 0 : original;
     }
 
     public static boolean viewStoryMentions() {

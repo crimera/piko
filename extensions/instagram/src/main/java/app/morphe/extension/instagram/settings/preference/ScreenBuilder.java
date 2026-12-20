@@ -345,12 +345,6 @@ public class ScreenBuilder {
     private void buildStorySection() {
         if (!SettingsStatus.storySection()) return;
 
-        if (SettingsStatus.hideStoryFollowButton) {
-            screen.addPreference(helper.switchPreference(
-                    str("piko_hide_story_follow_button"),
-                    str("piko_hide_story_follow_button_desc"),
-                    Settings.HIDE_STORY_FOLLOW_BUTTON));
-        }
         if (SettingsStatus.viewStoryMentions) {
             screen.addPreference(helper.switchPreference(
                     str("piko_view_story_mentions"), "", Settings.VIEW_STORY_MENTIONS));

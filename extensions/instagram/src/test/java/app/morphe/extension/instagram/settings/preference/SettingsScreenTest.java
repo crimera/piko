@@ -16,6 +16,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
 import android.os.Looper;
+import android.preference.MultiSelectListPreference;
 import android.preference.Preference;
 import android.preference.PreferenceActivity;
 import android.preference.PreferenceScreen;
@@ -34,6 +35,7 @@ import org.robolectric.util.ReflectionHelpers;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
@@ -73,6 +75,7 @@ public class SettingsScreenTest {
         SettingsStatus.disableAds = installed;
         SettingsStatus.storyFilters = installed;
         SettingsStatus.disableExplore = installed;
+        SettingsStatus.hideFollowButton = installed;
         SettingsStatus.disableFeedAutoRefresh = installed;
         SettingsStatus.disableTypingStatus = installed;
         SettingsStatus.viewStoriesAnonymously = installed;
@@ -123,6 +126,104 @@ public class SettingsScreenTest {
             actual.add(home.getPreference(i).getKey());
         }
         assertEquals(Arrays.asList(keys), actual);
+    }
+
+    private MultiSelectListPreference openFollowButtonPicker() {
+        PreferenceScreen screen = open(Constants.PIKO_FRAGMENT_DISTRACTION_FREE);
+        return (MultiSelectListPreference) screen.findPreference(Settings.HIDE_FOLLOW_BUTTON_SURFACES.key);
+    }
+
+    private static void confirmSelection(MultiSelectListPreference picker, Set<String> selection) {
+        assertTrue(picker.getOnPreferenceChangeListener().onPreferenceChange(picker, selection));
+        picker.setValues(selection);
+    }
+
+    @Test
+    public void followButtonLocationsPreserveSeparateLegacyChoicesUntilSaved() {
+        SettingsStatus.hideFollowButton();
+        assertTrue(Pref.showFeedFollowButton(true));
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(2, Pref.storyFollowButtonState(2));
+
+        SharedPref.setBooleanPref("hide_story_follow_button", true);
+        assertEquals(0, Pref.storyFollowButtonState(2));
+        assertTrue(Pref.showReelsFollowButton(true));
+
+        SharedPref.setBooleanPref("hide_reels_follow_button", true);
+        assertFalse(Pref.showReelsFollowButton(true));
+        assertTrue(Pref.showFeedFollowButton(true));
+
+        MultiSelectListPreference picker = openFollowButtonPicker();
+        assertEquals(Set.of("stories", "reels"), picker.getValues());
+
+        confirmSelection(picker, Set.of());
+        assertTrue(openFollowButtonPicker().getValues().isEmpty());
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(2, Pref.storyFollowButtonState(2));
+
+        assertFalse(Pref.showReelsFollowButton(false));
+        assertFalse(Pref.showFeedFollowButton(false));
+        assertEquals(0, Pref.storyFollowButtonState(0));
+    }
+
+    @Test
+    public void followButtonHasOnePickerAndOnlyHidesSelectedLocations() {
+        SettingsStatus.hideFollowButton();
+        String category = Constants.PIKO_FRAGMENT_DISTRACTION_FREE;
+        assertHome(category, Constants.PIKO_FRAGMENT_ACTION_BAR, Constants.PIKO_FRAGMENT_ABOUT);
+
+        MultiSelectListPreference picker = openFollowButtonPicker();
+        assertEquals(str("piko_hide_follow_button"), picker.getTitle());
+
+        SettingsSearchIndex index = SettingsSearchIndex.create(open(Constants.PIKO_FRAGMENT_SETTINGS), this::open);
+        long matches = index.search(picker.getTitle().toString()).stream()
+                .filter(result -> picker.getKey().equals(result.preferenceKey))
+                .filter(result -> category.equals(result.fragmentName))
+                .count();
+        assertEquals(1, matches);
+
+        confirmSelection(picker, Set.of("posts", "stories"));
+        assertFalse(Pref.showFeedFollowButton(true));
+        assertTrue(Pref.showReelsFollowButton(true));
+        assertEquals(0, Pref.storyFollowButtonState(1));
+
+        SettingsStatus.hideFollowButton = false;
+        assertNull(openFollowButtonPicker());
+        assertTrue(Pref.showFeedFollowButton(true));
+        assertEquals(1, Pref.storyFollowButtonState(1));
+    }
+
+    @Test
+    public void lockingReelsKeepsItsSavedChoiceWhileOtherFollowButtonsCanChange() {
+        SettingsStatus.hideFollowButton();
+        SharedPref.setBooleanPref(FocusLock.SELECTION_PREFIX + "hide_reels_follow_button", true);
+
+        for (boolean reelsSelected : new boolean[]{false, true}) {
+            Set<String> beforeLock = reelsSelected ? Set.of("reels") : Set.of();
+            SharedPref.setSetPref(Settings.HIDE_FOLLOW_BUTTON_SURFACES.key, beforeLock);
+
+            assertTrue(FocusLock.lock());
+            assertTrue(FocusLock.isActive());
+            assertFalse(Pref.showReelsFollowButton(true));
+            assertTrue(Pref.showFeedFollowButton(true));
+            assertEquals(1, Pref.storyFollowButtonState(1));
+
+            PreferenceScreen screen = open(Constants.PIKO_FRAGMENT_DISTRACTION_FREE);
+            MultiSelectListPreference picker = (MultiSelectListPreference) screen.getPreference(0);
+            assertEquals(List.of("posts", "stories"), Arrays.asList(picker.getEntryValues()));
+
+            screen.onItemClick(null, null, 0, 0);
+            AlertDialog dialog = (AlertDialog) picker.getDialog();
+            dialog.getListView().performItemClick(null, 0, 0);
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+            shadowOf(Looper.getMainLooper()).idle();
+
+            assertFalse(Pref.showFeedFollowButton(true));
+            assertFalse(Pref.showReelsFollowButton(true));
+
+            Pref.setFocusLockUntil("0");
+            assertEquals(!reelsSelected, Pref.showReelsFollowButton(true));
+        }
     }
 
     @Test
