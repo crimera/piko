@@ -855,7 +855,7 @@ public final class MaterialYouTheme {
         );
         int[] accentShades = null;
         if (MaterialYouState.hasMaterialYou(mode)) {
-            accentShades = MaterialYouThemeAPI31.resolveAccentShades(context, instagramDark);
+            accentShades = MaterialYouThemeAPI31.resolveAccentShades(context, mode, instagramDark);
         }
         boolean changed = overrideArgb != lastComposePrismOverrideArgb
                 || !Arrays.equals(accentShades, lastComposePrismAccentShades);

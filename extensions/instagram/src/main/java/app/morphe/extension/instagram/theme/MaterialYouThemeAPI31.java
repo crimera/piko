@@ -215,9 +215,12 @@ final class MaterialYouThemeAPI31 {
         return String.format(Locale.ROOT, "%06x", seedArgb & 0xffffff);
     }
 
-    static int[] resolveAccentShades(Context context, boolean dark) {
+    static synchronized int[] resolveAccentShades(Context context, ThemeMode mode, boolean dark) {
         Seeds seeds = activeSeeds;
-        Integer seed = seeds == null ? null : (dark ? seeds.dark : seeds.light);
+        // A single overlay can fall back to system colors while the requested seed is retained for retry.
+        OverlayMode overlay = overlayFor(mode, dark);
+        Integer seed = seeds != null && overlay != null && isOverlayApplied(seeds, overlay)
+                ? overlay.seed(seeds) : null;
         SeedPalette palette = seed == null ? null : new SeedPalette(seed);
         int[] shades = new int[ACCENT1_RESOURCES.length];
         if (palette != null) {
@@ -482,9 +485,13 @@ final class MaterialYouThemeAPI31 {
             return this == MATERIAL_YOU_LIGHT && seeds.whiteBackground;
         }
 
-        SeedPalette palette(Seeds seeds, Map<Integer, SeedPalette> palettes) {
+        Integer seed(Seeds seeds) {
             if (this == AMOLED) return null;
-            Integer seed = this == MATERIAL_YOU_LIGHT ? seeds.light : seeds.dark;
+            return this == MATERIAL_YOU_LIGHT ? seeds.light : seeds.dark;
+        }
+
+        SeedPalette palette(Seeds seeds, Map<Integer, SeedPalette> palettes) {
+            Integer seed = seed(seeds);
             return seed == null ? null : palettes.computeIfAbsent(seed, SeedPalette::new);
         }
 

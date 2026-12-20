@@ -155,7 +155,7 @@ class ThemeSeedOverlayTest {
     }
 
     @Test
-    fun buttonSelectorStatesFollowSemanticColors() {
+    fun primaryButtonKeepsStockStatesUntilMaterialYouIsApplied() {
         val xml = """
             <selector xmlns:android="http://schemas.android.com/apk/res/android">
                 <item android:state_pressed="true" android:color="@color/igds_prism_indigo_04"/>
@@ -164,20 +164,48 @@ class ThemeSeedOverlayTest {
             </selector>
         """.trimIndent()
         val selector = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-        val changed =
-            selector.retintButtonSelector(
-                ButtonSelectorSpec(
-                    defaultColor = "@color/badge_color",
-                    pressedColor = "@color/bds_blue_1",
-                    disabledColor = "@color/material_unselected_track",
-                ),
-            )
-        assertEquals(3, changed)
+        val colors = ButtonColors()
+        selector.retintButtonSelector("igds_prism_indigo_primary_button_background", colors)
         val items = selector.getElementsByTagName("item")
-        fun color(index: Int) = (items.item(index) as Element).getAttribute("android:color")
-        assertEquals("@color/bds_blue_1", color(0))
-        assertEquals("@color/material_unselected_track", color(1))
-        assertEquals("@color/badge_color", color(2))
+        fun states(table: Map<String, String>) = (0 until items.length).map {
+            val ref = (items.item(it) as Element).getAttribute("android:color")
+            table.getValue(ref.removePrefix("@color/"))
+        }
+
+        assertEquals(
+            listOf("@color/igds_prism_indigo_04", "@color/igds_prism_indigo_01", "@color/ai_command_from_others_end_color"),
+            states(colors.stock),
+        )
+        val light = materialYouOverlayValues(night = false).withButtonColors(colors.materialYou)
+        assertEquals(listOf("#015a0009", "#015a0303", "#015a0008"), states(seededOverlayValues(light).day))
+        assertEquals("@android:color/system_surface_container_highest_light", states(light.dayApi34!!)[1])
+        val amoled = amoledOverlayValues(Api31BaseSnapshot(emptyMap(), emptyMap()))
+        assertTrue(colors.stock.keys.none { it in amoled.day || it in amoled.night })
+    }
+
+    @Test
+    fun legacyLightLinkCanUseThreeDifferentStatesForTheSameStockColor() {
+        val xml = """
+            <selector xmlns:android="http://schemas.android.com/apk/res/android">
+                <item android:state_pressed="true" android:color="@color/ai_command_from_others_end_color"/>
+                <item android:state_enabled="false" android:color="@color/ai_command_from_others_end_color"/>
+                <item android:color="@color/ai_command_from_others_end_color"/>
+            </selector>
+        """.trimIndent()
+        val selector = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        val colors = ButtonColors()
+        selector.retintButtonSelector("igds_prism_borderless_button_link_indigo", colors)
+        val light = materialYouOverlayValues(night = false, whiteBackground = true).withButtonColors(colors.materialYou)
+        val items = selector.getElementsByTagName("item")
+        val states = (0 until items.length).map {
+            val key = (items.item(it) as Element).getAttribute("android:color").removePrefix("@color/")
+            assertEquals("@color/ai_command_from_others_end_color", colors.stock[key])
+            light.day.getValue(key)
+        }
+        assertEquals(
+            listOf("system_accent1_700", "system_neutral2_700", "system_accent1_600"),
+            states.map { it.removePrefix("@android:color/") },
+        )
     }
 
     @Test
@@ -187,19 +215,32 @@ class ThemeSeedOverlayTest {
                 <style name="IgdsSemanticColorsLight">
                     <item name="igds_color_background_primary_button_strong">@color/igds_prism_indigo_1100</item>
                     <item name="igds_color_text_and_icon_borderless_button">@color/igds_prism_indigo_1100</item>
-                    <item name="igds_color_link">@color/igds_prism_bright_text_link_light</item>
+                    <item name="igds_color_link">@color/bds_blue_8</item>
                     <item name="igds_color_prism_pill_active_background">@color/igds_prism_indigo_000</item>
+                    <item name="igds_color_link_on_white">@color/bds_blue_8</item>
+                </style>
+                <style name="IgdsPrismSemanticColorsExperimentDark">
+                    <item name="igds_color_link">@color/igds_prism_bright_text_link_dark</item>
+                    <item name="igds_color_link_on_white">@color/igds_prism_blue_08</item>
                 </style>
             </resources>
         """.trimIndent()
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
-        assertEquals(3, document.remapButtonAndLinkColors())
+        val colors = ButtonColors()
+        document.remapButtonAndLinkColors(colors)
         val items = document.getElementsByTagName("item")
-        fun value(index: Int) = items.item(index).textContent
-        assertEquals("@color/badge_color", value(0))
-        assertEquals("@color/badge_color", value(1))
-        assertEquals("@color/badge_color", value(2))
-        assertEquals("@color/igds_prism_indigo_000", value(3))
+        fun key(index: Int) = items.item(index).textContent.removePrefix("@color/")
+        assertEquals("igds_prism_indigo_000", key(3))
+        assertEquals("@color/bds_blue_8", colors.stock[key(2)])
+        assertEquals("@color/bds_blue_8", colors.stock[key(4)])
+        assertEquals("@color/igds_prism_blue_08", colors.stock[key(6)])
+        val light = materialYouOverlayValues(night = false).withButtonColors(colors.materialYou)
+        for (index in 0..2) assertEquals("@android:color/system_accent1_600", light.day[key(index)])
+        for (palette in listOf(materialYouOverlayValues(night = true), amoledMaterialYouOverlayValues())) {
+            val dark = seededOverlayValues(palette.withButtonColors(colors.materialYou)).night
+            assertEquals("#015a0004", dark[key(5)])
+            for (index in listOf(4, 6)) assertEquals("#015a0008", dark[key(index)])
+        }
     }
 
     @Test

@@ -38,8 +38,7 @@ val themePatch =
             val originalApi31Base = captureApi31Base()
 
             remapSurfaceAndMediaColors()
-            remapButtonAndLinkColors()
-            retintButtonSelectors()
+            val buttonColors = installButtonColors(legacyAmoled = amoled == true)
             preserveCreationButtonContrast()
             preserveLightClipsComposerContrast()
             preserveLightStoryBackground()
@@ -50,12 +49,7 @@ val themePatch =
             restoreApi31Base(
                 snapshot = originalApi31Base,
             )
-            writeMaterialYouOverlay(night = false)
-            writeMaterialYouOverlay(night = false, whiteBackground = true)
-            writeMaterialYouOverlay(night = true)
-            writeAmoledOverlay(originalApi31Base)
-            writeAmoledMaterialYouOverlay()
-            writeSeedOverlays()
+            writeThemeOverlays(originalApi31Base, buttonColors)
 
             enableSettings("theme")
             installComposePrismBlackRuntime(legacyAmoled = amoled == true)

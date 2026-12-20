@@ -243,7 +243,6 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
     val constWideMatch = ComposePrismBlackFingerprint.instructionMatches[0]
     val register = constWideMatch.getInstruction<OneRegisterInstruction>().registerA
     val nativeArgb = constWideMatch.getInstruction<WideLiteralInstruction>().wideLiteral
-    val field = ComposePrismBlackFingerprint.instructionMatches.last().fieldReference
     val legacyLiteral = composePrismBlackLiteral(legacyAmoled, nativeArgb)
     if (legacyLiteral != nativeArgb) {
         method.replaceInstruction(
@@ -251,11 +250,11 @@ internal fun installComposePrismBlackRuntime(legacyAmoled: Boolean) {
             "const-wide v$register, ${wideLiteral(legacyLiteral)}",
         )
     }
-    val paletteRuntime = installComposePrismPaletteRuntime(field)
-    installComposeSearchRowBackgroundOverride()
-
     val extensionClass = mutableClassDefBy(MATERIAL_YOU_THEME_CLASS)
     val colorOverrides = installComposePrismAccentOverrides(extensionClass)
+    val paletteRuntime = installComposePrismPaletteRuntime(colorOverrides.map { it.field }.toSet())
+    installComposeSearchRowBackgroundOverride()
+
     val bridgeCandidates =
         extensionClass.methods.filter {
             it.name == COMPOSE_PRISM_COLOR_BRIDGE_NAME &&
@@ -465,8 +464,51 @@ internal fun composeSearchRowOverrideInstructions(register: Int): String {
         """.trimIndent()
 }
 
+// Rebuilding the palette reuses its delegate. Its accent getters otherwise keep returning
+// the copies made at class initialization, including after Material You is turned off.
+private fun redirectPrismDelegateAccents(holder: Match, accentFields: Set<FieldReference>) {
+    val constructor = holder.instructionMatches[1]
+    val delegateType = constructor.methodReference.parameterTypes.first().toString()
+    check(delegateType.startsWith("L")) { "Expected a delegate before the Compose prism palette colors" }
+    val delegateRegister = constructor.instruction.registersUsed[1]
+    val instance = holder.originalMethod.implementation!!.instructions.take(constructor.index)
+        .singleOrNull { it.opcode == Opcode.SGET_OBJECT && it.registersUsed.single() == delegateRegister }
+        ?.getReference<FieldReference>()
+        ?: throw PatchException("Expected one Compose prism palette delegate")
+    val delegate = mutableClassDefBy(instance.type)
+    check(instance.definingClass == delegate.type && delegateType in delegate.interfaces) {
+        "Unexpected Compose prism delegate ${instance.type}"
+    }
+
+    val copies = mutableMapOf<FieldReference, FieldReference>()
+    val initializer = delegate.methods.single { it.name == "<clinit>" }
+    for ((read, write) in initializer.instructions.zipWithNext()) {
+        if (read.opcode != Opcode.SGET_WIDE || write.opcode != Opcode.SPUT_WIDE) continue
+        val source = read.getReference<FieldReference>() ?: continue
+        if (source !in accentFields || read.registersUsed != write.registersUsed) continue
+        val target = write.getReference<FieldReference>() ?: continue
+        if (target.definingClass == delegate.type && target.type == "J") copies[target] = source
+    }
+    check(copies.size == 3) { "Expected three cached accents in ${delegate.type}, found ${copies.size}" }
+
+    val redirected = mutableSetOf<FieldReference>()
+    for (method in delegate.methods) {
+        if (method.returnType != "J" || method.parameterTypes.isNotEmpty()) continue
+        val code = method.implementation?.instructions ?: continue
+        if (code.size != 2 || code[0].opcode != Opcode.SGET_WIDE || code[1].opcode != Opcode.RETURN_WIDE) continue
+        val cached = code[0].getReference<FieldReference>() ?: continue
+        val source = copies[cached] ?: continue
+        val register = code[0].registersUsed.single()
+        check(code[1].registersUsed.single() == register && redirected.add(cached)) {
+            "Unexpected Compose prism accent getter $method"
+        }
+        method.replaceInstruction(0, "sget-wide v$register, $source")
+    }
+    check(redirected == copies.keys) { "Missing Compose prism accent getters in ${delegate.type}" }
+}
+
 private fun installComposePrismPaletteRuntime(
-    prismField: FieldReference,
+    accentFields: Set<FieldReference>,
 ): ComposePrismPaletteRuntime {
     // Other Compose caches also read GRAY_1600 without constructing a Prism palette.
     val holderMatches = ComposePrismPaletteHolderFingerprint.matchAll().filter { match ->
@@ -481,6 +523,7 @@ private fun installComposePrismPaletteRuntime(
         )
     }
     val rootBackgroundParameterOrdinal = composePrismRootBackgroundParameterOrdinal(holderMatches)
+    holderMatches.forEach { redirectPrismDelegateAccents(it, accentFields) }
     val holderClasses = holderMatches.map { it.originalClassDef }
 
     val holders = holderClasses.map { classDef ->
