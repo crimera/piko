@@ -118,7 +118,7 @@ private fun patchStoryDialogPlayback() {
         Fingerprint(
             definingClass = STORY_BUTTON_EXTENSION_CLASS,
             name = name,
-            parameters = listOf(REEL_VIEWER) + target.parameterTypes.map { it.toString() },
+            parameters = listOf(REEL_VIEWER) + target.parameterTypes,
             returnType = "V",
         ).method.addInstruction(0, "invoke-virtual/range {p0 .. p${target.parameterTypes.size}}, $target")
     }

@@ -324,6 +324,41 @@ class ThemeSeedOverlayTest {
     }
 
     @Test
+    fun splashResourcesKeepExistingIdsAndAllocateInOrderPerType() {
+        val xml = """
+            <resources>
+                <public type="style" name="existing" id="0x7f030005"/>
+                <public type="drawable" name="icon" id="0x7f010001"/>
+                <public type="style" name="fallback" id="0x7f030001"/>
+            </resources>
+        """.trimIndent()
+        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        val resources = listOf(
+            PublicName("style", "existing"),
+            PublicName("style", "light"),
+            PublicName("drawable", "animated"),
+            PublicName("style", "dark"),
+        )
+        document.ensurePublicResources(resources)
+        document.ensurePublicResources(resources)
+
+        val entries = document.getElementsByTagName("public")
+        assertEquals(
+            listOf(
+                "existing" to "0x7f030005", "icon" to "0x7f010001", "fallback" to "0x7f030001",
+                "light" to "0x7f030006", "animated" to "0x7f010002", "dark" to "0x7f030007",
+            ),
+            (0 until entries.length).map { index ->
+                val entry = entries.item(index) as Element
+                entry.getAttribute("name") to entry.getAttribute("id")
+            },
+        )
+        assertFailsWith<IllegalStateException> {
+            document.ensurePublicResources(listOf(PublicName("drawable", "light")))
+        }
+    }
+
+    @Test
     fun sentinelsEncodeAsArgb8InTable() {
         val dir = Files.createTempDirectory("seed-overlay-test").toFile()
         try {
@@ -345,7 +380,7 @@ class ThemeSeedOverlayTest {
             val colors = mapOf("seed_a" to "#015a0008", "seed_b" to "#ff000000")
             val out = buildThemeOverlayTable(
                 sourceManifest = manifest,
-                sourcePublic = public,
+                publicResources = OverlayPublicResources(public),
                 packageName = "com.instagram.android",
                 outputFile = dir.resolve("out.arsc"),
                 values = OverlayValues(day = colors, night = colors),

@@ -174,10 +174,10 @@ private fun hideComposeLikeButton() {
             methodCall(opcode = Opcode.INVOKE_STATIC_RANGE, parameters = listOf("L", "L", "L", "L", "L", "L", "L", "I", "I", "Z"), returnType = "V"),
         ),
     ).instructionMatches.last().methodReference
-    val iconType = layout.parameterTypes[2].toString()
+    val iconType = layout.parameterTypes[2]
     val row = Fingerprint(
         definingClass = layout.definingClass,
-        parameters = listOf(layout.parameterTypes[0].toString(), "L") + List(5) { iconType } + listOf("I", "I", "Z"),
+        parameters = listOf(layout.parameterTypes[0], "L") + List(5) { iconType } + listOf("I", "I", "Z"),
         returnType = "V",
         filters = listOf(
             opcode(Opcode.FILLED_NEW_ARRAY),

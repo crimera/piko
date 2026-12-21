@@ -84,7 +84,7 @@ internal fun legacyRadioRowFactoryFingerprint(factory: MethodReference) = Finger
     definingClass = factory.definingClass,
     name = factory.name,
     returnType = "V",
-    parameters = factory.parameterTypes.map(CharSequence::toString),
+    parameters = factory.parameterTypes,
     filters = listOf(
         methodCall(
             name = "<init>",

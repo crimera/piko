@@ -62,7 +62,7 @@ private fun hideReelLikes() {
     ).method
     val button = Fingerprint(
         definingClass = count.definingClass,
-        parameters = listOf(count.parameterTypes[1].toString(), function, function, function, "J", "J", "Z"),
+        parameters = listOf(count.parameterTypes[1], function, function, function, "J", "J", "Z"),
         returnType = "L",
         filters = listOf(fieldAccess(type = "Lcom/instagram/clips/intf/ClipsViewerSource;", opcode = Opcode.IGET_OBJECT)),
     ).method

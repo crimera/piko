@@ -18,6 +18,7 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.checkCast
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.crimera.bytecode.Block
@@ -1561,8 +1562,14 @@ private fun resolveItemClickViewerTargets(
         type != itemEvent.eventType &&
             classDefByOrNull(type)?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) } == true
     }.toSet()
+    // A dispatcher can delegate the field read to a separate method, so find casts independently.
+    val dispatcherClasses = Fingerprint(
+        isStatic = false,
+        returnType = VOID_DESCRIPTOR,
+        filters = listOf(checkCast(itemEvent.eventType)),
+    ).matchAllOrNull().orEmpty().map { it.originalClassDef }.distinctBy { it.type }
     val requiredDispatcherOwners = resolveRequiredItemEventDispatcherOwners(
-        classDefs = classDefs,
+        classDefs = dispatcherClasses,
         itemEventType = itemEvent.eventType,
         eventInterfaces = eventInterfaces,
         navigationOwner = navigationOwner,

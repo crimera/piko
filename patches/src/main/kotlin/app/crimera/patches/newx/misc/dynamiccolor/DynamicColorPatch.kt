@@ -2867,25 +2867,20 @@ internal fun MutableMethod.resolveFoldedDarkBackgroundSite(
 }
 
 private fun Method.isOnlyCalledFrom(caller: Method): Boolean {
-    var foundInCaller = false
-    var foundOutsideCaller = false
-    classDefForEach { classDef ->
-        if (foundOutsideCaller) return@classDefForEach
-        classDef.methods.forEach { method ->
-            method.implementation?.instructions?.forEach { instruction ->
-                if (instruction.opcode in DIRECT_INVOKE_OPCODES &&
-                    instruction.getReference<MethodReference>()?.isSameConstructorAs(this) == true
-                ) {
-                    if (method.definingClass != caller.definingClass || method.name != caller.name) {
-                        foundOutsideCaller = true
-                    } else {
-                        foundInCaller = true
-                    }
-                }
-            }
-        }
+    val callers = Fingerprint(
+        filters = listOf(
+            methodCall(
+                definingClass = definingClass,
+                name = "<init>",
+                parameters = parameterTypes.map(CharSequence::toString),
+                opcodes = DIRECT_INVOKE_OPCODES.toList(),
+            ),
+        ),
+    ).matchAllOrNull() ?: return false
+    return callers.all { match ->
+        val method = match.originalMethod
+        method.definingClass == caller.definingClass && method.name == caller.name
     }
-    return foundInCaller && !foundOutsideCaller
 }
 
 private fun Method.assignsFirstColorParameter(field: FieldReference): Boolean {

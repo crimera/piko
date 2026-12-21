@@ -11,7 +11,6 @@ import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
@@ -46,7 +45,7 @@ private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
 }
 
 private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/home/tabbed/",
+    definingClass = HOME_TABBED_SCOPE,
     returnType = "V",
     filters =
         listOf(
@@ -63,7 +62,6 @@ private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
  * header's only branch on it renders the upsell chip.
  */
 private object NewXHomeNavUpsellComposableFingerprint : Fingerprint(
-    classFingerprint = NewXHomeTabbedScaffoldClassFingerprint,
     returnType = "V",
     custom = { method, _ ->
         val parameters = method.parameterDescriptors()
@@ -101,10 +99,16 @@ val hidePremiumUpsellPatch =
             )
 
         execute {
+            // Multiple scaffold methods share the marker, but only one class owns the header.
+            val scaffold =
+                requireExactlyOne(
+                    label = "NewX home tabbed scaffold class",
+                    candidates = NewXHomeTabbedScaffoldClassFingerprint.matchAllClasses(),
+                )
             val composeMatch =
                 requireExactlyOne(
                     label = "NewX home-nav upsell composable",
-                    candidates = NewXHomeNavUpsellComposableFingerprint.scopedMatchAll(),
+                    candidates = NewXHomeNavUpsellComposableFingerprint.matchAll(scaffold),
                 )
             composeMatch.method.apply {
                 // The fingerprint guarantees this register holds the nullable home-nav state.

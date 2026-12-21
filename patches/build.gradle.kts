@@ -4,9 +4,12 @@ plugins {
 
 group = "crimera"
 
-// Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
 val smaliRevision = libs.versions.smali.get()
 configurations.configureEach {
+    // Older libraries request the GitHub Packages group, which would bundle a second Patcher in the MPP.
+    exclude(group = "app.morphe", module = "morphe-patcher")
+
+    // Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
     resolutionStrategy.eachDependency {
         if (requested.group == "com.github.MorpheApp.smali") useVersion(smaliRevision)
     }

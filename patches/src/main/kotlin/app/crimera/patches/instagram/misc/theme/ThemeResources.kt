@@ -270,7 +270,7 @@ internal class ButtonColors {
             writeColors("res/values-v31", stock)
         }
         document("res/values/public.xml").use { public ->
-            stock.keys.forEach { public.ensurePublicResource("color", it) }
+            public.ensurePublicResources(stock.keys.map { PublicName("color", it) })
         }
     }
 }
@@ -597,17 +597,18 @@ private fun Element.addSplashItem(name: String, value: String) {
 }
 
 private fun writeSplashPublicResources() {
-    document("res/values/public.xml").use { document ->
+    val resources = buildList {
         splashThemeModes.forEach { mode ->
             SplashStyleVariant.entries.forEach { variant ->
-                document.ensurePublicResource("style", splashStyleName(mode, variant))
+                add(PublicName("style", splashStyleName(mode, variant)))
             }
         }
         monochromeSplashCopies.forEach { copy ->
-            document.ensurePublicResource("drawable", copy.baseResource)
-            document.ensurePublicResource("drawable", copy.animatedResource)
+            add(PublicName("drawable", copy.baseResource))
+            add(PublicName("drawable", copy.animatedResource))
         }
     }
+    document("res/values/public.xml").use { it.ensurePublicResources(resources) }
 }
 
 internal fun writeSplashThemes() {
@@ -731,13 +732,16 @@ internal fun OverlayValues.withButtonColors(buttonColors: Map<String, String>): 
 }
 
 internal fun writeThemeOverlays(snapshot: Api31BaseSnapshot, buttonColors: Map<String, String>) {
+    val publicResources = OverlayPublicResources(resourceFile("res/values/public.xml"))
+    val missingColors = missingOptionalStockColors()
+
     fun write(name: String, values: OverlayValues) {
         buildThemeOverlayTable(
             sourceManifest = resourceFile("AndroidManifest.xml"),
-            sourcePublic = resourceFile("res/values/public.xml"),
+            publicResources = publicResources,
             packageName = packageMetadata.packageName,
             outputFile = resourceFile("assets/piko/$name.arsc", copy = false),
-            values = supportedOverlayValues(values),
+            values = values.withoutColors(missingColors),
         )
     }
 
@@ -865,14 +869,13 @@ private fun resolveBaseColors(
 
 private fun missingOptionalStockColors(): Set<String> = optionalStockColors - readColors("res/values/colors.xml").keys
 
-internal fun supportedOverlayValues(values: OverlayValues): OverlayValues {
-    val missing = missingOptionalStockColors()
-
-    return values.copy(
-        day = values.day - missing,
-        night = values.night - missing,
-        dayApi34 = values.dayApi34?.minus(missing),
-        nightApi34 = values.nightApi34?.minus(missing),
+private fun OverlayValues.withoutColors(missing: Set<String>): OverlayValues {
+    if (missing.isEmpty()) return this
+    return copy(
+        day = day - missing,
+        night = night - missing,
+        dayApi34 = dayApi34?.minus(missing),
+        nightApi34 = nightApi34?.minus(missing),
     )
 }
 
@@ -917,40 +920,53 @@ private fun Document.upsertColor(name: String, value: String) {
 }
 
 private fun Document.ensurePublicResource(type: String, name: String) {
+    ensurePublicResources(listOf(PublicName(type, name)))
+}
+
+internal fun Document.ensurePublicResources(resources: List<PublicName>) {
+    val pending = linkedMapOf<String, String>()
+    for ((type, name) in resources) {
+        val previous = pending.put(name, type)
+        check(previous == null || previous == type) { "Resource $name already exists with another type" }
+    }
+    if (pending.isEmpty()) return
+
+    val idsByType = pending.values.toSet().associateWith { mutableListOf<Long>() }
     val publicNodes = getElementsByTagName("public")
-    val typeIds = mutableListOf<Long>()
     for (index in 0 until publicNodes.length) {
         val resource = publicNodes.item(index) as? Element ?: continue
-        if (resource.getAttribute("name") == name) {
-            check(resource.getAttribute("type") == type) {
-                "Resource $name already exists with another type"
-            }
-            return
+        val name = resource.getAttribute("name")
+        val type = resource.getAttribute("type")
+        val requestedType = pending.remove(name)
+        check(requestedType == null || requestedType == type) {
+            "Resource $name already exists with another type"
         }
-        if (resource.getAttribute("type") == type) {
-            typeIds += resource.getAttribute("id").removePrefix("0x").toLong(16)
-        }
+        if (pending.isEmpty()) return
+        idsByType[type]?.add(resource.getAttribute("id").removePrefix("0x").toLong(16))
     }
 
-    check(typeIds.isNotEmpty()) {
-        "Unable to allocate public $type resource $name"
+    val lastIds = mutableMapOf<String, Long>()
+    for ((name, type) in pending) {
+        val lastId = lastIds.getOrPut(type) {
+            val ids = idsByType.getValue(type)
+            check(ids.isNotEmpty()) { "Unable to allocate public $type resource $name" }
+            val prefix = ids.first() and 0xffff0000L
+            check(ids.all { it and 0xffff0000L == prefix }) { "Unexpected public resource type IDs for $type" }
+            ids.max()
+        }
+        val newId = lastId + 1L
+        check((newId and 0xffff0000L) == (lastId and 0xffff0000L)) {
+            "No public resource IDs remain for $type"
+        }
+        lastIds[type] = newId
+        documentElement.appendChild(
+            createElement("public").apply {
+                setAttribute("type", type)
+                setAttribute("name", name)
+                setAttribute("id", "0x%08x".format(newId))
+            },
+        )
     }
-    val typePrefix = typeIds.first() and 0xffff0000L
-    check(typeIds.all { id -> id and 0xffff0000L == typePrefix }) {
-        "Unexpected public resource type IDs for $type"
-    }
-    val newId = typeIds.max() + 1L
-    check(newId and 0xffff0000L == typePrefix) {
-        "No public resource IDs remain for $type"
-    }
-
-    documentElement.appendChild(
-        createElement("public").apply {
-            setAttribute("type", type)
-            setAttribute("name", name)
-            setAttribute("id", "0x%08x".format(newId))
-        },
-    )
 }
 
 private fun Document.findColor(name: String): Element? {
