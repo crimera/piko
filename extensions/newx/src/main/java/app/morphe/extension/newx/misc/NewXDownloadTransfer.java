@@ -2,6 +2,7 @@ package app.morphe.extension.newx.misc;
 
 import android.content.Context;
 
+import java.io.IOException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
@@ -13,17 +14,23 @@ import app.morphe.extension.crimera.downloader.model.DownloadRequest;
 
 /** Keeps GIF normalization inside the transfer's completion and cancellation boundary. */
 final class NewXDownloadTransfer implements TransferRunner {
+    interface Completion {
+        void complete(Context context, Reservation reservation) throws IOException;
+    }
+
     interface GifProcessor {
         TransferOutcome process(Reservation reservation, BooleanSupplier cancelled);
     }
 
     private final TransferRunner transfer;
     private final GifProcessor processor;
+    private final Completion completion;
     private final ConcurrentHashMap<Integer, TransferState> states = new ConcurrentHashMap<>();
 
-    NewXDownloadTransfer(TransferRunner transfer, GifProcessor processor) {
+    NewXDownloadTransfer(TransferRunner transfer, GifProcessor processor, Completion completion) {
         this.transfer = transfer;
         this.processor = processor;
+        this.completion = completion;
     }
 
     @Override
@@ -37,11 +44,14 @@ final class NewXDownloadTransfer implements TransferRunner {
             }
             if (state.cancelled) return TransferOutcome.cancelled();
             if (outcome == null || outcome.kind() != TransferOutcome.Kind.SAVED) return outcome;
-            if (!DownloadRemuxer.isGifMp4(request.url(), reservation.fileName(), reservation.mimeType())) {
-                return outcome;
+            if (DownloadRemuxer.isGifMp4(request.url(), reservation.fileName(), reservation.mimeType())) {
+                TransferOutcome processed = processor.process(reservation, () -> state.cancelled);
+                if (state.cancelled) return TransferOutcome.cancelled();
+                if (processed == null || processed.kind() != TransferOutcome.Kind.SAVED) return processed;
+                outcome = processed;
             }
-            TransferOutcome processed = processor.process(reservation, () -> state.cancelled);
-            return state.cancelled ? TransferOutcome.cancelled() : processed;
+            completion.complete(context, reservation);
+            return state.cancelled ? TransferOutcome.cancelled() : outcome;
         } finally {
             states.remove(id, state);
         }

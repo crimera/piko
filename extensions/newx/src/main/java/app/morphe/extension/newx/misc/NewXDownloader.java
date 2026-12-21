@@ -94,10 +94,12 @@ public final class NewXDownloader {
         DownloadEvents events = new DownloadEvents(
                 error -> NewXLogger.printException(() -> "Download event listener failed", error)
         );
+        NewXPartDestination destination = new NewXPartDestination(new SafDestination(LOG));
         DownloadEngine created = new DownloadEngine(
                 applicationContext,
-                new SafDestination(LOG),
-                new NewXDownloadTransfer(new HttpTransfer(LOG), new DownloadRemuxer(applicationContext)::remux),
+                destination,
+                new NewXDownloadTransfer(new HttpTransfer(LOG), new DownloadRemuxer(applicationContext)::remux,
+                        destination::complete),
                 events,
                 TRANSFER_EXECUTOR,
                 System::currentTimeMillis
