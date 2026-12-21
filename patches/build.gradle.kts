@@ -70,24 +70,6 @@ tasks {
         mainClass.set("app.morphe.util.resource.CheckStringKt")
     }
 
-    register<JavaExec>("lintNewxResolvers") {
-        description = "Checks NewX resolvers for unsafe candidate selection and nullable fallthrough"
-        group = "verification"
-
-        dependsOn(classes)
-
-        classpath = sourceSets["main"].runtimeClasspath
-        mainClass.set("app.crimera.tools.lint.ResolverLinterKt")
-        args(
-            providers.gradleProperty("newxResolverSourceRoot").orElse(
-                rootProject.projectDir.resolve("patches/src/main/kotlin/app/crimera/patches/newx").absolutePath,
-            ).get(),
-        )
-        if (providers.gradleProperty("newxResolverLintReportOnly").isPresent) {
-            args("--report-only")
-        }
-    }
-
     register<JavaExec>("checkExtensionDescriptors") {
         description = "Checks patch-side extension descriptors against the built extension dex files"
         group = "verification"

@@ -20,8 +20,8 @@ import app.crimera.patches.common.isObjectDescriptor
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
+import app.crimera.patches.newx.models.requireSingle
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -99,22 +99,6 @@ internal data class UrlEntityFields(
     val url: FieldReference,
 )
 
-private data class CanonicalUrlMatches(
-    val postLinkClick: Match,
-    val textEntityNavigation: Match,
-    val urlPicker: UrlPickerShape,
-    val expandedUrlField: FieldReference,
-)
-
-private sealed interface UrlPickerShape {
-    data class Extracted(val match: Match) : UrlPickerShape
-
-    data class Inlined(
-        val match: Match,
-        val sites: List<InlinedUrlPickerSite>,
-    ) : UrlPickerShape
-}
-
 private data class InlinedUrlPickerSite(
     val gateIndex: Int,
     val selectedRegister: Int,
@@ -122,9 +106,9 @@ private data class InlinedUrlPickerSite(
     val continuationIndex: Int,
 )
 
-private data class InlinedUrlPickerNormalization(
-    val index: Int,
-    val sourceRegister: Int,
+private data class UrlPickerMatch(
+    val match: Match,
+    val sites: List<InlinedUrlPickerSite>,
 )
 
 /** Opens expanded URL values in the Compose/URT navigation paths. */
@@ -144,7 +128,7 @@ val newXCanonicalUrlsPatch =
             newXToggle(
                 id = "newx.content.use_canonical_urls",
                 category = Categories.CONTENT,
-                strings = settingStrings("piko_newx_canonical_urls"),
+                strings = settingStrings("piko_newx_canonical_urls_title", summary = "piko_newx_canonical_urls_summary"),
                 order = 400,
                 defaultValue = true,
             )
@@ -152,106 +136,56 @@ val newXCanonicalUrlsPatch =
         execute {
             val postModels = resolvedNewXPostModels()
             val urlEntityFields = resolveUrlEntityFields(
-                UrlEntityModelFingerprint.requireSingleMatch("URL entity model"),
+                UrlEntityModelFingerprint.requireSingle("URL entity model"),
             )
-            val matches = resolveCanonicalUrlMatches(urlEntityFields)
-            replaceUrlEntityFieldRead(
-                matches.postLinkClick,
-                POST_URL_FIELD_FILTER_INDEX,
-                matches.expandedUrlField,
-                useCanonicalUrls,
-            )
-            replaceUrlEntityFieldRead(
-                matches.textEntityNavigation,
-                TEXT_ENTITY_URL_FIELD_FILTER_INDEX,
-                matches.expandedUrlField,
-                useCanonicalUrls,
-            )
-            preferExpandedUrlInUrlPicker(matches.urlPicker, useCanonicalUrls)
+            val mentionType = MentionEntityModelFingerprint.requireSingle("mention entity model").originalClassDef.type
+            val textEntityNavigation = Fingerprint(
+                definingClass = "Lcom/x/navigation/",
+                returnType = "V",
+                custom = { method, _ ->
+                    val parameters = method.parameterDescriptors()
+                    parameters.size in 2..3 && parameters.all(String::isObjectDescriptor)
+                },
+                filters = listOf(
+                    instanceOf(mentionType),
+                    instanceOf(urlEntityFields.type),
+                    fieldAccess(opcode = Opcode.IGET_OBJECT, reference = urlEntityFields.expandedUrl),
+                    uriParseCall(),
+                    uriAuthorityCall(),
+                    fieldAccess(opcode = Opcode.IGET_OBJECT, reference = urlEntityFields.url),
+                ),
+            ).requireSingle("text-entity navigation")
+            val urlPicker = resolveUrlPickerMatch(textEntityNavigation.originalClassDef.type)
+            val postLinkClick = Fingerprint(
+                definingClass = "Lcom/x/urt/items/post/",
+                returnType = "V",
+                custom = { method, _ ->
+                    val parameters = method.parameterDescriptors()
+                    parameters.getOrNull(1) == postModels.contextualPostDescriptor &&
+                        parameters.all(String::isObjectDescriptor)
+                },
+                filters = listOf(
+                    fieldAccess(opcode = Opcode.IGET_OBJECT, reference = urlEntityFields.expandedUrl),
+                    uriParseCall(),
+                    uriAuthorityCall(),
+                    fieldAccess(opcode = Opcode.IGET_OBJECT, reference = urlEntityFields.url),
+                    methodCall(opcode = Opcode.INVOKE_INTERFACE, name = "getId", parameters = emptyList(), returnType = "L"),
+                    fieldAccess(opcode = Opcode.IGET_WIDE, type = "J"),
+                ),
+            ).requireSingle("post link click handler")
+
+            replaceUrlEntityFieldRead(postLinkClick, POST_URL_FIELD_FILTER_INDEX, urlEntityFields.expandedUrl, useCanonicalUrls)
+            replaceUrlEntityFieldRead(textEntityNavigation, TEXT_ENTITY_URL_FIELD_FILTER_INDEX, urlEntityFields.expandedUrl, useCanonicalUrls)
+            urlPicker.sites.sortedByDescending(InlinedUrlPickerSite::gateIndex).forEach { site ->
+                patchInlinedUrlPickerSite(urlPicker.match.method, site, useCanonicalUrls)
+            }
             patchProfileLinkValues(urlEntityFields, useCanonicalUrls)
             patchRichTextUrlDisplay(urlEntityFields, useCanonicalUrls)
 
             val cardUrlActionType = resolveCardUrlActionType()
-            patchCardNavigation(
-                cardUrlActionType,
-                postModels.contextualPostDescriptor,
-                useCanonicalUrls,
-            )
+            patchCardNavigation(cardUrlActionType, postModels.contextualPostDescriptor, useCanonicalUrls)
         }
     }
-
-private fun resolveCanonicalUrlMatches(urlEntityFields: UrlEntityFields): CanonicalUrlMatches {
-    val postModels = resolvedNewXPostModels()
-    val mentionType = MentionEntityModelFingerprint.requireSingleMatch("mention entity model")
-        .originalClassDef.type
-    val textEntityNavigationFingerprint =
-        Fingerprint(
-            definingClass = "Lcom/x/navigation/",
-            returnType = "V",
-            custom = { method, _ ->
-                val parameters = method.parameterDescriptors()
-                parameters.size in 2..3 && parameters.all(String::isObjectDescriptor)
-            },
-            filters =
-                listOf(
-                    instanceOf(mentionType),
-                    instanceOf(urlEntityFields.type),
-                    fieldAccess(
-                        opcode = Opcode.IGET_OBJECT,
-                        reference = urlEntityFields.expandedUrl,
-                    ),
-                    uriParseCall(),
-                    uriAuthorityCall(),
-                    fieldAccess(
-                        opcode = Opcode.IGET_OBJECT,
-                        reference = urlEntityFields.url,
-                    ),
-                ),
-        )
-    val textEntityNavigationMatch =
-        textEntityNavigationFingerprint.requireSingleMatch("text-entity navigation")
-
-    val urlPickerShape =
-        resolveUrlPickerShape(textEntityNavigationMatch.originalClassDef.type)
-
-    val postLinkClickMatch =
-        Fingerprint(
-            definingClass = "Lcom/x/urt/items/post/",
-            returnType = "V",
-            custom = { method, _ ->
-                val parameters = method.parameterDescriptors()
-                parameters.getOrNull(1) == postModels.contextualPostDescriptor &&
-                    parameters.all(String::isObjectDescriptor)
-            },
-            filters =
-                listOf(
-                    fieldAccess(
-                        opcode = Opcode.IGET_OBJECT,
-                        reference = urlEntityFields.expandedUrl,
-                    ),
-                    uriParseCall(),
-                    uriAuthorityCall(),
-                    fieldAccess(
-                        opcode = Opcode.IGET_OBJECT,
-                        reference = urlEntityFields.url,
-                    ),
-                    methodCall(
-                        opcode = Opcode.INVOKE_INTERFACE,
-                        name = "getId",
-                        parameters = emptyList(),
-                        returnType = "L",
-                    ),
-                    fieldAccess(opcode = Opcode.IGET_WIDE, type = "J"),
-                ),
-        ).requireSingleMatch("post link click handler")
-
-    return CanonicalUrlMatches(
-        postLinkClick = postLinkClickMatch,
-        textEntityNavigation = textEntityNavigationMatch,
-        urlPicker = urlPickerShape,
-        expandedUrlField = urlEntityFields.expandedUrl,
-    )
-}
 
 internal fun resolveUrlEntityFields(match: Match): UrlEntityFields {
     val owner = match.originalClassDef.type
@@ -311,50 +245,45 @@ internal fun resolveUrlEntityFields(match: Match): UrlEntityFields {
     )
 }
 
-private fun resolveUrlPickerShape(navigationOwner: String): UrlPickerShape {
-    val extracted =
-        Fingerprint(
-            definingClass = navigationOwner,
-            parameters = listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR),
-            returnType = STRING_DESCRIPTOR,
-            filters = listOf(
-                // Expanded URL null check.
-                opcode(Opcode.IF_EQZ),
-                // Expanded URL normalization.
-                methodCall(
-                    opcode = Opcode.INVOKE_STATIC,
-                    definingClass = navigationOwner,
-                    parameters = listOf(STRING_DESCRIPTOR),
-                    returnType = STRING_DESCRIPTOR,
-                ),
-                opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-                uriParseCall(),
-                opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-                uriAuthorityCall(location = MatchAfterImmediately()),
-            ),
-            custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) },
-        ).scopedMatchAllOrNull().orEmpty().distinctBy { it.originalMethod.toString() }
-            .map(UrlPickerShape::Extracted)
-
-    val inlined =
-        Fingerprint(
-            definingClass = navigationOwner,
-            returnType = "V",
-            filters = listOf(uriParseCall(), uriAuthorityCall()),
-        ).scopedMatchAllOrNull().orEmpty().distinctBy { it.originalMethod.toString() }
-            .mapNotNull { match ->
-                match.method.resolveInlinedUrlPickerSites(navigationOwner)
-                    .takeIf { sites -> sites.size == 2 }
-                    ?.let { sites -> UrlPickerShape.Inlined(match, sites) }
-            }
-
-    return requireExactlyOne("URL picker capability shape", extracted + inlined)
+private fun resolveUrlPickerMatch(navigationOwner: String): UrlPickerMatch {
+    val inlined = Fingerprint(
+        definingClass = navigationOwner,
+        returnType = "V",
+        filters = listOf(uriParseCall(), uriAuthorityCall()),
+    ).scopedMatchAllOrNull().orEmpty().distinctBy { it.originalMethod.toString() }
+        .mapNotNull { match ->
+            match.originalMethod.resolveInlinedUrlPickerSites(navigationOwner)
+                .takeIf { sites -> sites.size == 2 }
+                ?.let { sites -> UrlPickerMatch(match, sites) }
+        }
+    return requireExactlyOne("inlined URL picker", inlined) { it.match.originalMethod.toString() }
 }
 
 private fun Method.resolveInlinedUrlPickerSites(owner: String): List<InlinedUrlPickerSite> {
-    val methodInstructions = implementation?.instructions?.toList() ?: return emptyList()
-    return methodInstructions.indices.mapNotNull { parseIndex ->
-        resolveInlinedUrlPickerSite(methodInstructions, parseIndex, owner)
+    val instructions = implementation?.instructions?.toList() ?: return emptyList()
+    val offsets = IntArray(instructions.size)
+    val indexByOffset = mutableMapOf<Int, Int>()
+    var codeOffset = 0
+    instructions.forEachIndexed { i, insn ->
+        offsets[i] = codeOffset
+        indexByOffset[codeOffset] = i
+        codeOffset += insn.codeUnits
+    }
+    fun branchTarget(i: Int): Int? = (instructions.getOrNull(i) as? OffsetInstruction)?.let {
+        indexByOffset[offsets[i] + it.codeOffset]
+    }
+    val leaders = mutableSetOf(0)
+    instructions.forEachIndexed { i, insn ->
+        branchTarget(i)?.let(leaders::add)
+        if (insn.opcode in BASIC_BLOCK_BOUNDARY_OPCODES && i + 1 < instructions.size) leaders += i + 1
+    }
+    fun blockStart(i: Int): Int {
+        var s = i
+        while (s > 0 && s !in leaders) s--
+        return s
+    }
+    return instructions.indices.mapNotNull { parseIndex ->
+        resolveInlinedUrlPickerSite(instructions, parseIndex, owner, ::blockStart, ::branchTarget)
     }.distinctBy(InlinedUrlPickerSite::gateIndex)
 }
 
@@ -362,12 +291,17 @@ private fun resolveInlinedUrlPickerSite(
     instructions: List<Instruction>,
     parseIndex: Int,
     navigationOwner: String,
+    blockStart: (Int) -> Int,
+    branchTarget: (Int) -> Int?,
 ): InlinedUrlPickerSite? {
-    val parseArguments = instructions[parseIndex].registersUsed
-    if (parseArguments.size != 1 || !instructions[parseIndex].isUriParseCallWith(parseArguments[0])) {
-        return null
-    }
-    val normalizedRegister = parseArguments.single()
+    val parse = instructions[parseIndex]
+    val parseRef = parse.getReference<MethodReference>() ?: return null
+    val normalizedRegister = parse.registersUsed.singleOrNull() ?: return null
+    if (parse.opcode != Opcode.INVOKE_STATIC ||
+        parseRef.definingClass != URI || parseRef.name != "parse" ||
+        parseRef.parameterTypes.map(CharSequence::toString) != listOf(STRING_DESCRIPTOR) ||
+        parseRef.returnType != URI
+    ) return null
     val parseResult = instructions.getOrNull(parseIndex + 1) as? OneRegisterInstruction ?: return null
     if (instructions[parseIndex + 1].opcode != Opcode.MOVE_RESULT_OBJECT) return null
     val authorityCall = instructions.getOrNull(parseIndex + 2) ?: return null
@@ -382,8 +316,9 @@ private fun resolveInlinedUrlPickerSite(
     ) return null
     val authorityCallIndex = parseIndex + 2
 
-    val normalizationCandidates =
-        (instructions.basicBlockStart(parseIndex) until parseIndex).mapNotNull { index ->
+    val normalization = requireAtMostOne(
+        "inlined URL picker normalization",
+        (blockStart(parseIndex) until parseIndex).mapNotNull { index ->
             val instruction = instructions[index]
             val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
             val result = instructions.getOrNull(index + 1) as? OneRegisterInstruction
@@ -395,69 +330,55 @@ private fun resolveInlinedUrlPickerSite(
                 instruction.registersUsed.size != 1 ||
                 instructions.getOrNull(index + 1)?.opcode != Opcode.MOVE_RESULT_OBJECT ||
                 result?.registerA != normalizedRegister
-            ) {
-                return@mapNotNull null
-            }
-            InlinedUrlPickerNormalization(index, instruction.registersUsed.single())
-        }
-    val normalization = requireAtMostOne(
-        "inlined URL picker normalization",
-        normalizationCandidates,
+            ) return@mapNotNull null
+            index to instruction.registersUsed.single()
+        },
     ) ?: return null
-    val normalizationIndex = normalization.index
-    val expandedRegister = normalization.sourceRegister
+    val (normalizationIndex, expandedRegister) = normalization
 
-    val normalizationBlockStart = instructions.basicBlockStart(normalizationIndex)
-    val nullGateCandidates = instructions.indices.filter { index ->
-        val branch = instructions[index] as? OneRegisterInstruction
-        instructions[index].opcode == Opcode.IF_EQZ &&
-            branch?.registerA == expandedRegister &&
-            (index + 1 == normalizationBlockStart || instructions.branchTargetIndex(index) == normalizationBlockStart)
-    }
+    val normalizationBlockStart = blockStart(normalizationIndex)
     val gateIndex = requireAtMostOne(
         "inlined URL picker expanded-URL null gate",
-        nullGateCandidates,
+        instructions.indices.filter { index ->
+            val branch = instructions[index] as? OneRegisterInstruction
+            instructions[index].opcode == Opcode.IF_EQZ &&
+                branch?.registerA == expandedRegister &&
+                (index + 1 == normalizationBlockStart || branchTarget(index) == normalizationBlockStart)
+        },
     ) ?: return null
-    val continuationIndex = instructions.branchTargetIndex(gateIndex) ?: return null
+    val continuationIndex = branchTarget(gateIndex) ?: return null
     if (continuationIndex <= parseIndex || continuationIndex >= instructions.size) return null
 
-    val stringReads = (instructions.basicBlockStart(gateIndex) until gateIndex).mapNotNull { index ->
+    val stringReads = (blockStart(gateIndex) until gateIndex).mapNotNull { index ->
         val instruction = instructions[index]
         val read = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
         val field = instruction.getReference<FieldReference>() ?: return@mapNotNull null
-        if (instruction.opcode != Opcode.IGET_OBJECT || field.type != STRING_DESCRIPTOR) {
-            return@mapNotNull null
-        }
+        if (instruction.opcode != Opcode.IGET_OBJECT || field.type != STRING_DESCRIPTOR) return@mapNotNull null
         Triple(index, read, field)
-    }
-    val expandedReadCandidates = stringReads.filter { (_, read, _) ->
-        read.registerA == expandedRegister
     }
     val expandedRead = requireAtMostOne(
         "inlined URL picker expanded-URL field read",
-        expandedReadCandidates,
+        stringReads.filter { (_, read, _) -> read.registerA == expandedRegister },
     ) ?: return null
-    val baseReadCandidates = stringReads.filter { (_, read, field) ->
-        read.registerA != expandedRegister &&
-            read.registerB == expandedRead.second.registerB &&
-            field.definingClass == expandedRead.third.definingClass
-    }
     val baseRead = requireAtMostOne(
         "inlined URL picker base-URL field read",
-        baseReadCandidates,
+        stringReads.filter { (_, read, field) ->
+            read.registerA != expandedRegister &&
+                read.registerB == expandedRead.second.registerB &&
+                field.definingClass == expandedRead.third.definingClass
+        },
     ) ?: return null
     if (baseRead.third.toString() == expandedRead.third.toString()) return null
     val selectedRegister = baseRead.second.registerA
 
-    val castCandidates = (instructions.basicBlockStart(baseRead.first) until baseRead.first).filter { index ->
-        val cast = instructions[index] as? OneRegisterInstruction
-        instructions[index].opcode == Opcode.CHECK_CAST &&
-            cast?.registerA == baseRead.second.registerB &&
-            instructions[index].getReference<TypeReference>()?.type == baseRead.third.definingClass
-    }
     requireAtMostOne(
         "inlined URL picker URL-entity cast",
-        castCandidates,
+        (blockStart(baseRead.first) until baseRead.first).filter { index ->
+            val cast = instructions[index] as? OneRegisterInstruction
+            instructions[index].opcode == Opcode.CHECK_CAST &&
+                cast?.registerA == baseRead.second.registerB &&
+                instructions[index].getReference<TypeReference>()?.type == baseRead.third.definingClass
+        },
     ) ?: return null
     val provesBaseNonNull = (expandedRead.first + 1 until gateIndex).any { index ->
         val instruction = instructions[index]
@@ -473,32 +394,24 @@ private fun resolveInlinedUrlPickerSite(
     }
     if (!provesBaseNonNull) return null
 
-    val policyBranches = (authorityCallIndex + 1 until continuationIndex).filter { index ->
-        val branch = instructions[index] as? OneRegisterInstruction
-        instructions[index].opcode == Opcode.IF_EQZ &&
-            branch != null &&
-            instructions.branchTargetIndex(index) == continuationIndex
-    }
     val policyBranchIndex = requireAtMostOne(
         "inlined URL picker authority-policy branch",
-        policyBranches,
+        (authorityCallIndex + 1 until continuationIndex).filter { index ->
+            val branch = instructions[index] as? OneRegisterInstruction
+            instructions[index].opcode == Opcode.IF_EQZ &&
+                branch != null &&
+                branchTarget(index) == continuationIndex
+        },
     ) ?: return null
-    val selectionCandidates =
-        (policyBranchIndex + 1 until continuationIndex).mapNotNull { index ->
-            val selection = instructions[index] as? TwoRegisterInstruction ?: return@mapNotNull null
-            if (
-                instructions[index].opcode !in
-                    setOf(Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16) ||
-                selection.registerA != selectedRegister ||
-                selection.registerB != normalizedRegister
-            ) {
-                return@mapNotNull null
-            }
-            index
-        }
     requireAtMostOne(
         "inlined URL picker canonical-URL selection",
-        selectionCandidates,
+        (policyBranchIndex + 1 until continuationIndex).filter { index ->
+            val selection = instructions[index] as? TwoRegisterInstruction ?: return@filter false
+            instructions[index].opcode in
+                setOf(Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16) &&
+                selection.registerA == selectedRegister &&
+                selection.registerB == normalizedRegister
+        },
     ) ?: return null
 
     val consumer = instructions[continuationIndex]
@@ -511,60 +424,7 @@ private fun resolveInlinedUrlPickerSite(
         consumer.registersUsed.firstOrNull() != selectedRegister
     ) return null
 
-    return InlinedUrlPickerSite(
-        gateIndex = gateIndex,
-        selectedRegister = selectedRegister,
-        expandedRegister = expandedRegister,
-        continuationIndex = continuationIndex,
-    )
-}
-
-private fun Instruction.isUriParseCallWith(register: Int): Boolean {
-    val reference = getReference<MethodReference>() ?: return false
-    return opcode == Opcode.INVOKE_STATIC &&
-        reference.definingClass == URI &&
-        reference.name == "parse" &&
-        reference.parameterTypes.map(CharSequence::toString) == listOf(STRING_DESCRIPTOR) &&
-        reference.returnType == URI &&
-        registersUsed == listOf(register)
-}
-
-private fun List<Instruction>.branchTargetIndex(index: Int): Int? {
-    val (offsets, indexByOffset) = instructionOffsets()
-    val branch = getOrNull(index) as? OffsetInstruction ?: return null
-    return indexByOffset[offsets[index] + branch.codeOffset]
-}
-
-private fun List<Instruction>.basicBlockStart(index: Int): Int {
-    val (offsets, indexByOffset) = instructionOffsets()
-    fun branchTarget(instructionIndex: Int): Int? {
-        val branch = this[instructionIndex] as? OffsetInstruction ?: return null
-        return indexByOffset[offsets[instructionIndex] + branch.codeOffset]
-    }
-
-    val leaders = mutableSetOf(0)
-    forEachIndexed { instructionIndex, instruction ->
-        branchTarget(instructionIndex)?.let(leaders::add)
-        if (instruction.opcode in BASIC_BLOCK_BOUNDARY_OPCODES) {
-            (instructionIndex + 1).takeIf { it < size }?.let(leaders::add)
-        }
-    }
-
-    var start = index
-    while (start > 0 && start !in leaders) start--
-    return start
-}
-
-private fun List<Instruction>.instructionOffsets(): Pair<IntArray, Map<Int, Int>> {
-    val offsets = IntArray(size)
-    val indexByOffset = mutableMapOf<Int, Int>()
-    var codeOffset = 0
-    forEachIndexed { instructionIndex, instruction ->
-        offsets[instructionIndex] = codeOffset
-        indexByOffset[codeOffset] = instructionIndex
-        codeOffset += instruction.codeUnits
-    }
-    return offsets to indexByOffset
+    return InlinedUrlPickerSite(gateIndex, selectedRegister, expandedRegister, continuationIndex)
 }
 
 private val BASIC_BLOCK_BOUNDARY_OPCODES =
@@ -669,49 +529,6 @@ private fun replaceUrlEntityFieldRead(
     }
 }
 
-private fun preferExpandedUrlInUrlPicker(
-    shape: UrlPickerShape,
-    setting: ToggleSettingDefinition,
-) {
-    when (shape) {
-        is UrlPickerShape.Extracted -> patchExtractedUrlPicker(shape.match, setting)
-        is UrlPickerShape.Inlined -> {
-            // Each insertion changes instruction indexes, so retain the later-to-earlier order.
-            shape.sites.sortedByDescending(InlinedUrlPickerSite::gateIndex).forEach { site ->
-                patchInlinedUrlPickerSite(shape.match.method, site, setting)
-            }
-        }
-    }
-}
-
-private fun patchExtractedUrlPicker(
-    match: Match,
-    setting: ToggleSettingDefinition,
-) {
-    val method = match.method
-    val baseRegister = method.p0Register
-    val expandedRegister = baseRegister + 1
-
-    // Use the raw expanded URL whenever it is available, preserving the established behavior.
-    val settingRead =
-        setting.injectRead(
-            method = method,
-            index = 0,
-            excludedRegisters = listOf(baseRegister, expandedRegister),
-            registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
-        )
-    // The original first instruction now sits directly behind the hook, and the old insertion
-    // left incoming labels on it: a path that re-entered the method head kept skipping the guard.
-    method.insertHook(
-        index = settingRead.nextIndex,
-        relocateBranchTargets = false,
-    ) {
-        ifEqz(settingRead.register, Target.Original)
-        ifEqz(expandedRegister, Target.Original)
-        returnObject(expandedRegister)
-    }
-}
-
 private fun patchInlinedUrlPickerSite(
     method: MutableMethod,
     site: InlinedUrlPickerSite,
@@ -773,7 +590,7 @@ private fun patchProfileLinkValues(
                 // The URL entity values feed a profile header entry.
                 newInstance(PROFILE_HEADER_SCOPE),
             ),
-        ).requireSingleMatch("profile link values")
+        ).requireSingle("profile link values")
 
     // The injected branch widens each matched read; patch the later read first so the earlier
     // match index remains valid.
@@ -806,7 +623,7 @@ private fun patchRichTextUrlDisplay(
                     reference = urlEntityFields.displayUrl,
                 ),
             ),
-        ).requireSingleMatch("rich-text URL display")
+        ).requireSingle("rich-text URL display")
 
     replaceUrlEntityFieldRead(
         match,
@@ -817,7 +634,7 @@ private fun patchRichTextUrlDisplay(
 }
 
 private fun resolveCardUrlActionType(): String =
-    CardUrlActionModelFingerprint.requireSingleMatch("card URL action model")
+    CardUrlActionModelFingerprint.requireSingle("card URL action model")
         .originalClassDef.type
 
 private fun patchCardUrl(
@@ -899,42 +716,13 @@ private fun patchCardNavigation(
                     fieldAccess(opcode = Opcode.IGET_OBJECT, type = STRING_DESCRIPTOR),
                 ) + tailFilters,
         ).scopedMatchAllOrNull().orEmpty()
-    val match =
-        requireExactlyOne(
-            "inlined card navigation callback",
-            inlinedMatches.distinctBy { it.originalMethod.toString() },
-        ) { it.originalMethod.toString() }
-    val shape = resolveInlinedCardNavigationShape(match, cardUrlActionType)
-    val postRegister =
-        resolveContextualPostRegister(
-            shape.match.method,
-            shape.navigationIndex + 1,
-            shape.getIdIndex,
-            contextualPostType,
-        )
-    patchCardUrl(
-        shape.match,
-        shape.navigationIndex,
-        postRegister,
-        shape.urlRegister,
-        setting,
-    )
-}
-
-private data class CardNavigationShape(
-    val match: Match,
-    val navigationIndex: Int,
-    val urlRegister: Int,
-    val getIdIndex: Int,
-)
-
-private fun resolveInlinedCardNavigationShape(
-    match: Match,
-    cardUrlActionType: String,
-): CardNavigationShape {
-    val instructions = match.method.instructions.toList()
-    val readIndex = match.instructionMatches[1].index
-    val read = instructions.getOrNull(readIndex)
+    val match = requireExactlyOne(
+        "inlined card navigation callback",
+        inlinedMatches.distinctBy { it.originalMethod.toString() },
+    ) { it.originalMethod.toString() }
+    val instructions = match.originalMethod.implementation?.instructions?.toList()
+        ?: throw PatchException("Card navigation callback has no implementation")
+    val read = instructions.getOrNull(match.instructionMatches[1].index)
         ?: throw PatchException("Card URL field read is missing")
     val field = read.getReference<FieldReference>()
     if (read.opcode != Opcode.IGET_OBJECT ||
@@ -943,32 +731,20 @@ private fun resolveInlinedCardNavigationShape(
     ) {
         throw PatchException("Card URL field read is not the card URL field: $read")
     }
-    val urlRegister =
-        (read as? TwoRegisterInstruction)?.registerA
-            ?: throw PatchException("Card URL field read has no destination register")
+    val urlRegister = (read as? TwoRegisterInstruction)?.registerA
+        ?: throw PatchException("Card URL field read has no destination register")
     val navigationIndex = match.instructionMatches[2].index
-    verifyCardNavigationConsumes(instructions, navigationIndex, urlRegister)
-    return CardNavigationShape(
-        match = match,
-        navigationIndex = navigationIndex,
-        urlRegister = urlRegister,
-        getIdIndex = match.instructionMatches[3].index,
-    )
-}
-
-private fun verifyCardNavigationConsumes(
-    instructions: List<Instruction>,
-    navigationIndex: Int,
-    urlRegister: Int,
-) {
-    val navigation = instructions.getOrNull(navigationIndex)
-        ?: throw PatchException("Card navigation call is missing")
-    val consumed = navigation.registersUsed.firstOrNull()
+    val consumed = instructions.getOrNull(navigationIndex)?.registersUsed?.firstOrNull()
     if (consumed != urlRegister) {
-        throw PatchException(
-            "Card navigation call consumes v$consumed; expected the URL register v$urlRegister",
-        )
+        throw PatchException("Card navigation call consumes v$consumed; expected the URL register v$urlRegister")
     }
+    val postRegister = resolveContextualPostRegister(
+        match.originalMethod,
+        navigationIndex + 1,
+        match.instructionMatches[3].index,
+        contextualPostType,
+    )
+    patchCardUrl(match, navigationIndex, postRegister, urlRegister, setting)
 }
 
 private fun resolveContextualPostRegister(
@@ -996,9 +772,4 @@ private fun resolveContextualPostRegister(
         }
     }.distinct()
     return requireExactlyOne("card navigation contextual-post source", candidates)
-}
-
-private fun Fingerprint.requireSingleMatch(label: String): Match {
-    val matches = scopedMatchAll().distinctBy { it.originalMethod.toString() }
-    return requireExactlyOne(label, matches) { match -> match.originalMethod.toString() }
 }

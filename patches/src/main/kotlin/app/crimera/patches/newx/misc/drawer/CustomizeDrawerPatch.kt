@@ -16,18 +16,18 @@ import app.crimera.patches.newx.settings.resolveSettingsIconField
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.settings.newXMultiChoice
 import app.crimera.patches.newx.misc.navbar.NewXNavBarTabData
-import app.crimera.patches.newx.misc.inlineactions.controlFlowEdges
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.navbar.NewXTabDataFingerprint
 import app.crimera.patches.newx.misc.navbar.resolveNavBarItemContent
+import app.crimera.patches.newx.models.resolveCurrentMethod
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.hasResourceId
 import app.morphe.patcher.resource.resourceId
-import app.crimera.patches.newx.misc.navbar.toSmaliDescriptor
 import app.crimera.patches.newx.misc.navbar.validateNewXNavBarTabData
 import app.crimera.patches.newx.misc.navbar.resolveIconDrawables
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
@@ -41,15 +41,12 @@ import app.crimera.patches.newx.utils.Constants.SETTINGS_REGISTRY_DESCRIPTOR
 import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.bytecode.Block
-import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
-import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
@@ -57,7 +54,6 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.util.cloneMutable
@@ -67,18 +63,14 @@ import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction22x
-import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
-import app.morphe.util.indexOfFirstInstruction
 
 private const val DRAWER_RESOURCE_ITEM_ID_PREFIX = "RESOURCE_NAME_"
 private const val DRAWER_RESOURCE_TYPE = "string"
@@ -87,8 +79,6 @@ private const val DRAWER_TAB_DONE_LABEL = "piko_drawer_tab_done"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
-private const val FUNCTION2_DESCRIPTOR = "Lkotlin/jvm/functions/Function2;"
-private const val FUNCTION3_DESCRIPTOR = "Lkotlin/jvm/functions/Function3;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 
@@ -233,11 +223,7 @@ private fun MutableMethod.injectDrawerItemGuard(hiddenItems: MultiChoiceSettingD
     val stringParamIndex =
         parameterTypes.indexOf("Ljava/lang/String;").takeIf { it >= 0 }
             ?: throw PatchException("NewX drawer item renderer does not have a String parameter: $this")
-    val precedingRegisters =
-        parameterTypes.subList(0, stringParamIndex).sumOf { type ->
-            if (type == "J" || type == "D") 2 else 1
-        }
-    val titleParameterRegister = p0Register + precedingRegisters
+    val titleParameterRegister = parameterRegister(stringParamIndex)
     injectDrawerGuard(
         hiddenItems = hiddenItems,
         predicateMethod = "shouldHide",
@@ -254,15 +240,13 @@ private fun MutableMethod.injectFixedDrawerItemGuard(
     hiddenItems: MultiChoiceSettingDefinition,
     itemId: String,
 ) {
-    val parameterRegisterCount =
-        parameterTypes.sumOf { type -> if (type == "J" || type == "D") 2 else 1 }
     injectDrawerGuard(
         hiddenItems = hiddenItems,
         predicateMethod = "shouldHideId",
         // The title is a literal, so no app register has to survive the read; the scratch
         // register below keeps the exclusion list of the lookup it replaces.
         readExcludedRegisters = emptyList(),
-        scratchExcludedRegisters = (0 until parameterRegisterCount).toList(),
+        scratchExcludedRegisters = (0 until numberOfParameterRegisters).toList(),
     ) { titleRegister ->
         constString(titleRegister, itemId)
     }
@@ -394,9 +378,6 @@ private fun injectDynamicDrawerOptions(
         }
     }
 }
-
-private fun MethodReference.toSmaliDescriptor(): String =
-    "${definingClass}->${name}(${parameterTypes.joinToString("")})${returnType}"
 
 /**
  * ITEM-MODEL PATH. Hides rows by title in the titled renderers, lists the mapped item titles as
@@ -646,12 +627,7 @@ private fun resolveItemDrawerTabNavigation(
             "NewX item drawer Communities dispatch",
             dispatchCandidates,
         ) { (owner, target) -> "$owner -> $target" }
-        method = requireExactlyOne(
-            "NewX drawer Communities method $callee",
-            classDefBy(callee.definingClass).methods.filter { candidate ->
-                candidate.name == callee.name && candidate.parameterTypes.isEmpty() && candidate.returnType == "V"
-            },
-        )
+        method = callee.resolveCurrentMethod("NewX drawer Communities method")
         val calleeCode = method.instructions.toList()
         enumRead = requireExactlyOne(
             "NewX drawer Communities enum read in $method",
@@ -821,57 +797,53 @@ val customizeNewXDrawerPatch =
         newXCustomScreen(
             id = "newx.drawer.editor",
             category = Categories.NAVIGATION,
-            strings = settingStrings("piko_newx_drawer_editor"),
+            strings = settingStrings("piko_newx_drawer_editor_title", summary = "piko_newx_drawer_editor_summary"),
             order = 90,
             fragmentClassDescriptor = DRAWER_EDITOR_DESCRIPTOR,
             iconResourceName = "ic_vector_menu",
         )
 
-        val showPikoSettingsInDrawer =
-            newXToggle(
-                id = "newx.navigation.show_piko_settings_in_drawer",
-                category = Categories.NAVIGATION,
-                strings = settingStrings("piko_newx_show_piko_settings_in_drawer"),
-                order = 100,
-                defaultValue = true,
-                visible = false,
-            )
+        newXToggle(
+            id = "newx.navigation.show_piko_settings_in_drawer",
+            category = Categories.NAVIGATION,
+            strings = settingStrings("piko_newx_show_piko_settings_in_drawer_title", summary = "piko_newx_show_piko_settings_in_drawer_summary"),
+            order = 100,
+            defaultValue = true,
+            visible = false,
+        )
 
-        val showMessagesInDrawer =
-            newXToggle(
-                id = "newx.navigation.show_messages_in_drawer",
-                category = Categories.NAVIGATION,
-                strings = settingStrings("piko_newx_show_messages_in_drawer"),
-                order = 110,
-                defaultValue = false,
-                visible = false,
-            )
+        newXToggle(
+            id = "newx.navigation.show_messages_in_drawer",
+            category = Categories.NAVIGATION,
+            strings = settingStrings("piko_newx_show_messages_in_drawer_title", summary = "piko_newx_show_messages_in_drawer_summary"),
+            order = 110,
+            defaultValue = false,
+            visible = false,
+        )
 
-        val showGrokInDrawer =
-            newXToggle(
-                id = "newx.navigation.show_grok_in_drawer",
-                category = Categories.NAVIGATION,
-                strings = settingStrings("piko_newx_show_grok_in_drawer"),
-                order = 120,
-                defaultValue = false,
-                visible = false,
-            )
+        newXToggle(
+            id = "newx.navigation.show_grok_in_drawer",
+            category = Categories.NAVIGATION,
+            strings = settingStrings("piko_newx_show_grok_in_drawer_title", summary = "piko_newx_show_grok_in_drawer_summary"),
+            order = 120,
+            defaultValue = false,
+            visible = false,
+        )
 
-        val showNotificationsInDrawer =
-            newXToggle(
-                id = "newx.navigation.show_notifications_in_drawer",
-                category = Categories.NAVIGATION,
-                strings = settingStrings("piko_newx_show_notifications_in_drawer"),
-                order = 130,
-                defaultValue = false,
-                visible = false,
-            )
+        newXToggle(
+            id = "newx.navigation.show_notifications_in_drawer",
+            category = Categories.NAVIGATION,
+            strings = settingStrings("piko_newx_show_notifications_in_drawer_title", summary = "piko_newx_show_notifications_in_drawer_summary"),
+            order = 130,
+            defaultValue = false,
+            visible = false,
+        )
 
         val hiddenItems =
             newXMultiChoice(
                 id = "newx.content.hidden_drawer_items",
                 category = Categories.NAVIGATION,
-                strings = settingStrings("piko_newx_drawer"),
+                strings = settingStrings("piko_newx_drawer_title", summary = "piko_newx_drawer_summary"),
                 order = 200,
                 defaultValue = emptySet(),
                 visible = false,

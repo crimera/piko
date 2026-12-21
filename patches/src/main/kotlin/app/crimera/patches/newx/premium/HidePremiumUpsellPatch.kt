@@ -7,6 +7,7 @@ import app.crimera.patches.settings.injectRead
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
+import app.crimera.patches.common.declaredParameterRegister
 import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
@@ -17,7 +18,6 @@ import app.crimera.bytecode.insertHook
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.p0Register
 
 private const val HOME_STATE_SCOPE = "Lcom/x/home/"
 private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
@@ -92,7 +92,7 @@ val hidePremiumUpsellPatch =
             newXToggle(
                 id = "newx.content.hide_premium_upsell",
                 category = Categories.CONTENT,
-                strings = settingStrings("piko_newx_hide_premium_upsell"),
+                strings = settingStrings("piko_newx_hide_premium_upsell_title", summary = "piko_newx_hide_premium_upsell_summary"),
                 order = 200,
                 defaultValue = true,
                 rebootApp = true,
@@ -115,11 +115,7 @@ val hidePremiumUpsellPatch =
                 val stateIndex =
                     homeNavStateParameterIndex(parameterDescriptors())
                         ?: throw PatchException("NewX home-nav upsell composable lost its state parameter")
-                val stateRegister =
-                    p0Register +
-                        parameterDescriptors().take(stateIndex).fold(0) { width, descriptor ->
-                            width + if (descriptor == "J" || descriptor == "D") 2 else 1
-                        }
+                val stateRegister = declaredParameterRegister(this, stateIndex)
                 val read =
                     hidePremiumUpsell.injectRead(
                         method = this,

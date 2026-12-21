@@ -47,7 +47,7 @@ private const val TIMELINE_TABS_MIN_PAGE_CALLBACKS = 2
 private const val TIMELINE_TABS_MIN_FLAGS = 1
 
 /** The two renderer variants: a static strip, and the one driven by the home pager state. */
-internal enum class TimelineTabsVariant { STATIC, PAGER }
+private enum class TimelineTabsVariant { STATIC, PAGER }
 
 private val TIMELINE_ADD_TAB_PARAMETERS =
     listOf(
@@ -94,7 +94,7 @@ val newXHideTimelineTabsBarPatch =
                         val hideTabsBar =
                             toggle(
                                 id = "newx.timeline.hide_tabs_bar",
-                                strings = settingStrings("piko_newx_hide_timeline_tabs"),
+                                strings = settingStrings("piko_newx_hide_timeline_tabs_title", summary = "piko_newx_hide_timeline_tabs_summary"),
                                 order = 200,
                                 defaultValue = false,
                                 rebootApp = true,
@@ -102,7 +102,7 @@ val newXHideTimelineTabsBarPatch =
                         val hideAddTab =
                             toggle(
                                 id = "newx.timeline.hide_add_tab_button",
-                                strings = settingStrings("piko_newx_hide_timeline_add_tab"),
+                                strings = settingStrings("piko_newx_hide_timeline_add_tab_title", summary = "piko_newx_hide_timeline_add_tab_summary"),
                                 order = 300,
                                 defaultValue = false,
                                 rebootApp = true,
@@ -133,7 +133,7 @@ private fun Method.isTimelineAddTabButton(): Boolean {
     return parameterTypes.map(CharSequence::toString) == TIMELINE_ADD_TAB_PARAMETERS
 }
 
-internal fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
+private fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
 
 /**
  * Returns the renderer variant when this method is a timeline tabs renderer, or null.
@@ -143,7 +143,7 @@ internal fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() !=
  * draws exactly one `com/x/ui/common/tabs/` composable. The pager variant is the one taking a
  * Compose pager state that it forwards to that composable.
  */
-internal fun Method.timelineTabsVariant(): TimelineTabsVariant? {
+private fun Method.timelineTabsVariant(): TimelineTabsVariant? {
     if (!AccessFlags.STATIC.isSet(accessFlags)) return null
 
     val parameters = parameterTypes.map(CharSequence::toString)

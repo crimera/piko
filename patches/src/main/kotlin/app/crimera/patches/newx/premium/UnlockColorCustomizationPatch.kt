@@ -8,6 +8,7 @@ package app.crimera.patches.newx.premium
 
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
@@ -149,18 +150,14 @@ private fun unlockColorCustomization(match: Match) {
             val resultRegister =
                 (instructions[resultIndex + 1] as? OneRegisterInstruction)?.registerA
                     ?: throw PatchException("NewX display-settings premium result has no destination register")
-            val stateWriteIndices =
+            val stateWriteIndex = requireExactlyOne(
+                "NewX display-settings premium state write after result $resultIndex in ${match.originalMethod}",
                 (resultIndex + 1 until nextResultIndex).filter { index ->
                     instructions[index].opcode == Opcode.IPUT_BOOLEAN &&
                         (instructions[index] as? TwoRegisterInstruction)?.registerA == resultRegister
-                }
-            if (stateWriteIndices.size != 1) {
-                throw PatchException(
-                    "Expected one NewX display-settings premium state write after result " +
-                        "$resultIndex, found ${stateWriteIndices.size}: ${match.originalMethod}",
-                )
-            }
-            stateWriteIndices.single() to resultRegister
+                },
+            )
+            stateWriteIndex to resultRegister
         }
 
     // Override the value immediately before it is stored; never split invoke/move-result.
@@ -189,14 +186,11 @@ val newXUnlockColorCustomizationPatch =
         category("NewX patches")
 
         execute {
-            val matches = NewXDisplaySettingsPremiumStateFingerprint.scopedMatchAllOrNull().orEmpty()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX display-settings state combiner, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            unlockColorCustomization(matches.single())
+            val match = requireExactlyOne(
+                "NewX display-settings state combiner",
+                NewXDisplaySettingsPremiumStateFingerprint.scopedMatchAllOrNull().orEmpty(),
+            )
+            unlockColorCustomization(match)
         }
     }
 

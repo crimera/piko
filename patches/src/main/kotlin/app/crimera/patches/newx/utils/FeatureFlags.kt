@@ -58,7 +58,7 @@ fun setNewXFeatureFlag(
     newXInitHook.fingerprint.method.registerNewXFeatureFlag(flagName, enabled)
 }
 
-internal fun MutableMethod.registerNewXFeatureFlag(
+private fun MutableMethod.registerNewXFeatureFlag(
     flagName: String,
     enabled: Boolean,
 ) {

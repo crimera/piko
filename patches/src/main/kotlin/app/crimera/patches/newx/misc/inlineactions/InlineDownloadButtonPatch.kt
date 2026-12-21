@@ -10,11 +10,13 @@ import app.crimera.patches.newx.models.ResolvedNewXInlineDownloadModels
 import app.crimera.patches.newx.models.ResolvedNewXInlineMediaModels
 import app.crimera.patches.newx.models.ResolvedNewXPostMediaModels
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
-import app.crimera.patches.newx.models.firstParameterSlot
 import app.crimera.patches.newx.models.fieldForToStringLabel
-import app.crimera.patches.newx.models.isInlineActionEntryRenderer
 import app.crimera.patches.newx.models.ResolvedNewXTimelineModels
 import app.crimera.patches.newx.models.newXTimelineModelResolutionPatch
+import app.crimera.patches.newx.models.patchBridge
+import app.crimera.patches.newx.models.readModelAccessor
+import app.crimera.patches.newx.models.replaceBridge
+import app.crimera.patches.newx.models.requireBridge
 import app.crimera.patches.newx.models.requirePublicFields
 import app.crimera.patches.newx.models.resolveFieldAccessor
 import app.crimera.patches.newx.models.resolvedNewXTimelineModels
@@ -38,21 +40,21 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.singleChoice
 import app.crimera.patches.settings.toggle
 import app.crimera.patches.newx.settings.newXSettings
+import app.crimera.patches.newx.settings.resolveNewXIconField
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.newx.utils.Constants.DOWNLOAD_OPTIONS_FRAGMENT_DESCRIPTOR
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
-import app.morphe.patcher.literal
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
@@ -63,21 +65,16 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.resource.ResourceType
-import app.morphe.patcher.resource.resourceId
-import app.morphe.util.cloneMutable
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.SwitchPayload
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -133,37 +130,37 @@ val newXInlineDownloadButtonPatch =
                 group(Groups.INLINE_DOWNLOAD) {
                     toggle(
                         id = "newx.content.inline_download_button",
-                        strings = settingStrings("piko_newx_inline_download_button"),
+                        strings = settingStrings("piko_newx_inline_download_button_title", summary = "piko_newx_inline_download_button_summary"),
                         order = 100,
                         defaultValue = true,
                     )
                     toggle(
                         id = "newx.content.inline_download_hide_no_media",
-                        strings = settingStrings("piko_newx_inline_download_hide_no_media"),
+                        strings = settingStrings("piko_newx_inline_download_hide_no_media_title", summary = "piko_newx_inline_download_hide_no_media_summary"),
                         order = 150,
                         defaultValue = true,
                     )
                     toggle(
                         id = "newx.content.media_picker_copy_link",
-                        strings = settingStrings("piko_newx_media_picker_copy_link"),
+                        strings = settingStrings("piko_newx_media_picker_copy_link_title", summary = "piko_newx_media_picker_copy_link_summary"),
                         order = 200,
                         defaultValue = true,
                     )
                     toggle(
                         id = "newx.content.media_picker_resolution_button",
-                        strings = settingStrings("piko_newx_media_picker_resolution_button"),
+                        strings = settingStrings("piko_newx_media_picker_resolution_button_title", summary = "piko_newx_media_picker_resolution_button_summary"),
                         order = 250,
                         defaultValue = true,
                     )
                     toggle(
                         id = "newx.content.media_picker_thumbnails",
-                        strings = settingStrings("piko_newx_media_picker_thumbnails"),
+                        strings = settingStrings("piko_newx_media_picker_thumbnails_title", summary = "piko_newx_media_picker_thumbnails_summary"),
                         order = 300,
                         defaultValue = true,
                     )
                     singleChoice(
                         id = "newx.content.media_picker_layout",
-                        strings = settingStrings("piko_newx_media_picker_layout"),
+                        strings = settingStrings("piko_newx_media_picker_layout_title", summary = "piko_newx_media_picker_layout_summary"),
                         order = 325,
                         defaultValue = "staggered",
                         options =
@@ -175,7 +172,7 @@ val newXInlineDownloadButtonPatch =
                     )
                     singleChoice(
                         id = "newx.content.media_picker_grid_columns",
-                        strings = settingStrings("piko_newx_media_picker_grid_columns"),
+                        strings = settingStrings("piko_newx_media_picker_grid_columns_title", summary = "piko_newx_media_picker_grid_columns_summary"),
                         order = 330,
                         defaultValue = "auto",
                         options =
@@ -188,7 +185,7 @@ val newXInlineDownloadButtonPatch =
                     )
                     toggle(
                         id = "newx.content.media_picker_merge_button",
-                        strings = settingStrings("piko_newx_media_picker_merge_button"),
+                        strings = settingStrings("piko_newx_media_picker_merge_button_title", summary = "piko_newx_media_picker_merge_button_summary"),
                         order = 350,
                         defaultValue = true,
                     )
@@ -196,7 +193,7 @@ val newXInlineDownloadButtonPatch =
                     // resolution chooser; any other value auto-selects the matching option.
                     singleChoice(
                         id = "newx.content.inline_download.image_resolution",
-                        strings = settingStrings("piko_newx_inline_download_image_resolution"),
+                        strings = settingStrings("piko_newx_inline_download_image_resolution_title", summary = "piko_newx_inline_download_image_resolution_summary"),
                         order = 360,
                         defaultValue = "original",
                         options =
@@ -212,7 +209,7 @@ val newXInlineDownloadButtonPatch =
                     // Videos and GIFs share the same variant model, so one policy covers both.
                     singleChoice(
                         id = "newx.content.inline_download.video_quality",
-                        strings = settingStrings("piko_newx_inline_download_video_quality"),
+                        strings = settingStrings("piko_newx_inline_download_video_quality_title", summary = "piko_newx_inline_download_video_quality_summary"),
                         order = 370,
                         defaultValue = "highest",
                         options =
@@ -228,7 +225,7 @@ val newXInlineDownloadButtonPatch =
                     )
                     singleChoice(
                         id = "newx.content.inline_download_conflict",
-                        strings = settingStrings("piko_newx_inline_download_conflict"),
+                        strings = settingStrings("piko_newx_inline_download_conflict_title", summary = "piko_newx_inline_download_conflict_summary"),
                         order = 400,
                         defaultValue = "skip",
                         options =
@@ -242,7 +239,7 @@ val newXInlineDownloadButtonPatch =
                     // they live in the Download options screen.
                     customScreen(
                         id = "newx.content.inline_download.options",
-                        strings = settingStrings("piko_newx_inline_download_options"),
+                        strings = settingStrings("piko_newx_inline_download_options_title", summary = "piko_newx_inline_download_options_summary"),
                         order = 410,
                         fragmentClassDescriptor = DOWNLOAD_OPTIONS_FRAGMENT_DESCRIPTOR,
                     )
@@ -251,7 +248,7 @@ val newXInlineDownloadButtonPatch =
                     // "back up settings" carries it, but is hidden from the list.
                     input(
                         id = "newx.content.inline_download.filename_template",
-                        strings = settingStrings("piko_newx_inline_download_filename_template"),
+                        strings = settingStrings("piko_newx_inline_download_filename_template_title", summary = "piko_newx_inline_download_filename_template_summary"),
                         order = 600,
                         defaultValue = "{screenName}_{id}",
                         visible = false,
@@ -260,28 +257,28 @@ val newXInlineDownloadButtonPatch =
                     // as registry settings so "back up settings" carries them between installs.
                     input(
                         id = "newx.content.inline_download.images_tree_uri",
-                        strings = settingStrings("piko_newx_inline_download_images_tree_uri"),
+                        strings = settingStrings("piko_newx_inline_download_images_tree_uri_title", summary = "piko_newx_inline_download_images_tree_uri_summary"),
                         order = 700,
                         defaultValue = "",
                         visible = false,
                     )
                     input(
                         id = "newx.content.inline_download.videos_tree_uri",
-                        strings = settingStrings("piko_newx_inline_download_videos_tree_uri"),
+                        strings = settingStrings("piko_newx_inline_download_videos_tree_uri_title", summary = "piko_newx_inline_download_videos_tree_uri_summary"),
                         order = 710,
                         defaultValue = "",
                         visible = false,
                     )
                     input(
                         id = "newx.content.inline_download.images_display_path",
-                        strings = settingStrings("piko_newx_inline_download_images_display_path"),
+                        strings = settingStrings("piko_newx_inline_download_images_display_path_title", summary = "piko_newx_inline_download_images_display_path_summary"),
                         order = 720,
                         defaultValue = "",
                         visible = false,
                     )
                     input(
                         id = "newx.content.inline_download.videos_display_path",
-                        strings = settingStrings("piko_newx_inline_download_videos_display_path"),
+                        strings = settingStrings("piko_newx_inline_download_videos_display_path_title", summary = "piko_newx_inline_download_videos_display_path_summary"),
                         order = 730,
                         defaultValue = "",
                         visible = false,
@@ -319,93 +316,51 @@ val newXInlineDownloadButtonPatch =
                 )
             }
 
-            val staticInlineRenderers =
-                Fingerprint(
-                    returnType = "V",
-                    custom = { method, _ ->
-                        method.isInlineActionEntryRenderer(entryModels.inlineActionEntryDescriptor)
-                    },
-                    filters =
-                        listOf(
-                            fieldAccess(
-                                opcode = Opcode.IGET_OBJECT,
-                                reference = entryModels.inlineActionTypeField,
-                            ),
-                            fieldAccess(
-                                opcode = Opcode.IGET_BOOLEAN,
-                                reference = entryModels.inlineActionEnabledField,
-                            ),
-                        ),
-                ).scopedMatchAllOrNull().orEmpty()
-            val capturedInlineRenderers = capturedInlineActionRendererCandidates(entryModels)
-            val rendererMethod =
-                requireExactlyOne(
-                    "NewX inline-action entry renderer across direct and captured shapes",
-                    staticInlineRenderers.map { match -> match.originalMethod } +
-                        capturedInlineRenderers.map { candidate -> candidate.method },
+            val capturedCandidate = requireExactlyOne(
+                "NewX captured inline-action entry renderer",
+                capturedInlineActionRendererCandidates(entryModels),
+            )
+            val mutableRenderer = requireExactlyOne(
+                "NewX mutable captured inline-action renderer",
+                mutableClassDefBy(capturedCandidate.owner.type).methods.filter { method ->
+                    method.name == capturedCandidate.method.name &&
+                        method.parameterTypes == capturedCandidate.method.parameterTypes &&
+                        method.returnType == capturedCandidate.method.returnType
+                },
+            )
+            val capturedRenderer =
+                resolveCapturedInlineActionEntryRenderer(
+                    mutableRenderer,
+                    capturedCandidate.owner,
+                    entryModels,
                 )
-            val staticRenderer = staticInlineRenderers.singleOrNull { match ->
-                match.originalMethod == rendererMethod
-            }
-            if (staticRenderer != null) {
-                staticRenderer.method.apply {
-                    requireStatic("NewX inline-action entry renderer")
-                    val (hookIndex, sizeRegister) = resolveInlineIconSizeHook(this)
-                    insertMarkIconSizeHook(
-                        index = hookIndex,
-                        actionRegister = p0Register,
-                        sizeRegister = sizeRegister,
-                        actionTypeField = entryModels.inlineActionTypeField,
-                        twitterShareActionField = downloadModels.twitterShareActionField,
-                        excludedRegisters = listOf(p0Register),
-                    )
-                }
-            } else {
-                val capturedCandidate = requireExactlyOne(
-                    "NewX captured inline-action renderer candidate",
-                    capturedInlineRenderers.filter { candidate -> candidate.method == rendererMethod },
-                )
-                val mutableRenderer = requireExactlyOne(
-                    "NewX mutable captured inline-action renderer",
-                    mutableClassDefBy(capturedCandidate.owner.type).methods.filter { method ->
-                        method.name == capturedCandidate.method.name &&
-                            method.parameterTypes == capturedCandidate.method.parameterTypes &&
-                            method.returnType == capturedCandidate.method.returnType
-                    },
-                )
-                val capturedRenderer =
-                    resolveCapturedInlineActionEntryRenderer(
-                        mutableRenderer,
-                        capturedCandidate.owner,
-                        entryModels,
-                    )
-                val iconSizeReadIndex = capturedRenderer.iconSizeReadIndex
-                    ?: throw PatchException("NewX captured inline-action icon-size read was not resolved")
-                val iconSizeRegister = capturedRenderer.iconSizeRegister
-                    ?: throw PatchException("NewX captured inline-action icon-size register was not resolved")
-                val hookIndex = iconSizeReadIndex + 1
-                if (!capturedRenderer.method.hasOnlyFallThroughInto(hookIndex)) {
-                    throw PatchException(
-                        "NewX captured inline-action size hook has an unproven incoming edge: " +
-                            "${capturedRenderer.method} at $hookIndex",
-                    )
-                }
-                capturedRenderer.method.insertMarkIconSizeHook(
-                    index = hookIndex,
-                    actionRegister = capturedRenderer.entryRegister,
-                    sizeRegister = iconSizeRegister,
-                    actionTypeField = entryModels.inlineActionTypeField,
-                    twitterShareActionField = downloadModels.twitterShareActionField,
-                    excludedRegisters = listOf(capturedRenderer.method.p0Register),
+            val iconSizeReadIndex = capturedRenderer.iconSizeReadIndex
+                ?: throw PatchException("NewX captured inline-action icon-size read was not resolved")
+            val iconSizeRegister = capturedRenderer.iconSizeRegister
+                ?: throw PatchException("NewX captured inline-action icon-size register was not resolved")
+            val hookIndex = iconSizeReadIndex + 1
+            if (!capturedRenderer.method.hasOnlyFallThroughInto(hookIndex)) {
+                throw PatchException(
+                    "NewX captured inline-action size hook has an unproven incoming edge: " +
+                        "${capturedRenderer.method} at $hookIndex",
                 )
             }
+            capturedRenderer.method.insertMarkIconSizeHook(
+                index = hookIndex,
+                actionRegister = capturedRenderer.entryRegister,
+                sizeRegister = iconSizeRegister,
+                actionTypeField = entryModels.inlineActionTypeField,
+                twitterShareActionField = downloadModels.twitterShareActionField,
+                excludedRegisters = listOf(capturedRenderer.method.p0Register),
+            )
 
             // The injected entry deliberately carries TwitterShare, which maps to exactly this
             // ic_vector_share branch. Share/ic_vector_share_android is a separate native action
             // and must remain untouched. The sign of the captured size is the complete download
             // discriminator; normalize it before layout and read the original sign at icon choice.
-            val shareIconField = resolveIconField("ic_vector_share")
-            val incomingIconField = resolveIconField("ic_vector_incoming_stroke")
+            val shareIconField = resolveNewXIconField(drawableName = "ic_vector_share", label = "inline share")
+            val incomingIconField =
+                resolveNewXIconField(drawableName = "ic_vector_incoming_stroke", label = "inline download")
             if (shareIconField.type != incomingIconField.type) {
                 throw PatchException("NewX inline icon types differ")
             }
@@ -438,8 +393,7 @@ val newXInlineDownloadButtonPatch =
                 val sizeField =
                     matchedSizeAccess.instruction.getReference<FieldReference>()
                         ?: throw PatchException("NewX share icon size field was not found")
-                // newx-resolver-lint: allow instruction-order previous-return because each
-                // packed-switch icon branch is a self-contained block ending in return-object.
+                // Each packed-switch icon branch is a self-contained block ending in return-object.
                 val branchStart =
                     instructions
                         .subList(0, iconAccess.index)
@@ -493,22 +447,9 @@ val newXInlineDownloadButtonPatch =
                 val iconRegister =
                     (iconAccess.instruction as? OneRegisterInstruction)?.registerA
                         ?: throw PatchException("NewX TwitterShare icon access has no register")
-                val overwrittenReceiver = instructions.take(iconAccess.index).mapIndexedNotNull { index, instruction ->
-                    if (!instruction.opcode.setsRegister()) return@mapIndexedNotNull null
-                    val destination = (instruction as? OneRegisterInstruction)?.registerA
-                        ?: return@mapIndexedNotNull null
-                    if (destination == p0Register ||
-                        (instruction.opcode.setsWideRegister() && destination + 1 == p0Register)
-                    ) {
-                        index
-                    } else {
-                        null
-                    }
-                }
-                if (overwrittenReceiver.isNotEmpty()) {
+                if (!provesParameterValue(iconAccess.index, p0Register, p0Register)) {
                     throw PatchException(
-                        "NewX TwitterShare icon lambda receiver is overwritten before icon selection " +
-                            "in $this at ${overwrittenReceiver.joinToString()}",
+                        "NewX TwitterShare icon lambda receiver is overwritten before icon selection in $this",
                     )
                 }
                 val parameterRegisterStart = p0Register
@@ -587,11 +528,7 @@ val newXInlineDownloadButtonPatch =
                 if (parameterTypes.firstOrNull().toString() != inlinePresenterType) {
                     throw PatchException("NewX inline event handler presenter parameter changed: $this")
                 }
-                val eventParameter =
-                    parameterTypes.dropLast(1).sumOf { type ->
-                        if (type.toString() == "J" || type.toString() == "D") 2 else 1
-                    }
-                val eventRegister = p0Register + eventParameter
+                val eventRegister = parameterRegister(parameterTypes.lastIndex)
                 // The presenter receives a distinct event type for long press, but it carries the
                 // same action entry. Classify the gesture from that native event identity so the
                 // extension can download every media item without opening the picker.
@@ -661,76 +598,6 @@ private fun MutableMethod.insertMarkIconSizeHook(
         move(sizeRegister, workRegister, "F")
         label(SKIP_MARK_ICON_SIZE_LABEL)
     }
-}
-
-/** Resolve the actual size value, never mutate the shared sizing object or invent a default. */
-private fun resolveInlineIconSizeHook(method: MutableMethod): Pair<Int, Int> =
-    resolveInlineIconSizeHook(method) { type -> classDefByOrNull(type) }
-
-internal fun resolveInlineIconSizeHook(
-    method: MutableMethod,
-    classByType: (String) -> ClassDef?,
-): Pair<Int, Int> {
-    if ("F" in method.parameterTypes.map(CharSequence::toString)) {
-        // Preserve the direct-parameter contract on historical targets.
-        return 0 to (method.p0Register + method.firstParameterSlot("F"))
-    }
-    val sizingClass = requireExactlyOne(
-        "NewX inline-action sizing parameter in $method",
-        method.parameterTypes.mapNotNull { type -> classByType(type.toString()) }
-            .filter { classDef ->
-                classDef.methods.any { candidate ->
-                    candidate.name == "toString" && candidate.parameterTypes.isEmpty() &&
-                        candidate.implementation?.instructions?.mapNotNull {
-                            it.getReference<StringReference>()?.string
-                        }?.containsAll(listOf("InlineActionSizing(counterFontSize=", ", iconSize=")) == true
-                }
-            },
-    )
-    val sizeField = requireExactlyOne(
-        "NewX inline-action sizing float field in ${sizingClass.type}",
-        sizingClass.fields.filter { it.type == "F" && !AccessFlags.STATIC.isSet(it.accessFlags) },
-    )
-    val getter = requireExactlyOne(
-        "NewX inline-action icon-size getter in ${sizingClass.type}",
-        sizingClass.methods.filter { candidate ->
-            val code = candidate.implementation?.instructions?.toList().orEmpty()
-            val read = code.getOrNull(0) as? TwoRegisterInstruction
-            val returned = code.getOrNull(1) as? OneRegisterInstruction
-            candidate.parameterTypes.isEmpty() && candidate.returnType == "F" &&
-                !AccessFlags.STATIC.isSet(candidate.accessFlags) && code.size == 2 &&
-                code[0].opcode == Opcode.IGET && code[1].opcode == Opcode.RETURN &&
-                code[0].getReference<FieldReference>()?.toString() == sizeField.toString() &&
-                read != null && read.registerB == candidate.implementation!!.registerCount - 1 &&
-                read.registerA == returned?.registerA
-        },
-    )
-    val instructions = method.instructions.toList()
-    val sizingRegister = method.p0Register + method.firstParameterSlot(sizingClass.type)
-    val callIndex = requireExactlyOne(
-        "NewX inline-action icon-size getter call in $method",
-        instructions.mapIndexedNotNull { index, instruction ->
-            index.takeIf {
-                instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
-                    instruction.getReference<MethodReference>()?.toString() == getter.toString() &&
-                    instruction.registersUsed.singleOrNull() == sizingRegister
-            }
-        },
-    )
-    // Parameters must still denote this entry and this sizing object on every incoming path.
-    if (instructions.take(callIndex).any { instruction ->
-            if (!instruction.opcode.setsRegister()) return@any false
-            val destination = (instruction as OneRegisterInstruction).registerA
-            listOf(method.p0Register, sizingRegister).any { register ->
-                destination == register || (instruction.opcode.setsWideRegister() && destination + 1 == register)
-            }
-        }
-    ) throw PatchException("NewX inline-action sizing or entry parameter overwritten before $getter in $method")
-    val result = instructions.getOrNull(callIndex + 1)
-    if (result?.opcode != Opcode.MOVE_RESULT) {
-        throw PatchException("NewX inline-action size getter has no float result in $method")
-    }
-    return (callIndex + 2) to (result as OneRegisterInstruction).registerA
 }
 
 /**
@@ -827,28 +694,24 @@ private fun patchInlineActionKindOverride(
 }
 
 /** Proves the entry's staging window without assuming register identity or linearizing joins. */
-internal fun resolveInlineActionKindRenderCall(
+private fun resolveInlineActionKindRenderCall(
     method: Method,
     constructorIndex: Int,
     entryRegister: Int,
     entryDescriptor: String,
 ): Int {
-    val instructions = method.implementation?.instructions?.toList().orEmpty()
+    val impl = method.implementation
+        ?: throw PatchException("NewX inline-action layout lambda has no implementation: $method")
+    val instructions = impl.instructions.toList()
+    val edges = instructions.controlFlowEdges(impl.tryBlocks)
+        ?: throw PatchException("NewX inline-action layout lambda has unsupported control flow: $method")
     val offsets = instructions.runningFold(0) { offset, instruction -> offset + instruction.codeUnits }
-    val incomingTargets = mutableSetOf<Int>()
-    instructions.forEachIndexed { index, instruction ->
-        val branch = instruction as? OffsetInstruction
-            ?: return@forEachIndexed
-        val target = offsets[index] + branch.codeOffset
-        incomingTargets += target
-        if (instruction.opcode == Opcode.PACKED_SWITCH || instruction.opcode == Opcode.SPARSE_SWITCH) {
-            val payload = instructions.getOrNull(offsets.indexOf(target)) as? SwitchPayload
-                ?: throw PatchException("NewX inline-action switch payload was not found: $method")
-            payload.switchElements.forEach { incomingTargets += offsets[index] + it.offset }
+    val nonFallthroughTargets = buildSet {
+        edges.forEachIndexed { source, edgeList ->
+            edgeList.forEach { edge ->
+                if (edge.exceptional || edge.target != source + 1) add(edge.target)
+            }
         }
-    }
-    method.implementation?.tryBlocks?.forEach { block ->
-        block.exceptionHandlers.forEach { incomingTargets += it.handlerCodeAddress }
     }
     return requireExactlyOne(
         "NewX inline-action render call for v$entryRegister in $method",
@@ -860,27 +723,25 @@ internal fun resolveInlineActionKindRenderCall(
             ) return@mapIndexedNotNull null
             // Incoming edges to the original constructor are allowed by the hook's label policy;
             // any edge into the staging window, including directly to render, needs a CFG proof.
-            if (incomingTargets.any { it > offsets[constructorIndex] && it <= offsets[index] }) {
+            if (nonFallthroughTargets.any { it in (constructorIndex + 1)..index }) {
                 return@mapIndexedNotNull null
             }
-            if (method.implementation?.tryBlocks?.any { block ->
+            if (impl.tryBlocks.any { block ->
                     block.startCodeAddress < offsets[index] &&
                         block.startCodeAddress + block.codeUnitCount > offsets[constructorIndex]
-                } == true
+                }
             ) return@mapIndexedNotNull null
             val aliases = mutableSetOf(entryRegister)
             for (position in constructorIndex + 1 until index) {
                 val current = instructions[position]
-                if (current is OffsetInstruction ||
-                    !current.opcode.canContinue()
-                ) return@mapIndexedNotNull null
-                if (current.opcode in setOf(Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16)) {
+                if (current is OffsetInstruction || !current.opcode.canContinue()) return@mapIndexedNotNull null
+                if (current.opcode in OBJECT_MOVE_OPCODES) {
                     val move = current as TwoRegisterInstruction
                     val carriesEntry = move.registerB in aliases
                     aliases.remove(move.registerA)
                     if (carriesEntry) aliases += move.registerA
                 } else if (current.opcode.setsRegister() && current.opcode != Opcode.CHECK_CAST) {
-                    val destination = (current as OneRegisterInstruction).registerA
+                    val destination = current.destinationRegisterOrNull() ?: return@mapIndexedNotNull null
                     aliases.remove(destination)
                     if (current.opcode.setsWideRegister()) aliases.remove(destination + 1)
                 }
@@ -1023,18 +884,7 @@ private fun patchPostModelBridges(
         postModels.canonicalPostDescriptor,
         canonicalPostMediaField,
     )
-    val compositionMediaStub = extensionClass.requireBooleanHelper(
-        COMPOSITION_MEDIA_HELPER,
-        listOf(OBJECT_DESCRIPTOR),
-    )
-    val compositionMediaPredicate = patchCompositionMediaPredicate(
-        compositionMediaStub,
-        inlineMediaModels,
-    )
-    if (compositionMediaPredicate !== compositionMediaStub) {
-        extensionClass.methods.remove(compositionMediaStub)
-        extensionClass.methods.add(compositionMediaPredicate)
-    }
+    extensionClass.patchCompositionMediaPredicate(COMPOSITION_MEDIA_HELPER, inlineMediaModels)
     extensionClass.portHelperBody(
         REPOSTED_POST_HELPER,
         listOf(OBJECT_DESCRIPTOR),
@@ -1048,37 +898,17 @@ private fun patchPostModelBridges(
         repostedCanonicalPostField,
     )
 
-    val entryClass = mutableClassDefBy(entryModels.inlineActionEntryDescriptor)
-    val actionConstructor = requireExactlyOne(
-        "NewX inline-action constructor",
-        entryClass.methods.filter { method ->
-            method.toString() == downloadModels.inlineActionEntryConstructor.toString()
-        },
-    )
-    val actionTypeClass = mutableClassDefBy(entryModels.postActionTypeDescriptor)
-    val carrierField = requireExactlyOne(
-        "NewX TwitterShare action constant",
-        actionTypeClass.fields.filter { field ->
-            field.toString() == downloadModels.twitterShareActionField.toString()
-        },
-    )
-    val createActionPlaceholder = extensionClass.requireHelper(CREATE_ACTION_HELPER, emptyList())
-    val registerCount = createActionPlaceholder.implementation?.registerCount ?: 0
-    val createActionHelper =
-        if (registerCount >= 4) {
-            createActionPlaceholder
-        } else {
-            createActionPlaceholder.cloneMutable(additionalRegisters = 4 - registerCount).also { expanded ->
-                extensionClass.methods.remove(createActionPlaceholder)
-                extensionClass.methods.add(expanded)
-            }
-        }
-    createActionHelper.insertHook(0, relocateBranchTargets = false) {
+    extensionClass.replaceBridge(
+        name = CREATE_ACTION_HELPER,
+        parameters = "",
+        returnType = OBJECT_DESCRIPTOR,
+        minLocals = 4,
+    ) {
         newInstance(0, entryModels.inlineActionEntryDescriptor)
-        sget(1, carrierField)
+        sget(1, downloadModels.twitterShareActionField)
         constInt(2, 0)
         constInt(3, 1)
-        invokeDirect(actionConstructor, 0, 1, 2, 3)
+        invokeDirect(downloadModels.inlineActionEntryConstructor, 0, 1, 2, 3)
         returnObject(0)
     }
 }
@@ -1095,33 +925,24 @@ private fun patchContextualPostHelper(
     val resultAccessor =
         mutableClassDefBy(timelineModels.postDescriptor)
             .resolveFieldAccessor(timelineModels.postResultField, "timeline post result")
-    val stub = extensionClass.requireHelper(CONTEXTUAL_POST_HELPER, listOf(OBJECT_DESCRIPTOR))
-    val helper =
-        stub.cloneMutable(additionalRegisters = stub.numberOfParameterRegisters + 1).also { expanded ->
-            extensionClass.methods.remove(stub)
-            extensionClass.methods.add(expanded)
+    extensionClass.replaceBridge(
+        name = CONTEXTUAL_POST_HELPER,
+        parameters = OBJECT_DESCRIPTOR,
+        returnType = OBJECT_DESCRIPTOR,
+        minLocals = 2,
+    ) { helper ->
+        val post = helper.p0Register
+        if (post < 2) {
+            throw PatchException("NewX contextual-post helper has no spare registers: $helper")
         }
-    val post = helper.p0Register
-    if (post < 2) {
-        throw PatchException("NewX contextual-post helper has no spare registers: $helper")
-    }
-    helper.insertHook(0, relocateBranchTargets = false) {
-        val workRegister = 0
-        val typeCheckRegister = 1
         checkCast(post, timelineModels.postDescriptor)
-        val getter = resultAccessor.getter
-        if (getter == null) {
-            iget(post, post, resultAccessor.field)
-        } else {
-            invokeVirtual(getter, post)
-            moveResult(post, resultAccessor.field.type)
-        }
-        instanceOf(typeCheckRegister, post, postModels.contextualPostDescriptor)
-        ifEqz(typeCheckRegister, Target.Local(NO_CONTEXTUAL_POST_LABEL))
+        readModelAccessor(resultAccessor, post)
+        instanceOf(1, post, postModels.contextualPostDescriptor)
+        ifEqz(1, Target.Local(NO_CONTEXTUAL_POST_LABEL))
         returnObject(post)
         label(NO_CONTEXTUAL_POST_LABEL)
-        constInt(workRegister, 0)
-        returnObject(workRegister)
+        constInt(0, 0)
+        returnObject(0)
     }
 }
 
@@ -1135,67 +956,11 @@ private fun MutableClass.portHelperBody(
     type: String,
     field: FieldReference,
 ) {
-    val helper = requireHelper(name, parameters)
-    helper.insertHook(0, relocateBranchTargets = false) {
+    val helper = requireBridge(name, parameters.joinToString(""), OBJECT_DESCRIPTOR)
+    helper.patchBridge {
         val value = helper.p0Register
         checkCast(value, type)
         iget(value, value, field)
         returnObject(value)
     }
-}
-
-private fun MutableClass.requireHelper(
-    name: String,
-    parameters: List<String>,
-): MutableMethod =
-    requireExactlyOne(
-        "NewX inline helper $name",
-        methods.filter { method ->
-            method.name == name &&
-                method.parameterTypes.map { it.toString() } == parameters &&
-                method.returnType == "Ljava/lang/Object;"
-        },
-    )
-
-private fun MutableClass.requireBooleanHelper(
-    name: String,
-    parameters: List<String>,
-): MutableMethod =
-    requireExactlyOne(
-        "NewX inline helper $name",
-        methods.filter { method ->
-            method.name == name &&
-                method.parameterTypes.map { it.toString() } == parameters &&
-                method.returnType == "Z" &&
-                AccessFlags.STATIC.isSet(method.accessFlags)
-        },
-    )
-
-private fun resolveIconField(resourceName: String): FieldReference {
-    val iconResourceId = resourceId(ResourceType.DRAWABLE, resourceName)
-    val fields =
-        Fingerprint(
-            name = "<clinit>",
-            returnType = "V",
-            parameters = emptyList(),
-            filters = listOf(literal(iconResourceId)),
-        ).matchAll().map { match ->
-            val literalIndex = requireExactlyOne(
-                "NewX $resourceName drawable resource literal in ${match.originalMethod}",
-                match.instructionMatches,
-            ).index
-            val store = requireExactlyOne(
-                "NewX $resourceName drawable field store after ${match.originalMethod}",
-                match.method.instructions
-                    .drop(literalIndex + 1)
-                    .take(4)
-                    .filter { instruction -> instruction.opcode == Opcode.SPUT_OBJECT },
-            )
-            store.getReference<FieldReference>()
-                ?: throw PatchException(
-                    "NewX $resourceName drawable field store has no field reference: $store",
-                )
-        }.distinctBy(FieldReference::toString)
-
-    return requireExactlyOne("NewX $resourceName icon field", fields)
 }

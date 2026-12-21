@@ -8,6 +8,8 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.Constants.SETTINGS_REGISTRY_DESCRIPTOR
+import app.crimera.bytecode.Block
+import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
@@ -19,12 +21,12 @@ import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.inlineactions.controlFlowSuccessors
+import app.crimera.patches.newx.misc.inlineactions.destinationRegisterOrNull
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.misc.inlineactions.switchEntries
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -39,15 +41,17 @@ import app.morphe.util.cloneMutable
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
+import com.android.tools.smali.dexlib2.iface.Field
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
@@ -55,7 +59,6 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 
 private const val CONCURRENT_HASH_MAP_DESCRIPTOR = "Ljava/util/concurrent/ConcurrentHashMap;"
 private const val ENUM_DESCRIPTOR = "Ljava/lang/Enum;"
@@ -366,26 +369,111 @@ private fun saveScrollPositionFingerprint(
             ),
         )
 
-private fun Instruction.destinationRegisterOrNull(): Int? {
-    if (!opcode.setsRegister()) return null
-    return when (this) {
-        is ThreeRegisterInstruction -> registerA
-        is TwoRegisterInstruction -> registerA
-        is OneRegisterInstruction -> registerA
-        else -> null
+private fun requirePublicField(field: Field, label: String): Field {
+    if (!AccessFlags.PUBLIC.isSet(field.accessFlags)) {
+        throw PatchException("$label is not public: $field")
     }
+    return field
 }
 
-private fun Opcode.isInvokeInstruction(): Boolean = this in INVOKE_OPCODES
-
-private fun Instruction.invokeArgumentRegisters(): List<Int> =
-    when (this) {
-        is FiveRegisterInstruction ->
-            listOf(registerC, registerD, registerE, registerF, registerG).take(registerCount)
-        is RegisterRangeInstruction ->
-            (startRegister until startRegister + registerCount).toList()
-        else -> throw PatchException("NewX invoke instruction has an unsupported register layout: $this")
+private fun MutableClass.addSyntheticBridge(
+    name: String,
+    parameters: List<String>,
+    returnType: String,
+    registerCount: Int,
+    isStatic: Boolean = false,
+    isSynthetic: Boolean = true,
+    block: Block.(MutableMethod) -> Unit,
+): MutableMethod {
+    if (methods.any {
+            it.name == name &&
+                it.parameterTypes.map(CharSequence::toString) == parameters &&
+                it.returnType == returnType
+        }
+    ) {
+        throw PatchException("NewX timeline component already has $name: $type")
     }
+    val flags = AccessFlags.PUBLIC.value or
+        (if (isStatic) AccessFlags.STATIC.value else AccessFlags.FINAL.value) or
+        (if (isSynthetic) AccessFlags.SYNTHETIC.value else 0)
+    val method = MutableMethod(
+        ImmutableMethod(
+            type,
+            name,
+            parameters.map { ImmutableMethodParameter(it, emptySet(), null) },
+            returnType,
+            flags,
+            emptySet(),
+            emptySet(),
+            MutableMethodImplementation(registerCount),
+        ),
+    )
+    methods.add(method)
+    method.insertHook(0, relocateBranchTargets = false) { block(method) }
+    return method
+}
+
+private fun Block.emitTimelineKey(
+    receiverRegister: Int,
+    repositoryRegister: Int,
+    timelineRegister: Int,
+    identityRegister: Int,
+    accountIdRegister: Int,
+    repositoryField: FieldReference,
+    timelineGetterReference: MethodReference,
+    timelineIdentity: TimelineIdentity,
+    accountIdBridgeRef: MethodReference,
+) {
+    move(repositoryRegister, receiverRegister, OBJECT_DESCRIPTOR)
+    iget(repositoryRegister, repositoryRegister, repositoryField)
+    invokeInterface(timelineGetterReference, repositoryRegister)
+    moveResult(timelineRegister, timelineGetterReference.returnType)
+    invokeInterface(timelineIdentity.getter, repositoryRegister)
+    moveResult(identityRegister, timelineIdentity.getter.returnType)
+    iget(identityRegister, identityRegister, timelineIdentity.field)
+    invokeVirtual(accountIdBridgeRef, receiverRegister)
+    moveResult(accountIdRegister, "J")
+}
+
+private fun Block.emitReadTimelineState(
+    targetRegister: Int,
+    receiverRegister: Int,
+    stateFlowField: FieldReference,
+    stateGetValueReference: MethodReference,
+    stateGetValueIsInterface: Boolean,
+) {
+    iget(targetRegister, receiverRegister, stateFlowField)
+    checkCast(targetRegister, stateGetValueReference.definingClass)
+    if (stateGetValueIsInterface) {
+        invokeInterface(stateGetValueReference, targetRegister)
+    } else {
+        invokeVirtual(stateGetValueReference, targetRegister)
+    }
+    moveResult(targetRegister, OBJECT_DESCRIPTOR)
+}
+
+private fun Block.emitBuildHolder(
+    positionsRegister: Int,
+    indexRegister: Int,
+    offsetRegister: Int,
+    holderRegister: Int,
+    holderDescriptor: String,
+    holderConstructorRef: MethodReference,
+) {
+    constInt(indexRegister, 0)
+    aget(indexRegister, positionsRegister, indexRegister)
+    constInt(offsetRegister, 1)
+    aget(offsetRegister, positionsRegister, offsetRegister)
+    newInstance(holderRegister, holderDescriptor)
+    invokeDirect(holderConstructorRef, holderRegister, indexRegister, offsetRegister)
+}
+
+private data class ResolvedComponentInterface(
+    val descriptor: String,
+    val postLoad: MutableMethod,
+    val getter: com.android.tools.smali.dexlib2.iface.Method,
+    val interfacePostLoad: com.android.tools.smali.dexlib2.iface.Method,
+)
 
 private data class DelegatingTimelineWrapper(
     val classDescriptor: String,
@@ -419,7 +507,7 @@ val restoreTimelinePositionPatch =
             newXToggle(
                 id = "newx.timeline.restore_position",
                 category = Categories.TIMELINE,
-                strings = settingStrings("piko_newx_restore_timeline_position"),
+                strings = settingStrings("piko_newx_restore_timeline_position_title", summary = "piko_newx_restore_timeline_position_summary"),
                 order = 150,
                 defaultValue = true,
                 rebootApp = true,
@@ -427,7 +515,7 @@ val restoreTimelinePositionPatch =
         newXToggle(
             id = "newx.profile.restore_position",
             category = Categories.TIMELINE,
-            strings = settingStrings("piko_newx_restore_profile_position"),
+            strings = settingStrings("piko_newx_restore_profile_position_title", summary = "piko_newx_restore_profile_position_summary"),
             order = 151,
             defaultValue = false,
             rebootApp = true,
@@ -551,16 +639,15 @@ val restoreTimelinePositionPatch =
                         instruction.getReference<TypeReference>()?.type
                     },
                 )
-            val userIdentifierIdField =
+            val userIdentifierIdField = requirePublicField(
                 requireExactlyOne(
                     "NewX UserIdentifier account-id field",
                     mutableClassDefBy(userIdentifierDescriptor).fields.filter { field ->
                         !AccessFlags.STATIC.isSet(field.accessFlags) && field.type == "J"
                     },
-                )
-            if (!AccessFlags.PUBLIC.isSet(userIdentifierIdField.accessFlags)) {
-                throw PatchException("NewX UserIdentifier account-id field is not public: $userIdentifierIdField")
-            }
+                ),
+                "NewX UserIdentifier account-id field",
+            )
 
             val holderMatch =
                 requireExactlyOne(
@@ -576,6 +663,7 @@ val restoreTimelinePositionPatch =
                         method.returnType == "V"
                 },
             )
+            val holderConstructorRef = methodReference("$holderDescriptor-><init>(II)V")
             val holderConstructorReference = "$holderDescriptor-><init>(II)V"
             val holderPositionFields =
                 holderMatch.method.instructions.mapNotNull { instruction ->
@@ -592,19 +680,17 @@ val restoreTimelinePositionPatch =
                         "${holderPositionFields.size}: ${holderPositionFields.joinToString()}",
                 )
             }
+            val (positionIndexField, positionOffsetField) = holderPositionFields
             holderPositionFields.forEach { fieldReference ->
-                val definition =
+                requirePublicField(
                     requireExactlyOne(
                         "NewX scroll-position holder field definition $fieldReference",
                         mutableClassDefBy(holderDescriptor).fields.filter { field ->
                             field.toString() == fieldReference.toString()
                         },
-                    )
-                if (!AccessFlags.PUBLIC.isSet(definition.accessFlags)) {
-                    throw PatchException(
-                        "NewX scroll-position holder field is not public: $fieldReference",
-                    )
-                }
+                    ),
+                    "NewX scroll-position holder field",
+                )
             }
 
             val getterMatch =
@@ -717,38 +803,20 @@ val restoreTimelinePositionPatch =
                     },
                 )
             val componentDescriptor = getterMatch.originalMethod.definingClass
-            val componentAccountField =
+            val componentAccountField = requirePublicField(
                 requireExactlyOne(
                     "NewX timeline component UserIdentifier field",
                     mutableClassDefBy(componentDescriptor).fields.filter { field ->
                         !AccessFlags.STATIC.isSet(field.accessFlags) &&
                             field.type == userIdentifierDescriptor
                     },
-                )
-            if (!AccessFlags.PUBLIC.isSet(componentAccountField.accessFlags)) {
-                throw PatchException("NewX timeline component UserIdentifier field is not public: $componentAccountField")
-            }
+                ),
+                "NewX timeline component UserIdentifier field",
+            )
             val componentClass = mutableClassDefBy(componentDescriptor)
-            if (componentClass.methods.any { method -> method.name == ACCOUNT_ID_BRIDGE_NAME }) {
-                throw PatchException("NewX timeline component already has $ACCOUNT_ID_BRIDGE_NAME: $componentDescriptor")
-            }
-            val accountIdBridge =
-                MutableMethod(
-                    ImmutableMethod(
-                        componentDescriptor,
-                        ACCOUNT_ID_BRIDGE_NAME,
-                        emptyList(),
-                        "J",
-                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
-                        emptySet(),
-                        emptySet(),
-                        MutableMethodImplementation(3),
-                    ),
-                )
-            componentClass.methods.add(accountIdBridge)
             // Keep the wide field read in v0/v1; callers can have parameter registers above iget-wide's limit.
-            accountIdBridge.insertHook(0, relocateBranchTargets = false) {
-                iget(0, accountIdBridge.p0Register, componentAccountField)
+            componentClass.addSyntheticBridge(ACCOUNT_ID_BRIDGE_NAME, emptyList(), "J", 3) { bridge ->
+                iget(0, bridge.p0Register, componentAccountField)
                 ifEqz(0, Target.Local(ACCOUNT_ID_BRIDGE_NULL_LABEL))
                 iget(0, 0, userIdentifierIdField)
                 returnWide(0)
@@ -756,6 +824,7 @@ val restoreTimelinePositionPatch =
                 constLong(0, 0L)
                 returnWide(0)
             }
+            val accountIdBridgeRef = methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J")
             val componentField =
                 requireExactlyOne(
                     "NewX timeline-position map owner field",
@@ -771,17 +840,15 @@ val restoreTimelinePositionPatch =
             if (mapField.definingClass == componentDescriptor) {
                 throw PatchException("NewX timeline-position map unexpectedly belongs to the component")
             }
-            if (!AccessFlags.PUBLIC.isSet(
-                    requireExactlyOne(
-                        "NewX timeline-position map field definition",
-                        mutableClassDefBy(mapField.definingClass).fields.filter { field ->
-                            field.toString() == mapField.toString()
-                        },
-                    ).accessFlags,
-                )
-            ) {
-                throw PatchException("NewX timeline-position map field is not public: $mapField")
-            }
+            requirePublicField(
+                requireExactlyOne(
+                    "NewX timeline-position map field definition",
+                    mutableClassDefBy(mapField.definingClass).fields.filter { field ->
+                        field.toString() == mapField.toString()
+                    },
+                ),
+                "NewX timeline-position map field",
+            )
 
             // `Target.Original` needs no anchor instruction, but the continuation still has to exist.
             if (timelineResultIndex + 1 >= getterMethod.instructions.size) {
@@ -794,35 +861,8 @@ val restoreTimelinePositionPatch =
                 timelineGetterInstruction.getReference<MethodReference>()
                     ?: throw PatchException("NewX timeline-type getter call has no method reference")
             val repositoryClass = mutableClassDefBy(timelineGetterReference.definingClass)
-            val timelineIdentityGetter =
-                requireExactlyOne(
-                    "NewX timeline identity getter",
-                    repositoryClass.methods.filter { method ->
-                        val returnType = method.returnType
-                        method.parameterTypes.isEmpty() &&
-                            returnType.startsWith("Lcom/x/models/timelines/") &&
-                            returnType != timelineGetterReference.returnType &&
-                            runCatching {
-                                mutableClassDefBy(returnType).fields.count { field ->
-                                    field.type == STRING_DESCRIPTOR
-                                } == 1
-                            }.getOrDefault(false)
-                    },
-                )
-            val timelineIdentityDescriptor = timelineIdentityGetter.returnType
-            val timelineIdentityGetterReference =
-                "${timelineGetterReference.definingClass}->${timelineIdentityGetter.name}()" +
-                    timelineIdentityDescriptor
-            val timelineIdentityField =
-                requireExactlyOne(
-                    "NewX timeline identity field",
-                    mutableClassDefBy(timelineIdentityDescriptor).fields.filter { field ->
-                        field.type == STRING_DESCRIPTOR
-                    },
-                )
-            if (!AccessFlags.PUBLIC.isSet(timelineIdentityField.accessFlags)) {
-                throw PatchException("NewX timeline identity field is not public: $timelineIdentityField")
-            }
+            val timelineIdentity =
+                resolveTimelineIdentity(repositoryClass, timelineGetterReference.returnType, "NewX")
             val repositoryField =
                 requireExactlyOne(
                     "NewX timeline repository field",
@@ -874,13 +914,10 @@ val restoreTimelinePositionPatch =
                 iget(mapRegister, mapOwnerRegister, mapField)
                 invokeVirtual(methodReference(MAP_REMOVE_DESCRIPTOR), mapRegister, timelineRegister)
                 moveResult(mapRegister, OBJECT_DESCRIPTOR)
-                invokeInterface(methodReference(timelineIdentityGetterReference), timelineGetterReceiverRegister)
-                moveResult(mapRegister, OBJECT_DESCRIPTOR)
-                iget(mapRegister, mapRegister, timelineIdentityField)
-                invokeVirtual(
-                    methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                    getterMethod.p0Register,
-                )
+                invokeInterface(timelineIdentity.getter, timelineGetterReceiverRegister)
+                moveResult(mapRegister, timelineIdentity.getter.returnType)
+                iget(mapRegister, mapRegister, timelineIdentity.field)
+                invokeVirtual(accountIdBridgeRef, getterMethod.p0Register)
                 moveResult(accountIdRegister, "J")
                 invokeStatic(
                     methodReference(RESTORE_POSITION_DESCRIPTOR),
@@ -891,16 +928,13 @@ val restoreTimelinePositionPatch =
                 )
                 moveResult(positionsRegister, "[I")
                 ifEqz(positionsRegister, Target.Original)
-                constInt(indexRegister, 0)
-                aget(indexRegister, positionsRegister, indexRegister)
-                constInt(offsetRegister, 1)
-                aget(offsetRegister, positionsRegister, offsetRegister)
-                newInstance(positionsRegister, holderDescriptor)
-                invokeDirect(
-                    methodReference(holderConstructorReference),
-                    positionsRegister,
-                    indexRegister,
-                    offsetRegister,
+                emitBuildHolder(
+                    positionsRegister = positionsRegister,
+                    indexRegister = indexRegister,
+                    offsetRegister = offsetRegister,
+                    holderRegister = positionsRegister,
+                    holderDescriptor = holderDescriptor,
+                    holderConstructorRef = holderConstructorRef,
                 )
                 invokeInterface(timelineGetterReference, timelineGetterReceiverRegister)
                 moveResult(timelineRegister, OBJECT_DESCRIPTOR)
@@ -935,60 +969,36 @@ val restoreTimelinePositionPatch =
             val fallbackHolderRegister =
                 (fallbackHolderCandidate.value as? OneRegisterInstruction)?.registerA
                     ?: throw PatchException("NewX zero-position fallback holder allocation has no register layout")
-            val fallbackRead =
-                restoreTimelinePosition.injectRead(
-                    method = getterMethod,
-                    index = fallbackHolderCandidate.index,
-                    excludedRegisters =
-                        restoreRegisters.toList() +
-                            fallbackRegisters.toList() +
-                            fallbackHolderRegister,
-                    registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
-                )
-            val settingReadInstructionCount = fallbackRead.nextIndex - fallbackHolderCandidate.index
-            getterMethod.removeInstructions(fallbackHolderCandidate.index, settingReadInstructionCount)
             val fallbackRepositoryRegister = fallbackRegisters.first
             val fallbackTimelineRegister = fallbackRegisters.first + 1
             val fallbackPositionsRegister = fallbackRegisters.first + 2
             val fallbackAccountIdRegister = fallbackRegisters.first + 3
-            // Raw smali replacement: the typed API has no in-place replace primitive, and this slot is
-            // the one the surrounding getter branches into for a missing position. `replaceInstruction`
-            // writes into the existing location, so the labels already on it keep pointing here (and run
-            // the read below); a typed insertion would leave them on the holder allocation instead.
-            getterMethod.replaceInstruction(
-                fallbackHolderCandidate.index,
-                "const-string v${fallbackRead.register}, \"newx.timeline.restore_position\"",
-            )
-            // The holder allocation is the instruction both guard jumps below land on, and
-            // `Target.Original` addresses the instruction already sitting at the hook index, so the
-            // allocation is inserted first - into the same slot the smali `addInstruction` used.
+            // Relocating branches keeps callers entering the fallback allocation running the setting
+            // read and restore hook; `Target.Original` lands on the original holder allocation.
             getterMethod.insertHook(
-                index = fallbackHolderCandidate.index + 1,
-                relocateBranchTargets = false,
+                index = fallbackHolderCandidate.index,
+                excludedRegisters =
+                    restoreRegisters.toList() +
+                        fallbackRegisters.toList() +
+                        listOf(fallbackHolderRegister, getterMethod.p0Register),
+                relocateBranchTargets = true,
             ) {
-                newInstance(fallbackHolderRegister, holderDescriptor)
-            }
-            // The old `fallback` label sat on the freshly allocated holder, which is the instruction at the
-            // insertion index, so `Target.Original` makes both guard jumps land there again.
-            getterMethod.insertHook(
-                index = fallbackHolderCandidate.index + 1,
-                relocateBranchTargets = false,
-            ) {
-                invokeStatic(methodReference(SETTING_READ_DESCRIPTOR), fallbackRead.register)
-                moveResult(fallbackRead.register, "Z")
-                ifEqz(fallbackRead.register, Target.Original)
-                move(fallbackRepositoryRegister, getterMethod.p0Register, OBJECT_DESCRIPTOR)
-                iget(fallbackRepositoryRegister, fallbackRepositoryRegister, repositoryField)
-                invokeInterface(timelineGetterReference, fallbackRepositoryRegister)
-                moveResult(fallbackTimelineRegister, OBJECT_DESCRIPTOR)
-                invokeInterface(methodReference(timelineIdentityGetterReference), fallbackRepositoryRegister)
-                moveResult(fallbackRepositoryRegister, OBJECT_DESCRIPTOR)
-                iget(fallbackRepositoryRegister, fallbackRepositoryRegister, timelineIdentityField)
-                invokeVirtual(
-                    methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                    getterMethod.p0Register,
+                val settingRegister = scratchRegister(RegisterLimit.FOUR_BIT)
+                constString(settingRegister, restoreTimelinePosition.id)
+                invokeStatic(methodReference(SETTING_READ_DESCRIPTOR), settingRegister)
+                moveResult(settingRegister, "Z")
+                ifEqz(settingRegister, Target.Original)
+                emitTimelineKey(
+                    receiverRegister = getterMethod.p0Register,
+                    repositoryRegister = fallbackRepositoryRegister,
+                    timelineRegister = fallbackTimelineRegister,
+                    identityRegister = fallbackRepositoryRegister,
+                    accountIdRegister = fallbackAccountIdRegister,
+                    repositoryField = repositoryField,
+                    timelineGetterReference = timelineGetterReference,
+                    timelineIdentity = timelineIdentity,
+                    accountIdBridgeRef = accountIdBridgeRef,
                 )
-                moveResult(fallbackAccountIdRegister, "J")
                 invokeStatic(
                     methodReference(RESTORE_POSITION_DESCRIPTOR),
                     fallbackTimelineRegister,
@@ -998,16 +1008,13 @@ val restoreTimelinePositionPatch =
                 )
                 moveResult(fallbackPositionsRegister, "[I")
                 ifEqz(fallbackPositionsRegister, Target.Original)
-                constInt(fallbackRead.register, 0)
-                aget(fallbackRead.register, fallbackPositionsRegister, fallbackRead.register)
-                constInt(fallbackTimelineRegister, 1)
-                aget(fallbackTimelineRegister, fallbackPositionsRegister, fallbackTimelineRegister)
-                newInstance(fallbackRepositoryRegister, holderDescriptor)
-                invokeDirect(
-                    methodReference(holderConstructorReference),
-                    fallbackRepositoryRegister,
-                    fallbackRead.register,
-                    fallbackTimelineRegister,
+                emitBuildHolder(
+                    positionsRegister = fallbackPositionsRegister,
+                    indexRegister = settingRegister,
+                    offsetRegister = fallbackTimelineRegister,
+                    holderRegister = fallbackRepositoryRegister,
+                    holderDescriptor = holderDescriptor,
+                    holderConstructorRef = holderConstructorRef,
                 )
                 returnObject(fallbackRepositoryRegister)
             }
@@ -1035,65 +1042,60 @@ val restoreTimelinePositionPatch =
                     ?: throw PatchException("NewX save-scroll-position clone has no implementation")) -
                     originalSaveMethod.numberOfParameterRegisters - SAVE_SCRATCH_LOCALS
             val saveInstructions = saveMethod.instructions.toList()
-            val mapPutCandidates =
-                saveInstructions.withIndex().filter { (putIndex, instruction) ->
-                    if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@filter false
-                    val reference = instruction.getReference<MethodReference>() ?: return@filter false
+            val mapPutPairs =
+                saveInstructions.withIndex().mapNotNull { (putIndex, instruction) ->
+                    if (instruction.opcode != Opcode.INVOKE_VIRTUAL) return@mapNotNull null
+                    val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
                     if (reference.definingClass != CONCURRENT_HASH_MAP_DESCRIPTOR ||
                         reference.name != "put" ||
                         reference.parameterTypes.map(CharSequence::toString) !=
                             listOf("Ljava/lang/Object;", "Ljava/lang/Object;") ||
                         reference.returnType != "Ljava/lang/Object;"
                     ) {
-                        return@filter false
+                        return@mapNotNull null
                     }
-                    val putInvoke = instruction as? FiveRegisterInstruction ?: return@filter false
-                    if (putInvoke.registerCount != 3) return@filter false
+                    val putInvoke = instruction as? FiveRegisterInstruction ?: return@mapNotNull null
+                    if (putInvoke.registerCount != 3) return@mapNotNull null
                     val keyRegister = putInvoke.registerD
                     // 12.53 added an unrelated ConcurrentHashMap.put in the same dispatcher; only
                     // the timeline-position write is keyed by repository.timelineType().
-                    saveInstructions.indices.any { readIndex ->
-                        if (readIndex + 2 >= putIndex) return@any false
-                        val read = saveInstructions[readIndex]
-                        if (read.opcode != Opcode.IGET_OBJECT) return@any false
-                        if (read.getReference<FieldReference>()?.toString() != repositoryField.toString()) {
-                            return@any false
+                    val matchingReads =
+                        saveInstructions.indices.filter { readIndex ->
+                            if (readIndex + 2 >= putIndex) return@filter false
+                            val read = saveInstructions[readIndex]
+                            if (read.opcode != Opcode.IGET_OBJECT) return@filter false
+                            if (read.getReference<FieldReference>()?.toString() != repositoryField.toString()) {
+                                return@filter false
+                            }
+                            val fieldInstruction = read as? TwoRegisterInstruction ?: return@filter false
+                            val getterInstruction = saveInstructions[readIndex + 1]
+                            val getterReference =
+                                getterInstruction.getReference<MethodReference>() ?: return@filter false
+                            if (getterReference.toString() != timelineGetterReference.toString()) {
+                                return@filter false
+                            }
+                            val getterInvoke = getterInstruction as? FiveRegisterInstruction ?: return@filter false
+                            if (getterInvoke.registerCount != 1 ||
+                                getterInvoke.registerC != fieldInstruction.registerA
+                            ) {
+                                return@filter false
+                            }
+                            val resultInstruction =
+                                saveInstructions[readIndex + 2] as? OneRegisterInstruction ?: return@filter false
+                            resultInstruction.opcode == Opcode.MOVE_RESULT_OBJECT &&
+                                saveInstructions.valueReachesRegister(
+                                    readIndex + 2,
+                                    resultInstruction.registerA,
+                                    putIndex,
+                                    keyRegister,
+                                )
                         }
-                        val fieldInstruction = read as? TwoRegisterInstruction ?: return@any false
-                        val getterInstruction = saveInstructions[readIndex + 1]
-                        val getterReference =
-                            getterInstruction.getReference<MethodReference>() ?: return@any false
-                        if (getterReference.toString() != timelineGetterReference.toString()) {
-                            return@any false
-                        }
-                        val getterInvoke = getterInstruction as? FiveRegisterInstruction ?: return@any false
-                        if (getterInvoke.registerCount != 1 ||
-                            getterInvoke.registerC != fieldInstruction.registerA
-                        ) {
-                            return@any false
-                        }
-                        val resultInstruction =
-                            saveInstructions[readIndex + 2] as? OneRegisterInstruction ?: return@any false
-                        if (resultInstruction.opcode != Opcode.MOVE_RESULT_OBJECT) return@any false
-                        saveInstructions.valueReachesRegister(
-                            readIndex + 2,
-                            resultInstruction.registerA,
-                            putIndex,
-                            keyRegister,
-                        )
-                    }
+                    if (matchingReads.isEmpty()) return@mapNotNull null
+                    requireExactlyOne("NewX save-scroll-position repository read for put@$putIndex", matchingReads)
+                    putIndex to putInvoke
                 }
-            val mapPutCandidate = requireExactlyOne("NewX timeline-position map write", mapPutCandidates)
-            val mapPutIndex = mapPutCandidate.index
-            val mapPutInstruction =
-                mapPutCandidate.value as? FiveRegisterInstruction
-                    ?: throw PatchException("NewX timeline-position map write has an unsupported register layout")
-            if (mapPutInstruction.registerCount != 3) {
-                throw PatchException(
-                    "Unexpected NewX timeline-position map write register count: " +
-                        mapPutInstruction.registerCount,
-                )
-            }
+            val (mapPutIndex, mapPutInstruction) =
+                requireExactlyOne("NewX timeline-position map write", mapPutPairs)
             val saveTimelineRegister = mapPutInstruction.registerD
             val saveHolderRegister = mapPutInstruction.registerE
             val saveMapRegister = mapPutInstruction.registerC
@@ -1106,42 +1108,6 @@ val restoreTimelinePositionPatch =
                         "v$saveTimelineRegister, v$saveHolderRegister, v$saveMapRegister",
                 )
             }
-
-            requireExactlyOne(
-                "NewX save-scroll-position repository read",
-                saveMethod.instructions.withIndex().filter { indexedInstruction ->
-                    if (indexedInstruction.value.opcode != Opcode.IGET_OBJECT) return@filter false
-                    val field = indexedInstruction.value.getReference<FieldReference>() ?: return@filter false
-                    if (field.toString() != repositoryField.toString()) return@filter false
-                    val fieldInstruction =
-                        indexedInstruction.value as? TwoRegisterInstruction
-                            ?: return@filter false
-                    val getterInstruction = saveMethod.instructions.getOrNull(indexedInstruction.index + 1)
-                    val getterReference = getterInstruction?.getReference<MethodReference>()
-                        ?: return@filter false
-                    if (getterReference.toString() != timelineGetterReference.toString()) return@filter false
-                    val getterInvoke = getterInstruction as? FiveRegisterInstruction
-                        ?: return@filter false
-                    if (getterInvoke.registerCount != 1 ||
-                        getterInvoke.registerC != fieldInstruction.registerA
-                    ) {
-                        return@filter false
-                    }
-                    val resultInstruction = saveMethod.instructions.getOrNull(indexedInstruction.index + 2)
-                        as? OneRegisterInstruction
-                        ?: return@filter false
-                    if (resultInstruction.registerA != saveTimelineRegister) return@filter false
-                    indexedInstruction.index + 2 < mapPutIndex &&
-                        saveMethod.instructions.withIndex().none { laterInstruction ->
-                            laterInstruction.index > indexedInstruction.index + 2 &&
-                                laterInstruction.index < mapPutIndex &&
-                                laterInstruction.value.getReference<MethodReference>()?.toString() ==
-                                    timelineGetterReference.toString() &&
-                                (saveMethod.instructions.getOrNull(laterInstruction.index + 1)
-                                    as? OneRegisterInstruction)?.registerA == saveTimelineRegister
-                        }
-                },
-            )
             // The save hook stages its six persistent-store argument words in the clone's fresh locals.
 
             // A timeline page that is created next to the visible one and removed before its posts
@@ -1215,17 +1181,16 @@ val restoreTimelinePositionPatch =
                     },
                 )
 
-            val successItemsField =
+            val successItemsField = requirePublicField(
                 requireExactlyOne(
                     "NewX timeline Success items field",
                     mutableClassDefBy(successStateType).fields.filter { field ->
                         !AccessFlags.STATIC.isSet(field.accessFlags) &&
                             isAssignableTo(field.type, LIST_DESCRIPTOR)
                     },
-                )
-            if (!AccessFlags.PUBLIC.isSet(successItemsField.accessFlags)) {
-                throw PatchException("NewX timeline Success items field is not public: $successItemsField")
-            }
+                ),
+                "NewX timeline Success items field",
+            )
 
             // 12.48 and earlier ship a native TimelineResumePosition model + validator on the
             // component; 12.49 removed that native experiment while keeping the interface post-load
@@ -1245,26 +1210,24 @@ val restoreTimelinePositionPatch =
             val resumePositionClass = resumePositionDescriptor?.let(::mutableClassDefBy)
             val resumeEntryIdFieldReference =
                 resumePositionClass?.let { cls ->
-                    val field =
+                    val field = requirePublicField(
                         requireExactlyOne(
                             "NewX TimelineResumePosition entry-id field",
                             cls.fields.filter { it.type == STRING_DESCRIPTOR },
-                        )
-                    if (!AccessFlags.PUBLIC.isSet(field.accessFlags)) {
-                        throw PatchException("NewX TimelineResumePosition field is not public: $field")
-                    }
+                        ),
+                        "NewX TimelineResumePosition field",
+                    )
                     fieldReference("$resumePositionDescriptor->${field.name}:$STRING_DESCRIPTOR")
                 }
             val resumeSortIndexFieldReference =
                 resumePositionClass?.let { cls ->
-                    val field =
+                    val field = requirePublicField(
                         requireExactlyOne(
                             "NewX TimelineResumePosition sort-index field",
                             cls.fields.filter { it.type == "J" },
-                        )
-                    if (!AccessFlags.PUBLIC.isSet(field.accessFlags)) {
-                        throw PatchException("NewX TimelineResumePosition field is not public: $field")
-                    }
+                        ),
+                        "NewX TimelineResumePosition field",
+                    )
                     fieldReference("$resumePositionDescriptor->${field.name}:J")
                 }
 
@@ -1296,118 +1259,93 @@ val restoreTimelinePositionPatch =
                     )
                 }
 
-            val (componentInterfaceDescriptor, postLoadMethod) =
+            val cachedValidation: ResumePositionValidation?
+            val resolvedInterface =
                 if (resumePositionDescriptor != null) {
-                    val postLoadCandidates =
-                        componentClass.methods.filter { method ->
-                            !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                                method.parameterTypes.isEmpty() &&
-                                method.returnType == holderDescriptor &&
-                                method.implementation != null &&
-                                resolveResumePositionValidation(method, resumePositionDescriptor, ::classDefByOrNull) != null
-                        }
-                    val existingPostLoad = requireExactlyOne("NewX timeline post-load holder method", postLoadCandidates)
-                    val ifaceDescriptor =
-                        requireExactlyOne(
-                            "NewX timeline component interface",
-                            componentClass.interfaces.map { it }.filter { interfaceDescriptor ->
-                                val interfaceDefinition = mutableClassDefBy(interfaceDescriptor)
-                                AccessFlags.INTERFACE.isSet(interfaceDefinition.accessFlags) &&
-                                    interfaceDefinition.methods.any { method ->
-                                        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                                            method.name == getterMethod.name &&
-                                            method.parameterTypes.isEmpty() &&
-                                            method.returnType == holderDescriptor
-                                    } &&
-                                    interfaceDefinition.methods.any { method ->
-                                        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                                            method.name == existingPostLoad.name &&
-                                            method.parameterTypes.isEmpty() &&
-                                            method.returnType == holderDescriptor
-                                    }
-                            },
-                        )
-                    ifaceDescriptor to existingPostLoad
-                } else {
-                    val ifaceCandidates =
-                        componentClass.interfaces.mapNotNull { interfaceDescriptor ->
-                            val interfaceDefinition = mutableClassDefBy(interfaceDescriptor)
-                            if (!AccessFlags.INTERFACE.isSet(interfaceDefinition.accessFlags)) {
+                    val (existingPostLoad, validation) = requireExactlyOne(
+                        "NewX timeline post-load holder method",
+                        componentClass.methods.mapNotNull { method ->
+                            if (AccessFlags.STATIC.isSet(method.accessFlags) ||
+                                method.parameterTypes.isNotEmpty() ||
+                                method.returnType != holderDescriptor ||
+                                method.implementation == null
+                            ) {
                                 return@mapNotNull null
                             }
-                            val hasGetter =
-                                interfaceDefinition.methods.any { method ->
+                            resolveResumePositionValidation(method, resumePositionDescriptor)?.let { method to it }
+                        },
+                    ) { it.first.toString() }
+                    cachedValidation = validation
+                    val (ifaceDescriptor, ifaceGetter, ifacePostLoad) =
+                        requireExactlyOne(
+                            "NewX timeline component interface",
+                            componentClass.interfaces.mapNotNull { interfaceDescriptor ->
+                                val interfaceDefinition = mutableClassDefBy(interfaceDescriptor)
+                                if (!AccessFlags.INTERFACE.isSet(interfaceDefinition.accessFlags)) {
+                                    return@mapNotNull null
+                                }
+                                val ifaceGetter = interfaceDefinition.methods.singleOrNull { method ->
                                     !AccessFlags.STATIC.isSet(method.accessFlags) &&
                                         method.name == getterMethod.name &&
                                         method.parameterTypes.isEmpty() &&
                                         method.returnType == holderDescriptor
+                                } ?: return@mapNotNull null
+                                val ifacePostLoad = interfaceDefinition.methods.singleOrNull { method ->
+                                    !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                                        method.name == existingPostLoad.name &&
+                                        method.parameterTypes.isEmpty() &&
+                                        method.returnType == holderDescriptor
+                                } ?: return@mapNotNull null
+                                Triple(interfaceDescriptor, ifaceGetter, ifacePostLoad)
+                            },
+                        )
+                    ResolvedComponentInterface(ifaceDescriptor, existingPostLoad, ifaceGetter, ifacePostLoad)
+                } else {
+                    cachedValidation = null
+                    val (ifaceDescriptor, ifaceGetter, ifacePostLoad) =
+                        requireExactlyOne(
+                            "NewX timeline component interface (no native resume)",
+                            componentClass.interfaces.mapNotNull { interfaceDescriptor ->
+                                val interfaceDefinition = mutableClassDefBy(interfaceDescriptor)
+                                if (!AccessFlags.INTERFACE.isSet(interfaceDefinition.accessFlags)) {
+                                    return@mapNotNull null
                                 }
-                            if (!hasGetter) return@mapNotNull null
-                            val defaultPostLoad =
-                                requireAtMostOne(
-                                    "NewX timeline component interface default post-load method in $interfaceDescriptor",
-                                    interfaceDefinition.methods.filter { method ->
-                                        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                                            !AccessFlags.ABSTRACT.isSet(method.accessFlags) &&
-                                            method.name != getterMethod.name &&
-                                            method.parameterTypes.isEmpty() &&
-                                            method.returnType == holderDescriptor &&
-                                            method.implementation != null
-                                    },
-                                ) ?: return@mapNotNull null
-                            interfaceDescriptor to defaultPostLoad.name
-                        }
-                    val (ifaceDescriptor, postLoadName) =
-                        requireExactlyOne("NewX timeline component interface (no native resume)", ifaceCandidates)
-                    if (componentClass.methods.any {
-                            it.name == postLoadName && it.parameterTypes.isEmpty() && it.returnType == holderDescriptor
-                        }
+                                val ifaceGetter = interfaceDefinition.methods.singleOrNull { method ->
+                                    !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                                        method.name == getterMethod.name &&
+                                        method.parameterTypes.isEmpty() &&
+                                        method.returnType == holderDescriptor
+                                } ?: return@mapNotNull null
+                                val defaultPostLoad =
+                                    requireAtMostOne(
+                                        "NewX timeline component interface default post-load method in $interfaceDescriptor",
+                                        interfaceDefinition.methods.filter { method ->
+                                            !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                                                !AccessFlags.ABSTRACT.isSet(method.accessFlags) &&
+                                                method.name != getterMethod.name &&
+                                                method.parameterTypes.isEmpty() &&
+                                                method.returnType == holderDescriptor &&
+                                                method.implementation != null
+                                        },
+                                    ) ?: return@mapNotNull null
+                                Triple(interfaceDescriptor, ifaceGetter, defaultPostLoad)
+                            },
+                        )
+                    val synthesizedPostLoad = componentClass.addSyntheticBridge(
+                        name = ifacePostLoad.name,
+                        parameters = emptyList(),
+                        returnType = holderDescriptor,
+                        registerCount = 2,
+                        isSynthetic = false,
                     ) {
-                        throw PatchException(
-                            "NewX timeline component unexpectedly overrides $postLoadName()$holderDescriptor without TimelineResumePosition",
-                        )
-                    }
-                    val synthesizedPostLoad =
-                        MutableMethod(
-                            ImmutableMethod(
-                                componentDescriptor,
-                                postLoadName,
-                                emptyList(),
-                                holderDescriptor,
-                                AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
-                                emptySet(),
-                                emptySet(),
-                                MutableMethodImplementation(2),
-                            ),
-                        )
-                    synthesizedPostLoad.insertHook(0, relocateBranchTargets = false) {
                         constInt(0, 0)
                         returnObject(0)
                     }
-                    componentClass.methods.add(synthesizedPostLoad)
-                    ifaceDescriptor to synthesizedPostLoad
+                    ResolvedComponentInterface(ifaceDescriptor, synthesizedPostLoad, ifaceGetter, ifacePostLoad)
                 }
+            val (componentInterfaceDescriptor, postLoadMethod, interfaceGetterMethod, interfacePostLoadMethod) =
+                resolvedInterface
             val componentInterface = mutableClassDefBy(componentInterfaceDescriptor)
-            val interfaceGetterMethod =
-                requireExactlyOne(
-                    "NewX timeline component interface getter",
-                    componentInterface.methods.filter { method ->
-                        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                            method.name == getterMethod.name &&
-                            method.parameterTypes.isEmpty() &&
-                            method.returnType == holderDescriptor
-                    },
-                )
-            val interfacePostLoadMethod =
-                requireExactlyOne(
-                    "NewX timeline component interface post-load method",
-                    componentInterface.methods.filter { method ->
-                        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                            method.name == postLoadMethod.name &&
-                            method.parameterTypes.isEmpty() &&
-                        method.returnType == holderDescriptor
-                    },
-                )
 
             val postLoadScrollCallSites =
                 Fingerprint(
@@ -1448,14 +1386,10 @@ val restoreTimelinePositionPatch =
                                 return@instructionLoop
                             }
                             // Instruction order is the contract: the first invoke after u() must be i(II)V.
-                            var firstInvokeIndex = -1
-                            for (index in moveResultIndex + 1 until instructions.size) {
-                                if (instructions[index].opcode.isInvokeInstruction()) {
-                                    firstInvokeIndex = index
-                                    break
-                                }
-                            }
-                            if (firstInvokeIndex < 0) return@instructionLoop
+                            val firstInvokeIndex =
+                                (moveResultIndex + 1 until instructions.size).firstOrNull { index ->
+                                    instructions[index].opcode in INVOKE_OPCODES
+                                } ?: return@instructionLoop
                             val scrollInvoke = instructions[firstInvokeIndex]
                             if (scrollInvoke.opcode != Opcode.INVOKE_VIRTUAL &&
                                 scrollInvoke.opcode != Opcode.INVOKE_VIRTUAL_RANGE
@@ -1470,8 +1404,7 @@ val restoreTimelinePositionPatch =
                             ) {
                                 return@instructionLoop
                             }
-                            val scrollArguments = runCatching { scrollInvoke.invokeArgumentRegisters() }
-                                .getOrNull() ?: return@instructionLoop
+                            val scrollArguments = scrollInvoke.registersUsed
                             if (scrollArguments.size != 3) return@instructionLoop
 
                             val holderRegister = moveResult.registerA
@@ -1605,12 +1538,8 @@ val restoreTimelinePositionPatch =
                     "NewX LazyListState scroll-position and remembered-key fields",
                     scrollPositionCandidates,
                 )
-            if (!AccessFlags.PUBLIC.isSet(scrollPositionField.accessFlags)) {
-                throw PatchException("NewX LazyListState scroll-position field is not public: $scrollPositionField")
-            }
-            if (!AccessFlags.PUBLIC.isSet(scrollPositionKeyField.accessFlags)) {
-                throw PatchException("NewX Compose scroll-position key field is not public: $scrollPositionKeyField")
-            }
+            requirePublicField(scrollPositionField, "NewX LazyListState scroll-position field")
+            requirePublicField(scrollPositionKeyField, "NewX Compose scroll-position key field")
             if (AccessFlags.FINAL.isSet(scrollPositionKeyField.accessFlags)) {
                 throw PatchException("NewX Compose scroll-position key field is final: $scrollPositionKeyField")
             }
@@ -1746,26 +1675,13 @@ val restoreTimelinePositionPatch =
             val componentPostLoadReference =
                 methodReference("$componentInterfaceDescriptor->${postLoadMethod.name}()$holderDescriptor")
 
-            if (componentClass.methods.any { method -> method.name == APPLY_ANCHOR_KEY_BRIDGE_NAME }) {
-                throw PatchException(
-                    "NewX timeline component already has $APPLY_ANCHOR_KEY_BRIDGE_NAME: $componentDescriptor",
-                )
-            }
-            val applyAnchorKeyBridge =
-                MutableMethod(
-                    ImmutableMethod(
-                        componentDescriptor,
-                        APPLY_ANCHOR_KEY_BRIDGE_NAME,
-                        listOf(ImmutableMethodParameter(postLoadScrollCallSite.scrollStateType, emptySet(), null)),
-                        "V",
-                        AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
-                        emptySet(),
-                        emptySet(),
-                        MutableMethodImplementation(6),
-                    ),
-                )
-            componentClass.methods.add(applyAnchorKeyBridge)
-            applyAnchorKeyBridge.insertHook(0, relocateBranchTargets = false) {
+            componentClass.addSyntheticBridge(
+                name = APPLY_ANCHOR_KEY_BRIDGE_NAME,
+                parameters = listOf(postLoadScrollCallSite.scrollStateType),
+                returnType = "V",
+                registerCount = 6,
+                isStatic = true,
+            ) { bridge ->
                 invokeStatic(
                     methodReference(
                         "$TIMELINE_POSITION_STORE_DESCRIPTOR->takeStagedAnchorEntryId()$STRING_DESCRIPTOR",
@@ -1779,7 +1695,7 @@ val restoreTimelinePositionPatch =
                 moveResult(1, "J")
                 newInstance(3, rowKeyDescriptor)
                 invokeDirect(rowKeyConstructorReference, 3, 0, 1, 2)
-                iget(4, applyAnchorKeyBridge.p0Register, scrollPositionFieldReference)
+                iget(4, bridge.p0Register, scrollPositionFieldReference)
                 iput(3, 4, scrollPositionKeyFieldReference)
                 label(APPLY_ANCHOR_KEY_NULL_LABEL)
                 returnVoid()
@@ -1804,42 +1720,20 @@ val restoreTimelinePositionPatch =
 
             // The interface default returns null, so wrappers without an override hide the component's post-load restore.
             delegatingTimelineWrappers.forEach { wrapper ->
-                val wrapperClass = mutableClassDefBy(wrapper.classDescriptor)
-                if (wrapperClass.methods.any { method ->
-                        method.name == postLoadMethod.name &&
-                            method.parameterTypes.isEmpty() &&
-                            method.returnType == holderDescriptor
-                    }
-                ) {
-                    throw PatchException(
-                        "NewX timeline wrapper already declares the post-load method: ${wrapper.classDescriptor}",
-                    )
-                }
-                val wrapperPostLoadBridge =
-                    MutableMethod(
-                        ImmutableMethod(
-                            wrapper.classDescriptor,
-                            postLoadMethod.name,
-                            emptyList(),
-                            holderDescriptor,
-                            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value,
-                            emptySet(),
-                            emptySet(),
-                            MutableMethodImplementation(2),
-                        ),
-                    )
-                wrapperClass.methods.add(wrapperPostLoadBridge)
-                wrapperPostLoadBridge.insertHook(0, relocateBranchTargets = false) {
+                mutableClassDefBy(wrapper.classDescriptor).addSyntheticBridge(
+                    name = postLoadMethod.name,
+                    parameters = emptyList(),
+                    returnType = holderDescriptor,
+                    registerCount = 2,
+                    isSynthetic = false,
+                ) { bridge ->
                     when (wrapper.delegateGetterOpcode) {
-                        Opcode.INVOKE_VIRTUAL ->
-                            invokeVirtual(wrapper.delegateGetter, wrapperPostLoadBridge.p0Register)
-                        Opcode.INVOKE_DIRECT ->
-                            invokeDirect(wrapper.delegateGetter, wrapperPostLoadBridge.p0Register)
-                        else ->
-                            throw PatchException(
-                                "Unsupported NewX timeline wrapper delegate invocation: " +
-                                    "${wrapper.delegateGetterOpcode} in ${wrapper.classDescriptor}",
-                            )
+                        Opcode.INVOKE_VIRTUAL -> invokeVirtual(wrapper.delegateGetter, bridge.p0Register)
+                        Opcode.INVOKE_DIRECT -> invokeDirect(wrapper.delegateGetter, bridge.p0Register)
+                        else -> throw PatchException(
+                            "Unsupported NewX timeline wrapper delegate invocation: " +
+                                "${wrapper.delegateGetterOpcode} in ${wrapper.classDescriptor}",
+                        )
                     }
                     moveResult(0, componentInterfaceDescriptor)
                     invokeInterface(componentPostLoadReference, 0)
@@ -1853,21 +1747,18 @@ val restoreTimelinePositionPatch =
             val itemDescriptor: String
             val itemEntryIdGetter: MethodReference
             val itemSortIndexGetter: MethodReference
-            if (resumePositionDescriptor != null && resumePositionClass != null) {
-                val validation = resolveResumePositionValidation(postLoadMethod, resumePositionDescriptor, ::classDefByOrNull)
-                    ?: throw PatchException("NewX timeline post-load method lost its resume validator: $postLoadMethod")
-                validatorItemIndexFieldReference = validation.itemIndexField
-                val validatorItemIndexField =
+            if (cachedValidation != null && resumePositionClass != null) {
+                validatorItemIndexFieldReference = cachedValidation.itemIndexField
+                requirePublicField(
                     requireExactlyOne(
                         "NewX timeline resume-position item-index field definition",
                         resumePositionClass.fields.filter { field ->
                             field.toString() == validatorItemIndexFieldReference.toString()
                         },
-                    )
-                if (!AccessFlags.PUBLIC.isSet(validatorItemIndexField.accessFlags)) {
-                    throw PatchException("NewX TimelineResumePosition item-index field is not public: $validatorItemIndexField")
-                }
-                val resolvedMatcher = validation.matcher
+                    ),
+                    "NewX TimelineResumePosition item-index field",
+                )
+                val resolvedMatcher = cachedValidation.matcher
                 matcherReference = resolvedMatcher
                 itemDescriptor = resolvedMatcher.parameterTypes.first().toString()
                 if (classDefByOrNull(itemDescriptor)?.accessFlags?.let(AccessFlags.INTERFACE::isSet) != true) {
@@ -1960,29 +1851,27 @@ val restoreTimelinePositionPatch =
                     ?: throw PatchException("NewX save event holder load has no field reference")
             val eventType = eventHolderField.definingClass
             val eventRegister = (eventHolderLoad.value as TwoRegisterInstruction).registerB
-            val eventHolderFieldDefinition =
+            val eventHolderFieldDefinition = requirePublicField(
                 requireExactlyOne(
                     "NewX save event holder field definition",
                     mutableClassDefBy(eventType).fields.filter { field ->
                         field.toString() == eventHolderField.toString()
                     },
-                )
-            if (!AccessFlags.PUBLIC.isSet(eventHolderFieldDefinition.accessFlags)) {
-                throw PatchException("NewX save event holder field is not public: $eventHolderField")
-            }
+                ),
+                "NewX save event holder field",
+            )
             val eventRowsField =
                 if (factoryReference != null) {
-                    val field =
+                    val field = requirePublicField(
                         requireExactlyOne(
                             "NewX save event visible-rows field",
                             mutableClassDefBy(eventType).fields.filter { candidate ->
                                 !AccessFlags.STATIC.isSet(candidate.accessFlags) &&
                                     isAssignableTo(candidate.type, LIST_DESCRIPTOR)
                             },
-                        )
-                    if (!AccessFlags.PUBLIC.isSet(field.accessFlags)) {
-                        throw PatchException("NewX save event visible-rows field is not public: $field")
-                    }
+                        ),
+                        "NewX save event visible-rows field",
+                    )
                     val factoryRowsType = factoryReference.parameterTypes[1].toString()
                     if (field.type != factoryRowsType) {
                         throw PatchException(
@@ -2073,29 +1962,14 @@ val restoreTimelinePositionPatch =
             val offsetArgument = saveLocalBase + 8
             val anchorPending = saveLocalBase + 9
             val anchorEvent = saveLocalBase + 10
-            if (componentClass.methods.any { method -> method.name == SAVE_ANCHOR_BRIDGE_NAME }) {
-                throw PatchException("NewX timeline component already has $SAVE_ANCHOR_BRIDGE_NAME: $componentDescriptor")
-            }
             val saveAnchorParamType = if (extracted != null) eventType else holderDescriptor
-            val saveAnchorBridge =
-                MutableMethod(
-                    ImmutableMethod(
-                        componentDescriptor,
-                        SAVE_ANCHOR_BRIDGE_NAME,
-                        listOf(ImmutableMethodParameter(saveAnchorParamType, emptySet(), null)),
-                        "V",
-                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
-                        emptySet(),
-                        emptySet(),
-                        MutableMethodImplementation(16),
-                    ),
-                )
-            componentClass.methods.add(saveAnchorBridge)
-            saveAnchorBridge.insertHook(0, relocateBranchTargets = false) {
-                iget(4, saveAnchorBridge.p0Register, stateFlowField)
-                checkCast(4, stateGetValueReference.definingClass)
-                if (stateGetValueIsInterface) invokeInterface(stateGetValueReference, 4) else invokeVirtual(stateGetValueReference, 4)
-                moveResult(4, OBJECT_DESCRIPTOR)
+            componentClass.addSyntheticBridge(
+                name = SAVE_ANCHOR_BRIDGE_NAME,
+                parameters = listOf(saveAnchorParamType),
+                returnType = "V",
+                registerCount = 16,
+            ) { bridge ->
+                emitReadTimelineState(4, bridge.p0Register, stateFlowField, stateGetValueReference, stateGetValueIsInterface)
                 instanceOf(5, 4, successStateType)
                 ifEqz(5, Target.Local(SAVE_ANCHOR_RETURN_LABEL))
                 checkCast(4, successStateType)
@@ -2106,18 +1980,17 @@ val restoreTimelinePositionPatch =
                         "$successStateType->${successItemsField.name}:${successItemsField.type}",
                     ),
                 )
-                move(12, saveAnchorBridge.p0Register, componentDescriptor)
-                iget(12, 12, repositoryField)
-                invokeInterface(timelineGetterReference, 12)
-                moveResult(0, timelineTypeDescriptor)
-                invokeInterface(methodReference(timelineIdentityGetterReference), 12)
-                moveResult(1, timelineIdentityDescriptor)
-                iget(1, 1, timelineIdentityField)
-                invokeVirtual(
-                    methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                    saveAnchorBridge.p0Register,
+                emitTimelineKey(
+                    receiverRegister = bridge.p0Register,
+                    repositoryRegister = 12,
+                    timelineRegister = 0,
+                    identityRegister = 1,
+                    accountIdRegister = 2,
+                    repositoryField = repositoryField,
+                    timelineGetterReference = timelineGetterReference,
+                    timelineIdentity = timelineIdentity,
+                    accountIdBridgeRef = accountIdBridgeRef,
                 )
-                moveResult(2, "J")
                 // Keep the native map save and extension account tracking intact, but do not
                 // build an anchor for a disabled/unsupported persistence scope.
                 invokeStatic(methodReference(SHOULD_SAVE_ANCHOR_DESCRIPTOR), 0, 2, 3)
@@ -2127,20 +2000,18 @@ val restoreTimelinePositionPatch =
                     factoryReference != null &&
                     eventRowsField != null &&
                     clockFieldDefinition != null &&
-                    clockNowReference != null &&
-                    resumePositionDescriptor != null &&
                     resumeEntryIdFieldReference != null &&
                     resumeSortIndexFieldReference != null &&
                     validatorItemIndexFieldReference != null
                 ) {
                     iget(
                         8,
-                        saveAnchorBridge.p0Register + 1,
+                        bridge.p0Register + 1,
                         fieldReference("$eventType->${eventRowsField.name}:${eventRowsField.type}"),
                     )
-                    iget(9, saveAnchorBridge.p0Register + 1, eventHolderField)
-                    iget(10, saveAnchorBridge.p0Register, clockFieldDefinition)
-                    invokeInterface(clockNowReference, 10)
+                    iget(9, bridge.p0Register + 1, eventHolderField)
+                    iget(10, bridge.p0Register, clockFieldDefinition)
+                    invokeInterface(extracted.clock, 10)
                     moveResult(10, INSTANT_DESCRIPTOR)
                     invokeStatic(factoryReference, 4, 8, 9, 10)
                     moveResult(11, resumePositionDescriptor)
@@ -2151,15 +2022,7 @@ val restoreTimelinePositionPatch =
                 } else {
                     // 12.49+ has no native TimelineResumePosition factory: resolve the anchor item
                     // directly from Success.items[holder.firstVisibleItemIndex].
-                    val (positionIndexField, _) =
-                        holderPositionFields.also { fields ->
-                            if (fields.size != 2) {
-                                throw PatchException(
-                                    "Expected two NewX scroll-position holder fields, found ${fields.size}",
-                                )
-                            }
-                        }
-                    move(10, saveAnchorBridge.p0Register + 1, holderDescriptor)
+                    move(10, bridge.p0Register + 1, holderDescriptor)
                     iget(7, 10, positionIndexField)
                     ifLtz(7, Target.Local(SAVE_ANCHOR_NULL_LABEL))
                     invokeInterface(methodReference("$LIST_DESCRIPTOR->size()I"), 4)
@@ -2187,43 +2050,28 @@ val restoreTimelinePositionPatch =
             }
             if (extracted != null &&
                 nativeResumeBypassIndex != null &&
-                resumePositionDescriptor != null &&
                 resumeEntryIdFieldReference != null &&
                 resumeSortIndexFieldReference != null &&
                 validatorItemIndexFieldReference != null
             ) {
-                if (componentClass.methods.any { method -> method.name == SAVE_NATIVE_ANCHOR_BRIDGE_NAME }) {
-                    throw PatchException(
-                        "NewX timeline component already has $SAVE_NATIVE_ANCHOR_BRIDGE_NAME: $componentDescriptor",
+                componentClass.addSyntheticBridge(
+                    name = SAVE_NATIVE_ANCHOR_BRIDGE_NAME,
+                    parameters = listOf(OBJECT_DESCRIPTOR),
+                    returnType = "V",
+                    registerCount = 16,
+                ) { bridge ->
+                    move(11, bridge.p0Register + 1, OBJECT_DESCRIPTOR)
+                    emitTimelineKey(
+                        receiverRegister = bridge.p0Register,
+                        repositoryRegister = 8,
+                        timelineRegister = 0,
+                        identityRegister = 1,
+                        accountIdRegister = 2,
+                        repositoryField = repositoryField,
+                        timelineGetterReference = timelineGetterReference,
+                        timelineIdentity = timelineIdentity,
+                        accountIdBridgeRef = accountIdBridgeRef,
                     )
-                }
-                val saveNativeAnchorBridge =
-                    MutableMethod(
-                        ImmutableMethod(
-                            componentDescriptor,
-                            SAVE_NATIVE_ANCHOR_BRIDGE_NAME,
-                            listOf(ImmutableMethodParameter(OBJECT_DESCRIPTOR, emptySet(), null)),
-                            "V",
-                            AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
-                            emptySet(),
-                            emptySet(),
-                            MutableMethodImplementation(16),
-                        ),
-                    )
-                componentClass.methods.add(saveNativeAnchorBridge)
-                saveNativeAnchorBridge.insertHook(0, relocateBranchTargets = false) {
-                    move(11, saveNativeAnchorBridge.p0Register + 1, OBJECT_DESCRIPTOR)
-                    iget(8, saveNativeAnchorBridge.p0Register, repositoryField)
-                    invokeInterface(timelineGetterReference, 8)
-                    moveResult(0, timelineTypeDescriptor)
-                    invokeInterface(methodReference(timelineIdentityGetterReference), 8)
-                    moveResult(1, timelineIdentityDescriptor)
-                    iget(1, 1, timelineIdentityField)
-                    invokeVirtual(
-                        methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                        saveNativeAnchorBridge.p0Register,
-                    )
-                    moveResult(2, "J")
                     invokeStatic(methodReference(SHOULD_SAVE_ANCHOR_DESCRIPTOR), 0, 2, 3)
                     moveResult(12, "Z")
                     ifEqz(12, Target.Local(SAVE_NATIVE_ANCHOR_RETURN_LABEL))
@@ -2296,10 +2144,7 @@ val restoreTimelinePositionPatch =
                 move(spilledMap, saveMapRegister, OBJECT_DESCRIPTOR)
                 move(spilledKey, saveTimelineRegister, OBJECT_DESCRIPTOR)
                 move(saveMapRegister, saveMethod.p0Register, OBJECT_DESCRIPTOR)
-                iget(saveMapRegister, saveMapRegister, stateFlowField)
-                checkCast(saveMapRegister, stateGetValueReference.definingClass)
-                if (stateGetValueIsInterface) invokeInterface(stateGetValueReference, saveMapRegister) else invokeVirtual(stateGetValueReference, saveMapRegister)
-                moveResult(saveMapRegister, OBJECT_DESCRIPTOR)
+                emitReadTimelineState(saveMapRegister, saveMapRegister, stateFlowField, stateGetValueReference, stateGetValueIsInterface)
                 instanceOf(saveTimelineRegister, saveMapRegister, successStateType)
                 move(loadedFlag, saveTimelineRegister, "Z")
                 // Not loaded: jump past the persistent store, to the restore below.
@@ -2307,25 +2152,12 @@ val restoreTimelinePositionPatch =
                 move(timelineArgument, spilledKey, OBJECT_DESCRIPTOR)
                 move(saveMapRegister, saveMethod.p0Register, OBJECT_DESCRIPTOR)
                 iget(saveMapRegister, saveMapRegister, repositoryField)
-                invokeInterface(methodReference(timelineIdentityGetterReference), saveMapRegister)
-                moveResult(saveMapRegister, OBJECT_DESCRIPTOR)
-                iget(saveMapRegister, saveMapRegister, timelineIdentityField)
+                invokeInterface(timelineIdentity.getter, saveMapRegister)
+                moveResult(saveMapRegister, timelineIdentity.getter.returnType)
+                iget(saveMapRegister, saveMapRegister, timelineIdentity.field)
                 move(identityArgument, saveMapRegister, OBJECT_DESCRIPTOR)
-                invokeVirtual(
-                    methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                    saveMethod.p0Register,
-                )
+                invokeVirtual(accountIdBridgeRef, saveMethod.p0Register)
                 moveResult(accountIdArgument, "J")
-                // The resolver already proved the holder has exactly these two public int fields;
-                // destructure instead of indexing so the cardinality stays explicit here too.
-                val (positionIndexField, positionOffsetField) =
-                    holderPositionFields.also { fields ->
-                        if (fields.size != 2) {
-                            throw PatchException(
-                                "Expected two NewX scroll-position holder fields, found ${fields.size}",
-                            )
-                        }
-                    }
                 iget(saveTimelineRegister, saveHolderRegister, positionIndexField)
                 move(indexArgument, saveTimelineRegister, "I")
                 iget(saveTimelineRegister, saveHolderRegister, positionOffsetField)
@@ -2366,42 +2198,28 @@ val restoreTimelinePositionPatch =
                 }
             }
 
-            if (componentClass.methods.any { method -> method.name == RESTORE_ANCHOR_BRIDGE_NAME }) {
-                throw PatchException(
-                    "NewX timeline component already has $RESTORE_ANCHOR_BRIDGE_NAME: $componentDescriptor",
-                )
-            }
-            val restoreAnchorBridge =
-                MutableMethod(
-                    ImmutableMethod(
-                        componentDescriptor,
-                        RESTORE_ANCHOR_BRIDGE_NAME,
-                        emptyList(),
-                        holderDescriptor,
-                        AccessFlags.PUBLIC.value or AccessFlags.FINAL.value or AccessFlags.SYNTHETIC.value,
-                        emptySet(),
-                        emptySet(),
-                        MutableMethodImplementation(16),
-                    ),
-                )
-            componentClass.methods.add(restoreAnchorBridge)
-            restoreAnchorBridge.insertHook(0, relocateBranchTargets = false) {
+            componentClass.addSyntheticBridge(
+                name = RESTORE_ANCHOR_BRIDGE_NAME,
+                parameters = emptyList(),
+                returnType = holderDescriptor,
+                registerCount = 16,
+            ) { bridge ->
                 // This hook can be retried by a Compose SideEffect. A consumed/absent custom
                 // anchor must fall through to the original native restore without key work.
                 invokeStatic(methodReference(HAS_PENDING_ANCHOR_DESCRIPTOR))
                 moveResult(4, "Z")
                 ifEqz(4, Target.Local(RESTORE_ANCHOR_NULL_LABEL))
-                iget(5, restoreAnchorBridge.p0Register, repositoryField)
-                invokeInterface(timelineGetterReference, 5)
-                moveResult(0, timelineTypeDescriptor)
-                invokeInterface(methodReference(timelineIdentityGetterReference), 5)
-                moveResult(1, timelineIdentityDescriptor)
-                iget(1, 1, timelineIdentityField)
-                invokeVirtual(
-                    methodReference("$componentDescriptor->$ACCOUNT_ID_BRIDGE_NAME()J"),
-                    restoreAnchorBridge.p0Register,
+                emitTimelineKey(
+                    receiverRegister = bridge.p0Register,
+                    repositoryRegister = 5,
+                    timelineRegister = 0,
+                    identityRegister = 1,
+                    accountIdRegister = 2,
+                    repositoryField = repositoryField,
+                    timelineGetterReference = timelineGetterReference,
+                    timelineIdentity = timelineIdentity,
+                    accountIdBridgeRef = accountIdBridgeRef,
                 )
-                moveResult(2, "J")
                 invokeStatic(
                     methodReference(PENDING_ANCHOR_ENTRY_ID_DESCRIPTOR),
                     0,
@@ -2411,10 +2229,7 @@ val restoreTimelinePositionPatch =
                 )
                 moveResult(4, STRING_DESCRIPTOR)
                 ifEqz(4, Target.Local(RESTORE_ANCHOR_NULL_LABEL))
-                iget(5, restoreAnchorBridge.p0Register, stateFlowField)
-                checkCast(5, stateGetValueReference.definingClass)
-                if (stateGetValueIsInterface) invokeInterface(stateGetValueReference, 5) else invokeVirtual(stateGetValueReference, 5)
-                moveResult(5, OBJECT_DESCRIPTOR)
+                emitReadTimelineState(5, bridge.p0Register, stateFlowField, stateGetValueReference, stateGetValueIsInterface)
                 instanceOf(12, 5, successStateType)
                 ifEqz(12, Target.Local(RESTORE_ANCHOR_NULL_LABEL))
                 checkCast(5, successStateType)
@@ -2499,12 +2314,14 @@ val restoreTimelinePositionPatch =
                 )
                 moveResult(13, "[I")
                 ifEqz(13, Target.Local(RESTORE_ANCHOR_NULL_LABEL))
-                constInt(14, 0)
-                aget(9, 13, 14)
-                constInt(14, 1)
-                aget(10, 13, 14)
-                newInstance(11, holderDescriptor)
-                invokeDirect(methodReference(holderConstructorReference), 11, 9, 10)
+                emitBuildHolder(
+                    positionsRegister = 13,
+                    indexRegister = 9,
+                    offsetRegister = 10,
+                    holderRegister = 11,
+                    holderDescriptor = holderDescriptor,
+                    holderConstructorRef = holderConstructorRef,
+                )
                 returnObject(11)
                 label(RESTORE_ANCHOR_NULL_LABEL)
                 constInt(4, 0)

@@ -30,55 +30,50 @@ val newXHideVerifiedPostsPatch =
         category("NewX patches")
         dependsOn(newXTimelineTextModelAdapterPatch, newXTimelineFilterPatch)
 
-        val (filterTimeline, filterThread, verifiedTypesToHide) =
-            newXSettings {
-                category(Categories.CONTENT) {
-                    group(Groups.VERIFIED_ACCOUNT_FILTERING) {
-                        val filterTimeline =
-                            toggle(
-                                id = "newx.content.verified_account_filtering.timeline",
-                                strings = settingStrings("piko_newx_verified_account_timeline_filter"),
-                                order = 100,
-                                defaultValue = false,
-                            )
-                        val filterThread =
-                            toggle(
-                                id = "newx.content.verified_account_filtering.thread",
-                                strings = settingStrings("piko_newx_verified_account_thread_filter"),
-                                order = 200,
-                                defaultValue = false,
-                            )
-                        toggle(
-                            id = "newx.content.verified_account_filtering.filtered_replies_menu",
-                            strings = settingStrings("piko_newx_verified_account_filtered_replies_menu"),
-                            order = 250,
-                            defaultValue = true,
-                        )
-                        val verifiedTypesToHide =
-                            multiChoice(
-                                id = "newx.content.hide_verified_account_types",
-                                strings = settingStrings("piko_newx_hide_verified_account_types"),
-                                order = 300,
-                                defaultValue = emptySet(),
-                                options =
-                                    listOf(
-                                        choice("Business", "piko_newx_hide_verified_account_types_business"),
-                                        choice("Government", "piko_newx_hide_verified_account_types_government"),
-                                        choice("User", "piko_newx_hide_verified_account_types_user"),
-                                        choice("Unknown", "piko_newx_hide_verified_account_types_unknown"),
-                                    ),
-                            )
-                        customScreen(
-                            id = "newx.content.verified_account_whitelist",
-                            strings = settingStrings("piko_newx_verified_account_whitelist"),
-                            order = 400,
-                            fragmentClassDescriptor =
-                                "Lapp/morphe/extension/newx/postfilter/VerifiedAccountWhitelistFragment;",
-                        )
-                        Triple(filterTimeline, filterThread, verifiedTypesToHide)
-                    }
+        newXSettings {
+            category(Categories.CONTENT) {
+                group(Groups.VERIFIED_ACCOUNT_FILTERING) {
+                    toggle(
+                        id = "newx.content.verified_account_filtering.timeline",
+                        strings = settingStrings("piko_newx_verified_account_timeline_filter_title", summary = "piko_newx_verified_account_timeline_filter_summary"),
+                        order = 100,
+                        defaultValue = false,
+                    )
+                    toggle(
+                        id = "newx.content.verified_account_filtering.thread",
+                        strings = settingStrings("piko_newx_verified_account_thread_filter_title", summary = "piko_newx_verified_account_thread_filter_summary"),
+                        order = 200,
+                        defaultValue = false,
+                    )
+                    toggle(
+                        id = "newx.content.verified_account_filtering.filtered_replies_menu",
+                        strings = settingStrings("piko_newx_verified_account_filtered_replies_menu_title", summary = "piko_newx_verified_account_filtered_replies_menu_summary"),
+                        order = 250,
+                        defaultValue = true,
+                    )
+                    multiChoice(
+                        id = "newx.content.hide_verified_account_types",
+                        strings = settingStrings("piko_newx_hide_verified_account_types_title", summary = "piko_newx_hide_verified_account_types_summary"),
+                        order = 300,
+                        defaultValue = emptySet(),
+                        options =
+                            listOf(
+                                choice("Business", "piko_newx_hide_verified_account_types_business"),
+                                choice("Government", "piko_newx_hide_verified_account_types_government"),
+                                choice("User", "piko_newx_hide_verified_account_types_user"),
+                                choice("Unknown", "piko_newx_hide_verified_account_types_unknown"),
+                            ),
+                    )
+                    customScreen(
+                        id = "newx.content.verified_account_whitelist",
+                        strings = settingStrings("piko_newx_verified_account_whitelist_title", summary = "piko_newx_verified_account_whitelist_summary"),
+                        order = 400,
+                        fragmentClassDescriptor =
+                            "Lapp/morphe/extension/newx/postfilter/VerifiedAccountWhitelistFragment;",
+                    )
                 }
             }
+        }
 
         newXPostOption(
             handlerDescriptor = FILTERED_REPLIES_HANDLER,
