@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">幽靈選項</string>
     <string name="piko_view_stories_anonymously">匿名觀看限時動態</string>
+    <string name="piko_mark_story_seen_after_interaction">互動後將限時動態標示為已看過</string>
     <string name="piko_pause_reels_watch_history">暫停 Reels 觀看紀錄</string>
     <string name="piko_view_live_anonymously">匿名觀看直播</string>
     <string name="piko_disable_typing_status">隱藏「正在輸入…」狀態</string>
     <string name="piko_disable_screenshot_detection">停用截圖偵測</string>
     <string name="piko_view_dm_anonymously">匿名查看私訊</string>
     <string name="piko_mark_as_read_after_reply">回覆後標示為已讀</string>
-    <string name="piko_mark_as_read_after_reply_desc">傳送回覆後自動將對話標示為已讀，即使在匿名瀏覽私訊或使用所有幽靈模式時亦同</string>
+    <string name="piko_mark_as_read_after_reply_desc">回覆或傳送表情符號後將對話標示為已讀，即使匿名查看私訊也一樣</string>
     <string name="piko_view_dm_anonymously_desc">開啟後，其他人將無法得知你是否已讀訊息。當此設定與「開啟所有幽靈模式」皆關閉時，將使用 Instagram 原生的「顯示已讀標記」設定</string>
     <string name="piko_turn_on_all_ghost_modes">開啟所有幽靈模式</string>
     <string name="piko_ghost_modes_on">幽靈模式：開啟</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">篩選首頁動態消息，僅顯示你追蹤的帳號所發佈的內容。</string>
     <string name="piko_hide_feed_posts">隱藏動態消息中的貼文</string>
     <string name="piko_hide_feed_posts_desc">隱藏首頁動態消息中的貼文</string>
+    <string name="piko_disable_feed_auto_refresh">停用動態消息自動重新整理</string>
     <string name="piko_disable_discover_people">隱藏建議帳號</string>
     <string name="piko_focus_lock">專注鎖</string>
     <string name="piko_focus_lock_targets">鎖定設定</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">隱藏便利貼橫幅</string>
     <string name="piko_hide_notes_tray_desc">在私訊中隱藏便利貼橫幅</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">在分享選單中隱藏「傳送到新的群組聊天」按鈕</string>
+    <string name="piko_hide_follow_button">隱藏追蹤按鈕</string>
     <string name="piko_hide_reels_follow_button">隱藏 Reels 追蹤按鈕</string>
     <string name="piko_hide_likes">隱藏按讚按鈕</string>
     <string name="piko_hide_share_button">隱藏分享按鈕</string>
@@ -163,6 +166,7 @@
     <string name="piko_friendship_status">追蹤關係</string>
     <string name="piko_follow_list_non_follower_badge">啟用追蹤狀態指示器</string>
     <string name="piko_follow_list_non_follower_badge_desc">增加一個標籤顯示你正在追蹤的帳號是否追蹤你</string>
+    <string name="piko_open_reels_on_following">在「追蹤中」開啟 Reels</string>
     <string name="piko_resume_reels_after_scrolling">記住 Reels 的播放進度</string>
     <string name="piko_resume_reels_after_scrolling_desc">當您滑動至其他 Reels 時，自動記住目前的播放進度</string>
     <string name="piko_hide_reels_comment_bar">隱藏 Reels 留言列</string>
@@ -235,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">停用向上滑動快速表情回覆</string>
     <string name="piko_loop_story">循環播放限時動態</string>
     <string name="piko_loop_story_desc">目前限時動態播放結束後自動重播</string>
-    <string name="piko_hide_story_follow_button">隱藏限時動態中的追蹤按鈕</string>
-    <string name="piko_hide_story_follow_button_desc">在未追蹤帳號的限時動態上方隱藏追蹤按鈕</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">下載媒體</string>
     <string name="piko_category_downloads">下載</string>
@@ -319,8 +321,6 @@
     <string name="piko_copy_post_description">複製貼文說明文字</string>
     <string name="piko_copy_post_owner_username">複製發文者的用戶名稱</string>
     <string name="piko_copy_post_owner_fullname">複製發文者的全名</string>
-    <string name="piko_enable_more_options_on_post">在貼文中啟用更多選項</string>
-    <string name="piko_enable_more_options_on_post_desc">在貼文與 Reels 新增選單按鈕以提供更多選項，例如複製描述、複製用戶名稱等</string>
     <string name="piko_more_options">更多選項</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隱藏導覽按鈕</string>
@@ -413,6 +413,7 @@
     <string name="piko_action_bar_button_profile_info_icon">個人檔案圖示</string>
     <string name="piko_action_bar_button_create_icon">建立圖示</string>
     <string name="piko_action_bar_button_notifications_icon">通知圖示</string>
+    <string name="piko_action_bar_button_saved_icon">已儲存的圖示</string>
     <string name="piko_settings_search_hint">搜尋</string>
     <string name="piko_settings_search_clear">清除搜尋</string>
     <string name="piko_settings_search_no_results">未找到結果</string>

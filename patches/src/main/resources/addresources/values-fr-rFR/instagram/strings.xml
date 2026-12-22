@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Fantôme</string>
     <string name="piko_view_stories_anonymously">Voir les stories anonymement</string>
+    <string name="piko_mark_story_seen_after_interaction">Marquer les stories comme vues après avoir interagi avec elles</string>
     <string name="piko_pause_reels_watch_history">Mettre en pause l\'historique de visionnage des Reels</string>
     <string name="piko_view_live_anonymously">Voir les lives anonymement</string>
     <string name="piko_disable_typing_status">Désactiver l\'indicateur de saisie</string>
     <string name="piko_disable_screenshot_detection">Désactiver la détection des captures d\'écran</string>
     <string name="piko_view_dm_anonymously">Voir les messages directs anonymement</string>
     <string name="piko_mark_as_read_after_reply">Marquer comme lu après avoir répondu</string>
-    <string name="piko_mark_as_read_after_reply_desc">Marque un chat comme lu après l\'envoi d\'une réponse, même lorsque vous consultez les messages privés de manière anonyme ou que vous utilisez l\'un des modes fantôme</string>
+    <string name="piko_mark_as_read_after_reply_desc">Marquer un chat comme lu après avoir répondu ou réagi, même lorsque vous consultez les messages privés de manière anonyme</string>
     <string name="piko_view_dm_anonymously_desc">Lorsque activée, les autres ne peuvent pas voir quand vous avez lu leurs messages. Lorsque ce paramètre et l\'option \'Activer tous les modes fantôme\' sont désactivés, c\'est le paramètre \'Afficher les accusés de réception\' d\'Instagram qui est utilisé</string>
     <string name="piko_turn_on_all_ghost_modes">Activer tous les modes fantôme</string>
     <string name="piko_ghost_modes_on">Mode fantôme : ACTIVÉ</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">Filtre le fil d\'accueil pour n\'afficher que le contenu des comptes que vous suivez.</string>
     <string name="piko_hide_feed_posts">Masquer les posts du fil</string>
     <string name="piko_hide_feed_posts_desc">Masque les posts du fil d\'accueil</string>
+    <string name="piko_disable_feed_auto_refresh">Désactiver l\'actualisation automatique du fil</string>
     <string name="piko_disable_discover_people">Masquer les comptes suggérés</string>
     <string name="piko_focus_lock">Verrouillage de la mise au point</string>
     <string name="piko_focus_lock_targets">Paramètres de verrouillage</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">Masquer le bandeau des notes</string>
     <string name="piko_hide_notes_tray_desc">Masque le bandeau des notes dans la section des messages privés</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Masquer le bouton de création de groupe dans le panneau de partage</string>
+    <string name="piko_hide_follow_button">Masquer le bouton \'Suivre\'</string>
     <string name="piko_hide_reels_follow_button">Masquer le bouton \"Suivre\" des Reels</string>
     <string name="piko_hide_likes">Masquer les boutons j’aime</string>
     <string name="piko_hide_share_button">Masquer le bouton \"Partager\"</string>
@@ -163,6 +166,7 @@
     <string name="piko_friendship_status">Statut d\'amitié</string>
     <string name="piko_follow_list_non_follower_badge">Afficher les comptes qui ne vous suivent pas dans la liste \'Suivi(e)s\'</string>
     <string name="piko_follow_list_non_follower_badge_desc">Ajoute un badge aux comptes de votre liste de \'Suivi(e)s\' qui ne vous suivent pas en retour</string>
+    <string name="piko_open_reels_on_following">Ouvrir les Reels dans \'Suivi(e)s\'</string>
     <string name="piko_resume_reels_after_scrolling">Mémoriser la position de lecture dans les Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Mémorise votre position de lecture lorsque vous passez à un autre Reel</string>
     <string name="piko_hide_reels_comment_bar">Masquer la barre des commentaires des Reels</string>
@@ -235,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">Désactiver les réactions rapides par balayage vers le haut</string>
     <string name="piko_loop_story">Story en boucle</string>
     <string name="piko_loop_story_desc">Rejouer la story actuelle lorsqu\'elle se termine</string>
-    <string name="piko_hide_story_follow_button">Masquer le bouton \'Suivre\' des story</string>
-    <string name="piko_hide_story_follow_button_desc">Masque le bouton \'Suivre\' en haut des stories des comptes que vous ne suivez pas</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Télécharger le média</string>
     <string name="piko_category_downloads">Téléchargements</string>
@@ -319,8 +321,6 @@
     <string name="piko_copy_post_description">Copier la description du post</string>
     <string name="piko_copy_post_owner_username">Copier le nom d\'utilisateur du propriétaire du post</string>
     <string name="piko_copy_post_owner_fullname">Copier le nom complet du propriétaire du post</string>
-    <string name="piko_enable_more_options_on_post">Activer plus d\'options sur le post</string>
-    <string name="piko_enable_more_options_on_post_desc">Ajoute un bouton de menu pour accéder à plus d\'options sur les posts/reels, comme copier la description, copier le nom d\'utilisateur ect</string>
     <string name="piko_more_options">Plus d\'options</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Masquer les boutons de navigation</string>
@@ -413,6 +413,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Icône des informations du profil</string>
     <string name="piko_action_bar_button_create_icon">Icône \'Créer\'</string>
     <string name="piko_action_bar_button_notifications_icon">Icône \'Notifications\'</string>
+    <string name="piko_action_bar_button_saved_icon">Icône enregistrée</string>
     <string name="piko_settings_search_hint">Rechercher</string>
     <string name="piko_settings_search_clear">Effacer la recherche</string>
     <string name="piko_settings_search_no_results">Aucun résultat trouvé</string>

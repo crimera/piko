@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">고스트</string>
     <string name="piko_view_stories_anonymously">스토리 몰래보기</string>
+    <string name="piko_mark_story_seen_after_interaction">상호 작용 후 스토리 읽음으로 표시</string>
     <string name="piko_pause_reels_watch_history">릴스 시청 기록 일시 중지</string>
     <string name="piko_view_live_anonymously">라이브 몰래보기</string>
     <string name="piko_disable_typing_status">입력 중 상태 비활성화</string>
     <string name="piko_disable_screenshot_detection">스크린샷 감지 비활성화</string>
     <string name="piko_view_dm_anonymously">다이렉트 메시지 몰래보기</string>
     <string name="piko_mark_as_read_after_reply">답글 후 읽음으로 표시</string>
-    <string name="piko_mark_as_read_after_reply_desc">다이렉트 메시지를 몰래 보거나 모든 고스트 모드를 사용하는 경우에도, 답장을 보낸 후 채팅을 읽음 상태로 표시합니다</string>
+    <string name="piko_mark_as_read_after_reply_desc">익명으로 DM을 확인하는 경우에도 답장을 보내거나 반응을 남긴 후 해당 채팅을 읽음으로 표시합니다</string>
     <string name="piko_view_dm_anonymously_desc">이 기능을 활성화하면, 다른 사람들이 내가 메시지를 읽었는지 확인할 수 없습니다. 이 설정과 ‘모든 고스트 모드 켜기’가 모두 비활성화되어 있으면 Instagram의 ‘읽음 확인 표시’ 설정이 적용됩니다</string>
     <string name="piko_turn_on_all_ghost_modes">모든 고스트 모드 켜기</string>
     <string name="piko_ghost_modes_on">고스트 모드: 켜짐</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">홈 피드에 내가 팔로우하는 프로필의 콘텐츠만 표시합니다</string>
     <string name="piko_hide_feed_posts">피드 게시물 숨기기</string>
     <string name="piko_hide_feed_posts_desc">홈 피드에서 게시물을 숨깁니다</string>
+    <string name="piko_disable_feed_auto_refresh">피드 자동 새로고침 비활성화</string>
     <string name="piko_disable_discover_people">추천 계정 숨기기</string>
     <string name="piko_focus_lock">포커스 잠금</string>
     <string name="piko_focus_lock_targets">잠금 설정</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">메모 선반 숨기기</string>
     <string name="piko_hide_notes_tray_desc">메시지 섹션에서 메모 선반을 숨깁니다</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">공유 시트에서 그룹 만들기 버튼 숨기기</string>
+    <string name="piko_hide_follow_button">팔로우 버튼 숨기기</string>
     <string name="piko_hide_reels_follow_button">릴스 팔로우 버튼 숨기기</string>
     <string name="piko_hide_likes">좋아요 버튼 숨기기</string>
     <string name="piko_hide_share_button">공유 버튼 숨기기</string>
@@ -163,6 +166,7 @@
     <string name="piko_friendship_status">관계 상태</string>
     <string name="piko_follow_list_non_follower_badge">팔로잉 목록에 팔로워가 아닌 계정 표시</string>
     <string name="piko_follow_list_non_follower_badge_desc">내가 팔로우하는 목록에서 나를 맞팔로우하지 않는 계정 행에 배지를 추가합니다</string>
+    <string name="piko_open_reels_on_following">필로잉에서 릴스 열기</string>
     <string name="piko_resume_reels_after_scrolling">릴스에서 재생 위치 저장</string>
     <string name="piko_resume_reels_after_scrolling_desc">다른 릴스로 스크롤할 때 재생 위치를 저장합니다</string>
     <string name="piko_hide_reels_comment_bar">릴스 댓글바 숨기기</string>
@@ -235,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">스와이프 업 빠른 반응 비활성화</string>
     <string name="piko_loop_story">스토리 반복 재생</string>
     <string name="piko_loop_story_desc">현재 스토리가 끝나면 다시 재생합니다</string>
-    <string name="piko_hide_story_follow_button">스토리 팔로우 버튼 숨기기</string>
-    <string name="piko_hide_story_follow_button_desc">팔로우하지 않는 계정의 스토리 상단에 표시되는 팔로우 버튼을 숨깁니다</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">미디어 다운로드</string>
     <string name="piko_category_downloads">다운로드</string>
@@ -319,8 +321,8 @@
     <string name="piko_copy_post_description">게시물 설명 복사</string>
     <string name="piko_copy_post_owner_username">작성자 사용자 이름 복사</string>
     <string name="piko_copy_post_owner_fullname">작성자 이름 복사</string>
-    <string name="piko_enable_more_options_on_post">게시물 옵션 더보기 활성화</string>
-    <string name="piko_enable_more_options_on_post_desc">게시물/릴스에서 설명 복사, 사용자 이름 복사 등의 더보기 옵션을 실행할 수 있는 오버플로 메뉴 버튼을 추가합니다</string>
+    <string name="piko_enable_more_options_on_post">더보기 옵션 활성화</string>
+    <string name="piko_enable_more_options_on_post_desc">게시물, 릴스, 스토리에서 더보기 옵션을 사용할 수 있도록 오버플로우 메뉴 버튼을 추가합니다. 예를 들어, 게시물 설명 복사, 사용자 이름 복사 등의 기능을 사용할 수 있습니다</string>
     <string name="piko_more_options">옵션 더보기</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">하단바 버튼 숨기기</string>
@@ -413,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">프로필 정보 아이콘</string>
     <string name="piko_action_bar_button_create_icon">만들기 아이콘</string>
     <string name="piko_action_bar_button_notifications_icon">알림 아이콘</string>
+    <string name="piko_action_bar_button_saved_icon">저장된 아이콘</string>
     <string name="piko_settings_search_hint">검색</string>
     <string name="piko_settings_search_clear">검색 지우기</string>
     <string name="piko_settings_search_no_results">검색 결과가 없습니다</string>
@@ -581,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"친한 친구 아이콘을 탭하면 나가는 버튼이 표시됩니다"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"스토리 비행기 버튼을 길게 탭하여 스토리 보내기"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"스토리 뷰어 목록 재디자인"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"스토리에 닫기 버튼 표시"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"이 플래그를 비활성화하면 오른쪽 상단 모서리에서 X를 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"피드에서 Instagram 로고를 추천으로 변경하기"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"피드에서 릴스와 동영상을 2 배속으로 재생"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"모서리를 길게 눌러 피드에서 재생합니다"</string>

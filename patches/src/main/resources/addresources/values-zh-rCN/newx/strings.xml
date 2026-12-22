@@ -47,6 +47,8 @@
     <string name="piko_newx_hide_ai_generated_posts_summary">在 NewX 时间线中隐藏符合所选条件的 AI 生成帖子</string>
     <string name="piko_newx_hide_grok_title">隐藏 Grok 按钮</string>
     <string name="piko_newx_hide_grok_summary">隐藏帖子、帖子详情页和个人资料页顶部的 Grok 按钮</string>
+    <string name="piko_newx_hide_profile_grok_button_title">隐藏个人资料页面中的 Grok 按钮</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">从个人资料页面的标题栏中移除 Grok 按钮</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">用户标记</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">自动检测</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI 来源未识别</string>

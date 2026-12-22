@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Modo Fantasma</string>
     <string name="piko_view_stories_anonymously">Ver historias de forma anónima</string>
+    <string name="piko_mark_story_seen_after_interaction">Marca las historias tal como se ven tras interactuar</string>
     <string name="piko_pause_reels_watch_history">Pausar el historial de Reels vistos</string>
     <string name="piko_view_live_anonymously">Ver directos de forma anónima</string>
     <string name="piko_disable_typing_status">Desactivar el estado de escribiendo</string>
     <string name="piko_disable_screenshot_detection">Desactivar la detección de capturas de pantalla</string>
     <string name="piko_view_dm_anonymously">Ver mensajes directos de forma anónima</string>
     <string name="piko_mark_as_read_after_reply">Marcar como leído después de responder</string>
-    <string name="piko_mark_as_read_after_reply_desc">Marca un chat como leído después de enviar una respuesta, incluso cuando ves mensajes directos de forma anónima o usas todos los modos fantasma</string>
+    <string name="piko_mark_as_read_after_reply_desc">Marca un chat como leído después de responder o reaccionar, incluso cuando veas mensajes directos de forma anónima</string>
     <string name="piko_view_dm_anonymously_desc">Cuando está habilitado, otros no pueden ver cuándo has leído sus mensajes. Cuando tanto esta configuración como Activar todos los modos fantasma están deshabilitados, se utiliza la configuración Mostrar recibos leídos de Instagram</string>
     <string name="piko_turn_on_all_ghost_modes">Activa todos los recursos del Modo Fantasma</string>
     <string name="piko_ghost_modes_on">Modo Fantasma: Activado</string>
@@ -235,8 +236,6 @@
     <string name="piko_disable_story_swipe_up_reply">Desactivar las reacciones rápidas deslizando hacia arriba</string>
     <string name="piko_loop_story">Historia en bucle</string>
     <string name="piko_loop_story_desc">Repite la historia actual cuando termine</string>
-    <string name="piko_hide_story_follow_button">Ocultar el botón de seguir en las historias</string>
-    <string name="piko_hide_story_follow_button_desc">Oculta el botón de seguir en la parte superior de las historias de cuentas que no sigues</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Descargar medios</string>
     <string name="piko_category_downloads">Descargas</string>
@@ -319,8 +318,6 @@
     <string name="piko_copy_post_description">Copiar descripción de la publicación</string>
     <string name="piko_copy_post_owner_username">Copiar usuario del autor de la publicación</string>
     <string name="piko_copy_post_owner_fullname">Copiar nombre completo del autor de la publicación</string>
-    <string name="piko_enable_more_options_on_post">Habilitar más opciones en la publicación</string>
-    <string name="piko_enable_more_options_on_post_desc">Agrega un botón con más opciones en publicaciones/reels, como la descripción de copia, copiar usuario del autor, etc</string>
     <string name="piko_more_options">Más opciones</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ocultar botones de navegación</string>

@@ -163,8 +163,6 @@
     <string name="piko_copy_post_description">Salin deskripsi postingan</string>
     <string name="piko_copy_post_owner_username">Salin nama pengguna pemilik postingan</string>
     <string name="piko_copy_post_owner_fullname">Salin nama lengkap pemilik postingan</string>
-    <string name="piko_enable_more_options_on_post">Aktifkan lebih banyak pilihan pada postingan</string>
-    <string name="piko_enable_more_options_on_post_desc">Menambahkan tombol menu tambahan untuk menampilkan berbagai pilihan pada postingan/reels, seperti menyalin deskripsi, menyalin nama pengguna, dan sebagainya</string>
     <string name="piko_more_options">Pilihan lainnya</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Sembunyikan tombol navigasi</string>

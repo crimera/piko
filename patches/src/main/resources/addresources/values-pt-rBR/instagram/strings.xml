@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Modo Fantasma</string>
     <string name="piko_view_stories_anonymously">Ver stories anonimamente</string>
+    <string name="piko_mark_story_seen_after_interaction">Marque as histórias conforme vistas após a interação</string>
     <string name="piko_pause_reels_watch_history">Pausar histórico de Reels assistidos</string>
     <string name="piko_view_live_anonymously">Assistir lives anonimamente</string>
     <string name="piko_disable_typing_status">Desativar o status de digitação</string>
     <string name="piko_disable_screenshot_detection">Desativar a detecção de captura de tela</string>
     <string name="piko_view_dm_anonymously">Visualizar mensagens no direct anonimamente</string>
     <string name="piko_mark_as_read_after_reply">Marcar como lida após responder</string>
-    <string name="piko_mark_as_read_after_reply_desc">Marca uma conversa como lida depois que você envia uma resposta, mesmo ao ver mensagens diretas de forma anônima ou ao usar todos os modos fantasma</string>
+    <string name="piko_mark_as_read_after_reply_desc">Marque uma conversa como lida após responder ou reagir, mesmo ao visualizar mensagens diretas anonimamente</string>
     <string name="piko_view_dm_anonymously_desc">Quando ativada, essa opção impede que outras pessoas vejam quando você leu as mensagens delas. Quando essa configuração e a opção \"Ativar todos os modos fantasmas\" estão desativadas, a configuração \"Mostrar confirmações de leitura\" do Instagram é utilizada</string>
     <string name="piko_turn_on_all_ghost_modes">Ativar todos os recursos do modo fantasma</string>
     <string name="piko_ghost_modes_on">Modo Fantasma: ATIVADO</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">Filtra o feed inicial para mostrar apenas conteúdo dos perfis que você segue.</string>
     <string name="piko_hide_feed_posts">Ocultar publicações do feed</string>
     <string name="piko_hide_feed_posts_desc">Oculta publicações do feed inicial</string>
+    <string name="piko_disable_feed_auto_refresh">Desativar atualização automática do feed</string>
     <string name="piko_disable_discover_people">Ocultar contas sugeridas</string>
     <string name="piko_focus_lock">Bloqueio de foco</string>
     <string name="piko_focus_lock_targets">Configurações para bloquear</string>
@@ -97,10 +99,11 @@
     <string name="piko_hide_notes_tray">Ocultar a bandeja de notas</string>
     <string name="piko_hide_notes_tray_desc">Oculta a barra de notas no direct.</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Ocultar botão de criação de grupo na aba de compartilhamento</string>
+    <string name="piko_hide_follow_button">Ocultar botão de seguir</string>
     <string name="piko_hide_reels_follow_button">Ocultar botão de seguir no Reels</string>
     <string name="piko_hide_likes">Ocultar botão de curtir</string>
     <string name="piko_hide_share_button">Ocultar botão de compartilhar</string>
-    <string name="piko_hide_save_buttons">Ocultar botões de salvar</string>
+    <string name="piko_hide_save_buttons">Ocultar botão de salvar</string>
     <string name="piko_hide_reshare_button">Ocultar botão de repostar</string>
     <string name="piko_hide_reels_follow_button_desc">Remove o botão de seguir o autor da Reels</string>
     <string name="piko_disable_video_autoplay">Desativar a reprodução automática de vídeo</string>
@@ -163,6 +166,7 @@
     <string name="piko_friendship_status">Status de amizade</string>
     <string name="piko_follow_list_non_follower_badge">Mostrar quem não te segue na lista de pessoas que você segue</string>
     <string name="piko_follow_list_non_follower_badge_desc">Adiciona um selo na sua lista de Seguindo em contas que não te seguem de volta</string>
+    <string name="piko_open_reels_on_following">Abrir Reels ao Seguir</string>
     <string name="piko_resume_reels_after_scrolling">Lembrar a posição de reprodução nos Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Lembra sua posição de reprodução quando você rola para outro Reel</string>
     <string name="piko_hide_reels_comment_bar">Ocultar barra de comentários Reels</string>
@@ -203,16 +207,16 @@
     <!-- DM Section -->
     <string name="piko_category_dm">Direct</string>
     <string name="piko_disable_disappearing_messages_gesture">Desative o recurso de mensagens que desaparecem deslizando o dedo sobre as mensagens</string>
-    <string name="piko_disable_disappearing_messages_gesture_desc">Impede que deslizar para cima em uma conversa ative mensagens que desaparecem</string>
+    <string name="piko_disable_disappearing_messages_gesture_desc">Impede que deslizar para cima em uma conversa ative mensagens temporárias</string>
     <string name="piko_send_keyboard_gifs">Enviar GIFs do teclado</string>
     <string name="piko_send_keyboard_gifs_desc">Envia GIFs selecionados no seletor de GIFs do teclado como imagens animadas, em vez de exibir \"Toque no ícone de adesivo para encontrar e enviar GIFs\"</string>
-    <string name="piko_unlimited_replays">Tornar permanentes as mídias efêmeras</string>
+    <string name="piko_unlimited_replays">Tornar video/foto de visualização única permanente</string>
     <string name="piko_unlimited_replays_desc">Transforma mídias de visualização única ou dupla em visualização permanente.</string>
     <string name="piko_ephemeral_caption">Mostre como a mídia efêmera foi recebida</string>
     <string name="piko_ephemeral_caption_desc">Adiciona uma linha abaixo de fotos e vídeos enviados como mídia efêmera, explicando como foram enviados e até quando estarão disponíveis</string>
-    <string name="piko_ephemeral_received_once">Recebido para visualização uma vez</string>
-    <string name="piko_ephemeral_received_twice">Recebido para visualização duas vezes</string>
-    <string name="piko_ephemeral_received_chat">Recebido para manter no chat</string>
+    <string name="piko_ephemeral_received_once">Recebido em visualização única</string>
+    <string name="piko_ephemeral_received_twice">Recebido em visualização dupla</string>
+    <string name="piko_ephemeral_received_chat">Recebido em visualização ilimitadas</string>
     <string name="piko_ephemeral_received_unknown">Modo de visualização original desconhecido</string>
     <string name="piko_ephemeral_available_until">Disponível até %s</string>
     <string name="piko_ephemeral_expired">Expirado</string>
@@ -230,13 +234,11 @@
     <string name="piko_customise_story_timestamp_desc">Personalize o formato do horário mostrado de quando o stories foi postado.</string>
     <string name="piko_customise_story_ring_size">Personalizar tamanho do anel do stories</string>
     <string name="piko_customise_story_ring_size_desc">Alterar o tamanho do círculo da história em porcentagem</string>
-    <string name="piko_disable_story_flipping">Desativar troca automática de stories</string>
+    <string name="piko_disable_story_flipping">Desativar o avanço automático de stories</string>
     <string name="piko_disable_story_flipping_desc">Desativa ir para o próximo stories automaticamente.</string>
     <string name="piko_disable_story_swipe_up_reply">Desativar reações rápidas aceleradas</string>
     <string name="piko_loop_story">Stories em loop</string>
     <string name="piko_loop_story_desc">Repetir o stories em loop</string>
-    <string name="piko_hide_story_follow_button">Ocultar botão de seguir nos stories</string>
-    <string name="piko_hide_story_follow_button_desc">Oculta o botão de seguir no topo dos stories de contas que você não segue</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Download</string>
     <string name="piko_category_downloads">Downloads</string>
@@ -263,7 +265,7 @@
     <string name="piko_download_username_folder">Separar mídia por nome de usuário</string>
     <string name="piko_download_username_folder_desc">Cria subpastas com base no nome de usuário.</string>
     <string name="piko_prefer_dash_format">Prefira o formato DASH</string>
-    <string name="piko_prefer_dash_format_desc">Baixa vídeos na versão DASH de maior qualidade disponibilizada pelo Instagram, chegando a 1080p em formato AV1, em vez do arquivo em 720p no formato H.264</string>
+    <string name="piko_prefer_dash_format_desc">Baixe vídeos no formato DASH de maior qualidade disponibilizada pelo Instagram, chegando a 1080p em formato AV1, em vez do arquivo em 720p no formato H.264</string>
     <string name="piko_dash_audio_aac_lc">Converter áudio DASH para AAC</string>
     <string name="piko_dash_audio_aac_lc_desc">Recodifica o áudio xHE-AAC dos downloads do DASH para AAC-LC a 192 kbps, formato compatível com todos os reprodutores</string>
     <string name="piko_embed_download_metadata">Incorporar metadados do vídeo</string>
@@ -319,8 +321,6 @@
     <string name="piko_copy_post_description">Copiar descrição da postagem.</string>
     <string name="piko_copy_post_owner_username">Copiar o nome de usuário do dono do post</string>
     <string name="piko_copy_post_owner_fullname">Copiar nome completo do dono do post</string>
-    <string name="piko_enable_more_options_on_post">Ativar mais opções no post</string>
-    <string name="piko_enable_more_options_on_post_desc">Adiciona um botão de  \'Mais opções\'  no post para: copiar descrição, copiar nome de usuário, etc.</string>
     <string name="piko_more_options">Mais opções</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ocultar botões de navegação</string>
@@ -413,6 +413,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Ícone de informações do perfil</string>
     <string name="piko_action_bar_button_create_icon">Ícone de Criar</string>
     <string name="piko_action_bar_button_notifications_icon">Ícone de notificação</string>
+    <string name="piko_action_bar_button_saved_icon">Ícone salvo</string>
     <string name="piko_settings_search_hint">Pesquisar</string>
     <string name="piko_settings_search_clear">Limpar pesquisa</string>
     <string name="piko_settings_search_no_results">Nenhum resultado encontrado</string>
@@ -581,6 +582,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Clique no ícone Amigos Próximos e você verá um botão para sair."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Envie Stories pressionando e segurando o botão de avião do Stories"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Redesign da lista de visualizadores de Stories"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Mostrar o botão de fechar nos Stories"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Desative para ocultar o X no canto superior direito"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Substitua o logotipo do Instagram por \"Para você\" no feed."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Assistir a Reels e vídeos no feed em velocidade de reprodução 2x"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Pressione e segure os cantos para iniciar a jogada."</string>
@@ -758,7 +761,7 @@
     <string name="piko_rec_flag_87754_2_name" formatted="false">"Mostrar a ferramenta de desenho no menu + das mensagens diretas"</string>
     <string name="piko_rec_flag_87754_2_desc" formatted="false">"Desative para remover a ferramenta de desenho. O botão + desaparece se o menu ficar vazio"</string>
     <string name="piko_rec_flag_140592_0_name" formatted="false">"Botão Muse"</string>
-    <string name="piko_rec_flag_58467_20_name" formatted="false">"Botão de Threads"</string>
+    <string name="piko_rec_flag_58467_20_name" formatted="false">"Botão Threads"</string>
     <string name="piko_rec_flag_83371_10_name" formatted="false">"Rolagem automática por sessão"</string>
     <string name="piko_rec_flag_83371_10_desc" formatted="false">"Desative para manter a rolagem automática no estado em que você a deixou, em vez de desativá-la sempre que o Instagram for fechado."</string>
     <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"Uploads de alta qualidade"</string>
