@@ -145,6 +145,18 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             Pref.mainFeedActionBarButtons();
             entries = ResourceUtils.getStringArray("piko_array_action_bar_main_feed");
             entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_main_feed_val");
+            if (!SettingsStatus.customizeNavigationBar) {
+                // The Saved button needs the bridges from "Customize navigation bar".
+                List<CharSequence> keptEntries = new ArrayList<>();
+                List<CharSequence> keptValues = new ArrayList<>();
+                for (int i = 0; i < entriesValues.length; i++) {
+                    if (Constants.AB_SAVED_ICON.contentEquals(entriesValues[i])) continue;
+                    keptEntries.add(entries[i]);
+                    keptValues.add(entriesValues[i]);
+                }
+                entries = keptEntries.toArray(new CharSequence[0]);
+                entriesValues = keptValues.toArray(new CharSequence[0]);
+            }
         }
         else if (key == Settings.ACTION_BAR_USER_PROFILE.key) {
             setActionBarButtons(Pref.userProfileActionBarButtons(), ActionBarButton.MUSE, ActionBarButton.THREADS);
@@ -174,18 +186,6 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             entries = ResourceUtils.getStringArray(array);
             entriesValues = ResourceUtils.getStringArray(array + "_val");
             setValues(button.selectedLocations());
-        }
-        if (!SettingsStatus.customizeNavigationBar) {
-            // The Saved button needs the bridges from "Customize navigation bar".
-            List<CharSequence> keptEntries = new ArrayList<>();
-            List<CharSequence> keptValues = new ArrayList<>();
-            for (int i = 0; i < entriesValues.length; i++) {
-                if (Constants.AB_SAVED_ICON.contentEquals(entriesValues[i])) continue;
-                keptEntries.add(entries[i]);
-                keptValues.add(entriesValues[i]);
-            }
-            entries = keptEntries.toArray(new CharSequence[0]);
-            entriesValues = keptValues.toArray(new CharSequence[0]);
         }
         setEntries(entries);
         setEntryValues(entriesValues);

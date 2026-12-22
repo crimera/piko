@@ -241,10 +241,11 @@ public final class SavedShortcut {
         return view;
     }
 
-    /**
-     * Opens Saved like the settings menu does. Works only in the main activity, and only when
-     * "Customize navigation bar" installed the bridges; otherwise does nothing.
-     */
+    public static boolean canOpen(Activity activity) {
+        return activity != null && activitySession(activity) != null;
+    }
+
+    // Resolve the session again on tap because the account may have changed since binding the header.
     public static void open(Activity activity) {
         try {
             long now = SystemClock.elapsedRealtime();
