@@ -1,3 +1,32 @@
+## [3.13.0-dev.4](https://github.com/crimera/piko/compare/v3.13.0-dev.3...v3.13.0-dev.4) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** make buttons follow active Material You colors ([#2603](https://github.com/crimera/piko/issues/2603)) ([5c5c6c2](https://github.com/crimera/piko/commit/5c5c6c29553476880676f5d09cf8b425db5975da))
+* **Instagram:** Respect the default viewer for saved Instants ([#2618](https://github.com/crimera/piko/issues/2618)) ([ba4a328](https://github.com/crimera/piko/commit/ba4a328672f378dd41391bcfa1ba28d82b8b7718)), closes [#2284](https://github.com/crimera/piko/issues/2284)
+
+### ✨ New Features
+
+* **Instagram:** Add a Saved button to the Home action bar ([#2611](https://github.com/crimera/piko/issues/2611)) ([9dc8fa1](https://github.com/crimera/piko/commit/9dc8fa1141c42c2179551d4e16cd6958e7a8d804))
+* **Instagram:** Add a Saved button to the Inbox action bar ([cc15e1d](https://github.com/crimera/piko/commit/cc15e1daa0c80b369d65b3ca65a09f80da3fc1c3))
+* **Instagram:** Add Disable feed auto-refresh patch ([8a21c3c](https://github.com/crimera/piko/commit/8a21c3c6eea7a5e0c8f7eac30151379b9c5870bd))
+* **Instagram:** Add Hide follow button patch ([b959094](https://github.com/crimera/piko/commit/b95909422f1eb6d3d45b3e18483ce521efc6f170))
+* **Instagram:** Add Open Reels on Following patch ([2755d97](https://github.com/crimera/piko/commit/2755d9747546c9fc244b5ed5d9c99e3abc580585))
+* **Instagram:** Add options to copy usernames and full names from Stories ([2ac2e99](https://github.com/crimera/piko/commit/2ac2e9936773377792d9fdea13c663b3273d1db7))
+* **Instagram:** Add recommended flags ([d945e51](https://github.com/crimera/piko/commit/d945e5179f476d2743c987641c029ba9118634e4))
+* **Instagram:** Integrate DM and story receipts after interactions into anonymous viewing patches ([6b58f26](https://github.com/crimera/piko/commit/6b58f26f989d6f3e03fc959636662bec885a2697))
+
+### 🔧 Improvements
+
+* **Instagram:** Generate recommended flag catalogs for each supported version ([7cf9037](https://github.com/crimera/piko/commit/7cf9037cf11257e39b5bea3fb21f88eb2ac04cda))
+* **Instagram:** Move media link copying and external viewing to More options ([a3b0a8b](https://github.com/crimera/piko/commit/a3b0a8bb75f6fce8472949aa4c0d065991e01b40))
+* **Instagram:** Pause Reels and Stories while download options are open ([02fa073](https://github.com/crimera/piko/commit/02fa073af8a05aa8e24182c71d144b2e909ceee6))
+* **Instagram:** Pause Reels while More options and download dialogs are open ([e4cece5](https://github.com/crimera/piko/commit/e4cece5cad679ff4d46316780677156a200ddf44))
+* **Instagram:** Respect Android's default image and video viewers ([293b4d4](https://github.com/crimera/piko/commit/293b4d4ea6eddd766b16016012c9bb9a71b2603f))
+* **Instagram:** Respect the default player for deleted voice messages ([64176c9](https://github.com/crimera/piko/commit/64176c988af79532d18fb32e4bc9505d8a37a6b2))
+* **Instagram:** Treat DM reactions as replies when marking chats as read ([9824507](https://github.com/crimera/piko/commit/98245073f88c26c46dde4e63bab45a9b9f1088ea))
+* **patches:** Speed up patch loading and matching with Morphe Patcher 2.9.1 ([0691cb8](https://github.com/crimera/piko/commit/0691cb880fea8eda7e4f23952c43620727dd0142))
+
 ## [3.13.0-dev.3](https://github.com/crimera/piko/compare/v3.13.0-dev.2...v3.13.0-dev.3) (2026-12-19)
 
 ### 🐛 Bug Fixes

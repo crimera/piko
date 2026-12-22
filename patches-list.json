@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.13.0-dev.3",
+  "version": "3.13.0-dev.4",
   "patches": [
     {
       "name": "Add ability to copy media link",
@@ -1397,6 +1397,35 @@
       "options": []
     },
     {
+      "name": "Disable feed auto-refresh",
+      "description": null,
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
       "name": "Disable highlights",
       "description": null,
       "default": true,
@@ -1659,7 +1688,7 @@
     },
     {
       "name": "Download patch",
-      "description": "Unlocks the ability to download videos and gifs from Twitter/X",
+      "description": "Unlocks the ability to download videos and gifs from Twitter",
       "default": true,
       "category": "Old patches",
       "compatiblePackages": [
@@ -2319,35 +2348,6 @@
       "options": []
     },
     {
-      "name": "Hide Reels follow button",
-      "description": "Removes the follow button from Reels.",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.instagram.android",
-          "name": "Instagram",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FC483C",
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "458.0.0.58.163",
-              "versionCodes": {
-                "ARM64_V8A": 386421780
-              },
-              "isExperimental": false,
-              "minSdk": 28,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Hide badges from navigation bar icons",
       "description": "Hides notification nudges & counts from navigation bar icons",
       "default": true,
@@ -2431,6 +2431,35 @@
     {
       "name": "Hide feed posts",
       "description": "Hides posts from the home feed",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Hide follow button",
+      "description": "Hides the follow button on feed posts, reels and stories.",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -2879,35 +2908,6 @@
       "options": []
     },
     {
-      "name": "Hide story follow button",
-      "description": "Hides the follow button at the top of stories.",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.instagram.android",
-          "name": "Instagram",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FC483C",
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "458.0.0.58.163",
-              "versionCodes": {
-                "ARM64_V8A": 386421780
-              },
-              "isExperimental": false,
-              "minSdk": 28,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Hide suggested content",
       "description": "Hides suggested stories, reels, threads (Suggested posts will still be shown).",
       "default": true,
@@ -3190,35 +3190,6 @@
       "options": []
     },
     {
-      "name": "Mark as read after reply",
-      "description": "Adds an option to mark chats as read after replying while viewing DMs anonymously.",
-      "default": true,
-      "category": null,
-      "compatiblePackages": [
-        {
-          "packageName": "com.instagram.android",
-          "name": "Instagram",
-          "description": null,
-          "apkFileType": "APKM",
-          "appIconColor": "#FC483C",
-          "signatures": null,
-          "formFactor": "MOBILE",
-          "targets": [
-            {
-              "version": "458.0.0.58.163",
-              "versionCodes": {
-                "ARM64_V8A": 386421780
-              },
-              "isExperimental": false,
-              "minSdk": 28,
-              "description": null
-            }
-          ]
-        }
-      ],
-      "options": []
-    },
-    {
       "name": "Mark chat as read manually",
       "description": "Adds option to mark a thread aka message as read manually",
       "default": true,
@@ -3275,8 +3246,8 @@
       "options": []
     },
     {
-      "name": "More options on post",
-      "description": "Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc",
+      "name": "More options",
+      "description": "Adds an overflow menu button to get more options on post/reels/stories, like copy description, copy username etc",
       "default": true,
       "category": null,
       "compatiblePackages": [
@@ -6090,6 +6061,35 @@
             {
               "version": "12.19.1-release.0",
               "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": 28,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Open Reels on Following",
+      "description": null,
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.instagram.android",
+          "name": "Instagram",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#FC483C",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "458.0.0.58.163",
+              "versionCodes": {
+                "ARM64_V8A": 386421780
+              },
               "isExperimental": false,
               "minSdk": 28,
               "description": null
