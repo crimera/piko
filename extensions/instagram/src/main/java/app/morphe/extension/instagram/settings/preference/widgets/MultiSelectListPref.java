@@ -140,11 +140,13 @@ public class MultiSelectListPref extends MultiSelectListPreference {
         String key = setting.key;
         CharSequence[] entries = new CharSequence[]{};
         CharSequence[] entriesValues = new CharSequence[]{};
-        // Migrate legacy action visibility before the preference reads its saved selection.
-        if (key == Settings.ACTION_BAR_MAIN_FEED.key) {
-            Pref.mainFeedActionBarButtons();
-            entries = ResourceUtils.getStringArray("piko_array_action_bar_main_feed");
-            entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_main_feed_val");
+        boolean home = Settings.ACTION_BAR_MAIN_FEED.key.equals(key);
+        if (home || Settings.ACTION_BAR_INBOX.key.equals(key)) {
+            // Migrate legacy Home actions before the preference reads its saved selection.
+            if (home) Pref.mainFeedActionBarButtons();
+            String array = home ? "piko_array_action_bar_main_feed" : "piko_array_action_bar_inbox";
+            entries = ResourceUtils.getStringArray(array);
+            entriesValues = ResourceUtils.getStringArray(array + "_val");
             if (!SettingsStatus.customizeNavigationBar) {
                 // The Saved button needs the bridges from "Customize navigation bar".
                 List<CharSequence> keptEntries = new ArrayList<>();
@@ -167,10 +169,6 @@ public class MultiSelectListPref extends MultiSelectListPreference {
             setActionBarButtons(Pref.chatActionsWithCallDefaults(), ActionBarButton.BLENDS);
             entries = ResourceUtils.getStringArray("piko_array_action_bar_chat");
             entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_chat_val");
-        }
-        else if (key == Settings.ACTION_BAR_INBOX.key) {
-            entries = ResourceUtils.getStringArray("piko_array_action_bar_inbox");
-            entriesValues = ResourceUtils.getStringArray("piko_array_action_bar_inbox_val");
         }
         else if (key == Settings.FILTER_STORY_BY_TYPE.key) {
             entries = ResourceUtils.getStringArray("piko_array_reel_type");

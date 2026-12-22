@@ -148,6 +148,11 @@ public class HookFlags {
 
     static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
                                   Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        if (Pref.hasCustomActionBarButtons(Pref.inboxActionBarButtons())) {
+            // The legacy inbox skips the IgdsActionBar that hosts all Piko buttons.
+            overrides.put("77074::0", true); // igd_android_inbox_action_bar_rewrite::is_enabled
+        }
+
         if (Pref.openReelsOnFollowing()) {
             // Without sticky mode the dropdown drops For You. Inline switching keeps both feeds in the tab.
             overrides.put("100761::3", true); // enable_reels_sticky_following_subtab

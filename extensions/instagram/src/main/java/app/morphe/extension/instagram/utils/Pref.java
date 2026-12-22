@@ -588,12 +588,25 @@ public class Pref {
     }
 
     public static Set<String> mainFeedActionBarButtons() {
-        Set<String> buttons = loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true);
+        return availableActionBarButtons(loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true));
+    }
+
+    public static Set<String> inboxActionBarButtons() {
+        return availableActionBarButtons(SharedPref.getSetPref(Settings.ACTION_BAR_INBOX));
+    }
+
+    public static boolean hasCustomActionBarButtons(Set<String> buttons) {
+        return buttons.contains(Constants.AB_SETTINGS_ICON)
+                || buttons.contains(Constants.AB_SAVED_ICON)
+                || (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures());
+    }
+
+    private static Set<String> availableActionBarButtons(Set<String> buttons) {
         if (SettingsStatus.customizeNavigationBar || !buttons.contains(Constants.AB_SAVED_ICON)) {
             return buttons;
         }
 
-        // Preserve the saved choice, but don't let it force a different home header without the patch.
+        // Keep the stored choice without forcing a different header when the navigation patch is absent.
         Set<String> available = new HashSet<>(buttons);
         available.remove(Constants.AB_SAVED_ICON);
         return available;
@@ -659,10 +672,6 @@ public class Pref {
 
     public static boolean showChatVideoCallButton(boolean available) {
         return available && chatActionsWithCallDefaults().contains(Constants.AB_VIDEO_CALL_ICON);
-    }
-
-    public static Set<String> inboxActionBarButtons() {
-        return SharedPref.getSetPref(Settings.ACTION_BAR_INBOX);
     }
 
     public static Set<String> filterStoryByType() {

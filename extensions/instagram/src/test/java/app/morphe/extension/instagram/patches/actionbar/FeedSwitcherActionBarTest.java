@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -34,6 +35,8 @@ import java.util.Set;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
 import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -88,17 +91,31 @@ public class FeedSwitcherActionBarTest {
     }
 
     @Test
-    public void inboxIgnoresPreviouslySelectedSavedIcon() {
+    public void inboxKeepsItsOwnButtonsBeforeComposeAcrossRebinds() {
         SettingsStatus.viewStoriesAnonymously = true;
         SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_NOTIFICATIONS));
         SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
                 Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_GHOST_MODE_ICON, Constants.AB_SAVED_ICON));
 
         LinearLayout inbox = new LinearLayout(context);
         View compose = new View(context);
         inbox.addView(compose);
-        ActionBarPatch.inboxActionBarButton(inbox);
+        ActionBarPatch.inboxActionBarButton(context, inbox);
+        assertEquals(4, inbox.getChildCount());
+        ActionBarPatch.inboxActionBarButton(context, inbox);
 
+        assertEquals(4, inbox.getChildCount());
+        assertEquals(str("piko_title_settings"), inbox.getChildAt(0).getContentDescription());
+        assertEquals(str("piko_turn_on_all_ghost_modes"), inbox.getChildAt(1).getContentDescription());
+        assertEquals(str("piko_navigation_saved_shortcut_label"), inbox.getChildAt(2).getContentDescription());
+        assertSame(compose, inbox.getChildAt(3));
+        assertEquals(Set.of(Constants.AB_NOTIFICATIONS), Pref.mainFeedActionBarButtons());
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_GHOST_MODE_ICON));
+        ActionBarPatch.inboxActionBarButton(context, inbox);
         assertEquals(3, inbox.getChildCount());
         assertEquals(str("piko_title_settings"), inbox.getChildAt(0).getContentDescription());
         assertEquals(str("piko_turn_on_all_ghost_modes"), inbox.getChildAt(1).getContentDescription());
@@ -106,7 +123,25 @@ public class FeedSwitcherActionBarTest {
     }
 
     @Test
-    public void savedOpensFromTheHomeActionBar() {
+    public void inboxKeepsSettingsWhenTheHostCannotOpenSaved() {
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON));
+        LinearLayout inbox = new LinearLayout(context);
+        Activity other = Robolectric.buildActivity(Activity.class).setup().get();
+
+        ActionBarPatch.inboxActionBarButton(other, inbox);
+        assertEquals(1, inbox.getChildCount());
+        assertEquals(str("piko_title_settings"), inbox.getChildAt(0).getContentDescription());
+        ActionBarPatch.inboxActionBarButton(context, inbox);
+        assertEquals(2, inbox.getChildCount());
+        ActionBarPatch.inboxActionBarButton(null, inbox);
+        assertEquals(1, inbox.getChildCount());
+        assertEquals(str("piko_title_settings"), inbox.getChildAt(0).getContentDescription());
+    }
+
+    @Test
+    public void savedOpensFromHomeAndAPreloadedMessagesOnlyInbox() {
         SettingsStatus.customizeNavigationBar = true;
         SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
 
@@ -120,6 +155,26 @@ public class FeedSwitcherActionBarTest {
         SystemClock.sleep(1000);
         assertTrue(saved.performClick());
         assertEquals(1, context.savedOpens);
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_CREATE, Constants.AB_NOTIFICATIONS));
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON));
+        assertTrue(NavigationBarPatch.saveConfig(
+                NavigationBarPatch.defaultConfig().order(), Set.of(Tab.MESSAGES), Tab.HOME));
+        NavigationBarPatch.Config config = NavigationBarPatch.loadConfig();
+        assertEquals(Set.of(Tab.MESSAGES), config.visible());
+        assertEquals(Tab.MESSAGES, config.startup());
+
+        LinearLayout inbox = new LinearLayout(
+                new ContextThemeWrapper(context.getApplicationContext(), context.getTheme()));
+        inbox.addView(new View(context));
+        ActionBarPatch.inboxActionBarButton(context, inbox);
+        View inboxSaved = inbox.getChildAt(1);
+        assertEquals(str("piko_navigation_saved_shortcut_label"), inboxSaved.getContentDescription());
+        SystemClock.sleep(1000);
+        assertTrue(inboxSaved.performClick());
+        assertEquals(2, context.savedOpens);
     }
 
     @Test

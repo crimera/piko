@@ -52,8 +52,12 @@ import app.morphe.extension.shared.ResourceUtils;
 import com.instagram.common.session.UserSession;
 
 public class ActionBarPatch {
-    private enum HomeButton { GHOST_MODE, SETTINGS, SAVED }
+    private enum HeaderButton { GHOST_MODE, SETTINGS, SAVED }
 
+    private static final List<HeaderButton> HOME_ORDER =
+            List.of(HeaderButton.GHOST_MODE, HeaderButton.SETTINGS, HeaderButton.SAVED);
+    private static final List<HeaderButton> INBOX_ORDER =
+            List.of(HeaderButton.SETTINGS, HeaderButton.GHOST_MODE, HeaderButton.SAVED);
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final Object FEED_SWITCHER_BUTTONS = new Object();
     private static final Set<ImageView> GHOST_MODE_ICONS =
@@ -192,19 +196,35 @@ public class ActionBarPatch {
     }
 
     private static void updateHomeButtons(ViewGroup host, Set<String> buttons) {
-        EnumSet<HomeButton> selected = EnumSet.noneOf(HomeButton.class);
-        if (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures()) {
-            selected.add(HomeButton.GHOST_MODE);
-        }
-        if (buttons.contains(Constants.AB_SETTINGS_ICON)) selected.add(HomeButton.SETTINGS);
         Activity activity = buttons.contains(Constants.AB_SAVED_ICON)
                 ? SheetUtils.findActivity(host.getContext()) : null;
-        if (SavedShortcut.canOpen(activity)) selected.add(HomeButton.SAVED);
+        updateButtons(host, buttons, activity, HOME_ORDER);
+    }
 
-        EnumMap<HomeButton, View> existing = new EnumMap<>(HomeButton.class);
+    public static void inboxActionBarButton(Activity activity, ViewGroup viewGroup) {
+        try {
+            if (viewGroup == null) return;
+            updateButtons(viewGroup, Pref.inboxActionBarButtons(), activity, INBOX_ORDER);
+        } catch (Exception e) {
+            Logger.printException(() -> "inboxActionBarButton:", e);
+        }
+    }
+
+    private static void updateButtons(ViewGroup host, Set<String> buttons, Activity activity,
+                                      List<HeaderButton> order) {
+        EnumSet<HeaderButton> selected = EnumSet.noneOf(HeaderButton.class);
+        if (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures()) {
+            selected.add(HeaderButton.GHOST_MODE);
+        }
+        if (buttons.contains(Constants.AB_SETTINGS_ICON)) selected.add(HeaderButton.SETTINGS);
+        if (buttons.contains(Constants.AB_SAVED_ICON) && SavedShortcut.canOpen(activity)) {
+            selected.add(HeaderButton.SAVED);
+        }
+
+        EnumMap<HeaderButton, View> existing = new EnumMap<>(HeaderButton.class);
         for (int i = host.getChildCount() - 1; i >= 0; i--) {
             View child = host.getChildAt(i);
-            if (!(child.getTag() instanceof HomeButton button)) continue;
+            if (!(child.getTag() instanceof HeaderButton button)) continue;
             if (selected.contains(button)) {
                 existing.put(button, child);
             } else {
@@ -212,19 +232,23 @@ public class ActionBarPatch {
             }
         }
 
-        // Instagram keeps a trailing native action on the regular header. The feed switcher has none.
+        // Keep notifications or compose last. The feed switcher has no trailing action.
         int nativeCount = host.getChildCount() - existing.size();
         int index = Math.max(0, nativeCount - 1);
-        for (HomeButton button : selected) {
+        for (HeaderButton button : order) {
+            if (!selected.contains(button)) continue;
             View icon = existing.get(button);
             if (icon == null) {
                 icon = switch (button) {
                     case GHOST_MODE -> ghostModeToggle(host);
                     case SETTINGS -> SettingsEntryPoints.addSettingsGear(host);
-                    case SAVED -> addSavedButton(host, activity);
+                    case SAVED -> addSavedButton(host);
                 };
                 if (icon == null) continue;
                 icon.setTag(button);
+            }
+            if (button == HeaderButton.SAVED) {
+                icon.setOnClickListener(v -> SavedShortcut.open(activity));
             }
             if (host.getChildAt(index) != icon) {
                 host.removeView(icon);
@@ -234,9 +258,9 @@ public class ActionBarPatch {
         }
     }
 
-    private static ImageView addSavedButton(ViewGroup host, Activity activity) {
+    private static ImageView addSavedButton(ViewGroup host) {
         ImageView imageView = InstagramUi.addImageViewToViewGroup(
-                host, InstagramUi.DRAWABLE_SAVED_ICON, () -> SavedShortcut.open(activity));
+                host, InstagramUi.DRAWABLE_SAVED_ICON, null);
         if (imageView != null) imageView.setContentDescription(str("piko_navigation_saved_shortcut_label"));
         return imageView;
     }
@@ -250,9 +274,7 @@ public class ActionBarPatch {
         if (previous != null) ((ViewGroup) previous.getParent()).removeView(previous);
 
         Set<String> buttons = Pref.mainFeedActionBarButtons();
-        if (!buttons.contains(Constants.AB_SETTINGS_ICON)
-                && !buttons.contains(Constants.AB_SAVED_ICON)
-                && !(buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures())) return;
+        if (!Pref.hasCustomActionBarButtons(buttons)) return;
 
         LinearLayout actions = new LinearLayout(bar.getContext());
         updateHomeButtons(actions, buttons);
@@ -336,27 +358,6 @@ public class ActionBarPatch {
 
         } catch (Exception e) {
             Logger.printException(() -> "chatActionBarButton:", e);
-        }
-    }
-
-    public static void inboxActionBarButton(ViewGroup viewGroup) {
-        try {
-            if (viewGroup == null) {
-                return;
-            }
-
-            Set<String> pref = Pref.inboxActionBarButtons();
-
-            if(pref.contains(Constants.AB_SETTINGS_ICON)) {
-                SettingsEntryPoints.addSettingsGear(viewGroup);
-            }
-
-            if(pref.contains(Constants.AB_GHOST_MODE_ICON)) {
-                ghostModeToggle(viewGroup);
-            }
-
-        } catch (Exception e) {
-            Logger.printException(() -> "inboxActionBarButton:", e);
         }
     }
 

@@ -74,6 +74,8 @@ public class FeatureFlagsTest {
         SettingsStatus.recommendedFlags = false;
         SettingsStatus.disableDiscoverPeople = false;
         SettingsStatus.openReelsOnFollowing = false;
+        SettingsStatus.customizeNavigationBar = false;
+        SettingsStatus.viewStoriesAnonymously = false;
     }
 
     @Test
@@ -382,6 +384,49 @@ public class FeatureFlagsTest {
             ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
             ReflectionHelpers.setStaticField(HookFlags.class, "BOOL_FLAGS", original);
         }
+    }
+
+    private Boolean inboxActionBarOverride() {
+        Map<String, Boolean> overrides = new HashMap<>();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        return overrides.get("77074::0");
+    }
+
+    @Test
+    public void inboxKeepsSettingsAfterSavedIsRemoved() {
+        createHost();
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON));
+        assertEquals(Boolean.TRUE, inboxActionBarOverride());
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key, Set.of(Constants.AB_SETTINGS_ICON));
+        assertEquals(Boolean.TRUE, inboxActionBarOverride());
+
+        SettingsStatus.customizeNavigationBar = false;
+        assertEquals(Boolean.TRUE, inboxActionBarOverride());
+    }
+
+    @Test
+    public void inboxOverridesTheNativeHeaderOnlyForAvailableButtons() {
+        createHost();
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key, Set.of());
+        assertNull(inboxActionBarOverride());
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key, Set.of(Constants.AB_SAVED_ICON));
+        SettingsStatus.customizeNavigationBar = false;
+        assertNull(inboxActionBarOverride());
+        assertTrue(Pref.inboxActionBarButtons().isEmpty());
+        SettingsStatus.customizeNavigationBar = true;
+        assertEquals(Boolean.TRUE, inboxActionBarOverride());
+        assertEquals(Set.of(Constants.AB_SAVED_ICON), Pref.inboxActionBarButtons());
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key, Set.of(Constants.AB_GHOST_MODE_ICON));
+        assertNull(inboxActionBarOverride());
+        SettingsStatus.viewStoriesAnonymously = true;
+        assertEquals(Boolean.TRUE, inboxActionBarOverride());
     }
 
     @Test
