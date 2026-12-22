@@ -166,7 +166,7 @@ public class Pref {
     }
 
     public static boolean isChirpFontEnabled() {
-        return Utils.getBooleanPref(Settings.MISC_FONT);
+        return !Utils.getBooleanPref(Settings.MISC_FONT);
     }
 
     public static boolean unShortUrl() {
