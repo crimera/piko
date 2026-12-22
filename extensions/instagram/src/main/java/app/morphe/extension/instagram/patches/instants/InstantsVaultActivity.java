@@ -9,6 +9,7 @@ package app.morphe.extension.instagram.patches.instants;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.content.DialogInterface;
@@ -31,6 +32,7 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.URLUtil;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -795,7 +797,7 @@ public final class InstantsVaultActivity {
 
         private void showOptions(SavedInstant row) {
             String url = urlOf(row);
-            if (url == null || !url.startsWith("http")) {
+            if (!URLUtil.isNetworkUrl(url)) {
                 Toast.makeText(activity, str("piko_instants_link_unavailable"), Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -815,7 +817,12 @@ public final class InstantsVaultActivity {
                         InstaUtils.setClipboard(MediaUrls.forViewing(url));
                         Utils.showToastShort(str("piko_copied_media_link"));
                     } else {
-                        ActivityHook.handleUrlIntent(opensVideo, url);
+                        // Let Android honor the user's default viewer for saved Instants.
+                        try {
+                            activity.startActivity(ActivityHook.createMediaViewIntent(opensVideo, url));
+                        } catch (ActivityNotFoundException e) {
+                            ActivityHook.handleUrlIntent(opensVideo, url);
+                        }
                     }
                 } catch (Exception e) {
                     PikoUtils.logger(e);
