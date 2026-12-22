@@ -107,7 +107,7 @@ public class ProfilePictureViewer {
                 openButton.setOnClickListener(v -> {
                     dialog.dismiss();
                     try {
-                        ActivityHook.handleUrlIntent(false, resolvedUrl);
+                        ActivityHook.openMediaExternally(context, resolvedUrl, false);
                     } catch (Exception e) {
                         Logger.printInfo(() -> "Profile picture external open: " + e.getClass().getSimpleName());
                         Utils.showToastShort(str("piko_fail_no_file"));

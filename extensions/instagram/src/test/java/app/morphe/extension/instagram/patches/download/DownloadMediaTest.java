@@ -13,6 +13,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.ContextWrapper;
+import android.content.Intent;
 import android.view.View;
 
 import org.junit.Test;
@@ -20,6 +23,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 
@@ -38,6 +42,7 @@ import app.morphe.extension.instagram.entity.ImageResolution;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.VideoData;
 import app.morphe.extension.instagram.entity.VideoResolution;
+import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.shared.Utils;
@@ -45,6 +50,58 @@ import app.morphe.extension.shared.Utils;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
 public class DownloadMediaTest {
+    @Test
+    public void opensVideoFromTheCurrentScreenWithoutForcingAChooser() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        String url = "https://example.invalid/reel.mp4?token=a%2Bb&dl=1";
+
+        ActivityHook.openMediaExternally(new ContextWrapper(activity), url, true);
+
+        Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        assertEquals("video/*", intent.getType());
+        assertEquals(url, intent.getDataString());
+        assertEquals(0, intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    @Test
+    public void opensImagesFromTheApplicationContextOnlyForWebUrls() {
+        var app = RuntimeEnvironment.getApplication();
+        Utils.setContext(app);
+        ActivityHook.openMediaExternally(app, null, false);
+        ActivityHook.openMediaExternally(app, "http-custom://example.invalid/photo.jpg", false);
+        assertNull(Shadows.shadowOf(app).getNextStartedActivity());
+
+        String url = "https://example.invalid/photo.jpg?size=large";
+        ActivityHook.openMediaExternally(app, url, false);
+        Intent intent = Shadows.shadowOf(app).getNextStartedActivity();
+        assertEquals(Intent.ACTION_VIEW, intent.getAction());
+        assertEquals("image/*", intent.getType());
+        assertEquals(url, intent.getDataString());
+        assertTrue((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
+    }
+
+    @Test
+    public void fallsBackToTheSameMediaInTheChooserWhenNoViewerIsFound() {
+        var app = RuntimeEnvironment.getApplication();
+        Utils.setContext(app);
+        ContextWrapper context = new ContextWrapper(app) {
+            @Override public void startActivity(Intent intent) {
+                if (Intent.ACTION_VIEW.equals(intent.getAction())) throw new ActivityNotFoundException();
+                super.startActivity(intent);
+            }
+        };
+        String url = "https://example.invalid/photo.jpg?token=a%2Fb";
+        ActivityHook.openMediaExternally(context, url, false);
+
+        Intent chooser = Shadows.shadowOf(app).getNextStartedActivity();
+        assertEquals(Intent.ACTION_CHOOSER, chooser.getAction());
+        Intent view = chooser.getParcelableExtra(Intent.EXTRA_INTENT);
+        assertEquals(Intent.ACTION_VIEW, view.getAction());
+        assertEquals("image/*", view.getType());
+        assertEquals(url, view.getDataString());
+    }
+
     @Test
     public void rebindingClearsLongPress() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

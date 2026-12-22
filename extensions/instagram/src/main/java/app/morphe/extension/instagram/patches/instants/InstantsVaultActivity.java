@@ -9,7 +9,6 @@ package app.morphe.extension.instagram.patches.instants;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.content.DialogInterface;
@@ -817,12 +816,7 @@ public final class InstantsVaultActivity {
                         InstaUtils.setClipboard(MediaUrls.forViewing(url));
                         Utils.showToastShort(str("piko_copied_media_link"));
                     } else {
-                        // Let Android honor the user's default viewer for saved Instants.
-                        try {
-                            activity.startActivity(ActivityHook.createMediaViewIntent(opensVideo, url));
-                        } catch (ActivityNotFoundException e) {
-                            ActivityHook.handleUrlIntent(opensVideo, url);
-                        }
+                        ActivityHook.openMediaExternally(activity, url, opensVideo);
                     }
                 } catch (Exception e) {
                     PikoUtils.logger(e);

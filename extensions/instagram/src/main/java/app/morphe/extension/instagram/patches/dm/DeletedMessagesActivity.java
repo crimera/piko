@@ -113,6 +113,17 @@ public final class DeletedMessagesActivity {
         return MediaUrls.isVideo(url);
     }
 
+    private static boolean isInstagramShare(Uri uri) {
+        String host = uri.getHost();
+        if (host == null) return false;
+        host = host.toLowerCase(Locale.ROOT);
+        if (!host.equals("instagram.com") && !host.endsWith(".instagram.com")) return false;
+
+        String path = uri.getPath();
+        return path != null && (path.contains("/reel/") || path.contains("/reels/")
+                || path.contains("/p/") || path.contains("/tv/"));
+    }
+
     private static boolean isExpiredMediaUrl(String url) {
         try {
             int i = url.indexOf("oe=");
@@ -537,11 +548,11 @@ public final class DeletedMessagesActivity {
 
         private void showMediaOptions(String messageId, String url, String type) {
             try {
+                Uri uri = Uri.parse(url);
                 final boolean isAudio = "voice_media".equals(type) || "audio".equals(type)
                         || url.matches("(?i).*\\.(m4a|aac|mp3|ogg)(\\?.*)?$");
                 final boolean isVideo = isVideo(url, type);
-                final boolean isShare = url.contains("instagram.com/reel/")
-                        || url.contains("instagram.com/p/") || url.contains("instagram.com/tv/");
+                final boolean isShare = isInstagramShare(uri);
 
                 final CharSequence[] options = new CharSequence[] {
                     str("piko_download_current_media"),
@@ -564,36 +575,29 @@ public final class DeletedMessagesActivity {
                                 InstaUtils.setClipboard(MediaUrls.forViewing(url));
                                 Utils.showToastShort(str("piko_copied_media_link"));
                             } else {
-                                Uri uri = Uri.parse(url);
                                 // Captured message text can also start with "http" without using a web scheme.
                                 String scheme = uri.getScheme();
                                 if (scheme == null
                                         || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
                                     return;
                                 }
-                                boolean igLink = url.contains("instagram.com/reel/")
-                                        || url.contains("instagram.com/p/")
-                                        || url.contains("instagram.com/tv/");
-                                boolean opened = false;
-                                if (igLink) {
+                                if (isShare) {
                                     try {
                                         activity.startActivity(new Intent(Intent.ACTION_VIEW, uri)
                                                 .setPackage("com.instagram.android"));
-                                        opened = true;
+                                        return;
                                     } catch (Exception ignored) {}
                                 }
-                                if (!opened) {
-                                    String path = uri.getPath();
-                                    boolean isImage = "image".equals(type) || (path != null
-                                            && path.matches("(?i).*\\.(jpg|jpeg|png|webp|heic|heif|avif|gif)$"));
-                                    if (!igLink && !isAudio && !isVideo && isImage) {
-                                        ActivityHook.handleUrlIntent(false, url);
-                                    } else {
-                                        Intent i = new Intent(Intent.ACTION_VIEW, uri);
-                                        if (isAudio) i.setDataAndType(uri, "audio/*");
-                                        else if (isVideo && !igLink) i.setDataAndType(uri, "video/*");
-                                        activity.startActivity(Intent.createChooser(i, null));
-                                    }
+
+                                String path = uri.getPath();
+                                boolean isImage = "image".equals(type) || (path != null
+                                        && path.matches("(?i).*\\.(jpg|jpeg|png|webp|heic|heif|avif|gif)$"));
+                                if (!isShare && !isAudio && (isVideo || isImage)) {
+                                    ActivityHook.openMediaExternally(activity, url, isVideo);
+                                } else {
+                                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                                    if (isAudio) intent.setDataAndType(uri, "audio/*");
+                                    activity.startActivity(Intent.createChooser(intent, null));
                                 }
                             }
                         } catch (Exception e) {

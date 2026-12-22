@@ -196,8 +196,10 @@ public class DownloadUtils {
                         InstaUtils.setClipboard(MediaUrls.forViewing(currentMediaData.getMediaLink()));
                         Utils.showToastShort(str("piko_copied_media_link"));
 
-                    } else if (selectedOption.equals(str("piko_open_video_externally")) || selectedOption.equals(str("piko_open_image_externally"))) {
-                        ActivityHook.handleUrlIntent(isCurrentMediaVideo, currentMediaData.getMediaLink());
+                    } else if (selectedOption.equals(str("piko_open_video_externally"))
+                            || selectedOption.equals(str("piko_open_image_externally"))) {
+                        ActivityHook.openMediaExternally(
+                                context, currentMediaData.getMediaLink(), isCurrentMediaVideo);
 
                     } else if (selectedOption.equals(str("piko_select_media_download"))) {
                         DownloadSelectionSheet.show(context, group, onDismiss);
