@@ -260,18 +260,13 @@ public class ActivityHook {
         launchActivity(ctx, intent);
     }
 
-    public static void handleUrlIntent(Boolean isVideo, String mediaUrl) {
-        String dataType = "image/*";
-        String exportHeaderString = str("piko_open_image_with");
-        if (isVideo) {
-            dataType = "video/*";
-            exportHeaderString = str("piko_open_video_with");
-        }
+    public static Intent createMediaViewIntent(boolean isVideo, String mediaUrl) {
+        return new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(mediaUrl), isVideo ? "video/*" : "image/*");
+    }
 
-        Uri uri = Uri.parse(mediaUrl);
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(uri, dataType);
-        Intent chooserIntent = Intent.createChooser(intent, exportHeaderString);
-        PikoUtils.launchIntent(chooserIntent);
+    public static void handleUrlIntent(Boolean isVideo, String mediaUrl) {
+        String title = str(isVideo ? "piko_open_video_with" : "piko_open_image_with");
+        PikoUtils.launchIntent(Intent.createChooser(createMediaViewIntent(isVideo, mediaUrl), title));
     }
 }
