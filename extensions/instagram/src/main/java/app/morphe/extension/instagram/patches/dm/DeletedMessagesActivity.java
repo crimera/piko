@@ -592,7 +592,9 @@ public final class DeletedMessagesActivity {
                                 String path = uri.getPath();
                                 boolean isImage = "image".equals(type) || (path != null
                                         && path.matches("(?i).*\\.(jpg|jpeg|png|webp|heic|heif|avif|gif)$"));
-                                if (!isShare && !isAudio && (isVideo || isImage)) {
+                                if (!isShare && isAudio) {
+                                    ActivityHook.openAudioExternally(activity, url);
+                                } else if (!isShare && (isVideo || isImage)) {
                                     ActivityHook.openMediaExternally(activity, url, isVideo);
                                 } else {
                                     Intent intent = new Intent(Intent.ACTION_VIEW, uri);

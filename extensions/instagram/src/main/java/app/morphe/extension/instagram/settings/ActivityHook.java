@@ -265,13 +265,23 @@ public class ActivityHook {
     }
 
     public static void openMediaExternally(Context context, String mediaUrl, boolean isVideo) {
+        openMediaExternally(context, mediaUrl,
+                isVideo ? "video/*" : "image/*",
+                isVideo ? "piko_open_video_with" : "piko_open_image_with");
+    }
+
+    public static void openAudioExternally(Context context, String mediaUrl) {
+        openMediaExternally(context, mediaUrl, "audio/*", "piko_open_voice_with_player");
+    }
+
+    private static void openMediaExternally(Context context, String mediaUrl,
+                                            String mimeType, String chooserTitleKey) {
         if (!URLUtil.isNetworkUrl(mediaUrl)) {
             Utils.showToastShort(str("piko_media_link_unavailable"));
             return;
         }
 
-        Intent intent = new Intent(Intent.ACTION_VIEW)
-                .setDataAndType(Uri.parse(mediaUrl), isVideo ? "video/*" : "image/*");
+        Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(mediaUrl), mimeType);
         if (SheetUtils.findActivity(context) == null) {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
@@ -279,8 +289,7 @@ public class ActivityHook {
         try {
             context.startActivity(intent);
         } catch (ActivityNotFoundException e) {
-            String title = str(isVideo ? "piko_open_video_with" : "piko_open_image_with");
-            PikoUtils.launchIntent(Intent.createChooser(intent, title));
+            launchActivity(context, Intent.createChooser(intent, str(chooserTitleKey)));
         }
     }
 }

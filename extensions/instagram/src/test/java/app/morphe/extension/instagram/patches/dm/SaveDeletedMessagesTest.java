@@ -13,18 +13,28 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
+import android.content.Intent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ListView;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.util.ReflectionHelpers;
 
 import java.util.List;
 
 import app.morphe.extension.instagram.db.PikoMessageDb;
+import app.morphe.extension.shared.Utils;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
@@ -40,6 +50,42 @@ public class SaveDeletedMessagesTest {
     public void closeDatabase() {
         db.close();
         ReflectionHelpers.setStaticField(PikoMessageDb.class, "instance", null);
+    }
+
+    @Test
+    public void opensVoiceMessagesWithTheDefaultAudioPlayerEvenForMp4Urls() {
+        String url = "https://example.invalid/voice.mp4?token=a%2Fb";
+        String id = db.upsertMessage("123", null, "thread", "42", "sender", url, "voice_media", 100L);
+        assertTrue(db.markDeleted(id));
+
+        Utils.setContext(RuntimeEnvironment.getApplication());
+        try (var host = Robolectric.buildActivity(Activity.class).create()) {
+            Activity activity = host.get();
+            DeletedMessagesActivity.setupOnActivity(activity);
+            host.start().resume();
+            ListView messages = findMessageList(activity.findViewById(android.R.id.content));
+            assertNotNull(messages);
+            assertTrue(messages.performItemClick(null, 0, 0));
+            ListView options = ShadowAlertDialog.getLatestAlertDialog().getListView();
+            assertTrue(options.performItemClick(null, 1, 1));
+
+            Intent intent = Shadows.shadowOf(activity).getNextStartedActivity();
+            assertEquals(Intent.ACTION_VIEW, intent.getAction());
+            assertEquals("audio/*", intent.getType());
+            assertEquals(url, intent.getDataString());
+            assertNull(intent.getPackage());
+        }
+    }
+
+    private static ListView findMessageList(View view) {
+        if (view instanceof ListView list) return list;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                ListView list = findMessageList(group.getChildAt(i));
+                if (list != null) return list;
+            }
+        }
+        return null;
     }
 
     @Test
