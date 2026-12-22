@@ -40,6 +40,7 @@ import java.util.Set;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
+import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.SettingsSearchIndex;
@@ -258,6 +259,22 @@ public class SettingsScreenTest {
         assertTrue(Pref.disableFeedAutoRefresh());
         open(category).onItemClick(null, null, 0, 0);
         assertFalse(Pref.disableFeedAutoRefresh());
+    }
+
+    @Test
+    public void storyMenuFollowsThePostOptionsSwitchWithoutDownloadOrMentionPatches() {
+        String label = str("piko_more_options");
+        assertFalse(StoryButton.addButtons(new ArrayList<>()).contains(label));
+
+        SettingsStatus.moreOptionsOnPost();
+        PreferenceScreen posts = open(Constants.PIKO_FRAGMENT_POSTS);
+        assertNotNull(posts.findPreference(Settings.ENABLE_MORE_OPTIONS_ON_POST.key));
+        assertTrue(StoryButton.addButtons(new ArrayList<>()).contains(label));
+
+        posts.onItemClick(null, null, 0, 0);
+        assertFalse(StoryButton.addButtons(new ArrayList<>()).contains(label));
+        posts.onItemClick(null, null, 0, 0);
+        assertTrue(StoryButton.addButtons(new ArrayList<>()).contains(label));
     }
 
     @Test

@@ -331,8 +331,8 @@
     <string name="piko_copy_post_description">Copy post description</string>
     <string name="piko_copy_post_owner_username">Copy post owner username</string>
     <string name="piko_copy_post_owner_fullname">Copy post owner fullname</string>
-    <string name="piko_enable_more_options_on_post">Enable more option on post</string>
-    <string name="piko_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc</string>
+    <string name="piko_enable_more_options_on_post">Enable more options</string>
+    <string name="piko_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels/stories, like copy description, copy username etc</string>
     <string name="piko_more_options">More options</string>
 
     <!-- Navigation Section -->

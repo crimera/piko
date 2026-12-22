@@ -25,7 +25,7 @@ import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
-import app.morphe.extension.instagram.patches.feed.MoreOptionsOnPostPatch;
+import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 
 import com.instagram.feed.media.mediaoption.MediaOption$Option;
 import com.instagram.common.session.UserSession;
@@ -155,7 +155,7 @@ public class FeedButton {
                 DownloadUtils.showDownloadOptions(context, userSession, mediaObject, currentMediaIndex);
 
             } else if (SettingsStatus.moreOptionsOnPost && pressedButton.equals(MediaOption$Option.PIKO_MORE_POST_OPTION)) {
-                MoreOptionsOnPostPatch.postMoreOptions(context, userSession, mediaObject, currentMediaIndex);
+                MoreOptionsPatch.postMoreOptions(context, userSession, mediaObject, currentMediaIndex);
 
             } else if (SettingsStatus.downloadWithExternalDownloader && pressedButton.equals(MediaOption$Option.PIKO_EXTERNAL_DOWNLOADER)) {
                 DownloadUtils.externalDownloader(mediaObject,currentMediaIndex);

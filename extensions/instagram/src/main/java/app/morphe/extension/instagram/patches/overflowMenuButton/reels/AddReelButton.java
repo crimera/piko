@@ -17,7 +17,7 @@ import app.morphe.extension.crimera.ObjectBrowser;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
-import app.morphe.extension.instagram.patches.feed.MoreOptionsOnPostPatch;
+import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -54,7 +54,7 @@ public class AddReelButton {
         }
         if (Pref.moreOptionsOnPost()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_BULB_ICON, str("piko_more_options"),
-                    view -> MoreOptionsOnPostPatch.postMoreOptions(context, null, mediaObject, currentMediaIndex));
+                    view -> MoreOptionsPatch.postMoreOptions(context, null, mediaObject, currentMediaIndex));
         }
     }
 }
