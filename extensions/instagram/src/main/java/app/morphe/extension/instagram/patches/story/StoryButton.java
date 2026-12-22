@@ -61,23 +61,38 @@ public class StoryButton {
             return false;
         }
 
-        DialogInterface.OnDismissListener close = onDismiss;
-        if (fragment instanceof ReelViewerFragment) {
-            ReelViewerFragment viewer = (ReelViewerFragment) fragment;
-            viewer.pikoStoryDialogOpen = true;
-            pauseViewer(viewer, "context_switch");
-            close = dialog -> {
-                viewer.pikoStoryDialogOpen = false;
-                if (onDismiss != null) onDismiss.onDismiss(dialog);
-                else resumeViewer(viewer, "resume", false);
-            };
-        }
+        DialogInterface.OnDismissListener close = pauseForDialog(fragment, onDismiss);
         if (mentions) {
             ViewStoryMentionsPatch.viewMentions(activity, session, mediaObject, moduleName, close);
         } else {
             DownloadUtils.showStoryDownloadOptions(activity, session, mediaObject, reel, close);
         }
         return true;
+    }
+
+    public static DialogInterface.OnDismissListener pauseForDialog(
+            Object fragment, DialogInterface.OnDismissListener onDismiss) {
+        if (!(fragment instanceof ReelViewerFragment viewer)) return onDismiss;
+        viewer.pikoStoryDialogOpen = true;
+        try {
+            pauseViewer(viewer, "context_switch");
+        } catch (RuntimeException e) {
+            viewer.pikoStoryDialogOpen = false;
+            Logger.printException(() -> "Could not pause story for dialog", e);
+            return onDismiss;
+        }
+        return dialog -> {
+            viewer.pikoStoryDialogOpen = false;
+            if (onDismiss != null) {
+                onDismiss.onDismiss(dialog);
+                return;
+            }
+            try {
+                resumeViewer(viewer, "resume", false);
+            } catch (RuntimeException e) {
+                Logger.printException(() -> "Could not resume story after dialog", e);
+            }
+        };
     }
 
     // The patch supplies the viewer's native playback methods.
