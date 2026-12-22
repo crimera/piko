@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
@@ -43,6 +45,7 @@ import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsBackup;
+import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
@@ -66,68 +69,222 @@ public class FeatureFlagsTest {
 
     @After
     public void resetPatchStatus() {
+        ReflectionHelpers.callStaticMethod(SettingsRestart.class, "clearPendingRestart");
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", null);
         SettingsStatus.recommendedFlags = false;
         SettingsStatus.disableDiscoverPeople = false;
         SettingsStatus.openReelsOnFollowing = false;
     }
 
     @Test
-    public void readingV3On456FiltersRemovedFlagsWithoutChangingTheCatalog() throws Exception {
+    public void bundledCatalogWorksOfflineAndIgnoresLegacyAndOtherVersionDownloads() throws Exception {
         Host host = create456Host();
-        Path file = host.getFilesDir().toPath().resolve("piko_recommended_flags_v3.json");
-        String catalog = "[{\"code\":\"97046::1\"},{\"code\":\"75689::0,75689::1\"},"
-                + "{\"code\":\"23744::0,55416::7,76431::0,116170::0\"},"
-                + "{\"code\":\"106214::54\",\"parameters\":[{\"code\":\"159126::0\",\"type\":\"long\"}]},"
-                + "{\"code\":\"80055::1,59940::0\"},{\"code\":\"117613::0\"}]";
-        Files.write(file, catalog.getBytes(StandardCharsets.UTF_8));
+        Path files = host.getFilesDir().toPath();
+        Path legacy = files.resolve("piko_recommended_flags_v3.json");
+        String original = "[{\"code\":\"97046::1\"}]";
+        Files.write(legacy, original.getBytes(StandardCharsets.UTF_8));
+        Files.write(files.resolve("piko_recommended_flags_458.0.0.58.163.json"),
+                catalog("458.0.0.58.163", "{\"code\":\"73245\"}").getBytes(StandardCharsets.UTF_8));
+        installCatalog(host, catalog("456.0.0.53.78", "{\"code\":\"93316\"}").getBytes(StandardCharsets.UTF_8));
 
-        List<String> codes = RecommendedFlags.getFlags(false).stream()
+        assertEquals(List.of("93316"), visibleKeys());
+        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals(original, new String(Files.readAllBytes(legacy), StandardCharsets.UTF_8));
+        SettingsStatus.recommendedFlags = false;
+        assertTrue(visibleKeys().isEmpty());
+    }
+
+    @Test
+    public void wrongCacheVersionFallsBackToTheBundleAndUnknownVersionsStayEmpty() throws Exception {
+        Host host = createHost("458.0.0.58.163");
+        installCatalog(host, catalog("458.0.0.58.163", "{\"code\":\"73245\"}").getBytes(StandardCharsets.UTF_8));
+        Path cache = host.getFilesDir().toPath().resolve("piko_recommended_flags_458.0.0.58.163.json");
+        Files.write(cache, catalog("456.0.0.53.78", "{\"code\":\"93316\"}").getBytes(StandardCharsets.UTF_8));
+        assertEquals(List.of("73245"), visibleKeys());
+        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals("", refreshSummary(host));
+
+        createHost("999.0.0.0.0");
+        assertTrue(visibleKeys().isEmpty());
+        assertTrue(RecommendedFlags.readCatalog(false).activeIds.isEmpty());
+    }
+
+    @Test
+    public void refreshDateFollowsTheCatalogShownOnScreen() throws Exception {
+        String version = "458.0.0.58.163";
+        Host host = createHost(version);
+        Path cache = host.getFilesDir().toPath().resolve("piko_recommended_flags_" + version + ".json");
+        installCatalog(host, catalog(version, "{\"code\":\"73245\"}").getBytes(StandardCharsets.UTF_8));
+        String download = catalog(version, "{\"code\":\"125004\"}");
+        assertTrue(RecommendedFlags.saveCatalog(download));
+        RecommendedFlags.Snapshot downloaded = RecommendedFlags.getSnapshot(false);
+        assertEquals(Files.getLastModifiedTime(cache).toMillis(), downloaded.lastModified);
+        CharSequence date = refreshSummary(host);
+        assertFalse(date.toString().isEmpty());
+        assertFalse(RecommendedFlags.saveCatalog("["));
+        assertEquals(date, refreshSummary(host));
+
+        Files.write(cache, "[".getBytes(StandardCharsets.UTF_8));
+        assertEquals(List.of("73245"), visibleKeys());
+        assertEquals(0L, RecommendedFlags.getLastModified());
+        assertEquals("", refreshSummary(host));
+
+        // Search can finish building from a snapshot taken before the file changed.
+        PreferenceScreen search = host.getPreferenceManager().createPreferenceScreen(host);
+        new ScreenBuilder(host, search, new PreferenceHelper(host))
+                .buildFragmentForSearch(Constants.PIKO_FRAGMENT_REC_FLAGS, downloaded);
+        assertEquals(date, search.findPreference("piko_rec_flags_refresh_file").getSummary());
+
+        assertTrue(RecommendedFlags.saveCatalog(download));
+        assertEquals(List.of("125004"), visibleKeys());
+        assertFalse(refreshSummary(host).toString().isEmpty());
+    }
+
+    private static CharSequence refreshSummary(Host host) {
+        host.getPreferenceManager().setSharedPreferencesName(Constants.REC_FLAGS);
+        return open(host, Constants.PIKO_FRAGMENT_REC_FLAGS).findPreference("piko_rec_flags_refresh_file").getSummary();
+    }
+
+    private static String catalog(String version, String entries) {
+        return "{\"version\":\"" + version + "\",\"flags\":[" + entries + "]}";
+    }
+
+    static void installCatalog(Host host, byte[] data) throws Exception {
+        SettingsStatus.recommendedFlags = true;
+        Path apk = host.getCacheDir().toPath().resolve("flags.apk");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(apk))) {
+            zip.putNextEntry(new ZipEntry("assets/piko/recommended_flags.json"));
+            zip.write(data);
+        }
+        ReflectionHelpers.callInstanceMethod(host.getApplicationContext().getAssets(),
+                "addAssetPath", ReflectionHelpers.ClassParameter.from(String.class, apk.toString()));
+    }
+
+    private static List<String> visibleKeys() {
+        return RecommendedFlags.getFlags(false).stream()
                 .map(flag -> flag.getCode().key).collect(Collectors.toList());
-        assertEquals(List.of("23744::0,55416::7,76431::0,116170::0", "106214::54", "159126::0",
-                "80055::1,59940::0", "117613::0"), codes);
-        assertEquals(catalog, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
     }
 
     @Test
     public void on458OnlyAvailableFlagsAreShownAndAppliedWithoutLosingSavedChoices() throws Exception {
         Host host = createHost("458.0.0.58.163");
         String group = "122162::2,122162::3";
-        Path cache = host.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
-        String catalog = "[{\"code\":\"93316\"},{\"code\":\"124823\"},{\"code\":\"72006::9\"},"
-                + "{\"code\":\"97046::1\"},{\"code\":\"80122::1\",\"type\":\"long\"},"
-                + "{\"code\":\"" + group + "\"},{\"code\":\"117613::0\"}]";
-        Files.write(cache, catalog.getBytes(StandardCharsets.UTF_8));
+        installCatalog(host, catalog("458.0.0.58.163",
+                "{\"key\":\"" + group + "\",\"code\":\"122162::3\"},"
+                        + "{\"code\":\"111509::17\",\"type\":\"long\"},"
+                        + "{\"code\":\"64571::4\",\"type\":\"double\"},"
+                        + "{\"code\":\"90917::0\",\"type\":\"string\"}").getBytes(StandardCharsets.UTF_8));
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
         choices.edit().putString(group, "disable").putString("97046::1", "enable")
-                .putString("80122::1", "80").putString("111509::17", "25").commit();
+                .putString("80122::1", "80").putString("111509::17", "25")
+                .putString("64571::4", "double:0.5").putString("64571::9", "double:0.1")
+                .putString("90917::0", "string:allowed").putString("141766::2", "string:unavailable").commit();
 
-        assertEquals(List.of(group, "117613::0"), RecommendedFlags.getFlags(false).stream()
-                .map(flag -> flag.getCode().key).collect(Collectors.toList()));
-        assertEquals(Map.of("122162::3", false), FlagsSharedPref.getAll());
-        assertEquals(Map.of("111509::17", 25L), FlagsSharedPref.getAllLong());
+        assertEquals(List.of(group, "111509::17", "64571::4", "90917::0"), visibleKeys());
+        assertTrue(RecommendedFlags.getFlags(false).get(0).isModified());
+        loadSavedChoices();
+        assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(122162, 3)));
+        assertNull(HookFlags.handleBoolFlags(id(122162, 2)));
+        assertNull(HookFlags.handleBoolFlags(id(97046, 1)));
+        assertEquals(Long.valueOf(25), HookFlags.handleLongFlags(id(111509, 17)));
+        assertNull(HookFlags.handleLongFlags(id(80122, 1)));
+        assertEquals(Double.valueOf(0.5), HookFlags.handleDoubleFlags(id(64571, 4)));
+        assertNull(HookFlags.handleDoubleFlags(id(64571, 9)));
+        assertEquals("allowed", HookFlags.handleStringFlags(id(90917, 0)));
+        assertNull(HookFlags.handleStringFlags(id(141766, 2)));
         assertEquals("disable", choices.getString(group, null));
         assertEquals("80", choices.getString("80122::1", null));
     }
 
     @Test
+    public void groupChoiceSkipsExcludedFieldsWithoutChangingOtherFieldsOrSavedKeys() throws Exception {
+        Host host = createHost("458.0.0.58.163");
+        String key = "125004::0,125004::2";
+        String entries = "{\"code\":\"125004\"},{\"key\":\"" + key + "\",\"code\":\"125004::2\"}";
+        String restricted = "{\"version\":\"458.0.0.58.163\",\"flags\":[" + entries + "],"
+                + "\"groupFields\":{\"125004\":[\"125004::1\",\"125004::2\"]}}";
+        installCatalog(host, restricted.getBytes(StandardCharsets.UTF_8));
+        SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
+        choices.edit().putString("125004", "enable").putString(key, "disable").commit();
+
+        loadSavedChoices();
+        assertNull(HookFlags.handleBoolFlags(id(125004, 0)));
+        assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(id(125004, 1)));
+        assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(id(125004, 2)));
+        assertEquals("enable", choices.getString("125004", null));
+        assertEquals("disable", choices.getString(key, null));
+
+        choices.edit().putString(key, "default").commit();
+        assertFalse(RecommendedFlags.saveCatalog(restricted.replace("125004::1", "999::1")));
+        assertFalse(SettingsRestart.promptRestartIfPending(host));
+        String restored = "{\"code\":\"125004\"},{\"code\":\"" + key + "\"}";
+        assertTrue(RecommendedFlags.saveCatalog(catalog("458.0.0.58.163", restored)));
+        assertTrue(SettingsRestart.promptRestartIfPending(host));
+        loadSavedChoices();
+        assertEquals(Boolean.TRUE, HookFlags.handleBoolFlags(id(125004, 0)));
+    }
+
+    @Test
+    public void refreshRequiresRestartOnlyWhenSavedOverridesChange() throws Exception {
+        String version = "458.0.0.58.163";
+        Host host = createHost(version);
+        String key = "122162::2,122162::3";
+        String original = catalog(version, "{\"code\":\"" + key + "\"},{\"code\":\"73245\"}");
+        installCatalog(host, original.getBytes(StandardCharsets.UTF_8));
+        host.getSharedPreferences(Constants.REC_FLAGS, 0).edit()
+                .putString(key, "disable").putString("73245", "default").commit();
+        loadSavedChoices();
+
+        assertTrue(RecommendedFlags.saveCatalog(catalog(version, "{\"code\":\"" + key + "\",\"desc\":\"Updated\"}")));
+        assertFalse(RecommendedFlags.saveCatalog("invalid"));
+        assertFalse(SettingsRestart.promptRestartIfPending(host));
+
+        String partial = catalog(version, "{\"key\":\"" + key + "\",\"code\":\"122162::3\"}");
+        assertTrue(RecommendedFlags.saveCatalog(partial));
+        assertEquals(Set.of("122162::3"), RecommendedFlags.readCatalog(false).activeIds);
+        assertTrue(SettingsRestart.promptRestartIfPending(host));
+        assertTrue(RecommendedFlags.saveCatalog(original));
+        assertFalse(SettingsRestart.promptRestartIfPending(host));
+    }
+
+    @Test
+    public void failedReplacementKeepsTheBundleAndDoesNotRequestRestart() throws Exception {
+        String version = "458.0.0.58.163";
+        Host host = createHost(version);
+        String original = catalog(version, "{\"code\":\"111509::17\",\"type\":\"long\"}");
+        installCatalog(host, original.getBytes(StandardCharsets.UTF_8));
+        host.getSharedPreferences(Constants.REC_FLAGS, 0).edit().putString("111509::17", "25").commit();
+        Path cache = host.getFilesDir().toPath().resolve("piko_recommended_flags_" + version + ".json");
+        Files.createDirectories(cache.resolve("occupied"));
+
+        assertFalse(RecommendedFlags.saveCatalog(catalog(version, "{\"code\":\"73245\"}")));
+        assertEquals(List.of("111509::17"), visibleKeys());
+        assertFalse(SettingsRestart.promptRestartIfPending(host));
+    }
+
+    @Test
     public void refreshingCatalogChangesCategoriesAndKeepsSavedChoices() throws Exception {
         Host host = create456Host();
-        Path cache = host.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
         String savedButton = "126311::1,133789::0";
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
         choices.edit().putString(savedButton, "enable").commit();
 
-        String before = "[{\"code\":\"" + savedButton + "\",\"category\":\"feed\"},"
-                + "{\"code\":\"106214::41\",\"category\":\"quality\","
-                + "\"parameters\":[{\"code\":\"159126::7\",\"category\":\"quality\"}]},"
-                + "{\"code\":\"117613::0\",\"category\":\"other\"}]";
-        Files.write(cache, before.getBytes(StandardCharsets.UTF_8));
+        String before = catalog("456.0.0.53.78", "{\"code\":\"" + savedButton + "\",\"category\":\"feed\"},"
+                + "{\"code\":\"106214::41\",\"category\":\"quality\"},"
+                + "{\"code\":\"159126::7\",\"category\":\"quality\"},"
+                + "{\"code\":\"117613::0\",\"category\":\"other\"}");
+        installCatalog(host, before.getBytes(StandardCharsets.UTF_8));
         assertEquals(List.of("feed", "quality", "quality", "other"), RecommendedFlags.getFlags(false).stream()
                 .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
 
         String after = before.replace("\"feed\"", "\"search\"").replace("\"quality\"", "\"video_calls\"")
                 .replace("\"other\"", "\"navigation\"");
-        Files.write(cache, after.getBytes(StandardCharsets.UTF_8));
+        assertTrue(RecommendedFlags.saveCatalog(after));
+        assertTrue(RecommendedFlags.getLastModified() > 0L);
+        assertFalse(RecommendedFlags.saveCatalog(before.replace("456.0.0.53.78", "458.0.0.58.163")));
+        assertFalse(RecommendedFlags.saveCatalog("["));
+        assertFalse(RecommendedFlags.saveCatalog(catalog("456.0.0.53.78", "{\"code\":\"\"}")));
+        assertFalse(RecommendedFlags.saveCatalog(catalog("456.0.0.53.78", "{\"code\":\"2\",\"key\":\"1,3\"}")));
         List<Flag> refreshed = RecommendedFlags.getFlags(false);
         assertEquals(List.of("search", "video_calls", "video_calls", "navigation"), refreshed.stream()
                 .map(flag -> flag.getCategory().id).collect(Collectors.toList()));
@@ -140,9 +297,10 @@ public class FeatureFlagsTest {
         Host host = create456Host();
         SharedPreferences choices = host.getSharedPreferences(Constants.REC_FLAGS, 0);
         String uploads = "23744::0,55416::7,76431::0,116170::0";
+        installCatalog(host, catalog("456.0.0.53.78",
+                "{\"code\":\"23744::0,55416::7,76431::0\",\"key\":\"" + uploads + "\"}").getBytes(StandardCharsets.UTF_8));
         choices.edit().putString(uploads, "disable").putString("23744::0", "enable")
                 .putString("97046::1", "enable").commit();
-        assertEquals(Map.of("23744::0", false, "55416::7", false, "76431::0", false), FlagsSharedPref.getAll());
 
         ByteArrayOutputStream backup = new ByteArrayOutputStream();
         SettingsBackup.write(host, backup);
@@ -151,8 +309,28 @@ public class FeatureFlagsTest {
         assertEquals("disable", choices.getString(uploads, null));
         assertEquals("enable", choices.getString("97046::1", null));
         assertFalse(choices.contains("23744::0,55416::7,76431::0"));
+
+        loadSavedChoices();
+        assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(23744, 0)));
+        assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(55416, 7)));
+        assertEquals(Boolean.FALSE, HookFlags.handleBoolFlags(id(76431, 0)));
+        assertNull(HookFlags.handleBoolFlags(id(116170, 0)));
+        assertNull(HookFlags.handleBoolFlags(id(97046, 1)));
         choices.edit().putString(uploads, "default").commit();
-        assertTrue(FlagsSharedPref.getAll().isEmpty());
+        loadSavedChoices();
+        assertNull(HookFlags.handleBoolFlags(id(23744, 0)));
+    }
+
+    private static long id(long group, long field) {
+        return (group << 32) | (field << 16);
+    }
+
+    private static void loadSavedChoices() {
+        // Simulate a fresh process. Other patches populate BOOL_FLAGS before load() runs.
+        ReflectionHelpers.setStaticField(HookFlags.class, "BOOL_FLAGS", new HashMap<String, Boolean>());
+        ReflectionHelpers.setStaticField(DeveloperOptionsItem.class, "universalIdHelperClassCache", TestFlagIds.class);
+        SettingsStatus.recommendedFlags = true;
+        HookFlags.load();
     }
 
     // Stand in for Instagram's ID lookup, using the high word as the test flag's group ID.

@@ -51,6 +51,11 @@ dependencies {
 
 tasks {
     processResources {
+        dependsOn(":extensions:instagram:generateRecommendedFlags")
+        from(rootProject.file("docs/mappings/recommended_flags")) {
+            include("*.json")
+            into("instagram/recommended_flags")
+        }
         from(rootProject.file("NOTICE"))
         from(rootProject.file("extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE")) {
             into("licenses/material-color-utilities")

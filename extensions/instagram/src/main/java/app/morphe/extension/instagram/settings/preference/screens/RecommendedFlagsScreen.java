@@ -14,7 +14,6 @@ import android.text.format.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Locale;
 
 import app.morphe.extension.instagram.constants.Constants;
@@ -52,12 +51,12 @@ public final class RecommendedFlagsScreen {
     }
 
     public static void build(Context context, PreferenceScreen screen, String name, boolean forSearch,
-                             List<Flag> flags) {
+                             RecommendedFlags.Snapshot snapshot) {
         if (Constants.PIKO_FRAGMENT_REC_FLAGS.equals(name)) {
-            updateCategories(context, screen, forSearch, flags);
+            updateCategories(context, screen, forSearch, snapshot);
             return;
         }
-        for (Flag flag : flags) {
+        for (Flag flag : snapshot.flags) {
             if (MODIFIED.equals(name) ? flag.isModified() : fragmentName(flag.getCategory()).equals(name)) {
                 screen.addPreference(RecommendedFlagPreference.create(context, flag, MODIFIED.equals(name)));
             }
@@ -69,11 +68,12 @@ public final class RecommendedFlagsScreen {
         }
     }
 
-    public static void updateCategories(Context context, PreferenceScreen screen, boolean forSearch, List<Flag> flags) {
+    public static void updateCategories(Context context, PreferenceScreen screen, boolean forSearch,
+                                        RecommendedFlags.Snapshot snapshot) {
         PreferenceHelper helper = new PreferenceHelper(context);
         EnumSet<Flag.Category> categories = EnumSet.noneOf(Flag.Category.class);
         boolean hasModified = false;
-        for (Flag flag : flags) {
+        for (Flag flag : snapshot.flags) {
             categories.add(flag.getCategory());
             if (!forSearch && !hasModified) hasModified = flag.isModified();
         }
@@ -83,14 +83,13 @@ public final class RecommendedFlagsScreen {
             updateCategory(screen, helper, fragmentName(category), category.titleKey(), order++, categories.contains(category));
         }
 
-        long lastModified = RecommendedFlags.getLastModified();
-        String summary = str("piko_rec_flags_download_hint");
-        if (lastModified > 0L) {
+        String summary = snapshot.flags.isEmpty() ? str("piko_rec_flags_download_hint") : "";
+        if (snapshot.lastModified > 0L) {
             Locale locale = context.getResources().getConfiguration().getLocales().get(0);
             String skeleton = DateFormat.is24HourFormat(context) ? "yMMMEdHm" : "yMMMEdhm";
             String pattern = DateFormat.getBestDateTimePattern(locale, skeleton);
             summary = str("piko_rec_flags_last_modified_at",
-                    new SimpleDateFormat(pattern, locale).format(new Date(lastModified)));
+                    new SimpleDateFormat(pattern, locale).format(new Date(snapshot.lastModified)));
         }
         String refreshKey = "piko_rec_flags_refresh_file";
         Preference refresh = screen.findPreference(refreshKey);

@@ -112,8 +112,8 @@ public class SettingsBackupTest {
 
     @Test
     public void resetClearsSettingsAndFlagChoicesButKeepsTheDownloadedCatalog() throws Exception {
-        Path catalog = context.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
-        byte[] contents = "[{\"code\":\"1::0\"}]".getBytes(StandardCharsets.UTF_8);
+        Path catalog = context.getFilesDir().toPath().resolve("piko_recommended_flags_458.0.0.58.163.json");
+        byte[] contents = "{\"version\":\"458.0.0.58.163\",\"flags\":[{\"code\":\"1::0\"}]}".getBytes(StandardCharsets.UTF_8);
         Files.write(catalog, contents);
         settings.edit().putBoolean("dark", true)
                 .putString("piko_backup_recommended_flags_v3", "{\"1::0\":\"disable\"}").commit();

@@ -17,6 +17,7 @@ import android.os.Process;
 
 import java.io.File;
 import java.net.HttpURLConnection;
+import java.util.function.Function;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.constants.Constants;
@@ -65,8 +66,12 @@ public final class InstaUtils {
     }
 
     public static void downloadFile(String host, String endpoint, File outputFile, Runnable onComplete) {
-        Context context = Utils.getContext();
+        downloadFile(host, endpoint, outputFile.getName(),
+                data -> PikoUtils.writeFile(outputFile, data.getBytes(), false), onComplete);
+    }
 
+    public static void downloadFile(String host, String endpoint, String fileName,
+                                    Function<String, Boolean> save, Runnable onComplete) {
         if (!Utils.isNetworkConnected()) {
             PikoUtils.toast(str("piko_no_internet"));
             return;
@@ -77,14 +82,14 @@ public final class InstaUtils {
                 HttpURLConnection connection = Requester.getConnectionFromRoute(host, route);
                 String response = Requester.parseString(connection);
 
-                boolean fileWritten = PikoUtils.writeFile(outputFile, response.getBytes(), false);
+                boolean fileWritten = save.apply(response);
 
                 new Handler(Looper.getMainLooper()).post(() -> {
                     if (!fileWritten) {
-                        PikoUtils.toast(str("piko_download_failed_media") + outputFile.getName());
+                        PikoUtils.toast(str("piko_download_failed_media") + fileName);
                         return;
                     }
-                    PikoUtils.toast(str("piko_downloaded_media") + outputFile.getName());
+                    PikoUtils.toast(str("piko_downloaded_media") + fileName);
 
                     if (onComplete != null) {
                         onComplete.run();
@@ -93,7 +98,7 @@ public final class InstaUtils {
 
             } catch (Exception e) {
                 PikoUtils.logger(e);
-                PikoUtils.toast(str("piko_download_failed_media") + outputFile.getName());
+                PikoUtils.toast(str("piko_download_failed_media") + fileName);
             }
         });
     }

@@ -12,13 +12,11 @@ import android.content.Context;
 import android.preference.PreferenceCategory;
 import android.preference.PreferenceScreen;
 
-import java.util.List;
 import java.util.Map;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.Links;
-import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
@@ -81,7 +79,7 @@ public class ScreenBuilder {
         } else if (Constants.PIKO_FRAGMENT_FILTER_CONTENT.equals(fragmentName)) {
             buildFilterContentSection();
         } else if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-            RecommendedFlagsScreen.build(context, screen, fragmentName, false, RecommendedFlags.getFlags(false));
+            RecommendedFlagsScreen.build(context, screen, fragmentName, false, RecommendedFlags.getSnapshot(false));
         } else if (Constants.PIKO_FRAGMENT_FOCUS_LOCK.equals(fragmentName)) {
             new DistractionFreeScreen(context, screen, helper).buildFocusLock();
         } else if (Constants.PIKO_FRAGMENT_INSTANTS.equals(fragmentName)) {
@@ -91,9 +89,9 @@ public class ScreenBuilder {
         }
     }
 
-    public void buildFragmentForSearch(String fragmentName, List<Flag> flags) {
+    public void buildFragmentForSearch(String fragmentName, RecommendedFlags.Snapshot snapshot) {
         if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-            RecommendedFlagsScreen.build(context, screen, fragmentName, true, flags);
+            RecommendedFlagsScreen.build(context, screen, fragmentName, true, snapshot);
         } else {
             buildFragment(fragmentName);
         }

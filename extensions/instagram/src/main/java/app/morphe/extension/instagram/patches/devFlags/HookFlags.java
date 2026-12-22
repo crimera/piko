@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
 
 import app.morphe.extension.crimera.PikoUtils;
@@ -184,6 +185,21 @@ public class HookFlags {
         return flags;
     }
 
+    private static Map<String, Object> loadExtendedFlags(Context context) {
+        return FlagsSharedPref.extendedOverrides(
+                context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll());
+    }
+
+    static Set<String> savedCatalogIds() {
+        Set<String> ids = new HashSet<>(FlagsSharedPref.getAll().keySet());
+        // These overrides are handled independently of the downloaded catalog.
+        ids.removeIf(HookFlags::ownsCatalogEntry);
+        ids.removeAll(CAPTION_COMMENT_SHEET_FLAGS);
+        ids.addAll(loadLongFlags().keySet());
+        ids.addAll(loadExtendedFlags(Utils.getContext()).keySet());
+        return ids;
+    }
+
     public static void load() {
         Context context = Utils.getContext();
         if (context != null) {
@@ -198,10 +214,18 @@ public class HookFlags {
             applyFeatureFlags(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
             LONG_FLAGS = loadLongFlags();
-            extendedFlags = SettingsStatus.recommendedFlags
-                    ? FlagsSharedPref.extendedOverrides(context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll())
-                    : java.util.Collections.emptyMap();
+            extendedFlags = java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
+                Map<String, Object> extended = loadExtendedFlags(context);
+                if (choices.isEmpty() && LONG_FLAGS.isEmpty() && extended.isEmpty()) return;
+
+                // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
+                RecommendedFlags.Catalog catalog = RecommendedFlags.readCatalog(false);
+                catalog.filterOverrides(LONG_FLAGS, Set.of());
+                extended.keySet().retainAll(catalog.activeIds);
+                extendedFlags = extended;
+                // Caption taps also have legacy overrides outside the recommended catalog.
+                catalog.filterOverrides(choices, CAPTION_COMMENT_SHEET_FLAGS);
                 BOOL_FLAGS.putAll(choices);
             }
         }
