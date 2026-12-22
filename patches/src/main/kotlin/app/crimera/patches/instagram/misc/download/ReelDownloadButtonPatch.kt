@@ -82,6 +82,14 @@ private const val LONG_CLICK = "$REEL_DOWNLOAD_DESCRIPTOR->longClick($FUNCTION1_
 
 private val STATIC_INVOKE_OPCODES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
 
+internal val reelDialogPlaybackPatch = patch {
+    compatibleWith(COMPATIBILITY_INSTAGRAM)
+    dependsOn(sharedExtensionPatch)
+    execute {
+        bridgeDialogPlayback()
+    }
+}
+
 /**
  * Reels download button. The reels action column is a Litho UFI: like, comment, repost, share and save
  * are separate components, and views added by hand are rejected. The save button component (the
@@ -100,7 +108,7 @@ private val STATIC_INVOKE_OPCODES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_ST
  */
 val reelDownloadButtonPatch = patch {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
-    dependsOn(sharedExtensionPatch, settingsPatch, decoderEntity)
+    dependsOn(sharedExtensionPatch, settingsPatch, decoderEntity, reelDialogPlaybackPatch)
     execute {
         injectReelDownloadButton()
         enableSettings("reelDownloadButton")
@@ -144,7 +152,6 @@ private fun injectReelDownloadButton() {
     hookSaveRender(render, composerType, mediaPath.state.type)
     hookBuilderCallSites(builder, builderCallSites)
     bridgeClickView()
-    bridgeDialogPlayback(mediaPath.model.type, itemState.type)
 
     bridge("media", 2, """
         check-cast p0, $componentType
@@ -235,14 +242,23 @@ private fun bridgeClickView() {
     """)
 }
 
-private fun bridgeDialogPlayback(itemType: String, stateType: String) {
-    val pause = Fingerprint(
+private fun bridgeDialogPlayback() {
+    // More options can be installed without the download button. Read the item type from the player.
+    val pauseFingerprint = Fingerprint(
         isStatic = false, parameters = listOf("Ljava/lang/String;", "Z", "Z"), returnType = "V",
-        filters = listOf(string("ClipsVideoPlayerController.pauseCurrentPlayer pauseReason=")),
-    ).originalMethod
+        filters = listOf(
+            methodCall(
+                name = "getId", parameters = emptyList(), returnType = "Ljava/lang/String;",
+                opcode = Opcode.INVOKE_VIRTUAL,
+            ),
+            string("ClipsVideoPlayerController.pauseCurrentPlayer pauseReason=", location = MatchAfterImmediately()),
+        ),
+    )
+    val pause = pauseFingerprint.originalMethod
+    val itemType = pauseFingerprint.instructionMatches.first().methodReference.definingClass
     val controller = pause.definingClass
     bridgePlayerController(pause)
-    bridgeUnpausedItem(controller, itemType, stateType)
+    bridgeUnpausedItem(controller, itemType, ClipsItemStateToStringFingerprint.originalClassDef.type)
 
     // Use the native dialog's player calls without also hiding its unrelated overlay.
     val dialog = Fingerprint(

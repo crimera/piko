@@ -34,6 +34,11 @@ public class MoreOptionsPatch {
         showOptions(context, userSession, mediaObject, currentMediaIndex, false, null);
     }
 
+    public static void reelMoreOptions(Context context, Object mediaObject, int currentMediaIndex,
+                                       DialogInterface.OnDismissListener onDismiss) {
+        showOptions(context, null, mediaObject, currentMediaIndex, false, onDismiss);
+    }
+
     public static void storyMoreOptions(Context context, UserSession userSession, Object mediaObject,
                                         DialogInterface.OnDismissListener onDismiss) {
         showOptions(context, userSession, mediaObject, 0, true, onDismiss);
@@ -88,6 +93,7 @@ public class MoreOptionsPatch {
                 options.add(str("piko_download_options"));
             }
             CharSequence[] items = options.toArray(new CharSequence[0]);
+            boolean[] downloadHandlesDismissal = {false};
 
             dialog.addDialogMenuItems(items, new DialogInterface.OnClickListener() {
                 @Override
@@ -116,8 +122,11 @@ public class MoreOptionsPatch {
                             handleMediaOption(context, currentMedia, false);
                             return;
 
-                        } else if (Pref.enableDownload() && selectedOption.equals(str("piko_download_options"))) {
-                            DownloadUtils.showDownloadOptions(context, userSession, mediaObject, currentMediaIndex);
+                        } else if (!story && Pref.enableDownload()
+                                && selectedOption.equals(str("piko_download_options"))) {
+                            DownloadUtils.showDownloadOptions(
+                                    context, userSession, mediaObject, currentMediaIndex, onDismiss);
+                            downloadHandlesDismissal[0] = true;
                             return;
                         }
                         if (stringToCopy != null && !stringToCopy.isEmpty()) {
@@ -133,7 +142,12 @@ public class MoreOptionsPatch {
                 }
             });
 
-            if (onDismiss != null) dialog.setOnDismissListener(onDismiss);
+            if (onDismiss != null) {
+                // The download flow also calls onDismiss if its first dialog fails to open.
+                dialog.setOnDismissListener(d -> {
+                    if (!downloadHandlesDismissal[0]) onDismiss.onDismiss(d);
+                });
+            }
             dialog.setTitle(str(story ? "piko_more_options" : "piko_post_options"));
             dialog.setNegativeButton(str("piko_close"), (d, which) -> d.dismiss());
             dialog.setCancelable(true);

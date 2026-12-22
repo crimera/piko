@@ -173,7 +173,7 @@ public final class ReelDownload {
         }
     }
 
-    static DialogInterface.OnDismissListener pauseForDialog(Object fragment) {
+    public static DialogInterface.OnDismissListener pauseForDialog(Object fragment) {
         Object controller = playerController(fragment);
         if (controller == null) return null;
         Object item;
@@ -182,7 +182,7 @@ public final class ReelDownload {
             if (item == null) return null;
             pausePlayer(controller);
         } catch (RuntimeException e) {
-            Logger.printException(() -> "Could not pause reel for download", e);
+            Logger.printException(() -> "Could not pause reel for dialog", e);
             return null;
         }
         return dialog -> {
@@ -192,7 +192,7 @@ public final class ReelDownload {
                     resumePlayer(controller);
                 }
             } catch (RuntimeException e) {
-                Logger.printException(() -> "Could not resume reel after download dialog", e);
+                Logger.printException(() -> "Could not resume reel after dialog", e);
             }
         };
     }

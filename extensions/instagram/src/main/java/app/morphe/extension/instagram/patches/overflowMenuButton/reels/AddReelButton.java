@@ -17,6 +17,7 @@ import app.morphe.extension.crimera.ObjectBrowser;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
+import app.morphe.extension.instagram.patches.download.ReelDownload;
 import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -39,14 +40,16 @@ public class AddReelButton {
     }
 
     public static void includeCustomReelOverflowButtons(Context context, Object helperObject,
-                                                        Object mediaObject, int currentMediaIndex) {
+                                                        Object mediaObject, int currentMediaIndex, Object viewer) {
         if (Pref.pikoDebug()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DEBUG_ICON, str("piko_debug"),
                     view -> ObjectBrowser.browseObject(context, new MediaData(mediaObject)));
         }
+
         if (Pref.enableDownload()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("piko_download_options"),
-                    view -> DownloadUtils.showDownloadOptions(context, null, mediaObject, currentMediaIndex));
+                    view -> DownloadUtils.showDownloadOptions(context, null, mediaObject, currentMediaIndex,
+                            ReelDownload.pauseForDialog(viewer)));
         }
         if (Pref.downloadWithExternalDownloader()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_DOWNLOAD_ICON, str("piko_download_with_external_downloader"),
@@ -54,7 +57,8 @@ public class AddReelButton {
         }
         if (Pref.moreOptionsOnPost()) {
             addReelButton(context, helperObject, InstagramUi.DRAWABLE_BULB_ICON, str("piko_more_options"),
-                    view -> MoreOptionsPatch.postMoreOptions(context, null, mediaObject, currentMediaIndex));
+                    view -> MoreOptionsPatch.reelMoreOptions(context, mediaObject, currentMediaIndex,
+                            ReelDownload.pauseForDialog(viewer)));
         }
     }
 }
