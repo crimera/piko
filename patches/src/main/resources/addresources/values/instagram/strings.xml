@@ -615,6 +615,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Click the Close Friends icon, and you'll see a button to leave."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Send Stories by pressing and holding the Stories airplane button"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Stories viewer list redesign"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Show the close button in Stories"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Disable to hide the X in the top right corner"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Replace the Instagram logo with 'For You' in the feed."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Watching Reels and videos in the feed at 2x playback speed"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Press and hold the corners to play in the feed."</string>

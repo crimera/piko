@@ -13,6 +13,7 @@
     {"category":"stories","name":"Remove yourself from someone's Stories Close Friends list","desc":"Click the Close Friends icon, and you'll see a button to leave.","code":"105130"},
     {"category":"stories","name":"Send Stories by pressing and holding the Stories airplane button","desc":"","code":"119043"},
     {"category":"stories","name":"Stories viewer list redesign","desc":"","code":"119728"},
+    {"category":"stories","name":"Show the close button in Stories","desc":"Disable to hide the X in the top right corner","code":"68327::1"},
     {"category":"feed","name":"Replace the Instagram logo with 'For You' in the feed.","desc":"","code":"58803"},
     {"category":"reels","name":"Watching Reels and videos in the feed at 2x playback speed","desc":"Press and hold the corners to play in the feed.","code":"103957"},
     {"category":"reels","name":"Overflow menu playback speed in reels","desc":"","code":"109947"},
