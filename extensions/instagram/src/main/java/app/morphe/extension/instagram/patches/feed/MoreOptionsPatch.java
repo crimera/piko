@@ -11,6 +11,7 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.content.Context;
 import android.content.DialogInterface;
+
 import java.util.ArrayList;
 
 import app.morphe.extension.shared.Utils;
@@ -20,7 +21,9 @@ import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.entity.UserData;
+import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.utils.InstaUtils;
+import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
 
 import com.instagram.common.session.UserSession;
@@ -36,6 +39,38 @@ public class MoreOptionsPatch {
         showOptions(context, userSession, mediaObject, 0, true, onDismiss);
     }
 
+    private static MediaData addMediaOptions(ArrayList<String> options, MediaData post, int index) {
+        try {
+            MediaData current = post.getMediaAt(index);
+            boolean video = current.isVideo();
+            options.add(str("piko_copy_media_link"));
+            options.add(str(video ? "piko_open_video_externally" : "piko_open_image_externally"));
+            return current;
+        } catch (Exception | LinkageError e) {
+            // The caption and author can still be copied when the current item is unavailable.
+            Logger.printException(() -> "Could not read media for more options", e);
+            return null;
+        }
+    }
+
+    private static void handleMediaOption(Context context, MediaData media, boolean copyLink) {
+        try {
+            String link = media.getMediaLink();
+            if (link != null && !link.isEmpty()) {
+                if (copyLink) {
+                    InstaUtils.setClipboard(MediaUrls.forViewing(link));
+                    Utils.showToastShort(str("piko_copied_media_link"));
+                } else {
+                    ActivityHook.openMediaExternally(context, link, media.isVideo());
+                }
+                return;
+            }
+        } catch (Exception | LinkageError e) {
+            Logger.printException(() -> "Could not handle media link", e);
+        }
+        Utils.showToastShort(str("piko_media_link_unavailable"));
+    }
+
     private static void showOptions(Context context, UserSession userSession, Object mediaObject,
                                     int currentMediaIndex, boolean story, DialogInterface.OnDismissListener onDismiss) {
         try {
@@ -48,6 +83,7 @@ public class MoreOptionsPatch {
             }
             options.add(str("piko_copy_post_owner_username"));
             options.add(str("piko_copy_post_owner_fullname"));
+            MediaData currentMedia = addMediaOptions(options, mediaData, currentMediaIndex);
             if (!story && Pref.enableDownload()) {
                 options.add(str("piko_download_options"));
             }
@@ -71,9 +107,18 @@ public class MoreOptionsPatch {
                             UserData userData = mediaData.getUserData();
                             stringToCopy = userData == null ? null : userData.getFullName();
 
+                        } else if (selectedOption.equals(str("piko_copy_media_link"))) {
+                            handleMediaOption(context, currentMedia, true);
+                            return;
+
+                        } else if (selectedOption.equals(str("piko_open_video_externally"))
+                                || selectedOption.equals(str("piko_open_image_externally"))) {
+                            handleMediaOption(context, currentMedia, false);
+                            return;
+
                         } else if (Pref.enableDownload() && selectedOption.equals(str("piko_download_options"))) {
                             DownloadUtils.showDownloadOptions(context, userSession, mediaObject, currentMediaIndex);
-
+                            return;
                         }
                         if (stringToCopy != null && !stringToCopy.isEmpty()) {
                             InstaUtils.setClipboard(stringToCopy);

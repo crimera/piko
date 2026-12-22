@@ -38,8 +38,6 @@ import app.morphe.extension.instagram.constants.PostType;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.utils.InstaUtils;
-import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.entity.Entity;
@@ -56,7 +54,6 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
-import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.story.StoryButton;
 import app.morphe.extension.crimera.legacydownloader.DownloadMetadata;
@@ -164,14 +161,8 @@ public class DownloadUtils {
         options.add(str("piko_download_current_media"));
         if (isCurrentMediaVideo) options.add(str("piko_download_as_image"));
         if (currentMediaHasAudio) options.add(str("piko_download_audio"));
-        options.add(str("piko_copy_media_link"));
         if (!images.isEmpty()) options.add(str("piko_image_variants"));
-        if (isCurrentMediaVideo) {
-            if (!videos.isEmpty()) options.add(str("piko_video_variants"));
-            options.add(str("piko_open_video_externally"));
-        } else {
-            options.add(str("piko_open_image_externally"));
-        }
+        if (!videos.isEmpty()) options.add(str("piko_video_variants"));
 
         if (group.size() > 1) {
             options.add(str("piko_select_media_download"));
@@ -185,7 +176,6 @@ public class DownloadUtils {
             @Override
             public void onClick(DialogInterface d, int which) {
                 try {
-                    // Doing like this because options are dynamic.
                     String selectedOption = options.get(which);
 
                     if (selectedOption.equals(str("piko_download_current_media"))) {
@@ -194,15 +184,6 @@ public class DownloadUtils {
 
                     } else if (selectedOption.equals(str("piko_download_as_image"))) {
                         downloadMedia(context, mediaInfo, position, filenameIndex, MediaType.IMAGE, null);
-
-                    } else if (selectedOption.equals(str("piko_copy_media_link"))) {
-                        InstaUtils.setClipboard(MediaUrls.forViewing(currentMediaData.getMediaLink()));
-                        Utils.showToastShort(str("piko_copied_media_link"));
-
-                    } else if (selectedOption.equals(str("piko_open_video_externally"))
-                            || selectedOption.equals(str("piko_open_image_externally"))) {
-                        ActivityHook.openMediaExternally(
-                                context, currentMediaData.getMediaLink(), isCurrentMediaVideo);
 
                     } else if (selectedOption.equals(str("piko_select_media_download"))) {
                         DownloadSelectionSheet.show(context, group, onDismiss);
