@@ -3,7 +3,7 @@
 <img src="https://socialify.git.ci/crimera/piko/image?forks=1&language=1&name=1&owner=1&pattern=Circuit%20Board&stargazers=1&theme=Auto" alt="piko" width="640" height="320" />
 
 <h1>
-    Morphe patches focused on Twitter/X, NewX & Instagram<br>
+    Morphe patches focused on Twitter, NewX & Instagram<br>
     <a href="https://t.me/pikopatches">
         <img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
     </a>
@@ -26,7 +26,7 @@ Tap the button to add Piko as a patch source in Morphe Manager:
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Then patch Twitter/X, NewX or Instagram:
+Then patch Twitter, NewX or Instagram:
 1. Tap the app icon in Morphe Manager.
 2. Download original APKM file from ApkMirror. Do _not_ unspilt or modify the file, Morphe patches APKM directly
 3. Wait for patching to complete, install
@@ -39,7 +39,7 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 
 ### X-Shim
 
-Starting with version `12.5.0-release.0`, X-Shim is **no longer required** to log in to Twitter/X or use XChat.
+Starting with version `12.5.0-release.0`, X-Shim is **no longer required** to log in to Twitter or use XChat.
 
 <details>
 
@@ -47,7 +47,7 @@ Starting with version `12.5.0-release.0`, X-Shim is **no longer required** to lo
 
 <del>
 
-To patch with Twitter/X version 11.88 to 12.4, you must include patches from another repo/project called [X-Shim](https://gitlab.com/inotia00/x-shim) developed by [@inotia00](https://github.com/inotia00)
+To patch with Twitter version 11.88 to 12.4, you must include patches from another repo/project called [X-Shim](https://gitlab.com/inotia00/x-shim) developed by [@inotia00](https://github.com/inotia00)
 
 [➕ Add X-Shim to Morphe](https://morphe.software/add-source?gitlab=inotia00/x-shim)
 
