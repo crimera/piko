@@ -17,7 +17,7 @@ import app.crimera.patches.common.classDefFlatMap
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.scopedMatchAllOrNull
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -28,7 +28,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -98,84 +97,6 @@ private object NewXMainActivityOnNewIntentFingerprint : Fingerprint(
     returnType = "V",
 )
 
-private const val HOME_TABBED_PACKAGE = "Lcom/x/home/tabbed/"
-private const val COMPARABLE_TIME_MARK_DESCRIPTOR = "Lkotlin/time/ComparableTimeMark;"
-private const val TIME_SOURCE_WITH_COMPARABLE_MARKS_DESCRIPTOR = "Lkotlin/time/TimeSource\$WithComparableMarks;"
-
-private object NewXHomeBackRefreshAnalyticsFingerprint : Fingerprint(
-    filters = listOf(string("onBackRefreshForYou")),
-)
-
-// 12.45 replaced the Back timeout with a user double tap on the home title tracked by a
-// ComparableTimeMark window on the tabbed home controller (the rollout flag retired in 12.49).
-private object NewXHomeTitleTapRefreshFingerprint : Fingerprint(
-    definingClass = HOME_TABBED_PACKAGE,
-    returnType = "V",
-    filters =
-        listOf(
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = TIME_SOURCE_WITH_COMPARABLE_MARKS_DESCRIPTOR,
-                parameters = emptyList(),
-                returnType = COMPARABLE_TIME_MARK_DESCRIPTOR,
-            ),
-            methodCall(
-                opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = COMPARABLE_TIME_MARK_DESCRIPTOR,
-                parameters = listOf(COMPARABLE_TIME_MARK_DESCRIPTOR),
-                returnType = "J",
-            ),
-        ),
-)
-
-/**
- * The Back-to-For-You handler and its analytics disappeared when explicit double taps gained
- * their own timing window. Foreground refresh still uses the timeout in the URT refresh policy.
- */
-private fun requireReplacedHomeBackRefresh() {
-    val backRefreshAnalytics = NewXHomeBackRefreshAnalyticsFingerprint.matchAllOrNull().orEmpty()
-    if (backRefreshAnalytics.isNotEmpty()) {
-        throw PatchException(
-            "NewX home Back refresh still has native analytics: " +
-                backRefreshAnalytics.joinToString { it.originalMethod.toString() },
-        )
-    }
-    val titleTap = requireExactlyOne(
-        "NewX home title-tap refresh handler",
-        NewXHomeTitleTapRefreshFingerprint.scopedMatchAll().map { it.originalMethod },
-    )
-    val titleTapCode = titleTap.implementation?.instructions?.toList().orEmpty()
-    val tapWindowField = requireExactlyOne(
-        "NewX home title-tap refresh window field",
-        titleTapCode.mapNotNull { instruction ->
-            if (instruction.opcode != Opcode.IGET_OBJECT && instruction.opcode != Opcode.IPUT_OBJECT) {
-                return@mapNotNull null
-            }
-            instruction.getReference<FieldReference>()?.takeIf { field ->
-                field.definingClass == titleTap.definingClass && field.type == COMPARABLE_TIME_MARK_DESCRIPTOR
-            }
-        }.distinctBy { "${it.definingClass}->${it.name}:${it.type}" },
-    )
-    val accesses = titleTapCode.filter { instruction ->
-        instruction.getReference<FieldReference>()?.isSameField(tapWindowField) == true
-    }.map { it.opcode }.toSet()
-    if (Opcode.IGET_OBJECT !in accesses || Opcode.IPUT_OBJECT !in accesses) {
-        throw PatchException(
-            "NewX home title-tap refresh does not both read and rearm its tap window $tapWindowField",
-        )
-    }
-    val homeClass = classDefByOrNull(titleTap.definingClass)
-        ?: throw PatchException("NewX home title-tap refresh class is missing: ${titleTap.definingClass}")
-    val backHandlers = homeClass.methods.filter { method ->
-        method.returnType == "Z" && method.parameterTypes.map(CharSequence::toString) == listOf("Z", "Z")
-    }
-    if (backHandlers.isNotEmpty()) {
-        throw PatchException(
-            "NewX home class ${homeClass.type} still has a (ZZ)Z Back handler: ${backHandlers.joinToString()}",
-        )
-    }
-}
-
 private fun newXUrtRepositoryRequestFingerprint(requestCall: MethodReference) =
     Fingerprint(
         definingClass = URT_REPOSITORY_PACKAGE,
@@ -205,30 +126,24 @@ private object NewXUrtAutoRefreshEventFingerprint : Fingerprint(
         ),
     custom = { method, _ ->
         val instructions = method.implementation?.instructions?.toList().orEmpty()
-        val autoRefreshFieldReads = instructions.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.SGET_OBJECT) return@mapIndexedNotNull null
-            val reference =
-                instruction.getReference<com.android.tools.smali.dexlib2.iface.reference.FieldReference>()
-                    ?: return@mapIndexedNotNull null
-            index.takeIf {
-                reference.name == "AUTO_REFRESH" &&
-                    reference.type.startsWith("L")
-            }
+        val autoRefreshFieldReads = instructions.count { instruction ->
+            instruction.opcode == Opcode.SGET_OBJECT &&
+                instruction.getReference<FieldReference>()?.let { reference ->
+                    reference.name == "AUTO_REFRESH" && reference.type.startsWith("L")
+                } == true
         }
-        val refreshRequestCalls = instructions.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.INVOKE_INTERFACE) return@mapIndexedNotNull null
-            val reference = instruction.getReference<MethodReference>()
-                ?: return@mapIndexedNotNull null
-            index.takeIf {
-                reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
-                    reference.parameterTypes.size == 2 &&
-                    reference.parameterTypes.all { it.toString().startsWith("L") } &&
-                    reference.returnType == "V"
-            }
+        val refreshRequestCalls = instructions.count { instruction ->
+            instruction.opcode == Opcode.INVOKE_INTERFACE &&
+                instruction.getReference<MethodReference>()?.let { reference ->
+                    reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
+                        reference.parameterTypes.size == 2 &&
+                        reference.parameterTypes.all { it.toString().startsWith("L") } &&
+                        reference.returnType == "V"
+                } == true
         }
         // 12.40.1 added a second dispatch for the ReloadTimelineInPlace event; the patch selects
         // the RefreshTimeline one by control flow after matching.
-        autoRefreshFieldReads.isNotEmpty() && refreshRequestCalls.size == autoRefreshFieldReads.size
+        autoRefreshFieldReads > 0 && refreshRequestCalls == autoRefreshFieldReads
     },
 )
 
@@ -238,6 +153,38 @@ private object NewXTimelineClearCacheTypeFingerprint : Fingerprint(
     name = "<clinit>",
     strings = listOf(CLEAR_CACHE_INSTRUCTION_TYPE_NAME),
 )
+
+internal data class TimelineIdentity(
+    val getter: MethodReference,
+    val field: FieldReference,
+)
+
+internal fun resolveTimelineIdentity(
+    repositoryClass: ClassDef,
+    timelineEnumDescriptor: String,
+    labelPrefix: String,
+): TimelineIdentity {
+    val getter = requireExactlyOne(
+        "$labelPrefix timeline identity getter",
+        repositoryClass.methods.filter { method ->
+            val returnType = method.returnType
+            method.parameterTypes.isEmpty() &&
+                returnType.startsWith(TIMELINE_MODEL_PACKAGE) &&
+                returnType != timelineEnumDescriptor &&
+                classDefByOrNull(returnType)?.fields?.count { field ->
+                    field.type == STRING_DESCRIPTOR
+                } == 1
+        },
+    )
+    val field = requireExactlyOne(
+        "$labelPrefix timeline identity field",
+        classDefByOrNull(getter.returnType)?.fields?.filter { it.type == STRING_DESCRIPTOR }.orEmpty(),
+    )
+    if (!AccessFlags.PUBLIC.isSet(field.accessFlags)) {
+        throw PatchException("$labelPrefix timeline identity field is not public: $field")
+    }
+    return TimelineIdentity(getter = getter, field = field)
+}
 
 private fun FieldReference.isSameField(other: FieldReference): Boolean =
     definingClass == other.definingClass && name == other.name && type == other.type
@@ -256,106 +203,84 @@ val disableTimelineRefreshPatch =
             newXToggle(
                 id = "newx.timeline.disable_refresh",
                 category = Categories.TIMELINE,
-                strings = settingStrings("piko_newx_disable_timeline_refresh"),
+                strings = settingStrings("piko_newx_disable_timeline_refresh_title", summary = "piko_newx_disable_timeline_refresh_summary"),
                 order = 100,
                 defaultValue = true,
             )
 
         execute {
-            val mainActivityOnCreateMatches = NewXMainActivityOnCreateFingerprint.scopedMatchAll()
-            if (mainActivityOnCreateMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX MainActivity onCreate method, found " +
-                        "${mainActivityOnCreateMatches.size}: " +
-                        mainActivityOnCreateMatches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            mainActivityOnCreateMatches.single().method.apply {
-                val method = this
-                // The mark arms the gate for the intent this activity was created with. It is entry
-                // state, so a path that re-enters the first instruction has to keep skipping it.
-                method.insertHook(
-                    index = 0,
-                    relocateBranchTargets = false,
-                ) {
-                    val intentRegister = scratchRegister()
-                    invokeVirtual(methodReference(GET_INTENT_DESCRIPTOR), method.p0Register)
-                    moveResult(intentRegister, INTENT_DESCRIPTOR)
-                    invokeStatic(methodReference(MARK_POST_DEEP_LINK_DESCRIPTOR), intentRegister)
-                }
+            val mainActivityOnCreate =
+                requireExactlyOne(
+                    "NewX MainActivity onCreate method",
+                    NewXMainActivityOnCreateFingerprint.scopedMatchAll(),
+                ).method
+            // The mark arms the gate for the intent this activity was created with. It is entry
+            // state, so a path that re-enters the first instruction has to keep skipping it.
+            mainActivityOnCreate.insertHook(
+                index = 0,
+                relocateBranchTargets = false,
+            ) {
+                val intentRegister = scratchRegister()
+                invokeVirtual(methodReference(GET_INTENT_DESCRIPTOR), mainActivityOnCreate.p0Register)
+                moveResult(intentRegister, INTENT_DESCRIPTOR)
+                invokeStatic(methodReference(MARK_POST_DEEP_LINK_DESCRIPTOR), intentRegister)
             }
 
-            val mainActivityOnNewIntentMatches = NewXMainActivityOnNewIntentFingerprint.scopedMatchAll()
-            if (mainActivityOnNewIntentMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX MainActivity onNewIntent method, found " +
-                        "${mainActivityOnNewIntentMatches.size}: " +
-                        mainActivityOnNewIntentMatches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            mainActivityOnNewIntentMatches.single().method.apply {
-                val method = this
-                // Same entry mark as onCreate: the delivered intent (p1) is what gets armed.
-                method.insertHook(
-                    index = 0,
-                    relocateBranchTargets = false,
-                ) {
-                    invokeStatic(methodReference(MARK_POST_DEEP_LINK_DESCRIPTOR), method.p0Register + 1)
-                }
+            val mainActivityOnNewIntent =
+                requireExactlyOne(
+                    "NewX MainActivity onNewIntent method",
+                    NewXMainActivityOnNewIntentFingerprint.scopedMatchAll(),
+                ).method
+            // Same entry mark as onCreate: the delivered intent (p1) is what gets armed.
+            mainActivityOnNewIntent.insertHook(
+                index = 0,
+                relocateBranchTargets = false,
+            ) {
+                invokeStatic(methodReference(MARK_POST_DEEP_LINK_DESCRIPTOR), mainActivityOnNewIntent.p0Register + 1)
             }
 
-            requireReplacedHomeBackRefresh()
-
-            val autoRefreshEventMatches = NewXUrtAutoRefreshEventFingerprint.scopedMatchAll()
-            if (autoRefreshEventMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX URT automatic-refresh event handler, found " +
-                        "${autoRefreshEventMatches.size}: " +
-                        autoRefreshEventMatches.joinToString { it.originalMethod.toString() },
-                )
-            }
-
-            val autoRefreshEventMethod = autoRefreshEventMatches.single().method
+            val autoRefreshEventMethod =
+                requireExactlyOne(
+                    "NewX URT automatic-refresh event handler",
+                    NewXUrtAutoRefreshEventFingerprint.scopedMatchAll(),
+                ).method
             val autoRefreshFieldCandidate =
-                resolveRefreshTimelineAutoRefreshRead(autoRefreshEventMethod) { type -> classDefByOrNull(type) }
+                resolveRefreshTimelineAutoRefreshRead(autoRefreshEventMethod)
             val autoRefreshFieldInstruction =
                 autoRefreshFieldCandidate.value as? OneRegisterInstruction
                     ?: throw PatchException("NewX URT automatic-refresh request-type read has no register layout")
             val autoRefreshFieldReference =
-                autoRefreshFieldCandidate.value.getReference<com.android.tools.smali.dexlib2.iface.reference.FieldReference>()
+                autoRefreshFieldCandidate.value.getReference<FieldReference>()
                     ?: throw PatchException("NewX URT automatic-refresh request-type read has no field reference")
             val autoRefreshTypeDescriptor = autoRefreshFieldReference.type
             val autoRefreshRegister = autoRefreshFieldInstruction.registerA
-            val requestCallCandidate =
-                autoRefreshEventMethod.instructions.withIndex().firstOrNull { indexedInstruction ->
-                    // The request must consume the selected read directly.
-                    if (indexedInstruction.index != autoRefreshFieldCandidate.index + 1 ||
-                        indexedInstruction.value.opcode != Opcode.INVOKE_INTERFACE ||
-                        (indexedInstruction.value as? FiveRegisterInstruction)?.registerD != autoRefreshRegister
-                    ) {
-                        return@firstOrNull false
-                    }
-                    val reference = indexedInstruction.value.getReference<MethodReference>()
-                        ?: return@firstOrNull false
-                    reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
-                        reference.parameterTypes.firstOrNull()?.toString() == autoRefreshTypeDescriptor &&
-                        reference.parameterTypes.getOrNull(1)?.toString()?.startsWith("L") == true &&
-                        reference.parameterTypes.size == 2 &&
-                        reference.returnType == "V"
-                } ?: throw PatchException("NewX URT automatic-refresh request call was not found")
-            val requestCallReference =
-                requestCallCandidate.value.getReference<MethodReference>()
-                    ?: throw PatchException("NewX URT automatic-refresh request call has no method reference")
+            // The request must consume the selected read directly.
             val requestCallInstruction =
-                requestCallCandidate.value as? FiveRegisterInstruction
+                autoRefreshEventMethod.instructions.getOrNull(autoRefreshFieldCandidate.index + 1)
+                    ?.takeIf { next ->
+                        next.opcode == Opcode.INVOKE_INTERFACE &&
+                            (next as? FiveRegisterInstruction)?.registerD == autoRefreshRegister &&
+                            next.getReference<MethodReference>()?.let { reference ->
+                                reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
+                                    reference.parameterTypes.size == 2 &&
+                                    reference.parameterTypes[0].toString() == autoRefreshTypeDescriptor &&
+                                    reference.parameterTypes[1].toString().startsWith("L") &&
+                                    reference.returnType == "V"
+                            } == true
+                    } ?: throw PatchException("NewX URT automatic-refresh request call was not found")
+            val requestCallReference =
+                requestCallInstruction.getReference<MethodReference>()
+                    ?: throw PatchException("NewX URT automatic-refresh request call has no method reference")
+            val requestCall =
+                requestCallInstruction as? FiveRegisterInstruction
                     ?: throw PatchException("NewX URT automatic-refresh request call has an unsupported register layout")
-            if (requestCallInstruction.registerCount != 3) {
+            if (requestCall.registerCount != 3) {
                 throw PatchException(
                     "Unexpected NewX URT automatic-refresh request register count: " +
-                        requestCallInstruction.registerCount,
+                        requestCall.registerCount,
                 )
             }
-            val repositoryReceiverRegister = requestCallInstruction.registerC
+            val repositoryReceiverRegister = requestCall.registerC
             if (repositoryReceiverRegister !in 0..15) {
                 throw PatchException(
                     "NewX URT automatic-refresh repository register is not encodable: " +
@@ -363,34 +288,26 @@ val disableTimelineRefreshPatch =
                 )
             }
 
-            val urtRepoMatches =
-                newXUrtRepositoryRequestFingerprint(requestCallReference).scopedMatchAll()
-            if (urtRepoMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX URT repository request handler, found ${urtRepoMatches.size}: " +
-                        urtRepoMatches.joinToString { it.originalMethod.toString() },
+            val urtRepoMatch =
+                requireExactlyOne(
+                    "NewX URT repository request handler",
+                    newXUrtRepositoryRequestFingerprint(requestCallReference).scopedMatchAll(),
                 )
-            }
-            val urtRepoMatch = urtRepoMatches.single()
             val repoDescriptor = urtRepoMatch.originalMethod.definingClass
             val requestTypeDescriptor =
                 requestCallReference.parameterTypes.firstOrNull()?.toString()?.takeIf { it.startsWith("L") }
                     ?: throw PatchException("NewX URT repository request has no object request-type parameter")
             val repositoryClass = mutableClassDefBy(repoDescriptor)
-            val timelineGetterMatches =
-                repositoryClass.methods.filter { method ->
-                    val returnType = method.returnType
-                    method.parameterTypes.isEmpty() &&
-                        returnType.startsWith("L") &&
-                        runCatching { mutableClassDefBy(returnType).superclass == ENUM_DESCRIPTOR }.getOrDefault(false)
-                }
-            if (timelineGetterMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX URT timeline getter on $repoDescriptor, " +
-                        "found ${timelineGetterMatches.size}: ${timelineGetterMatches.joinToString()}",
+            val timelineGetter =
+                requireExactlyOne(
+                    "NewX URT timeline getter on $repoDescriptor",
+                    repositoryClass.methods.filter { method ->
+                        val returnType = method.returnType
+                        method.parameterTypes.isEmpty() &&
+                            returnType.startsWith("L") &&
+                            classDefByOrNull(returnType)?.superclass == ENUM_DESCRIPTOR
+                    },
                 )
-            }
-            val timelineGetter = timelineGetterMatches.single()
             val timelineEnumDescriptor = timelineGetter.returnType
             val timelineEnumFieldNames =
                 mutableClassDefBy(timelineEnumDescriptor).fields.map { it.name }.toSet()
@@ -407,34 +324,8 @@ val disableTimelineRefreshPatch =
                     OPTIONAL_PER_ID_TIMELINE_NAMES.filter { it in timelineEnumFieldNames }
             // The repository carries the list/topic/community id next to the timeline type. A
             // position saved for a pinned tab is keyed by that id, so the restore probe needs it.
-            val timelineIdentityGetter =
-                requireExactlyOne(
-                    "NewX URT repository timeline identity getter",
-                    repositoryClass.methods.filter { method ->
-                        val returnType = method.returnType
-                        method.parameterTypes.isEmpty() &&
-                            returnType.startsWith(TIMELINE_MODEL_PACKAGE) &&
-                            returnType != timelineEnumDescriptor &&
-                            runCatching {
-                                mutableClassDefBy(returnType).fields.count { field ->
-                                    field.type == STRING_DESCRIPTOR
-                                } == 1
-                            }.getOrDefault(false)
-                    },
-                )
-            val timelineIdentityDescriptor = timelineIdentityGetter.returnType
-            val timelineIdentityField =
-                requireExactlyOne(
-                    "NewX URT timeline identity field",
-                    mutableClassDefBy(timelineIdentityDescriptor).fields.filter { field ->
-                        field.type == STRING_DESCRIPTOR
-                    },
-                )
-            if (!AccessFlags.PUBLIC.isSet(timelineIdentityField.accessFlags)) {
-                throw PatchException("NewX URT timeline identity field is not public: $timelineIdentityField")
-            }
-            val repositoryTimelineIdentityGetterReference =
-                "$repoDescriptor->${timelineIdentityGetter.name}()$timelineIdentityDescriptor"
+            val timelineIdentity =
+                resolveTimelineIdentity(repositoryClass, timelineEnumDescriptor, "NewX URT repository")
             val repositoryTimelineGetterReference =
                 "$repoDescriptor->${timelineGetter.name}()$timelineEnumDescriptor"
             val flowGetterCandidates =
@@ -448,7 +339,7 @@ val disableTimelineRefreshPatch =
                     val fieldReads =
                         method.instructions.mapNotNull { instruction ->
                             if (instruction.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
-                            instruction.getReference<com.android.tools.smali.dexlib2.iface.reference.FieldReference>()
+                            instruction.getReference<FieldReference>()
                                 ?.takeIf { it.definingClass == repoDescriptor }
                         }.distinctBy { "${it.definingClass}->${it.name}:${it.type}" }
                     val dataField =
@@ -456,12 +347,12 @@ val disableTimelineRefreshPatch =
                             label = "NewX URT repository data field read",
                             candidates = fieldReads,
                         ) ?: return@mapNotNull null
-                    val dataFieldClass = runCatching { mutableClassDefBy(dataField.type) }.getOrNull()
+                    val dataFieldClass = classDefByOrNull(dataField.type)
                         ?: return@mapNotNull null
                     if (flowDescriptor !in dataFieldClass.interfaces.map(CharSequence::toString)) {
                         return@mapNotNull null
                     }
-                    val flowClass = runCatching { mutableClassDefBy(flowDescriptor) }.getOrNull()
+                    val flowClass = classDefByOrNull(flowDescriptor)
                         ?: return@mapNotNull null
                     val listGetters =
                         flowClass.methods.filter { candidate ->
@@ -475,37 +366,26 @@ val disableTimelineRefreshPatch =
                         ) ?: return@mapNotNull null
                     Triple(method, dataField, listGetter)
                 }
-            if (flowGetterCandidates.size != 1) {
-                throw PatchException(
-                    "Expected one NewX URT timeline data flow getter on $repoDescriptor, " +
-                        "found ${flowGetterCandidates.size}: " +
-                        flowGetterCandidates.joinToString { (method, field, _) ->
-                            "${method.name}()${method.returnType} via $field"
-                        },
-                )
-            }
             val (timelineDataGetter, _, timelineDataFlowListGetter) =
-                flowGetterCandidates.single()
+                requireExactlyOne(
+                    "NewX URT timeline data flow getter on $repoDescriptor",
+                    flowGetterCandidates,
+                ) { (method, field, _) -> "${method.name}()${method.returnType} via $field" }
             val timelineDataFlowDescriptor = timelineDataGetter.returnType
             val repositoryTimelineDataGetterReference =
                 "$repoDescriptor->${timelineDataGetter.name}()$timelineDataFlowDescriptor"
             val timelineDataFlowListGetterReference =
                 "$timelineDataFlowDescriptor->${timelineDataFlowListGetter.name}()Ljava/util/List;"
             val eventRepositoryClass = mutableClassDefBy(requestCallReference.definingClass)
-            val eventTimelineDataGetterMatches =
-                eventRepositoryClass.methods.filter { method ->
-                    method.name == timelineDataGetter.name &&
-                        method.parameterTypes.isEmpty() &&
-                        method.returnType == timelineDataFlowDescriptor
-                }
-            if (eventTimelineDataGetterMatches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX URT event timeline data flow getter on " +
-                        "${requestCallReference.definingClass}, found ${eventTimelineDataGetterMatches.size}: " +
-                        eventTimelineDataGetterMatches.joinToString(),
+            val eventTimelineDataGetter =
+                requireExactlyOne(
+                    "NewX URT event timeline data flow getter on ${requestCallReference.definingClass}",
+                    eventRepositoryClass.methods.filter { method ->
+                        method.name == timelineDataGetter.name &&
+                            method.parameterTypes.isEmpty() &&
+                            method.returnType == timelineDataFlowDescriptor
+                    },
                 )
-            }
-            val eventTimelineDataGetter = eventTimelineDataGetterMatches.single()
             val eventTimelineDataGetterReference =
                 "${requestCallReference.definingClass}->${eventTimelineDataGetter.name}()$timelineDataFlowDescriptor"
             val repositoryAutoRefreshFieldReference =
@@ -567,9 +447,9 @@ val disableTimelineRefreshPatch =
                     ifNez(settingRegister, Target.Local(URT_CHECK_POSITION_LABEL))
                     returnVoid()
                     label(URT_CHECK_POSITION_LABEL)
-                    invokeVirtual(methodReference(repositoryTimelineIdentityGetterReference), method.p0Register)
-                    moveResult(settingRegister, timelineIdentityDescriptor)
-                    iget(settingRegister, settingRegister, timelineIdentityField)
+                    invokeVirtual(timelineIdentity.getter, method.p0Register)
+                    moveResult(settingRegister, timelineIdentity.getter.returnType)
+                    iget(settingRegister, settingRegister, timelineIdentity.field)
                     invokeStatic(
                         methodReference(RESTORE_TIMELINE_POSITION_DESCRIPTOR),
                         timelineRegister,
@@ -604,12 +484,6 @@ val disableTimelineRefreshPatch =
                     ?.isSameField(autoRefreshFieldReference) != true
             ) {
                 throw PatchException("NewX URT automatic-refresh request-type read moved unexpectedly")
-            }
-            if (settingRead.register == 0 || settingRead.register == 1) {
-                throw PatchException(
-                    "NewX URT automatic-refresh setting read clobbers a live local: " +
-                        "v${settingRead.register}",
-                )
             }
             // The setting read sits directly in front of the request call, and the guard has to run
             // for every path into it, so a branch onto the call runs the guard instead of bypassing it.
@@ -664,16 +538,8 @@ val disableTimelineRefreshPatch =
                 }
             val clearCacheReader =
                 requireExactlyOne("NewX URT ClearCache instruction reader", clearCacheReaderCandidates)
-            val clearCacheReaderMethod =
-                requireExactlyOne(
-                    "NewX URT ClearCache instruction reader method",
-                    mutableClassDefBy(clearCacheReader.definingClass).methods.filter { method ->
-                        method.name == clearCacheReader.name &&
-                            method.returnType == clearCacheReader.returnType &&
-                            method.parameterTypes.map(CharSequence::toString) ==
-                                clearCacheReader.parameterTypes.map(CharSequence::toString)
-                    },
-                )
+            val (_, clearCacheReaderMethod) =
+                clearCacheReader.resolveMutableMethodOwner("NewX URT ClearCache instruction reader method")
             val clearCacheReaderInstructions = clearCacheReaderMethod.instructions.toList()
             val clearCacheTypeReadIndex =
                 requireExactlyOne(
@@ -744,7 +610,6 @@ private const val INTRINSICS_ARE_EQUAL_DESCRIPTOR =
  */
 private fun resolveRefreshTimelineAutoRefreshRead(
     method: Method,
-    classDefByOrNull: (String) -> ClassDef?,
 ): IndexedValue<Instruction> {
     val instructions = method.implementation?.instructions?.toList()
         ?: throw PatchException("NewX URT event handler has no implementation: $method")

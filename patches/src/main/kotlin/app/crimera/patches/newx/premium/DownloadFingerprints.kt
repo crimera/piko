@@ -2,7 +2,7 @@ package app.crimera.patches.newx.premium
 
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.newx.misc.postdetails.resolveToStringFieldFollowingLabel
+import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.methodCall
@@ -13,7 +13,6 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 // Shared URT/Compose timeline media-action handler.
@@ -107,19 +106,12 @@ internal class MediaDownloadability(
 internal fun resolveMediaDownloadability(
     classDef: ClassDef,
     toStringMethod: Method,
-    // Fixtures resolve outlined StringBuilder helpers without a patch context.
-    resolveMethod: ((MethodReference) -> Method?)? = null,
 ): MediaDownloadability {
     if (toStringMethod.definingClass != classDef.type) {
         throw PatchException("NewX media toString() $toStringMethod is not declared by ${classDef.type}")
     }
 
-    val field =
-        if (resolveMethod == null) {
-            resolveToStringFieldFollowingLabel(toStringMethod, DOWNLOADABLE_TEXT)
-        } else {
-            resolveToStringFieldFollowingLabel(toStringMethod, DOWNLOADABLE_TEXT, resolveMethod)
-        }
+    val field = toStringMethod.fieldForOutlinedToStringLabel(DOWNLOADABLE_TEXT)
     if (field.definingClass != classDef.type || field.type != "Z") {
         throw PatchException(
             "NewX '$DOWNLOADABLE_TEXT' resolved to an unexpected field in ${classDef.type}; " +

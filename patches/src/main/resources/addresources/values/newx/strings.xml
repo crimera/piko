@@ -6,19 +6,12 @@
     <string name="piko_newx_patch_version" translatable="false">Piko %s</string>
     <string name="piko_newx_settings_open_failed">Could not open Piko NewX settings</string>
     <string name="piko_newx_category_timeline_title">Timeline</string>
-    <string name="piko_newx_category_timeline_summary">Manage timeline behavior and appearance</string>
     <string name="piko_newx_category_content_title">Content</string>
-    <string name="piko_newx_category_content_summary">Control promotions, recommendations, sensitive media, and filters</string>
     <string name="piko_newx_category_appearance_title">Appearance</string>
-    <string name="piko_newx_category_appearance_summary">Customize colors and fonts</string>
     <string name="piko_newx_category_post_actions_media_title">Posts and media</string>
-    <string name="piko_newx_category_post_actions_media_summary">Customize post actions, replies, media tabs, downloads, and sharing</string>
     <string name="piko_newx_category_links_title">Links</string>
-    <string name="piko_newx_category_links_summary">Customize shared links and URL behavior</string>
     <string name="piko_newx_category_navigation_title">Navigation</string>
-    <string name="piko_newx_category_navigation_summary">Customize navigation bar and drawer items</string>
     <string name="piko_newx_category_advanced_title">Advanced</string>
-    <string name="piko_newx_category_advanced_summary">Power-user tools, debugging, and settings maintenance</string>
     <string name="piko_newx_backup_restore_title">Backup and restore</string>
     <string name="piko_newx_backup_restore_summary">Save or restore your Piko NewX settings</string>
 

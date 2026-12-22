@@ -7,6 +7,7 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.newx.misc.inlineactions.controlFlowEdges
+import app.crimera.patches.newx.models.toSmaliDescriptor
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -138,21 +139,7 @@ internal val newXDrawerRowInjectionPatch =
         }
     }
 
-private fun MethodReference.toSmaliDescriptor(): String =
-    "${definingClass}->${name}(${parameterTypes.joinToString("")})${returnType}"
-
-/**
- * ITEM-MODEL ROWS: the anchor call renders every item of a list, so the emitted rows must be
- * gated to one item. Each block compares the anchor call's icon argument with its item's static
- * icon (identity: icons are singletons in the icon class), which the model proved to belong to
- * exactly one item.
- *
- * All blocks share one hook, and each block's gate is evaluated on the untouched icon register.
- * A block that emits its rows jumps past the remaining gates to the original call, so a later
- * block never runs after an earlier block has overwritten the icon register. Each row skips on a
- * null title, like the title-row path, and exits to the original call on the block's final row.
- */
-internal fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, blocks: List<IconGatedRowBlock>) {
+private fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, blocks: List<IconGatedRowBlock>) {
     if (blocks.isEmpty() || blocks.any { it.rows.isEmpty() }) {
         throw PatchException("NewX drawer gated row block has no rows")
     }
@@ -254,7 +241,7 @@ internal fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, bl
  * A pure write (const, move-result, sget, new-instance, move, iget) kills its destination without
  * reading it.
  */
-internal fun MutableMethod.requireRegistersDeadAt(index: Int, registers: List<Int>, label: String) {
+private fun MutableMethod.requireRegistersDeadAt(index: Int, registers: List<Int>, label: String) {
     val code = instructions.toList()
     val edges = code.controlFlowEdges(implementation?.tryBlocks.orEmpty())
         ?: throw PatchException("$label: control flow of $this is not analyzable")
@@ -307,14 +294,27 @@ private fun Instruction.killedRegisters(): Set<Int> {
     return if (opcode.setsWideRegister()) setOf(destination, destination + 1) else setOf(destination)
 }
 
+private val PURE_WRITE_OPCODES =
+    setOf(
+        Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16,
+        Opcode.CONST_WIDE_16, Opcode.CONST_WIDE_32, Opcode.CONST_WIDE, Opcode.CONST_WIDE_HIGH16,
+        Opcode.CONST_STRING, Opcode.CONST_STRING_JUMBO, Opcode.CONST_CLASS,
+        Opcode.CONST_METHOD_HANDLE, Opcode.CONST_METHOD_TYPE,
+        Opcode.SGET, Opcode.SGET_WIDE, Opcode.SGET_OBJECT, Opcode.SGET_BOOLEAN,
+        Opcode.SGET_BYTE, Opcode.SGET_CHAR, Opcode.SGET_SHORT,
+        Opcode.IGET, Opcode.IGET_WIDE, Opcode.IGET_OBJECT, Opcode.IGET_BOOLEAN,
+        Opcode.IGET_BYTE, Opcode.IGET_CHAR, Opcode.IGET_SHORT,
+        Opcode.NEW_INSTANCE,
+        Opcode.MOVE, Opcode.MOVE_FROM16, Opcode.MOVE_16,
+        Opcode.MOVE_WIDE, Opcode.MOVE_WIDE_FROM16, Opcode.MOVE_WIDE_16,
+        Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16,
+        Opcode.MOVE_RESULT, Opcode.MOVE_RESULT_WIDE, Opcode.MOVE_RESULT_OBJECT,
+        Opcode.MOVE_EXCEPTION,
+    )
+
 /** Destination of an instruction that only writes it: constants, static/instance reads, moves, results. */
 private fun Instruction.pureWriteDestination(): Int? {
-    // dexlib2 names opcodes in smali form ("move-object/from16"); compare against the enum spelling.
-    val name = opcode.name.uppercase().replace('-', '_').replace('/', '_')
-    val pure =
-        name.startsWith("CONST") || name.startsWith("SGET") || name.startsWith("IGET") ||
-            name == "NEW_INSTANCE" || name.startsWith("MOVE")
-    if (!pure) return null
+    if (opcode !in PURE_WRITE_OPCODES) return null
     return when (this) {
         is Instruction22x -> registerA
         is TwoRegisterInstruction -> registerA

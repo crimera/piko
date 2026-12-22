@@ -10,7 +10,6 @@ import app.crimera.bytecode.Block
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.ShapeFingerprint
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
@@ -51,12 +50,10 @@ private const val CUSTOM_DOMAIN_VALIDATOR_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/CustomSharingDomainValidator;"
 private const val SHARE_SHEET_DESCRIPTOR_PREFIX = "Lcom/x/dms/components/sharesheet/"
 private const val SHARE_IMPL_DESCRIPTOR_PREFIX = "Lcom/x/share/impl/"
-private const val DM_SHARESHEET_DESCRIPTOR_PREFIX = "Lcom/x/dm/sharesheet/"
 private const val SHARE_API_I_DESCRIPTOR = "Lcom/x/share/api/i;"
 private const val NAVIGATION_DESCRIPTOR_PREFIX = "Lcom/x/navigation/"
 private const val PROFILE_MODEL_DESCRIPTOR_PREFIX = "Lcom/x/models/profile/"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
-private const val INTENT_CLASS = "Landroid/content/Intent;"
 private const val SHARE_STATUS_URL_PREFIX = "https://x.com/i/status/"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val INTENT_DESCRIPTOR = "Landroid/content/Intent;"
@@ -69,46 +66,26 @@ private data class ShareIntentCallSite(
     val urlRegister: Int,
 )
 
-/**
- * Share-sheet constructor that owns the final URL field. The status URL is a stable semantic
- * anchor; the void return shape identifies the share-sheet constructor.
- */
-internal object ShareSheetUrlConstructorFingerprint : Fingerprint(
+private object ShareSheetUrlConstructorFingerprint : Fingerprint(
     definingClass = SHARE_SHEET_DESCRIPTOR_PREFIX,
     returnType = "V",
     filters = listOf(string(SHARE_STATUS_URL_PREFIX)),
 )
 
-/** DM share stub that replaced the post copy callback in 12.28. */
-internal object ShareSheetCopyStubFingerprint : Fingerprint(
-    definingClass = DM_SHARESHEET_DESCRIPTOR_PREFIX,
-    parameters = listOf(STRING_DESCRIPTOR),
-    returnType = "V",
-)
-
-/**
- * Share Intent helper that builds the ACTION_SEND Intent for the system share sheet.
- *
- * R8 repartitions obfuscated classes into arbitrary fake packages and renumbers class and method
- * names on every release: 12.27-prod `mlkit_vision_common/d7;->b`, 12.28 `.../v6`, `.../k8`,
- * `.../z8`, 12.29-alpha `mlkit_vision_face/b6`. No owner descriptor survives, so the resolver
- * anchors on the construction contract instead: `(String, String) -> Intent` that seeds an
- * ACTION_SEND Intent and keys EXTRA_TEXT on it.
- */
-internal object MovedShareIntentBuilderFingerprint : ShapeFingerprint(
+private object MovedShareIntentBuilderFingerprint : Fingerprint(
     parameters = listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR),
     returnType = INTENT_DESCRIPTOR,
     filters = listOf(
         string(SEND_ACTION),
         methodCall(
-            definingClass = INTENT_CLASS,
+            definingClass = INTENT_DESCRIPTOR,
             name = "<init>",
             parameters = listOf(STRING_DESCRIPTOR),
             location = MatchAfterImmediately(),
         ),
         string(EXTRA_TEXT),
         methodCall(
-            definingClass = INTENT_CLASS,
+            definingClass = INTENT_DESCRIPTOR,
             name = "putExtra",
             parameters = listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR),
             location = MatchAfterImmediately(),
@@ -139,7 +116,7 @@ private object ShareAttributionUrlBuilderFingerprint : Fingerprint(
 )
 
 /** Post share Intent builder owning status URL construction (12.28+ static helper). */
-internal object ShareImplIntentBuilderFingerprint : Fingerprint(
+private object ShareImplIntentBuilderFingerprint : Fingerprint(
     definingClass = SHARE_IMPL_DESCRIPTOR_PREFIX,
     parameters = listOf(SHARE_API_I_DESCRIPTOR),
     returnType = INTENT_DESCRIPTOR,
@@ -147,7 +124,7 @@ internal object ShareImplIntentBuilderFingerprint : Fingerprint(
 )
 
 /** URL getter used by post-detail navigation and quote/interactor links. */
-internal object PostNavigationUrlFingerprint : Fingerprint(
+private object PostNavigationUrlFingerprint : Fingerprint(
     definingClass = NAVIGATION_DESCRIPTOR_PREFIX,
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
@@ -161,7 +138,7 @@ internal object PostNavigationUrlFingerprint : Fingerprint(
 )
 
 /** Profile URL route whose model carries the account ID alongside its mutable handle. */
-internal object ProfileNavigationUrlFingerprint : Fingerprint(
+private object ProfileNavigationUrlFingerprint : Fingerprint(
     definingClass = NAVIGATION_DESCRIPTOR_PREFIX,
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
@@ -174,14 +151,14 @@ internal object ProfileNavigationUrlFingerprint : Fingerprint(
     ),
 )
 
-internal object ProfileUserStringFingerprint : Fingerprint(
+private object ProfileUserStringFingerprint : Fingerprint(
     definingClass = "Lcom/x/models/",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     filters = listOf(string("ProfileUser(id=")),
 )
 
-internal object ProfileShareUrlFingerprint : Fingerprint(
+private object ProfileShareUrlFingerprint : Fingerprint(
     definingClass = "Lcom/x/share/api/",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
@@ -233,7 +210,6 @@ internal val newXSharedUrlRewritePatch =
 
         execute {
             hookShareSheetPostUrls()
-            hookShareSheetCopyCallbacks()
             hookShareIntentBuilder()
             hookShareAttributionUrlBuilder()
             hookPostNavigationUrls()
@@ -255,7 +231,7 @@ val newXCustomSharingDomainPatch =
         newXTextInput(
             id = "newx.content.custom_sharing_domain",
             category = Categories.LINKS,
-            strings = settingStrings("piko_newx_custom_sharing_domain"),
+            strings = settingStrings("piko_newx_custom_sharing_domain_title", summary = "piko_newx_custom_sharing_domain_summary"),
             order = 500,
             defaultValue = "",
             validatorClassDescriptor = CUSTOM_DOMAIN_VALIDATOR_DESCRIPTOR,
@@ -279,85 +255,58 @@ private fun hookShareSheetPostUrls() {
     hookShareSheetUrlConstructor(method)
 }
 
-private fun hookShareSheetCopyCallbacks() {
-    // 12.28+: post copy moved into the share-sheet URL field (hookShareSheetPostUrls covers
-    // SEND + Compose copy via h.v/b0). The DM stub remains as a no-op. Validate the stub so
-    // an unknown breakage still fails closed instead of silently skipping.
-    requireExactlyOne(
-        label = "NewX share-sheet copy stub variant",
-        candidates = ShareSheetCopyStubFingerprint.scopedMatchAllOrNull().orEmpty(),
-    )
-}
-
 private fun hookShareIntentBuilder() {
-    val movedMatches = MovedShareIntentBuilderFingerprint.scopedMatchAllOrNull().orEmpty()
-    val selectedMatch =
-        requireExactlyOne(
-            label = "NewX share Intent builder variant",
-            candidates = movedMatches,
-        )
-    val helperMethod = selectedMatch.method
-    val newOwner =
-        ShareImplIntentBuilderFingerprint.requireSingleMatch("NewX share Intent owner")
+    val helperMethod = MovedShareIntentBuilderFingerprint.requireSingleMatch("NewX share Intent builder variant").method
+    val newOwner = ShareImplIntentBuilderFingerprint.requireSingleMatch("NewX share Intent owner")
     hookHelperCallSites(newOwner.method.definingClass, helperMethod)
 }
 
 private fun hookShareAttributionUrlBuilder() {
-    val method =
-        ShareAttributionUrlBuilderFingerprint
-            .requireSingleMatch("NewX share attribution URL builder")
-            .method
-    rewriteShareAttributionUrlBuilder(method)
+    ShareAttributionUrlBuilderFingerprint
+        .requireSingleMatch("NewX share attribution URL builder")
+        .method
+        .rewriteSingleReturnedUrl("attribution URL", relocateBranchTargets = true)
 }
 
-internal fun rewriteShareAttributionUrlBuilder(method: MutableMethod) {
-    val returnIndices = method.instructions.mapIndexedNotNull { index, instruction ->
-        index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
-    }
-    if (returnIndices.size != 1) {
-        throw PatchException(
-            "Expected one returned attribution URL in NewX helper $method, found ${returnIndices.size}",
-        )
-    }
-    val returnIndex = returnIndices.single()
-    val returnRegister =
-        (method.instructions[returnIndex] as? OneRegisterInstruction)?.registerA
-            ?: throw PatchException("Expected one returned attribution URL register in $method")
-    method.insertHook(index = returnIndex, relocateBranchTargets = true) {
+private fun MutableMethod.rewriteSingleReturnedUrl(
+    label: String,
+    relocateBranchTargets: Boolean,
+) {
+    val returnIndex = requireExactlyOne(
+        "returned $label in $this",
+        instructions.mapIndexedNotNull { index, instruction ->
+            index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
+        },
+    )
+    val returnRegister = (instructions[returnIndex] as? OneRegisterInstruction)?.registerA
+        ?: throw PatchException("Expected one returned $label register in $this")
+    insertHook(index = returnIndex, relocateBranchTargets = relocateBranchTargets) {
         rewriteSharedUrl(returnRegister)
     }
 }
 
 private fun hookHelperCallSites(shareClassDescriptor: String, helperMethod: MutableMethod) {
     val shareClass = classDefByOrNull(shareClassDescriptor)
-        ?: throw PatchException(
-            "NewX share implementation class is missing: $shareClassDescriptor",
-        )
-    val methodsWithCalls = buildList {
-        shareClass.methods.forEach { method ->
-            val callSites = method.implementation?.instructions?.mapIndexedNotNull { index, instruction ->
-                if (instruction.opcode != Opcode.INVOKE_STATIC &&
-                    instruction.opcode != Opcode.INVOKE_STATIC_RANGE
-                ) {
-                    return@mapIndexedNotNull null
-                }
-                val reference = instruction.getReference<MethodReference>()
-                    ?: return@mapIndexedNotNull null
-                if (!reference.matches(helperMethod)) return@mapIndexedNotNull null
-                val urlRegister = instruction.registersUsed.firstOrNull()
-                    ?: throw PatchException("NewX share Intent call has no URL argument: $method")
-                ShareIntentCallSite(index, urlRegister)
-            }.orEmpty()
-            if (callSites.isEmpty()) return@forEach
-            val mutableMethod = method as? MutableMethod
-                ?: throw PatchException("NewX share Intent call method is not mutable: $method")
-            add(mutableMethod to callSites)
-        }
+        ?: throw PatchException("NewX share implementation class is missing: $shareClassDescriptor")
+    val methodsWithCalls = shareClass.methods.mapNotNull { method ->
+        val callSites = method.implementation?.instructions?.mapIndexedNotNull { index, instruction ->
+            if (instruction.opcode != Opcode.INVOKE_STATIC &&
+                instruction.opcode != Opcode.INVOKE_STATIC_RANGE
+            ) return@mapIndexedNotNull null
+            val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
+            if (!reference.matches(helperMethod)) return@mapIndexedNotNull null
+            val urlRegister = instruction.registersUsed.firstOrNull()
+                ?: throw PatchException("NewX share Intent call has no URL argument: $method")
+            ShareIntentCallSite(index, urlRegister)
+        }.orEmpty()
+        if (callSites.isEmpty()) return@mapNotNull null
+        val mutableMethod = method as? MutableMethod
+            ?: throw PatchException("NewX share Intent call method is not mutable: $method")
+        mutableMethod to callSites
     }
     if (methodsWithCalls.isEmpty()) {
         throw PatchException("NewX moved share Intent helper has no share implementation call sites")
     }
-
     methodsWithCalls.forEach { (method, callSites) ->
         callSites.asReversed().forEach { callSite ->
             method.addSharedUrlRewrite(callSite.instructionIndex, callSite.urlRegister)
@@ -373,61 +322,76 @@ private fun hookPostNavigationUrls() {
                 matches.joinToString { it.originalMethod.toString() },
         )
     }
-
-    matches.forEach { match ->
-        val method = match.method
-        val returnIndices =
-            method.instructions.mapIndexedNotNull { index, instruction ->
-                if (instruction.opcode == Opcode.RETURN_OBJECT) index else null
-            }
-        if (returnIndices.size != 1) {
-            throw PatchException(
-                "Expected one returned URL in NewX post navigation getter $method, found " +
-                    returnIndices.size,
-            )
-        }
-
-        val returnIndex = returnIndices.single()
-        val returnInstruction = method.instructions[returnIndex] as? OneRegisterInstruction
-            ?: throw PatchException("Expected a one-register URL return in $method")
-        method.addSharedUrlRewrite(returnIndex, returnInstruction.registerA)
-    }
+    matches.forEach { it.method.rewriteSingleReturnedUrl("URL", relocateBranchTargets = false) }
 }
 
-private fun hookProfileShareUrl() {
-    val profileType = ProfileUserStringFingerprint
-        .requireSingleMatch("NewX profile user model")
-        .originalMethod.definingClass
-    val candidates = ProfileShareUrlFingerprint.scopedMatchAllOrNull().orEmpty().filter { match ->
-        match.originalMethod.profileShareModelReads(profileType).size == 1
-    }
-    val match = requireExactlyOne("NewX profile share URL getter", candidates)
+private fun hookProfileUrlWithSnapshot(
+    match: Match,
+    label: String,
+    rejectTargetedReturns: Boolean,
+    findSnapshotSite: (MutableMethod) -> Pair<Int, Int>,
+) {
     val original = match.method
-    val target = original.reserveProfileSnapshotRegister()
-    val method = target.method
-    val modelRead = requireExactlyOne(
-        "NewX profile share model read in $method",
-        method.profileShareModelReads(profileType),
-    )
-    val returns = method.instructions.mapIndexedNotNull { index, instruction ->
+    val impl = original.implementation ?: throw PatchException("$label has no implementation: $original")
+    if (original.numberOfParameterRegisters == 0) {
+        throw PatchException("$label has no instance receiver: $original")
+    }
+    val snapshotRegister = impl.registerCount
+    val method = original.cloneMutable(additionalRegisters = original.numberOfParameterRegisters + 1)
+    val expandedImpl = method.implementation ?: throw PatchException("Expanded $label has no implementation: $original")
+    val firstParameterRegister = expandedImpl.registerCount - method.numberOfParameterRegisters
+    if (snapshotRegister !in 0 until firstParameterRegister) {
+        throw PatchException("NewX profile snapshot register v$snapshotRegister is not a local in $method")
+    }
+    val (saveIndex, sourceRegister) = findSnapshotSite(method)
+    val branchTargets = method.instructions.branchTargetIndices()
+    if (saveIndex in branchTargets) {
+        throw PatchException("$label snapshot has an incoming branch at $method instruction $saveIndex")
+    }
+    val returnIndices = method.instructions.mapIndexedNotNull { index, instruction ->
         index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
     }
-    val returnIndex = requireExactlyOne("NewX profile share URL return in $method", returns)
-    if (modelRead.first + 1 in method.instructions.branchTargetIndices() ||
-        returnIndex in method.instructions.branchTargetIndices()
-    ) {
-        throw PatchException("NewX profile share URL getter has an unexpected branch target: $method")
+    if (returnIndices.isEmpty()) throw PatchException("$label has no object return: $method")
+    if (rejectTargetedReturns && returnIndices.any { it in branchTargets }) {
+        throw PatchException("$label has branch-targeted returns that cannot be rewritten in $method")
     }
-    val returnRegister = (method.instructions[returnIndex] as OneRegisterInstruction).registerA
-    method.insertHook(index = returnIndex, relocateBranchTargets = false) {
-        invokeStatic(methodReference(REWRITE_PROFILE_URL_METHOD), returnRegister, target.snapshotRegister)
-        moveResult(returnRegister, STRING_DESCRIPTOR)
+    if (!rejectTargetedReturns && returnIndices.singleOrNull()?.let { it !in branchTargets } != true) {
+        throw PatchException("$label must have one untargeted return: $method")
     }
-    method.insertHook(index = modelRead.first + 1, relocateBranchTargets = false) {
-        move(target.snapshotRegister, modelRead.second, OBJECT_DESCRIPTOR)
+    returnIndices.asReversed().forEach { returnIndex ->
+        val returnRegister = (method.instructions[returnIndex] as? OneRegisterInstruction)?.registerA
+            ?: throw PatchException("Expected a one-register profile URL return in $method")
+        method.insertHook(
+            index = returnIndex,
+            excludedRegisters = listOf(returnRegister, snapshotRegister),
+            relocateBranchTargets = false,
+        ) {
+            invokeStatic(methodReference(REWRITE_PROFILE_URL_METHOD), returnRegister, snapshotRegister)
+            moveResult(returnRegister, STRING_DESCRIPTOR)
+        }
+    }
+    method.insertHook(index = saveIndex, relocateBranchTargets = false) {
+        move(snapshotRegister, sourceRegister, OBJECT_DESCRIPTOR)
     }
     match.classDef.methods.remove(original)
     match.classDef.methods.add(method)
+}
+
+private fun hookProfileShareUrl() {
+    val profileType = ProfileUserStringFingerprint.requireSingleMatch("NewX profile user model").originalMethod.definingClass
+    val match = requireExactlyOne(
+        "NewX profile share URL getter",
+        ProfileShareUrlFingerprint.scopedMatchAllOrNull().orEmpty().filter {
+            it.originalMethod.profileShareModelReads(profileType).size == 1
+        },
+    )
+    hookProfileUrlWithSnapshot(match, "NewX profile share URL getter", rejectTargetedReturns = false) { method ->
+        val (readIndex, readReg) = requireExactlyOne(
+            "NewX profile share model read in $method",
+            method.profileShareModelReads(profileType),
+        )
+        (readIndex + 1) to readReg
+    }
 }
 
 private fun Method.profileShareModelReads(profileType: String): List<Pair<Int, Int>> {
@@ -447,217 +411,73 @@ private fun Method.profileShareModelReads(profileType: String): List<Pair<Int, I
 }
 
 private fun hookProfileNavigationUrls() {
-    val match = ProfileNavigationUrlFingerprint.requireSingleMatch(
-        "NewX profile navigation URL getter",
-    )
-    val originalMethod = match.method
-    val target = originalMethod.reserveProfileSnapshotRegister()
-    match.classDef.methods.remove(originalMethod)
-    match.classDef.methods.add(target.method)
-    hookProfileNavigationUrl(target.method, target.snapshotRegister)
-}
-
-internal data class ProfileNavigationUrlHookTarget(
-    val method: MutableMethod,
-    val snapshotRegister: Int,
-)
-
-internal fun MutableMethod.reserveProfileSnapshotRegister(): ProfileNavigationUrlHookTarget {
-    val implementation =
-        implementation ?: throw PatchException("NewX profile URL getter has no implementation: $this")
-    val parameterRegisters = numberOfParameterRegisters
-    if (parameterRegisters == 0) {
-        throw PatchException("NewX profile URL getter has no instance receiver: $this")
-    }
-
-    val snapshotRegister = implementation.registerCount
-    val expanded = cloneMutable(additionalRegisters = parameterRegisters + 1)
-    val expandedImplementation =
-        expanded.implementation
-            ?: throw PatchException("Expanded NewX profile URL getter has no implementation: $this")
-    val firstParameterRegister = expandedImplementation.registerCount - expanded.numberOfParameterRegisters
-    if (snapshotRegister !in 0 until firstParameterRegister) {
-        throw PatchException(
-            "NewX profile snapshot register v$snapshotRegister is not a local in expanded getter $expanded",
-        )
-    }
-
-    return ProfileNavigationUrlHookTarget(expanded, snapshotRegister)
-}
-
-internal fun hookProfileNavigationUrl(method: MutableMethod, savedProfileRegister: Int) {
-    val implementation =
-        method.implementation ?: throw PatchException("NewX profile URL getter has no implementation: $method")
-    val firstParameterRegister = implementation.registerCount - method.numberOfParameterRegisters
-    if (savedProfileRegister !in 0 until firstParameterRegister) {
-        throw PatchException(
-            "NewX profile snapshot register v$savedProfileRegister is not a local in $method",
-        )
-    }
-
-    val profileResults = method.profileModelResults()
-    if (profileResults.size != 1) {
-        throw PatchException(
-            "Expected one normalized profile model in NewX profile URL getter $method, found " +
-                profileResults.size,
-        )
-    }
-
-    val profileResult = profileResults.single()
-    val saveIndex = profileResult.resultIndex + 1
-    val preexistingTargets = method.instructions.branchTargetIndices()
-    if (saveIndex in preexistingTargets) {
-        throw PatchException(
-            "NewX profile model snapshot has an incoming branch at $method instruction $saveIndex",
-        )
-    }
-
-    method.insertHook(
-        index = saveIndex,
-        relocateBranchTargets = false,
-    ) {
-        move(savedProfileRegister, profileResult.register, OBJECT_DESCRIPTOR)
-    }
-
-    val returnIndices = method.instructions.mapIndexedNotNull { index, instruction ->
-        index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
-    }
-    if (returnIndices.isEmpty()) {
-        throw PatchException("NewX profile URL getter has no object return: $method")
-    }
-    val branchTargets = method.instructions.branchTargetIndices()
-    val targetedReturns = returnIndices.filter { it in branchTargets }
-    if (targetedReturns.isNotEmpty()) {
-        throw PatchException(
-            "NewX profile URL getter has branch-targeted returns that cannot be rewritten in $method: " +
-                targetedReturns,
-        )
-    }
-
-    returnIndices.asReversed().forEach { returnIndex ->
-        val returnRegister =
-            (method.instructions[returnIndex] as? OneRegisterInstruction)?.registerA
-                ?: throw PatchException("Expected a one-register profile URL return in $method")
-        method.insertHook(
-            index = returnIndex,
-            excludedRegisters = listOf(returnRegister, savedProfileRegister),
-            relocateBranchTargets = false,
-        ) {
-            invokeStatic(
-                methodReference(REWRITE_PROFILE_URL_METHOD),
-                returnRegister,
-                savedProfileRegister,
-            )
-            moveResult(returnRegister, STRING_DESCRIPTOR)
-        }
+    val match = ProfileNavigationUrlFingerprint.requireSingleMatch("NewX profile navigation URL getter")
+    hookProfileUrlWithSnapshot(match, "NewX profile navigation URL getter", rejectTargetedReturns = true) { method ->
+        val profileResult = requireExactlyOne("normalized profile model in $method", method.profileModelResults())
+        (profileResult.resultIndex + 1) to profileResult.register
     }
 }
 
 private fun hookShareSheetUrlConstructor(method: MutableMethod) {
-    val statusResultIndices = method.findStatusUrlResultIndices()
-    if (statusResultIndices.size != 1) {
-        throw PatchException(
-            "Expected one status URL result in NewX share-sheet constructor $method, found " +
-                statusResultIndices.size,
-        )
-    }
-
-    val statusResultIndex = statusResultIndices.single()
-    val urlFieldStoreIndices =
+    val statusResultIndex = requireExactlyOne(
+        "status URL result in NewX share-sheet constructor $method",
+        method.findStatusUrlResultIndices(),
+    )
+    val fieldStoreIndex = requireExactlyOne(
+        "final share URL field store in NewX share-sheet constructor $method",
         method.instructions.mapIndexedNotNull { index, instruction ->
-            if (index <= statusResultIndex || instruction.opcode != Opcode.IPUT_OBJECT) {
-                return@mapIndexedNotNull null
-            }
+            if (index <= statusResultIndex || instruction.opcode != Opcode.IPUT_OBJECT) return@mapIndexedNotNull null
             val field = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
-            if (field.definingClass != method.definingClass || field.type != STRING_DESCRIPTOR) {
-                return@mapIndexedNotNull null
-            }
-            index
-        }
-    if (urlFieldStoreIndices.size != 1) {
-        throw PatchException(
-            "Expected one final share URL field store in NewX share-sheet constructor $method, found " +
-                urlFieldStoreIndices.size,
-        )
-    }
-
-    val fieldStoreIndex = urlFieldStoreIndices.single()
-    val valueRegister =
-        (method.instructions[fieldStoreIndex] as? TwoRegisterInstruction)?.registerA
-            ?: throw PatchException("Expected a two-register share URL field store in $method")
-    // The field store is the merge point for every URL branch (post URL, status builder,
-    // trending/lists, null). A plain insert before the store leaves the branch labels on the
-    // original IPUT, so those paths would skip the rewrite. Insert at the control-flow label so
-    // the branch targets run the rewrite before the store.
+            index.takeIf { field.definingClass == method.definingClass && field.type == STRING_DESCRIPTOR }
+        },
+    )
+    val valueRegister = (method.instructions[fieldStoreIndex] as? TwoRegisterInstruction)?.registerA
+        ?: throw PatchException("Expected a two-register share URL field store in $method")
     method.addSharedUrlRewriteAtControlFlowLabel(fieldStoreIndex, valueRegister)
 }
 
-private fun MutableMethod.findStatusUrlResultIndices(): List<Int> {
-    val methodInstructions = instructions
-    val offsets = IntArray(methodInstructions.size)
+private fun List<Instruction>.instructionOffsets(): Pair<IntArray, Map<Int, Int>> {
+    val offsets = IntArray(size)
     val indexByOffset = mutableMapOf<Int, Int>()
     var codeOffset = 0
-    methodInstructions.forEachIndexed { index, instruction ->
+    forEachIndexed { index, instruction ->
         offsets[index] = codeOffset
         indexByOffset[codeOffset] = index
         codeOffset += instruction.codeUnits
     }
-    fun branchTargetIndex(index: Int): Int? {
-        val branch = methodInstructions[index] as? OffsetInstruction ?: return null
-        return indexByOffset[offsets[index] + branch.codeOffset]
-    }
+    return offsets to indexByOffset
+}
+
+private fun MutableMethod.findStatusUrlResultIndices(): List<Int> {
+    val methodInstructions = instructions
+    val (offsets, indexByOffset) = methodInstructions.instructionOffsets()
     return methodInstructions.mapIndexedNotNull { index, instruction ->
         if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) {
             return@mapIndexedNotNull null
         }
         val reference = instruction.getReference<StringReference>() ?: return@mapIndexedNotNull null
         if (reference.string != SHARE_STATUS_URL_PREFIX) return@mapIndexedNotNull null
-        val markerRegister =
-            (instruction as? OneRegisterInstruction)?.registerA
-                ?: throw PatchException(
-                    "Expected a one-register status URL prefix in $this at instruction $index",
-                )
-
-        // The switch epilogue falls through to the shared prefix+id builder in 12.26 but routes
-        // the status branch through a goto to that same builder in 12.27. Follow one goto so both
-        // layouts resolve to the builder consuming the prefix register.
+        val markerRegister = (instruction as? OneRegisterInstruction)?.registerA
+            ?: throw PatchException("Expected a one-register status URL prefix in $this at instruction $index")
         val successorIndex = index + 1
-        val successor =
-            methodInstructions.getOrNull(successorIndex)
-                ?: throw PatchException(
-                    "Expected status URL prefix to be followed by a static builder invoke in $this at " +
-                        "instruction $index",
-                )
-        val builderIndex =
-            when (successor.opcode) {
-                Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32 ->
-                    branchTargetIndex(successorIndex)
-                        ?: throw PatchException(
-                            "Expected status URL goto to resolve to a static builder invoke in $this at " +
-                                "instruction $successorIndex",
-                        )
-                else -> successorIndex
-            }
+        val successor = methodInstructions.getOrNull(successorIndex)
+            ?: throw PatchException("Expected status URL prefix to be followed by a static builder invoke in $this at instruction $index")
+        val builderIndex = when (successor.opcode) {
+            Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32 ->
+                indexByOffset[offsets[successorIndex] + (successor as OffsetInstruction).codeOffset]
+                    ?: throw PatchException("Expected status URL goto to resolve to a static builder invoke in $this at instruction $successorIndex")
+            else -> successorIndex
+        }
         val builder = methodInstructions.getOrNull(builderIndex)
-        val builderOpcode = builder?.opcode
-        if (builderOpcode != Opcode.INVOKE_STATIC && builderOpcode != Opcode.INVOKE_STATIC_RANGE) {
-            throw PatchException(
-                "Expected status URL prefix to be followed by a static builder invoke in $this at " +
-                    "instruction $index",
-            )
+        if (builder?.opcode != Opcode.INVOKE_STATIC && builder?.opcode != Opcode.INVOKE_STATIC_RANGE) {
+            throw PatchException("Expected status URL prefix to be followed by a static builder invoke in $this at instruction $index")
         }
         if (markerRegister !in builder.registersUsed) {
-            throw PatchException(
-                "Expected status URL builder to consume the prefix register in $this at " +
-                    "instruction $builderIndex",
-            )
+            throw PatchException("Expected status URL builder to consume the prefix register in $this at instruction $builderIndex")
         }
         val resultIndex = builderIndex + 1
         if (methodInstructions.getOrNull(resultIndex)?.opcode != Opcode.MOVE_RESULT_OBJECT) {
-            throw PatchException(
-                "Expected status URL builder to be followed by move-result-object in $this at " +
-                    "instruction $builderIndex",
-            )
+            throw PatchException("Expected status URL builder to be followed by move-result-object in $this at instruction $builderIndex")
         }
         resultIndex
     }
@@ -670,15 +490,7 @@ private fun MethodReference.matches(method: MutableMethod): Boolean =
         parameterTypes.map(CharSequence::toString) == method.parameterTypes.map(CharSequence::toString)
 
 private fun List<Instruction>.branchTargetIndices(): Set<Int> {
-    val offsets = IntArray(size)
-    val indexByOffset = mutableMapOf<Int, Int>()
-    var codeOffset = 0
-    forEachIndexed { index, instruction ->
-        offsets[index] = codeOffset
-        indexByOffset[codeOffset] = index
-        codeOffset += instruction.codeUnits
-    }
-
+    val (offsets, indexByOffset) = instructionOffsets()
     return mapIndexedNotNull { index, instruction ->
         val branch = instruction as? OffsetInstruction ?: return@mapIndexedNotNull null
         indexByOffset[offsets[index] + branch.codeOffset]
@@ -704,11 +516,6 @@ private fun MutableMethod.addSharedUrlRewrite(instructionIndex: Int, register: I
     insertHook(index = instructionIndex, relocateBranchTargets = false) { rewriteSharedUrl(register) }
 }
 
-/**
- * Rewrites the URL at the control-flow label: the labels of [instructionIndex] move onto the
- * rewrite, so every path that reached the original instruction runs it first (the behaviour of
- * `addInstructionsAtControlFlowLabel`).
- */
 /**
  * The field store is the merge point of every URL branch, and those branches have to run the
  * rewrite, so their labels must move onto the injected block. The typed hook's relocation left a

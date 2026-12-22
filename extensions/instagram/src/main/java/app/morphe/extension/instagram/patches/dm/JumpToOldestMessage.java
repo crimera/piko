@@ -23,7 +23,7 @@ import android.widget.ImageView;
 
 import java.util.ArrayList;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.IgStr;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
@@ -51,7 +51,7 @@ public final class JumpToOldestMessage implements Runnable, ViewTreeObserver.OnP
     }
 
     public static void addButton(ViewGroup header, View threadRoot, Object thread) {
-        ImageView arrow = UI.addImageViewToViewGroup(header, "instagram_chevron_up_outline_24", null);
+        ImageView arrow = InstagramUi.addImageViewToViewGroup(header, "instagram_chevron_up_outline_24", null);
         if (arrow == null) return;
         arrow.setContentDescription(IgStr.str("piko_action_bar_button_jump_oldest_icon"));
         arrow.setOnClickListener(v -> {

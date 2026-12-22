@@ -21,7 +21,7 @@ import android.widget.EditText;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
 import app.morphe.extension.instagram.patches.devFlags.FlagState;
 import app.morphe.extension.instagram.patches.devFlags.FlagType;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.shared.Utils;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
@@ -73,7 +73,7 @@ public final class RecommendedFlagPreference {
             this.flag = flag;
             this.showCategory = showCategory;
             setDialogTitle(flag.getName());
-            setOnPreferenceChangeListener((preference, value) -> new Helper(context).setValue(preference, value));
+            setOnPreferenceChangeListener((preference, value) -> new PreferenceHelper(context).setValue(preference, value));
         }
 
         @Override
@@ -110,7 +110,7 @@ public final class RecommendedFlagPreference {
         }
 
         private void save(String value) {
-            if (new Helper(getContext()).setValue(this, value)) setText(value);
+            if (new PreferenceHelper(getContext()).setValue(this, value)) setText(value);
         }
 
         @Override

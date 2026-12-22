@@ -30,7 +30,16 @@ jobs:
       - name: Build with Gradle
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew clean buildAndroid
+        run: ./gradlew clean buildAndroid :extensions:instagram:testDebugUnitTest --tests '*.RecommendedFlagsCatalogTest'
+
+      - name: Check published Instagram flag catalogs
+        run: |
+          changes=$(git status --porcelain --untracked-files=all -- docs/mappings/recommended_flags/)
+          if [ -n "$changes" ]; then
+            echo "Run ./gradlew :extensions:instagram:generateRecommendedFlags and include the generated catalogs."
+            echo "$changes"
+            exit 1
+          fi
 
       - name: Upload patches bundle
         uses: actions/upload-artifact@v7

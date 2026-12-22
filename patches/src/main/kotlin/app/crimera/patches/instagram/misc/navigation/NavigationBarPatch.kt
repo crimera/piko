@@ -176,7 +176,7 @@ private fun installStartupFeeds() {
     val home = Fingerprint(
         definingClass = createHome.definingClass,
         name = createHome.name,
-        parameters = createHome.parameterTypes.map(CharSequence::toString),
+        parameters = createHome.parameterTypes,
         returnType = FRAGMENT,
         filters = listOf(
             methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
@@ -228,7 +228,7 @@ private fun navigationFragmentField(enumMatch: Match): FieldReference {
     val constructor = Fingerprint(
         definingClass = constructorReference.definingClass,
         name = constructorReference.name,
-        parameters = constructorReference.parameterTypes.map(CharSequence::toString),
+        parameters = constructorReference.parameterTypes,
     ).originalMethod
     val parameterRegister = constructor.p0Register + constructorCall.instruction.registersUsed.indexOf(literalRegister)
 
@@ -332,7 +332,7 @@ private fun installStartup(
 val navigationBarPatch =
     patch(
         name = "Customize navigation bar",
-        description = "Choose which tabs appear in the bottom navigation bar and reorder them",
+        description = "Choose and reorder bottom navigation tabs and the Saved shortcut",
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
         dependsOn(settingsPatch)
@@ -355,6 +355,7 @@ val navigationBarPatch =
             installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
-            enableSettings("hideNavigationButtons")
+            installSavedShortcut()
+            enableSettings("customizeNavigationBar")
         }
     }

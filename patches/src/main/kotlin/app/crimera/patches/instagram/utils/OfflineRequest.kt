@@ -24,6 +24,7 @@ private object LocalRequestWrapper : Fingerprint(
     parameters = listOf("L"),
     returnType = "L",
     filters = listOf(
+        fieldAccess(name = "isSendToNetworkThreadPool", type = "Z", opcode = Opcode.IGET_BOOLEAN),
         methodCall(opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf("L", "I", "I", "Z"), returnType = "L"),
         // The local request's placeholder path is resolved through Instagram's string table.
         methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf("I"), returnType = "Ljava/lang/String;"),

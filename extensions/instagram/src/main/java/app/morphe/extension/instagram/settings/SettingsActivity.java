@@ -46,12 +46,12 @@ import java.util.function.Supplier;
 
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
 import app.morphe.extension.instagram.patches.devFlags.Flag;
-import app.morphe.extension.instagram.settings.preference.RecommendedFlagsScreen;
+import app.morphe.extension.instagram.settings.preference.screens.RecommendedFlagsScreen;
 import app.morphe.extension.instagram.settings.preference.widgets.RecommendedFlagPreference;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramSearchStyle;
@@ -365,7 +365,7 @@ public final class SettingsActivity {
             ));
 
             backButton = new ImageView(activity);
-            UI.setThemedIcon(backButton, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(backButton, InstagramUi.DRAWABLE_ARROW_BACK);
             backButton.setScaleType(ImageView.ScaleType.CENTER);
             backButton.setPaddingRelative(
                     0,
@@ -452,9 +452,9 @@ public final class SettingsActivity {
                 SettingsFragment fragment,
                 PreferenceScreen rootScreen
         ) {
-            List<Flag> flags = RecommendedFlags.getFlags(false);
+            RecommendedFlags.Snapshot snapshot = RecommendedFlags.getSnapshot(false);
             if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
-                return fragment.indexFlags(flags);
+                return fragment.indexFlags(snapshot.flags);
             }
             final PreferenceManager preferenceManager = fragment.getPreferenceManager();
             final Context context = fragment.getActivity();
@@ -473,8 +473,8 @@ public final class SettingsActivity {
                             try {
                                 PreferenceScreen screen =
                                         preferenceManager.createPreferenceScreen(context);
-                                new ScreenBuilder(context, screen, new Helper(context))
-                                        .buildFragmentForSearch(fragmentName, flags);
+                                new ScreenBuilder(context, screen, new PreferenceHelper(context))
+                                        .buildFragmentForSearch(fragmentName, snapshot);
                                 return screen;
                             } finally {
                                 preferenceManager.setSharedPreferencesName(
@@ -508,9 +508,9 @@ public final class SettingsActivity {
             }
             if (rootFragment != null && searchController != null) {
                 if (Constants.PIKO_FRAGMENT_REC_FLAGS.equals(fragmentName) && !searchController.state().searchMode) {
-                    List<Flag> flags = RecommendedFlags.getFlags(false);
-                    searchController.replaceIndex(rootFragment.indexFlags(flags));
-                    RecommendedFlagsScreen.updateCategories(activity, rootFragment.getPreferenceScreen(), false, flags);
+                    RecommendedFlags.Snapshot snapshot = RecommendedFlags.getSnapshot(false);
+                    searchController.replaceIndex(rootFragment.indexFlags(snapshot.flags));
+                    RecommendedFlagsScreen.updateCategories(activity, rootFragment.getPreferenceScreen(), false, snapshot);
                     return;
                 }
                 rootFragment.runPreservingScrollPosition(() -> {
@@ -704,7 +704,7 @@ public final class SettingsActivity {
 
         Context context;
         private PreferenceManager preferenceManager;
-        private Helper helper;
+        private PreferenceHelper helper;
         private String fragmentName = Constants.PIKO_FRAGMENT_SETTINGS;
         private String targetPreferenceKey;
         private ListView listView;
@@ -727,7 +727,8 @@ public final class SettingsActivity {
                 refreshFlagsScreen();
             } else if (Constants.PIKO_FRAGMENT_REC_FLAGS.equals(fragmentName)
                     && controller.searchController != null && !controller.searchController.state().searchMode) {
-                RecommendedFlagsScreen.updateCategories(context, getPreferenceScreen(), false, RecommendedFlags.getFlags(false));
+                RecommendedFlagsScreen.updateCategories(
+                        context, getPreferenceScreen(), false, RecommendedFlags.getSnapshot(false));
             }
         };
 
@@ -896,7 +897,7 @@ public final class SettingsActivity {
 
         private PreferenceScreen buildScreen(String fragmentName) {
             PreferenceScreen screen = preferenceManager.createPreferenceScreen(context);
-            helper = new Helper(context);
+            helper = new PreferenceHelper(context);
             new ScreenBuilder(context, screen, helper).buildFragment(fragmentName);
             helper.updateDependencies(screen);
             return screen;
@@ -914,7 +915,7 @@ public final class SettingsActivity {
 
             PreferenceScreen screen = preferenceManager.createPreferenceScreen(context);
             if (!state.searchMode) {
-                new ScreenBuilder(context, screen, new Helper(context))
+                new ScreenBuilder(context, screen, new PreferenceHelper(context))
                         .buildFragment(fragmentName);
             } else if (RecommendedFlagsScreen.isFlagsScreen(fragmentName)) {
                 for (SettingsSearchIndex.Result result : state.results) {

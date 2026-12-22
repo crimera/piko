@@ -4,6 +4,7 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -23,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.theme.MaterialYouTheme.ColorTarget;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
@@ -30,6 +32,36 @@ public class SettingsBackupTest {
     private final Context context = RuntimeEnvironment.getApplication();
     private final SharedPreferences settings = context.getSharedPreferences(Constants.PIKO_SETTINGS, 0);
     private final SharedPreferences flags = context.getSharedPreferences(Constants.REC_FLAGS, 0);
+
+    @Test
+    public void legacyColorAppliesToBothModes() throws Exception {
+        settings.edit().putString("material_you_seed_color_light", "ffffff").commit();
+        restoreXml("<map><string name='material_you_seed_color'>4285f4</string></map>");
+        assertEquals("4285f4", ColorTarget.COMMON.selection(context));
+        assertEquals("common", ColorTarget.LIGHT.selection(context));
+        assertEquals("common", ColorTarget.DARK.selection(context));
+        restoreXml("<map><string name='material_you_seed_color'></string></map>");
+        assertEquals("", ColorTarget.COMMON.selection(context));
+        assertEquals("common", ColorTarget.DARK.selection(context));
+    }
+
+    @Test
+    public void customSurvivesPresetAndBackup() throws Exception {
+        settings.edit().putString("material_you_seed_color_custom", "2196f3")
+                .putString("material_you_seed_color", "808080")
+                .putBoolean("material_you_white_background", true)
+                .putString("material_you_seed_color_dark", "")
+                .putString("material_you_seed_color_dark_custom", "6750a4").commit();
+        ByteArrayOutputStream xml = new ByteArrayOutputStream();
+        SettingsBackup.write(context, xml);
+        settings.edit().clear().commit();
+        SettingsBackup.restore(context, new ByteArrayInputStream(xml.toByteArray()));
+        assertEquals("808080", ColorTarget.COMMON.selection(context));
+        assertEquals("2196f3", ColorTarget.COMMON.lastCustom(context));
+        assertEquals("", ColorTarget.DARK.selection(context));
+        assertEquals("6750a4", ColorTarget.DARK.lastCustom(context));
+        assertTrue(settings.getBoolean(Settings.MATERIAL_YOU_WHITE_BACKGROUND.key, false));
+    }
 
     @Test
     public void oneBackupRestoresSettingsAndExactFlagChoices() throws Exception {
@@ -80,8 +112,8 @@ public class SettingsBackupTest {
 
     @Test
     public void resetClearsSettingsAndFlagChoicesButKeepsTheDownloadedCatalog() throws Exception {
-        Path catalog = context.getFilesDir().toPath().resolve(Constants.REC_FLAGS + ".json");
-        byte[] contents = "[{\"code\":\"1::0\"}]".getBytes(StandardCharsets.UTF_8);
+        Path catalog = context.getFilesDir().toPath().resolve("piko_recommended_flags_458.0.0.58.163.json");
+        byte[] contents = "{\"version\":\"458.0.0.58.163\",\"flags\":[{\"code\":\"1::0\"}]}".getBytes(StandardCharsets.UTF_8);
         Files.write(catalog, contents);
         settings.edit().putBoolean("dark", true)
                 .putString("piko_backup_recommended_flags_v3", "{\"1::0\":\"disable\"}").commit();

@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.postdetails
 
+import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
@@ -22,11 +23,13 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
 import app.morphe.util.cloneMutable
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
@@ -47,31 +50,46 @@ private val inlineComposerSlotFingerprint =
         filters = listOf(string(INLINE_COMPOSER_SLOT_TAG)),
     )
 
-internal data class MediaInlineComposerFactoryGate(
+private data class MediaInlineComposerFactoryGate(
     val ifEqzIndex: Int,
     val factoryRegister: Int,
 )
 
-internal fun resolveMediaInlineComposerFactoryGate(
+private fun List<Instruction>.inlineComposerSlotStringIndex(label: String): Int =
+    requireExactlyOne(
+        "$label $INLINE_COMPOSER_SLOT_TAG string",
+        indices.filter { index ->
+            val insn = this[index]
+            (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                (insn as? ReferenceInstruction)?.reference?.toString() == INLINE_COMPOSER_SLOT_TAG
+        },
+    ) { "index=$it" }
+
+private fun List<Instruction>.codeUnitOffsets(): IntArray {
+    val offsets = IntArray(size)
+    var runningOffset = 0
+    for (index in indices) {
+        offsets[index] = runningOffset
+        runningOffset += this[index].codeUnits
+    }
+    return offsets
+}
+
+private fun Block.readToggle(register: Int, settingId: String) {
+    constString(register, settingId)
+    invokeStatic(
+        methodReference("$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z"),
+        register,
+    )
+    moveResult(register, "Z")
+}
+
+private fun mediaInlineComposerFactoryGateCandidates(
     ownerType: String,
     instructions: List<Instruction>,
-): MediaInlineComposerFactoryGate {
-    val offsets = IntArray(instructions.size)
-    var runningOffset = 0
-    for (index in instructions.indices) {
-        offsets[index] = runningOffset
-        runningOffset += instructions[index].codeUnits
-    }
-
-    val stringIndex =
-        requireExactlyOne(
-            "Media $INLINE_COMPOSER_SLOT_TAG string",
-            instructions.indices.filter { index ->
-                val insn = instructions[index]
-                (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
-                    (insn as? ReferenceInstruction)?.reference?.toString() == INLINE_COMPOSER_SLOT_TAG
-            },
-        ) { "index=$it" }
+): List<MediaInlineComposerFactoryGate> {
+    val offsets = instructions.codeUnitOffsets()
+    val stringIndex = instructions.inlineComposerSlotStringIndex("Media")
 
     val candidates = mutableListOf<MediaInlineComposerFactoryGate>()
     for (ifIdx in 0 until stringIndex) {
@@ -100,57 +118,134 @@ internal fun resolveMediaInlineComposerFactoryGate(
         }
     }
 
-    return requireExactlyOne("NewX media inline-composer factory gate", candidates.distinct()) {
-        "ifEqzIndex=${it.ifEqzIndex}, reg=v${it.factoryRegister}"
-    }
+    return candidates.distinct()
 }
 
-private fun staticCallArgumentRegisters(instruction: Instruction, parameterTypes: List<CharSequence>): List<Int>? =
-    when (instruction) {
-        is FiveRegisterInstruction -> {
-            val regs =
-                listOf(
-                    instruction.registerC,
-                    instruction.registerD,
-                    instruction.registerE,
-                    instruction.registerF,
-                    instruction.registerG,
-                )
-            val result = mutableListOf<Int>()
-            var pos = 0
-            for (type in parameterTypes) {
-                if (pos >= instruction.registerCount || pos >= regs.size) return null
-                result += regs[pos]
-                pos += if (type.toString() == "J" || type.toString() == "D") 2 else 1
-            }
-            result
+private data class MediaInlineComposerSlotSkip(
+    val firstBranchIndex: Int,
+    val skipIndex: Int,
+    // Registers the skipped checks write; the skip zeroes them, as on the original null path.
+    val skippedWrites: List<Int>,
+)
+
+/**
+ * 12.52+ no longer gates the media slot on a non-null composer factory: the slot is created when
+ * a flag or a lazy dependency is set, and both checks branch forward into the straight-line slot
+ * block while the fall-through stores a null slot and jumps past it. The skip jumps from the first
+ * check straight to that null fall-through.
+ */
+private fun resolveMediaInlineComposerSlotSkip(instructions: List<Instruction>): MediaInlineComposerSlotSkip {
+    val offsets = instructions.codeUnitOffsets()
+    val indexAtOffset = offsets.withIndex().associate { (index, offset) -> offset to index }
+    val stringIndex = instructions.inlineComposerSlotStringIndex("Media")
+
+    fun isBlockEnd(insn: Instruction) =
+        insn is OffsetInstruction ||
+            insn.opcode == Opcode.RETURN_VOID ||
+            insn.opcode == Opcode.RETURN_OBJECT ||
+            insn.opcode == Opcode.THROW
+
+    // The slot block: from the branch target to the slot string without leaving straight-line code.
+    val branches =
+        (0 until stringIndex).mapNotNull { index ->
+            val insn = instructions[index]
+            if (insn !is OffsetInstruction || insn.opcode !in CONDITIONAL_BRANCH_OPCODES) return@mapNotNull null
+            val target = indexAtOffset[offsets[index] + insn.codeOffset] ?: return@mapNotNull null
+            if (target <= index || target > stringIndex) return@mapNotNull null
+            if ((target until stringIndex).any { isBlockEnd(instructions[it]) }) return@mapNotNull null
+            index to target
         }
-        is RegisterRangeInstruction -> {
-            val result = mutableListOf<Int>()
-            var reg = instruction.startRegister
-            val end = instruction.startRegister + instruction.registerCount
-            for (type in parameterTypes) {
-                val width = if (type.toString() == "J" || type.toString() == "D") 2 else 1
-                if (reg + width > end) return null
-                result += reg
-                reg += width
-            }
-            result
+    val slotBlockStart =
+        requireExactlyOne("NewX media inline-composer slot block", branches.map { it.second }.distinct()) {
+            "index=$it"
         }
-        else -> null
+    val firstBranch = branches.minOf { it.first }
+    val lastBranch = branches.maxOf { it.first }
+    // The null fall-through after the last check ends in a goto past the slot string.
+    val fallThrough = (lastBranch + 1 until slotBlockStart).map { instructions[it] }
+    val exit = fallThrough.lastOrNull()
+    val exitTarget = (exit as? OffsetInstruction)?.let { indexAtOffset[offsets[lastBranch + fallThrough.size] + it.codeOffset] }
+    if (exit == null || exit.opcode !in GOTO_OPCODES || exitTarget == null || exitTarget <= stringIndex ||
+        fallThrough.dropLast(1).any(::isBlockEnd) ||
+        fallThrough.none { it.opcode == Opcode.CONST_4 && (it as? NarrowLiteralInstruction)?.narrowLiteral == 0 }
+    ) {
+        throw PatchException("NewX media inline-composer null fall-through has changed shape")
     }
+    // Instructions between the checks only feed the later checks.
+    if ((firstBranch + 1 until lastBranch).any { index ->
+            val insn = instructions[index]
+            isBlockEnd(insn) && index !in branches.map { it.first }
+        }
+    ) {
+        throw PatchException("NewX media inline-composer slot checks are not contiguous")
+    }
+    // Every register written between firstBranch and lastBranch must be proven zero/null on the
+    // original fall-through path (tested by an IF_NEZ into slotBlockStart and not overwritten
+    // afterward before skipIndex), so zeroing it on the skip reproduces the exact null-path state
+    // without clobbering any live non-null register.
+    val branchIndices = branches.map { it.first }.toSet()
+    val skippedWrites = buildList {
+        for (index in firstBranch + 1 until lastBranch) {
+            val insn = instructions[index]
+            if (!insn.opcode.setsRegister()) continue
+            if (insn.opcode.setsWideRegister()) {
+                throw PatchException("NewX media inline-composer slot checks write a wide register")
+            }
+            val dest = (insn as? OneRegisterInstruction)?.registerA
+                ?: throw PatchException("NewX media inline-composer slot check write has no destination: $insn")
+            val provenZeroOnFallThrough =
+                (index + 1..lastBranch).any { checkIndex ->
+                    if (checkIndex !in branchIndices) return@any false
+                    val check = instructions[checkIndex]
+                    check.opcode == Opcode.IF_NEZ &&
+                        (check as? OneRegisterInstruction)?.registerA == dest &&
+                        (index + 1 until checkIndex).none { mid ->
+                            instructions[mid].opcode.setsRegister() &&
+                                (instructions[mid] as? OneRegisterInstruction)?.registerA == dest
+                        } &&
+                        (checkIndex + 1..lastBranch).none { after ->
+                            instructions[after].opcode.setsRegister() &&
+                                (instructions[after] as? OneRegisterInstruction)?.registerA == dest
+                        }
+                }
+            if (!provenZeroOnFallThrough) {
+                throw PatchException(
+                    "NewX media inline-composer slot check writes v$dest at index $index without " +
+                        "proving it zero on the null fall-through path",
+                )
+            }
+            add(dest)
+        }
+    }.distinct()
+    return MediaInlineComposerSlotSkip(
+        firstBranchIndex = firstBranch,
+        skipIndex = lastBranch + 1,
+        skippedWrites = skippedWrites,
+    )
+}
+
+private val CONDITIONAL_BRANCH_OPCODES = setOf(
+    Opcode.IF_EQ, Opcode.IF_NE, Opcode.IF_LT, Opcode.IF_GE, Opcode.IF_GT, Opcode.IF_LE,
+    Opcode.IF_EQZ, Opcode.IF_NEZ, Opcode.IF_LTZ, Opcode.IF_GEZ, Opcode.IF_GTZ, Opcode.IF_LEZ,
+)
+
+private val GOTO_OPCODES = setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
+
+private fun staticCallArgumentRegisters(instruction: Instruction, parameterTypes: List<CharSequence>): List<Int>? {
+    val regs = instruction.registersUsed
+    val result = mutableListOf<Int>()
+    var pos = 0
+    for (type in parameterTypes) {
+        if (pos >= regs.size) return null
+        result += regs[pos]
+        pos += if (type.toString() == "J" || type.toString() == "D") 2 else 1
+    }
+    return result
+}
 
 private fun resolvePostDetailSlotNavigationField(postDetailInit: Match): FieldReference {
-    val instructions = postDetailInit.method.instructions.toList()
-    val stringIndex =
-        requireExactlyOne(
-            "PostDetail $INLINE_COMPOSER_SLOT_TAG string",
-            instructions.indices.filter { index ->
-                val insn = instructions[index]
-                (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
-                    (insn as? ReferenceInstruction)?.reference?.toString() == INLINE_COMPOSER_SLOT_TAG
-            },
-        ) { "index=$it" }
+    val instructions = postDetailInit.originalMethod.implementation?.instructions?.toList().orEmpty()
+    val stringIndex = instructions.inlineComposerSlotStringIndex("PostDetail")
     val stringReg = (instructions[stringIndex] as OneRegisterInstruction).registerA
 
     val slotNavTypes = mutableListOf<String>()
@@ -176,7 +271,7 @@ private fun resolvePostDetailSlotNavigationField(postDetailInit: Match): FieldRe
     val slotNavType = requireExactlyOne("NewX PostDetail inline-composer SlotNavigation type", slotNavTypes.distinct())
     return requireExactlyOne(
         "NewX PostDetail inline-composer SlotNavigation field",
-        postDetailInit.classDef.instanceFields.filter { it.type == slotNavType },
+        postDetailInit.originalClassDef.instanceFields.filter { it.type == slotNavType },
     ) { "${it.definingClass}->${it.name}:${it.type}" }
 }
 
@@ -209,7 +304,8 @@ private fun resolvePostDetailSlotActivationCallIndex(
             val method = (call as? ReferenceInstruction)?.reference as? MethodReference ?: continue
             if (method.definingClass != slotNavField.type) continue
             if (method.returnType != "V") continue
-            if (method.parameterTypes.map { it.toString() } != expectedParams) continue
+            // 12.52+ R8 swaps the SlotNavigation navigate parameters to (Function2, Function1).
+            if (method.parameterTypes.map { it.toString() }.sorted() != expectedParams) continue
 
             val receiverReg =
                 when (call) {
@@ -258,7 +354,7 @@ val newXHidePostReplyBarPatch =
             newXToggle(
                 id = "newx.post_actions_media.hide_post_reply_bar",
                 category = Categories.POST_ACTIONS_MEDIA,
-                strings = settingStrings("piko_newx_hide_post_reply_bar"),
+                strings = settingStrings("piko_newx_hide_post_reply_bar_title", summary = "piko_newx_hide_post_reply_bar_summary"),
                 order = 100,
                 defaultValue = false,
             )
@@ -268,7 +364,7 @@ val newXHidePostReplyBarPatch =
             if (slotMatches.size != 2) {
                 throw PatchException(
                     "Expected exactly 2 constructors defining '$INLINE_COMPOSER_SLOT_TAG', found ${slotMatches.size}: " +
-                        slotMatches.joinToString { "${it.classDef.type}->${it.method.name}" },
+                        slotMatches.joinToString { "${it.originalClassDef.type}->${it.originalMethod.name}" },
                 )
             }
 
@@ -278,8 +374,8 @@ val newXHidePostReplyBarPatch =
             val postDetailInit =
                 requireExactlyOne(
                     "NewX PostDetail inline-composer-slot constructor",
-                    slotMatches.filter { it.classDef.type.startsWith("Lcom/x/postdetail/") },
-                ) { it.classDef.type }
+                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/postdetail/") },
+                ) { it.originalClassDef.type }
             val slotNavField = resolvePostDetailSlotNavigationField(postDetailInit)
             val activationReaders =
                 Fingerprint(
@@ -295,21 +391,14 @@ val newXHidePostReplyBarPatch =
                 ).matchAllOrNull().orEmpty()
             val activationMatch =
                 requireExactlyOne("NewX PostDetail inline-composer activation method", activationReaders) {
-                    "${it.classDef.type}->${it.method.name}"
+                    "${it.originalClassDef.type}->${it.originalMethod.name}"
                 }
-            val activationOwner = mutableClassDefBy(activationMatch.classDef.type)
+            val activationOwner = mutableClassDefBy(activationMatch.originalClassDef.type)
             val (expandedActivationMethod, activationSettingRegister) =
                 activationOwner.expandWithReservedByteRegister(activationMatch.method)
             val activationCallIndex = resolvePostDetailSlotActivationCallIndex(expandedActivationMethod, slotNavField)
             expandedActivationMethod.insertHook(index = activationCallIndex, relocateBranchTargets = true) {
-                constString(activationSettingRegister, hidePostReplyBar.id)
-                invokeStatic(
-                    methodReference(
-                        "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
-                    ),
-                    activationSettingRegister,
-                )
-                moveResult(activationSettingRegister, "Z")
+                readToggle(activationSettingRegister, hidePostReplyBar.id)
                 ifNez(activationSettingRegister, Target.AfterOriginal(1))
             }
 
@@ -319,32 +408,36 @@ val newXHidePostReplyBarPatch =
             val mediaInit =
                 requireExactlyOne(
                     "NewX Media inline-composer-slot constructor",
-                    slotMatches.filter { it.classDef.type.startsWith("Lcom/x/media/") },
-                ) { it.classDef.type }
-            val mediaOwner = mutableClassDefBy(mediaInit.classDef.type)
+                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/media/") },
+                ) { it.originalClassDef.type }
+            val mediaOwner = mutableClassDefBy(mediaInit.originalClassDef.type)
             val (expandedMediaInit, mediaSettingRegister) =
                 mediaOwner.expandWithReservedByteRegister(mediaInit.method)
-            val gate =
-                resolveMediaInlineComposerFactoryGate(
-                    ownerType = mediaInit.classDef.type,
-                    instructions = expandedMediaInit.instructions.toList(),
-                )
-            if (gate.factoryRegister !in 0..15) {
-                throw PatchException(
-                    "Media inline-composer factory register out of 4-bit range: v${gate.factoryRegister}",
-                )
+            val mediaInstructions = expandedMediaInit.instructions.toList()
+            val gates = mediaInlineComposerFactoryGateCandidates(mediaInit.originalClassDef.type, mediaInstructions)
+            if (gates.size > 1) {
+                throw PatchException("Expected one NewX media inline-composer factory gate, found ${gates.size}")
             }
-            expandedMediaInit.insertHook(index = gate.ifEqzIndex, relocateBranchTargets = true) {
-                constString(mediaSettingRegister, hidePostReplyBar.id)
-                invokeStatic(
-                    methodReference(
-                        "$SETTINGS_REGISTRY_DESCRIPTOR->getBooleanOrDefault(Ljava/lang/String;)Z",
-                    ),
-                    mediaSettingRegister,
-                )
-                moveResult(mediaSettingRegister, "Z")
-                ifEqz(mediaSettingRegister, Target.Original)
-                constInt(gate.factoryRegister, 0)
+            if (gates.isEmpty()) {
+                val skip = resolveMediaInlineComposerSlotSkip(mediaInstructions)
+                expandedMediaInit.insertHook(index = skip.firstBranchIndex, relocateBranchTargets = true) {
+                    readToggle(mediaSettingRegister, hidePostReplyBar.id)
+                    ifEqz(mediaSettingRegister, Target.Original)
+                    skip.skippedWrites.forEach { register -> constInt(register, 0) }
+                    goto(Target.AfterOriginal(skip.skipIndex - skip.firstBranchIndex))
+                }
+            } else {
+                val gate = gates.single()
+                if (gate.factoryRegister !in 0..15) {
+                    throw PatchException(
+                        "Media inline-composer factory register out of 4-bit range: v${gate.factoryRegister}",
+                    )
+                }
+                expandedMediaInit.insertHook(index = gate.ifEqzIndex, relocateBranchTargets = true) {
+                    readToggle(mediaSettingRegister, hidePostReplyBar.id)
+                    ifEqz(mediaSettingRegister, Target.Original)
+                    constInt(gate.factoryRegister, 0)
+                }
             }
         }
     }

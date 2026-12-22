@@ -31,8 +31,6 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 private const val ERROR_PACKAGE = "Lcom/x/repositories/errors/"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val POST_FAILURE_FIELD_NAME = "POST_FAILURE"
-private const val LIST_DESCRIPTOR = "Ljava/util/List;"
-private const val INTEGER_DESCRIPTOR = "Ljava/lang/Integer;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val THROWABLE_DESCRIPTOR = "Ljava/lang/Throwable;"
 private const val SERVER_ERROR_HANDLER_DESCRIPTOR =
@@ -89,13 +87,13 @@ val newXServerLoggingPatch =
                 group(Groups.DEBUG_TOOLS) {
                     toggle(
                         id = "newx.advanced.debug_tools.server_logging",
-                        strings = settingStrings("piko_newx_server_logging"),
+                        strings = settingStrings("piko_newx_server_logging_title", summary = "piko_newx_server_logging_summary"),
                         order = 150,
                         defaultValue = true,
                     )
                     action(
                         id = "newx.advanced.debug_tools.save_server_logs",
-                        strings = settingStrings("piko_newx_save_server_logs"),
+                        strings = settingStrings("piko_newx_save_server_logs_title", summary = "piko_newx_save_server_logs_summary"),
                         order = 200,
                         handlerClassDescriptor = SERVER_ERROR_HANDLER_DESCRIPTOR,
                     )
@@ -159,19 +157,16 @@ private fun patchServerErrorConstructors() {
 
         val implementation = constructor.implementation
             ?: throw PatchException("NewX ${target.className} constructor has no implementation")
-        val returnIndices = implementation.instructions.mapIndexedNotNull { index, instruction ->
-            index.takeIf { instruction.opcode == Opcode.RETURN_VOID }
-        }
-        if (returnIndices.size != 1) {
-            throw PatchException(
-                "Expected one return in NewX ${target.className} constructor, found " +
-                    "${returnIndices.size}",
-            )
-        }
+        val returnIndex = requireExactlyOne(
+            "return in NewX ${target.className} constructor",
+            implementation.instructions.mapIndexedNotNull { index, instruction ->
+                index.takeIf { instruction.opcode == Opcode.RETURN_VOID }
+            },
+        )
 
         // `p0` is the receiver; `insertHook` emits `invoke-static/range` itself when the
         // receiver does not fit the four-bit operand of `invoke-static`.
-        constructor.insertHook(returnIndices.single(), relocateBranchTargets = false) {
+        constructor.insertHook(returnIndex, relocateBranchTargets = false) {
             invokeStatic(
                 methodReference("$LOGGER_DESCRIPTOR->captureServerError($THROWABLE_DESCRIPTOR)V"),
                 constructor.p0Register,
