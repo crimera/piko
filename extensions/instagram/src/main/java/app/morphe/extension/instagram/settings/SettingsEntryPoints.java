@@ -24,17 +24,14 @@ import app.morphe.extension.shared.ui.Dim;
 public final class SettingsEntryPoints {
     private SettingsEntryPoints() {}
 
-    public static void addSettingsGear(ViewGroup viewGroup) {
+    public static ImageView addSettingsGear(ViewGroup viewGroup) {
+        ImageView imageView = null;
         try {
-            if (viewGroup == null) {
-                return;
-            }
+            if (viewGroup == null) return null;
 
-            ImageView imageView = InstagramUi.addImageViewToViewGroup(
+            imageView = InstagramUi.addImageViewToViewGroup(
                     viewGroup, InstagramUi.DRAWABLE_GEAR_ICON, FragmentHook::startSettings);
-            if (imageView == null) {
-                return;
-            }
+            if (imageView == null) return null;
             imageView.setContentDescription(str("piko_title_settings"));
 
             Context context = viewGroup.getContext();
@@ -46,6 +43,7 @@ public final class SettingsEntryPoints {
         } catch (Exception e) {
             Logger.printException(() -> "Failed addSettingsGear: ", e);
         }
+        return imageView;
     }
 
     public static void addSettingsButton(ViewGroup viewGroup, int bottomMargin) throws Exception {

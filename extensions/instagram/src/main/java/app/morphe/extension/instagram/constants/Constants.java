@@ -36,6 +36,7 @@ public class Constants {
     public static final String AB_GHOST_MODE_ICON = "GHOST_MODE_ICON";
     public static final String AB_JUMP_OLDEST_ICON = "JUMP_OLDEST_ICON";
     public static final String AB_PROFILE_INFO_ICON = "PROFILE_INFO_ICON";
+    public static final String AB_SAVED_ICON = "SAVED_ICON";
 
     public static final String PIKO_FRAGMENT_TITLE = "piko_frag_title";
     public static final String PIKO_FRAGMENT_NAME = "piko_frag_name";

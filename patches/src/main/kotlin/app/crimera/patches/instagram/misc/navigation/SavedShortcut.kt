@@ -184,13 +184,18 @@ internal fun installSavedShortcut() {
     ).originalMethod
     requirePublic("Saved opener constructor", openerConstructor.accessFlags)
 
-    // p0 = activity.
+    // v0 = scratch, p0 = activity. Action bar buttons can sit in other activities, which have no session here.
     replaceBridge(
         "activitySession",
-        registers = 1,
+        registers = 2,
         """
+            instance-of v0, p0, ${mainActivity.type}
+            if-eqz v0, :other_activity
             check-cast p0, ${mainActivity.type}
             iget-object p0, p0, ${sessionField.definingClass}->${sessionField.name}:${sessionField.type}
+            return-object p0
+            :other_activity
+            const/4 p0, 0x0
             return-object p0
         """,
     )

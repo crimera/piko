@@ -7,8 +7,8 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.content.Context;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
@@ -26,33 +26,54 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.annotation.Implementation;
+import org.robolectric.annotation.Implements;
 import org.robolectric.shadows.ShadowToast;
 
 import java.util.Set;
 
 import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Utils;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = 30, manifest = Config.NONE)
+@Config(sdk = 30, manifest = Config.NONE, shadows = FeedSwitcherActionBarTest.SavedBridge.class)
 public class FeedSwitcherActionBarTest {
+    public static class MainActivity extends Activity {
+        int savedOpens;
+    }
+
+    @Implements(value = SavedShortcut.class, isInAndroidSdk = false)
+    public static class SavedBridge {
+        // The navigation patch supplies this lookup in Instagram.
+        @Implementation
+        protected static Object activitySession(Object activity) {
+            return activity instanceof MainActivity ? activity : null;
+        }
+
+        @Implementation
+        protected static void openSavedBridge(Object activity, Object session) {
+            ((MainActivity) activity).savedOpens++;
+        }
+    }
+
     private final int rightId = View.generateViewId();
-    private Context context;
+    private MainActivity context;
     private LinearLayout bar;
     private View tabs;
 
     @Before
     public void setUp() {
-        context = RuntimeEnvironment.getApplication();
-        Utils.setContext(context);
+        Utils.setContext(RuntimeEnvironment.getApplication());
+        context = Robolectric.buildActivity(MainActivity.class).setup().get();
         Pref.mainFeedActionBarButtons();
         Pref.setFirstTimePiko(false);
         bar = new LinearLayout(context);
-        Robolectric.buildActivity(Activity.class).setup().get().setContentView(bar);
+        context.setContentView(bar);
         FrameLayout title = new FrameLayout(context);
         tabs = new View(context);
         title.addView(tabs);
@@ -63,6 +84,151 @@ public class FeedSwitcherActionBarTest {
     @After
     public void resetPatchStatus() {
         SettingsStatus.viewStoriesAnonymously = false;
+        SettingsStatus.customizeNavigationBar = false;
+    }
+
+    @Test
+    public void inboxIgnoresPreviouslySelectedSavedIcon() {
+        SettingsStatus.viewStoriesAnonymously = true;
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_INBOX.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_GHOST_MODE_ICON, Constants.AB_SAVED_ICON));
+
+        LinearLayout inbox = new LinearLayout(context);
+        View compose = new View(context);
+        inbox.addView(compose);
+        ActionBarPatch.inboxActionBarButton(inbox);
+
+        assertEquals(3, inbox.getChildCount());
+        assertEquals(str("piko_title_settings"), inbox.getChildAt(0).getContentDescription());
+        assertEquals(str("piko_turn_on_all_ghost_modes"), inbox.getChildAt(1).getContentDescription());
+        assertSame(compose, inbox.getChildAt(2));
+    }
+
+    @Test
+    public void savedOpensFromTheHomeActionBar() {
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
+
+        LinearLayout home = new LinearLayout(context);
+        ActionBarPatch.mainFeedActionBarButton(home);
+        ActionBarPatch.mainFeedActionBarButton(home);
+
+        assertEquals(1, home.getChildCount());
+        View saved = home.getChildAt(0);
+        assertEquals(str("piko_navigation_saved_shortcut_label"), saved.getContentDescription());
+        SystemClock.sleep(1000);
+        assertTrue(saved.performClick());
+        assertEquals(1, context.savedOpens);
+    }
+
+    @Test
+    public void homeRebindKeepsOneSavedButtonUntilDeselected() {
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_CREATE, Constants.AB_NOTIFICATIONS, Constants.AB_SAVED_ICON));
+        LinearLayout home = new LinearLayout(context);
+        View notifications = new View(context);
+        home.addView(notifications);
+
+        ActionBarPatch.mainFeedActionBarButton(home);
+        ActionBarPatch.mainFeedActionBarButton(home);
+
+        assertEquals(2, home.getChildCount());
+        assertSame(notifications, home.getChildAt(1));
+        View saved = home.getChildAt(0);
+        assertEquals(str("piko_navigation_saved_shortcut_label"), saved.getContentDescription());
+        assertTrue(saved.hasOnClickListeners());
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_CREATE, Constants.AB_NOTIFICATIONS));
+        ActionBarPatch.mainFeedActionBarButton(home);
+        assertEquals(1, home.getChildCount());
+        assertSame(notifications, home.getChildAt(0));
+    }
+
+    @Test
+    public void homeRebindKeepsSelectedIconsInOrderBeforeNotifications() {
+        SettingsStatus.viewStoriesAnonymously = true;
+        SettingsStatus.customizeNavigationBar = true;
+        Pref.setTurnOnAllGhostModes(false);
+        Set<String> all = Set.of(Constants.AB_GHOST_MODE_ICON, Constants.AB_SETTINGS_ICON,
+                Constants.AB_SAVED_ICON, Constants.AB_NOTIFICATIONS);
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, all);
+        LinearLayout home = new LinearLayout(context);
+        View notifications = new View(context);
+        home.addView(notifications);
+        context.setContentView(home);
+
+        ActionBarPatch.mainFeedActionBarButton(home);
+        ActionBarPatch.mainFeedActionBarButton(home);
+        assertEquals(4, home.getChildCount());
+        View ghost = home.getChildAt(0);
+        assertGhostSwitch(ghost, false);
+        assertTrue(ghost.performClick());
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertGhostSwitch(ghost, true);
+        View settings = home.getChildAt(1);
+        View saved = home.getChildAt(2);
+        assertEquals(str("piko_title_settings"), settings.getContentDescription());
+        assertTrue(settings.performClick());
+        assertEquals(Constants.PIKO_FRAGMENT_SETTINGS, Shadows.shadowOf(RuntimeEnvironment.getApplication())
+                .getNextStartedActivity().getStringExtra(Constants.PIKO_FRAGMENT_NAME));
+        assertEquals(str("piko_navigation_saved_shortcut_label"), saved.getContentDescription());
+        assertSame(notifications, home.getChildAt(3));
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON, Constants.AB_NOTIFICATIONS));
+        ActionBarPatch.mainFeedActionBarButton(home);
+        assertEquals(3, home.getChildCount());
+        assertSame(settings, home.getChildAt(0));
+        assertSame(saved, home.getChildAt(1));
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, all);
+        ActionBarPatch.mainFeedActionBarButton(home);
+        assertEquals(4, home.getChildCount());
+        assertGhostSwitch(home.getChildAt(0), true);
+        assertSame(settings, home.getChildAt(1));
+        assertSame(saved, home.getChildAt(2));
+        assertSame(notifications, home.getChildAt(3));
+
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_NOTIFICATIONS));
+        ActionBarPatch.mainFeedActionBarButton(home);
+        assertEquals(1, home.getChildCount());
+        assertSame(notifications, home.getChildAt(0));
+    }
+
+    @Test
+    public void unavailableSavedLeavesDefaultHomeActionsAndPreservesTheSelection() {
+        Set<String> selected = Set.of(Constants.AB_CREATE, Constants.AB_NOTIFICATIONS, Constants.AB_SAVED_ICON);
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, selected);
+
+        SettingsStatus.customizeNavigationBar = false;
+        assertEquals(Set.of(Constants.AB_CREATE, Constants.AB_NOTIFICATIONS), Pref.mainFeedActionBarButtons());
+
+        SettingsStatus.customizeNavigationBar = true;
+        assertEquals(selected, Pref.mainFeedActionBarButtons());
+    }
+
+    @Test
+    public void inlineHeaderKeepsChoiceOrderWithSavedButton() {
+        SettingsStatus.viewStoriesAnonymously = true;
+        SettingsStatus.customizeNavigationBar = true;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key,
+                Set.of(Constants.AB_GHOST_MODE_ICON, Constants.AB_SETTINGS_ICON, Constants.AB_SAVED_ICON));
+        ActionBarPatch.feedSwitcherActionBarButtons(tabs, rightId);
+        ViewGroup icons = (ViewGroup) bar.getChildAt(2);
+        assertEquals(3, icons.getChildCount());
+        assertEquals(str("piko_turn_on_all_ghost_modes"), icons.getChildAt(0).getContentDescription());
+        assertEquals(str("piko_title_settings"), icons.getChildAt(1).getContentDescription());
+        assertEquals(str("piko_navigation_saved_shortcut_label"), icons.getChildAt(2).getContentDescription());
+        assertTrue(icons.getChildAt(2).hasOnClickListeners());
+
+        // Without the navigation patch the Saved bridges are stubs, so the button is left out.
+        SettingsStatus.customizeNavigationBar = false;
+        SharedPref.setSetPref(Settings.ACTION_BAR_MAIN_FEED.key, Set.of(Constants.AB_SAVED_ICON));
+        ActionBarPatch.feedSwitcherActionBarButtons(tabs, rightId);
+        assertEquals(2, bar.getChildCount());
     }
 
     @Test

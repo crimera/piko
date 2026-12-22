@@ -23,6 +23,8 @@ import android.widget.Switch;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -31,6 +33,8 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.patches.dm.JumpToOldestMessage;
 import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
+import app.morphe.extension.crimera.sheet.SheetUtils;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.settings.SettingsEntryPoints;
@@ -48,6 +52,7 @@ import app.morphe.extension.shared.ResourceUtils;
 import com.instagram.common.session.UserSession;
 
 public class ActionBarPatch {
+    private enum HomeButton { GHOST_MODE, SETTINGS, SAVED }
 
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
     private static final Object FEED_SWITCHER_BUTTONS = new Object();
@@ -130,14 +135,14 @@ public class ActionBarPatch {
         });
     }
 
-    private static void ghostModeToggle(ViewGroup viewGroup) {
-        if(SettingsStatus.hasGhostModeFeatures()){
+    private static ImageView ghostModeToggle(ViewGroup viewGroup) {
+        if (SettingsStatus.hasGhostModeFeatures()) {
             boolean ghostModeToggle = Pref.getTurnOnAllGhostModes();
 
             String iconStr = ghostModeToggle ? InstagramUi.DRAWABLE_EYE_STROKE_ICON:InstagramUi.DRAWABLE_EYE_ICON;
             ImageView imageView = InstagramUi.addImageViewToViewGroup(viewGroup, iconStr, null);
             if (imageView == null) {
-                return;
+                return null;
             }
             imageView.setContentDescription(str("piko_turn_on_all_ghost_modes"));
             imageView.setAccessibilityDelegate(GHOST_MODE_SWITCH);
@@ -163,8 +168,9 @@ public class ActionBarPatch {
                     }
                 }
             });
+            return imageView;
         }
-
+        return null;
     }
 
     public static void mainFeedActionBarButton(ViewGroup viewGroup) {
@@ -173,7 +179,7 @@ public class ActionBarPatch {
                 return;
             }
 
-            addHomeButtons(viewGroup, Pref.mainFeedActionBarButtons());
+            updateHomeButtons(viewGroup, Pref.mainFeedActionBarButtons());
             HomeActionBarLayout.observe(
                     viewGroup,
                     NavigationBarPatch::effectiveNotificationsVisibility
@@ -185,9 +191,54 @@ public class ActionBarPatch {
         }
     }
 
-    private static void addHomeButtons(ViewGroup host, Set<String> buttons) {
-        if (buttons.contains(Constants.AB_GHOST_MODE_ICON)) ghostModeToggle(host);
-        if (buttons.contains(Constants.AB_SETTINGS_ICON)) SettingsEntryPoints.addSettingsGear(host);
+    private static void updateHomeButtons(ViewGroup host, Set<String> buttons) {
+        EnumSet<HomeButton> selected = EnumSet.noneOf(HomeButton.class);
+        if (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures()) {
+            selected.add(HomeButton.GHOST_MODE);
+        }
+        if (buttons.contains(Constants.AB_SETTINGS_ICON)) selected.add(HomeButton.SETTINGS);
+        Activity activity = buttons.contains(Constants.AB_SAVED_ICON)
+                ? SheetUtils.findActivity(host.getContext()) : null;
+        if (SavedShortcut.canOpen(activity)) selected.add(HomeButton.SAVED);
+
+        EnumMap<HomeButton, View> existing = new EnumMap<>(HomeButton.class);
+        for (int i = host.getChildCount() - 1; i >= 0; i--) {
+            View child = host.getChildAt(i);
+            if (!(child.getTag() instanceof HomeButton button)) continue;
+            if (selected.contains(button)) {
+                existing.put(button, child);
+            } else {
+                host.removeViewAt(i);
+            }
+        }
+
+        // Instagram keeps a trailing native action on the regular header. The feed switcher has none.
+        int nativeCount = host.getChildCount() - existing.size();
+        int index = Math.max(0, nativeCount - 1);
+        for (HomeButton button : selected) {
+            View icon = existing.get(button);
+            if (icon == null) {
+                icon = switch (button) {
+                    case GHOST_MODE -> ghostModeToggle(host);
+                    case SETTINGS -> SettingsEntryPoints.addSettingsGear(host);
+                    case SAVED -> addSavedButton(host, activity);
+                };
+                if (icon == null) continue;
+                icon.setTag(button);
+            }
+            if (host.getChildAt(index) != icon) {
+                host.removeView(icon);
+                host.addView(icon, index);
+            }
+            index++;
+        }
+    }
+
+    private static ImageView addSavedButton(ViewGroup host, Activity activity) {
+        ImageView imageView = InstagramUi.addImageViewToViewGroup(
+                host, InstagramUi.DRAWABLE_SAVED_ICON, () -> SavedShortcut.open(activity));
+        if (imageView != null) imageView.setContentDescription(str("piko_navigation_saved_shortcut_label"));
+        return imageView;
     }
 
     public static void feedSwitcherActionBarButtons(View tabs, int rightButtonsId) {
@@ -200,8 +251,12 @@ public class ActionBarPatch {
 
         Set<String> buttons = Pref.mainFeedActionBarButtons();
         if (!buttons.contains(Constants.AB_SETTINGS_ICON)
+                && !buttons.contains(Constants.AB_SAVED_ICON)
                 && !(buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures())) return;
+
         LinearLayout actions = new LinearLayout(bar.getContext());
+        updateHomeButtons(actions, buttons);
+        if (actions.getChildCount() == 0) return;
         actions.setTag(FEED_SWITCHER_BUTTONS);
 
         View right = bar.findViewById(rightButtonsId);
@@ -213,9 +268,6 @@ public class ActionBarPatch {
             int index = Math.min(bar.indexOfChild(title) + 2, bar.getChildCount());
             bar.addView(actions, index);
         }
-        addHomeButtons(actions, buttons);
-        // The shared icon helper inserts before the last child. This host has no trailing native button.
-        if (actions.getChildCount() == 2) actions.bringChildToFront(actions.getChildAt(0));
     }
 
     public static String filterHomeAction(String action) {

@@ -588,7 +588,15 @@ public class Pref {
     }
 
     public static Set<String> mainFeedActionBarButtons() {
-        return loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true);
+        Set<String> buttons = loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true);
+        if (SettingsStatus.customizeNavigationBar || !buttons.contains(Constants.AB_SAVED_ICON)) {
+            return buttons;
+        }
+
+        // Preserve the saved choice, but don't let it force a different home header without the patch.
+        Set<String> available = new HashSet<>(buttons);
+        available.remove(Constants.AB_SAVED_ICON);
+        return available;
     }
 
     public static Set<String> userProfileActionBarButtons() {
