@@ -56,7 +56,7 @@ public class AddReelButton {
                     view -> DownloadUtils.externalDownloader(mediaObject, currentMediaIndex));
         }
         if (Pref.moreOptionsOnPost()) {
-            addReelButton(context, helperObject, InstagramUi.DRAWABLE_BULB_ICON, str("piko_more_options"),
+            addReelButton(context, helperObject, InstagramUi.DRAWABLE_MORE_OPTIONS_ICON, str("piko_more_options"),
                     view -> MoreOptionsPatch.reelMoreOptions(context, mediaObject, currentMediaIndex,
                             ReelDownload.pauseForDialog(viewer)));
         }

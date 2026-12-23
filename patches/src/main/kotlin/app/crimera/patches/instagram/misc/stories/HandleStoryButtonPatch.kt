@@ -19,6 +19,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.PatchException
@@ -95,6 +96,37 @@ internal object SelfStoryOnCLickStoryButtonFingerprint : Fingerprint(
     ),
 )
 
+private fun patchStoryButtonIcons() {
+    val lookup = Fingerprint(
+        classFingerprint = SelfStoryAddStoryButtonFingerprint,
+        isStatic = true,
+        returnType = "I",
+        parameters = listOf("L", "Ljava/lang/CharSequence;"),
+        filters = listOf(
+            methodCall(smali = "Ljava/lang/Object;->toString()Ljava/lang/String;"),
+            opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+            literal(0),
+            opcode(Opcode.RETURN, MatchAfterImmediately()),
+        ),
+    ).match()
+
+    val (_, label, noIcon, result) = lookup.instructionMatches
+    val labelRegister = label.instruction.registersUsed.single()
+    val iconRegister = result.instruction.registersUsed.single()
+    if (noIcon.instruction.registersUsed != listOf(iconRegister) || labelRegister == iconRegister) {
+        throw PatchException("Unexpected story menu icon registers")
+    }
+
+    // Instagram jumps to the zero assignment only when no native icon matched the label.
+    lookup.method.addInstructions(
+        result.index,
+        """
+        invoke-static/range {v$labelRegister .. v$labelRegister}, $STORY_BUTTON_EXTENSION_CLASS->storyButtonIcon(Ljava/lang/String;)I
+        move-result v$iconRegister
+        """.trimIndent(),
+    )
+}
+
 private fun patchStoryDialogPlayback() {
     val pause = Fingerprint(
         definingClass = REEL_VIEWER,
@@ -143,6 +175,7 @@ val handleStoryButtonPatch =
         execute {
 
             patchStoryDialogPlayback()
+            patchStoryButtonIcons()
             val otherStoryMenu = OtherStoryMenuFingerprint.match()
             SelfStoryAddStoryButtonFingerprint.match().let {
                 val listIndex = it.instructionMatches.last().index

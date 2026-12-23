@@ -101,7 +101,7 @@ public class FeedButton {
     }
 
     public static MediaOption$Option morePostOptionOverflowButton(){
-        return FeedButton.initOverflowButton("PIKO_MORE_POST_OPTION", 501, InstagramUi.DRAWABLE_BULB_ICON);
+        return FeedButton.initOverflowButton("PIKO_MORE_POST_OPTION", 501, InstagramUi.DRAWABLE_MORE_OPTIONS_ICON);
     }
 
     public static MediaOption$Option debugOverflowButton(){

@@ -29,7 +29,8 @@ public final class InstagramUi {
     public static final String DRAWABLE_LOCK_ICON = "instagram_lock_pano_outline_24";
     public static final String DRAWABLE_INFO_ICON = "instagram_info_outline_24";
     public static final String DRAWABLE_DEBUG_ICON = "instagram_app_instagram_pano_outline_24";
-    public static final String DRAWABLE_BULB_ICON = "instagram_bulb_outline_24";
+    public static final String DRAWABLE_MORE_OPTIONS_ICON = "instagram_circle_more_outline_24";
+    public static final String DRAWABLE_STORY_MENTION_ICON = "instagram_story_mention_outline_24";
     public static final String DRAWABLE_GEAR_ICON = "threads_icons_cotton_gear_outline_24";
     public static final String DRAWABLE_SAVED_ICON = "instagram_save_pano_outline_24";
     public static final String DRAWABLE_ADS_ICON = "instagram_ads_outline_24";

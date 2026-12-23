@@ -17,7 +17,10 @@ import android.content.DialogInterface;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.entity.MediaData;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.feed.MoreOptionsPatch;
 import app.morphe.extension.crimera.ObjectBrowser;
@@ -54,6 +57,20 @@ public class StoryButton {
         }
 
         return buttonList;
+    }
+
+    public static int storyButtonIcon(String label) {
+        String icon;
+        if (str("piko_view_story_mentions").equals(label)) {
+            icon = InstagramUi.DRAWABLE_STORY_MENTION_ICON;
+        } else if (str("piko_download_options").equals(label)) {
+            icon = InstagramUi.DRAWABLE_DOWNLOAD_ICON;
+        } else if (str("piko_more_options").equals(label)) {
+            icon = InstagramUi.DRAWABLE_MORE_OPTIONS_ICON;
+        } else {
+            return 0;
+        }
+        return ResourceUtils.getIdentifier(ResourceType.DRAWABLE, icon);
     }
 
     public static boolean storyDialogAction(CharSequence buttonText, Activity activity, UserSession session,
