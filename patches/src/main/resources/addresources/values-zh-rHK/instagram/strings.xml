@@ -113,8 +113,6 @@
     <string name="piko_copy_post_description">複製帖子描述</string>
     <string name="piko_copy_post_owner_username">複製發文者的使用者名稱</string>
     <string name="piko_copy_post_owner_fullname">複製發文者的全名</string>
-    <string name="piko_enable_more_options_on_post">在帖子中啟用更多選項</string>
-    <string name="piko_enable_more_options_on_post_desc">在帖子 / Reels 新增一個溢位選單按鈕以取得更多選項，例如複製描述、複製使用者名稱等</string>
     <string name="piko_more_options">更多選項</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隱藏導覽按鈕</string>

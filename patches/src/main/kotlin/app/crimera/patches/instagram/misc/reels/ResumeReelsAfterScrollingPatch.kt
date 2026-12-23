@@ -7,8 +7,8 @@
 package app.crimera.patches.instagram.misc.reels
 
 import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
-import app.crimera.patches.instagram.entity.mediadata.MediaIsVideoFingerprint
-import app.crimera.patches.instagram.entity.mediadata.mediaVideoGetterFingerprint
+import app.crimera.patches.instagram.entity.decoder.modelValueFingerprint
+import app.crimera.patches.instagram.entity.mediadata.mediaVideoGetter
 import app.crimera.patches.instagram.misc.overflowMenuButton.reels.ClipsItemStateToStringFingerprint
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
@@ -67,14 +67,7 @@ private object OrganicReelType : Fingerprint(
     ),
 )
 
-private object VideoDurationSeconds : Fingerprint(
-    definingClass = MEDIA_CLASS_NAME,
-    parameters = emptyList(),
-    returnType = BOXED_DOUBLE,
-    filters = listOf(string("video_duration")),
-)
-
-private fun scrollOutFingerprint(stateType: String) = Fingerprint(
+private fun scrollOutFingerprint(stateType: String, itemType: String) = Fingerprint(
     parameters = listOf("L"),
     returnType = "V",
     filters = listOf(
@@ -84,9 +77,9 @@ private fun scrollOutFingerprint(stateType: String) = Fingerprint(
         opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
         methodCall(smali = "$BOXED_INT->valueOf(I)$BOXED_INT", location = MatchAfterImmediately()),
         opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
-        methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = emptyList(), returnType = "L",
-            location = MatchAfterImmediately()),
-        opcode(Opcode.MOVE_RESULT_OBJECT, MatchAfterImmediately()),
+        fieldAccess(definingClass = ReelPlayerPrepare.originalClassDef.type, type = itemType,
+            opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.IF_EQZ, MatchAfterImmediately()),
         string("AD_OPTIMIZATION_GOAL_VIDEO_VIEWS"),
         fieldAccess(definingClass = stateType, type = BOXED_INT, opcode = Opcode.IGET_OBJECT),
         methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf("L", BOXED_INT),
@@ -103,7 +96,8 @@ private fun scrollOutFingerprint(stateType: String) = Fingerprint(
 
 private fun trackReelSelection(pauseOthers: MethodReference, itemType: String) {
     val pager = Fingerprint(
-        definingClass = pauseOthers.definingClass, parameters = listOf("Z"), returnType = "V",
+        definingClass = pauseOthers.definingClass, isStatic = true, returnType = "V",
+        parameters = listOf("L", pauseOthers.definingClass, "Ljava/lang/String;", "Z"),
         filters = listOf(
             string("ViewerNotCompletelyVisible"),
             methodCall(parameters = emptyList(), returnType = itemType),
@@ -116,16 +110,19 @@ private fun trackReelSelection(pauseOthers: MethodReference, itemType: String) {
     val viewer = pause.instruction.registersUsed.first()
     val instructions = pager.method.implementation!!.instructions
     require(item != viewer && item in 0..15 && viewer in 0..15 &&
-        (selected.index + 1 until pause.index).none { item in instructions[it].registersUsed })
+        (selected.index + 1 until pause.index).none {
+            val instruction = instructions[it]
+            instruction.opcode.setsRegister() && instruction.registersUsed.firstOrNull() == item
+        })
     pager.method.addInstruction(pause.index + 1,
         "invoke-static {v$viewer, v$item}, $PATCHES_DESCRIPTOR/ReelsPlayback;->onReelSelected($OBJECT$OBJECT)V")
 }
 
 private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelStateReader) {
     val stoppedField = start.stopped
-    val pause = scrollOutFingerprint(ClipsItemStateToStringFingerprint.originalClassDef.type)
+    val pause = scrollOutFingerprint(ClipsItemStateToStringFingerprint.originalClassDef.type, reader.snapshot.parameterTypes.single().toString())
     val matches = pause.instructionMatches
-    val player = matches[5].instruction.registersUsed.single()
+    val player = matches[1].instruction.registersUsed.first()
     val stopped = matches[4].instruction.registersUsed.single()
     val item = matches[6].instruction.registersUsed.single()
     val (store, controller) = matches[12].instruction.registersUsed
@@ -133,16 +130,15 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
     val args = write.instruction.registersUsed
     val adArgs = matches[9].instruction.registersUsed
     // Ads keep their own stopped position. Both paths then clear the separate user-pause field.
-    if (args.size != 3 || adArgs.size != 3 || matches[1].instruction.registersUsed.first() != player ||
-        matches[1].methodReference.definingClass != matches[5].methodReference.definingClass ||
+    if (args.size != 3 || adArgs.size != 3 || matches[5].instruction.registersUsed.first() != item ||
         matches[2].instruction.registersUsed != matches[3].instruction.registersUsed ||
         matches[9].methodReference != write.methodReference ||
         args[0] != store || args[1] != item || adArgs != listOf(store, item, stopped) || args[2] == stopped ||
         matches[10].instruction.registersUsed != args
     ) throw PatchException("Unexpected Reels scroll-out position writes")
 
-    val playerItem = matches[5].methodReference
-    val itemClass = classDefBy(playerItem.returnType)
+    val playerItem = matches[5].fieldReference
+    val itemClass = classDefBy(playerItem.type)
     val stateStore = matches[12].fieldReference
     val pausedField = matches[8].fieldReference
     val pauseSetter = matches[10].methodReference
@@ -150,8 +146,7 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
     val organic = OrganicReelType.instructionMatches[1].fieldReference
     val type = itemClass.instanceFields.single { it.type == organic.type }
     val media = itemClass.instanceFields.single { it.type == MEDIA_CLASS_NAME }
-    val isVideo = mediaVideoGetterFingerprint(MediaIsVideoFingerprint.instructionMatches.first().methodReference).originalMethod
-    val getDuration = VideoDurationSeconds.originalMethod
+    val mediaValue = modelValueFingerprint(MEDIA_CLASS_NAME).originalMethod
     val eligible = addReelMethod(
         pause.method.definingClass, "pikoIsResumeVideo", listOf(itemClass.type), "Z", registers = 4,
         instructions = """
@@ -163,7 +158,7 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
             if-ne v0, v1, :no
             iget-object v0, p1, $media
             if-eqz v0, :no
-            invoke-virtual {v0}, $isVideo
+            invoke-virtual {v0}, $mediaVideoGetter
             move-result v0
             return v0
             :no
@@ -173,14 +168,16 @@ private fun rememberScrolledOutPosition(start: ReelStartPosition, reader: ReelSt
     )
     val stop = addReelMethod(
         pause.method.definingClass, "pikoScrolledOutPosition",
-        listOf(playerItem.definingClass, itemClass.type, BOXED_INT), BOXED_INT, registers = 11,
+        listOf(matches[1].methodReference.definingClass, itemClass.type, BOXED_INT), BOXED_INT, registers = 11,
         instructions = """
             invoke-direct {p0, p2}, $eligible
             move-result v0
             if-eqz v0, :none
             iget-object v0, p2, $media
-            invoke-virtual {v0}, $getDuration
+            const v6, ${"video_duration".hashCode()}
+            invoke-virtual {v0, v6}, $mediaValue
             move-result-object v6
+            check-cast v6, $BOXED_DOUBLE
             invoke-virtual {p0}, ${reader.provider}
             move-result-object v5
             invoke-interface {v5, p2}, ${reader.snapshot}

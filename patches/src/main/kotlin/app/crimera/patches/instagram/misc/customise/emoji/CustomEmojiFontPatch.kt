@@ -16,25 +16,23 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import app.morphe.patcher.util.addMethod
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.findInstructionIndicesReversed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val EMOJI_FONT = "$PATCHES_DESCRIPTOR/customise/emoji/EmojiFont;"
 private const val STATIC_LAYOUT_BUILDER = "Landroid/text/StaticLayout\$Builder;"
@@ -95,19 +93,6 @@ private fun MutableClass.findMethod(name: String, parameters: List<String>) =
             method.parameterTypes.map(CharSequence::toString) == parameters
     }
 
-private fun MutableClass.addMethod(name: String, parameters: List<String>, accessFlags: Int, registers: Int,
-                                   body: MethodImplementationBuilder.() -> Unit) {
-    val implementation = MethodImplementationBuilder(registers).apply(body).methodImplementation
-    methods.add(
-        MutableMethod(
-            ImmutableMethod(
-                type, name, parameters.map { ImmutableMethodParameter(it, null, null) },
-                "V", accessFlags, emptySet(), emptySet(), implementation,
-            ),
-        ),
-    )
-}
-
 /**
  * Instagram's own text views (IgTextView, IgEditText...) extend the platform classes, not AppCompat,
  * so EmojiCompat never sees their text. Every text they are given passes through setText.
@@ -126,13 +111,16 @@ private fun MutableClass.hookSetText() {
         )
         return
     }
-    // Registers: v0 this, v1 text, v2 buffer type.
-    addMethod("setText", parameters, AccessFlags.PUBLIC.value, 3) {
-        addInstruction("invoke-static {v1}, $EMOJI_FONT->process($CHAR_SEQUENCE)$CHAR_SEQUENCE".toInstruction())
-        addInstruction("move-result-object v1".toInstruction())
-        addInstruction("invoke-super {v0, v1, v2}, $superclass->setText($CHAR_SEQUENCE$BUFFER_TYPE)V".toInstruction())
-        addInstruction("return-void".toInstruction())
-    }
+    addMethod(
+        name = "setText",
+        parameters = parameters,
+        smali = """
+            invoke-static {p1}, $EMOJI_FONT->process($CHAR_SEQUENCE)$CHAR_SEQUENCE
+            move-result-object p1
+            invoke-super {p0, p1, p2}, $superclass->setText($CHAR_SEQUENCE$BUFFER_TYPE)V
+            return-void
+        """.trimIndent(),
+    )
 }
 
 /** Typing never calls setText, so text fields also re-span their text on every change. */
@@ -144,12 +132,16 @@ private fun MutableClass.hookTextChanges() {
         existing.addInstructions(0, "invoke-static/range {p1 .. p1}, $EMOJI_FONT->onTextChanged($CHAR_SEQUENCE)V")
         return
     }
-    // Registers: v0 this, v1 text, v2-v4 the ints.
-    addMethod("onTextChanged", parameters, AccessFlags.PROTECTED.value, 5) {
-        addInstruction("invoke-static {v1}, $EMOJI_FONT->onTextChanged($CHAR_SEQUENCE)V".toInstruction())
-        addInstruction("invoke-super {v0, v1, v2, v3, v4}, $superclass->onTextChanged(${CHAR_SEQUENCE}III)V".toInstruction())
-        addInstruction("return-void".toInstruction())
-    }
+    addMethod(
+        name = "onTextChanged",
+        accessFlags = listOf(AccessFlags.PROTECTED),
+        parameters = parameters,
+        smali = """
+            invoke-static {p1}, $EMOJI_FONT->onTextChanged($CHAR_SEQUENCE)V
+            invoke-super {p0, p1, p2, p3, p4}, $superclass->onTextChanged(${CHAR_SEQUENCE}III)V
+            return-void
+        """.trimIndent(),
+    )
 }
 
 /** A branch may target the return itself, so put the hook at its original label. */
@@ -180,9 +172,9 @@ val customEmojiFontPatch =
                 """.trimIndent(),
             )
 
-            // Instagram 456.0.0.53.78 has 56 obtain calls across 49 methods, including caption
+            // Instagram 458.0.0.58.163 has 62 obtain calls across 55 methods, including caption
             // and comment layouts. matchAll counts the containing methods.
-            val methods = StaticLayoutObtainFingerprint.matchAll(49..49)
+            val methods = StaticLayoutObtainFingerprint.matchAll(55..55)
             methods.forEach { match ->
                 match.method.apply {
                     findInstructionIndicesReversed { isObtainCall() }.forEach { index ->
@@ -210,7 +202,8 @@ val customEmojiFontPatch =
                 .flatMap { method ->
                     method.implementation?.instructions.orEmpty()
                         .filter { it.opcode == Opcode.NEW_INSTANCE }
-                        .mapNotNull { (it as ReferenceInstruction).reference.toString() }
+                        .map { (it as ReferenceInstruction).reference.toString() }
+                        .filter { type -> classDefByOrNull(type)?.interfaces?.contains(method.returnType) == true }
                 }
                 .distinct()
             var providers = 0

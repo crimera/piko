@@ -174,8 +174,6 @@
     <string name="piko_copy_post_description">Copia descrizione post</string>
     <string name="piko_copy_post_owner_username">Copia nome utente del proprietario del post</string>
     <string name="piko_copy_post_owner_fullname">Copia nome complete del proprietario del post</string>
-    <string name="piko_enable_more_options_on_post">Abilita più opzioni sul post</string>
-    <string name="piko_enable_more_options_on_post_desc">Aggiunge un pulsante di menù fluttuante per ottenere più opzioni su post/reel, come copia la descrizione, copia nome utente, ecc</string>
     <string name="piko_more_options">Altre opzioni</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Nascondi pulsanti di navigazione</string>

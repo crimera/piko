@@ -10,7 +10,6 @@ import app.crimera.patches.instagram.utils.Constants.EDIT_MEDIA_INFO_FRAGMENT_CL
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.InstructionLocation.MatchFirst
-import app.morphe.patcher.checkCast
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
@@ -28,7 +27,6 @@ object EditMediaInfoGetCurrentMediaIdFingerprint : Fingerprint(
         opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
         // Current media index.
         fieldAccess(type = "I", opcode = Opcode.IGET, location = MatchAfterImmediately()),
-        opcode(Opcode.CONST_4, location = MatchAfterImmediately()),
         opcode(Opcode.IF_LTZ, location = MatchAfterImmediately()),
         fieldAccess(definingClass = "this", type = "Ljava/util/List;", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
         methodCall(smali = "Ljava/util/List;->size()I", location = MatchAfterImmediately()),
@@ -39,7 +37,19 @@ object EditMediaInfoGetCurrentMediaIdFingerprint : Fingerprint(
             location = MatchAfterImmediately(),
         ),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        checkCast(MEDIA_CLASS_NAME, location = MatchAfterImmediately()),
+        opcode(Opcode.CHECK_CAST, location = MatchAfterImmediately()),
+    ),
+)
+
+internal fun modelValueFingerprint(modelClass: String) = Fingerprint(
+    definingClass = modelClass,
+    parameters = listOf("I"),
+    returnType = "Ljava/lang/Object;",
+    isStatic = false,
+    filters = listOf(
+        opcode(Opcode.SHR_INT_LIT8),
+        opcode(Opcode.AND_INT_LIT8, location = MatchAfterImmediately()),
+        opcode(Opcode.PACKED_SWITCH, location = MatchAfterImmediately()),
     ),
 )
 

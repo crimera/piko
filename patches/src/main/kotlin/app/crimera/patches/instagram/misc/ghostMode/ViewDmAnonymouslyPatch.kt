@@ -25,18 +25,18 @@ val viewDmAnonymouslyPatch =
         compatibleWith(COMPATIBILITY_INSTAGRAM)
 
         execute {
-            DMSeenFingerprint.method.apply {
-                addInstructions(
-                    1,
-                    """
-                    invoke-static {}, $PREF_DESCRIPTOR->viewDmAnonymously()Z
-                    move-result t0
-                    if-eqz t0, :piko_continue
-                    return-void
-                    """.trimIndent(),
-                    ExternalLabel("piko_continue", getInstruction(1)),
-                )
-            }
+            val seen = DMSeenFingerprint.method
+            seen.addInstructions(
+                1,
+                """
+                invoke-static {}, $PREF_DESCRIPTOR->viewDmAnonymously()Z
+                move-result t0
+                if-eqz t0, :piko_continue
+                return-void
+                """.trimIndent(),
+                ExternalLabel("piko_continue", seen.getInstruction(1)),
+            )
             enableSettings("viewDmAnonymously")
+            addReplyReadHooks(seen)
         }
     }

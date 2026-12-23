@@ -17,7 +17,7 @@ import app.crimera.utils.changeFirstString
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import app.morphe.util.indexOfFirstInstruction
@@ -72,19 +72,14 @@ val moreProfileInfoPatch =
                 )
             }
 
-            val profileStatFormerClass = mutableClassDefBy { it.type == ProfileStatViewFormerFingerprint.method.returnType }
-            val fields = profileStatFormerClass.fields
+            val fields = classDefBy(ProfileStatViewFormerFingerprint.originalMethod.returnType).fields
 
             HeaderComponentContextFieldNameExtension.changeFirstString(fields.first { it.type == "Landroid/content/Context;" }.name)
             HeaderComponentViewFieldNameExtension.changeFirstString(fields.first { it.type == "Landroid/view/View;" }.name)
 
             val userHeaderFields = SetUserNameOnUserHeaderFingerprint.classDef.fields
             val profileInfoField = userHeaderFields.first { it.type.startsWith("Lcom/twitter/profiles/") }
-            val userFieldFromProfileInfo =
-                mutableClassDefBy { it.type == profileInfoField.type }.fields.first {
-                    it.type ==
-                        TWITTER_USER_CLASS_NAME
-                }
+            val userFieldFromProfileInfo = classDefBy(profileInfoField.type).fields.first { it.type == TWITTER_USER_CLASS_NAME }
 
             SetUserNameOnUserHeaderFingerprint.method.apply {
                 val userNameObjectIndex = indexOfFirstInstruction(Opcode.MOVE_RESULT_OBJECT)

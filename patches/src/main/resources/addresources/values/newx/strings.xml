@@ -6,19 +6,12 @@
     <string name="piko_newx_patch_version" translatable="false">Piko %s</string>
     <string name="piko_newx_settings_open_failed">Could not open Piko NewX settings</string>
     <string name="piko_newx_category_timeline_title">Timeline</string>
-    <string name="piko_newx_category_timeline_summary">Manage timeline behavior and appearance</string>
     <string name="piko_newx_category_content_title">Content</string>
-    <string name="piko_newx_category_content_summary">Control promotions, recommendations, sensitive media, and filters</string>
     <string name="piko_newx_category_appearance_title">Appearance</string>
-    <string name="piko_newx_category_appearance_summary">Customize colors and fonts</string>
     <string name="piko_newx_category_post_actions_media_title">Posts and media</string>
-    <string name="piko_newx_category_post_actions_media_summary">Customize post actions, replies, media tabs, downloads, and sharing</string>
     <string name="piko_newx_category_links_title">Links</string>
-    <string name="piko_newx_category_links_summary">Customize shared links and URL behavior</string>
     <string name="piko_newx_category_navigation_title">Navigation</string>
-    <string name="piko_newx_category_navigation_summary">Customize navigation bar and drawer items</string>
     <string name="piko_newx_category_advanced_title">Advanced</string>
-    <string name="piko_newx_category_advanced_summary">Power-user tools, debugging, and settings maintenance</string>
     <string name="piko_newx_backup_restore_title">Backup and restore</string>
     <string name="piko_newx_backup_restore_summary">Save or restore your Piko NewX settings</string>
 
@@ -50,10 +43,14 @@
     <string name="piko_newx_hide_post_reply_bar_summary">Hides the persistent reply bar in post details while keeping the compose button available</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">Hide post author actions</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">Hides the Follow and Message buttons shown for post authors on post details</string>
+    <string name="piko_newx_native_text_selection_menu_title">Native text selection menu</string>
+    <string name="piko_newx_native_text_selection_menu_summary">Uses Android\'s native floating text selection menu with system and third-party text actions</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Hide AI-generated posts</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">Hides selected AI-generated posts from NewX timelines</string>
     <string name="piko_newx_hide_grok_title">Hide Grok buttons</string>
     <string name="piko_newx_hide_grok_summary">Removes Grok buttons from posts, post details, and profile headers</string>
+    <string name="piko_newx_hide_profile_grok_button_title">Hide profile Grok button</string>
+    <string name="piko_newx_hide_profile_grok_button_summary">Removes the Grok button from profile headers</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">User-marked</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Automatically detected</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI source not identified</string>

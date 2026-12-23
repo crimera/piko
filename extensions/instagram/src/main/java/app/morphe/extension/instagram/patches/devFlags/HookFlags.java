@@ -12,6 +12,7 @@ import android.content.SharedPreferences;
 
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Set;
 
 import app.morphe.extension.crimera.PikoUtils;
@@ -35,10 +36,21 @@ public class HookFlags {
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
     private static final String LEGACY_SEARCH_SUGGESTIONS = "63806::0"; // ig_su_in_search_null_state::is_enabled
+    private static final String STORY_NETEGO_SUGGESTIONS = "110765::0"; // ig_su_stories_netego_migration::is_enabled
+    private static final String STORY_MIDCARD_SUGGESTIONS = "119286::4"; // ig_android_stories_midcard_platform::enable_su_midcard
+    private static final String REMOVE_INBOX_SUGGESTIONS = "80010::0"; // ig4a_direct_remove_suggestions::should_remove_suggestions
     private static final String INBOX_SUGGESTIONS_DELAY = "75196::8"; // igd_inbox_fetch_optimizations::null_state_suggestions_queries_delay_ms
+    private static volatile boolean hideSuggestedAccounts;
+
+    private static final Set<String> CAPTION_COMMENT_SHEET_FLAGS = Set.of(
+            "103882::0", // ig_android_feed_caption_post_tap::show_caption_sheet
+            "99585::1" // ig4a_reels_caption_learn_more::is_enabled_for_organic
+    );
+
     // Older catalogs also grouped the search layout and styling flags with the visibility flag.
     private static final Set<String> SUGGESTED_ACCOUNT_KEYS = Set.of(
             PROFILE_SUGGESTIONS, LEGACY_SEARCH_SUGGESTIONS, SEARCH_SUGGESTIONS, INBOX_SUGGESTIONS_DELAY,
+            REMOVE_INBOX_SUGGESTIONS, STORY_NETEGO_SUGGESTIONS, STORY_MIDCARD_SUGGESTIONS,
             "130063::4", // ig_su_in_search_null_state_fbid::should_read_params_from_fbid_mc
             "130063::3", // ig_su_in_search_null_state_fbid::is_blue_follow_button_enabled
             "130063::2", // ig_su_in_search_null_state_fbid::new_see_all_label_enabled
@@ -136,11 +148,25 @@ public class HookFlags {
 
     static void applyFeatureFlags(SharedPreferences settings, Map<String, Boolean> previous,
                                   Map<String, Boolean> overrides, boolean hideSuggestedAccounts) {
+        if (Pref.hasCustomActionBarButtons(Pref.inboxActionBarButtons())) {
+            // The legacy inbox skips the IgdsActionBar that hosts all Piko buttons.
+            overrides.put("77074::0", true); // igd_android_inbox_action_bar_rewrite::is_enabled
+        }
+
+        if (Pref.openReelsOnFollowing()) {
+            // Without sticky mode the dropdown drops For You. Inline switching keeps both feeds in the tab.
+            overrides.put("100761::3", true); // enable_reels_sticky_following_subtab
+            overrides.put("100761::11", true); // enable_reels_sticky_following_subtab_inline_switch
+        }
+
         previous.keySet().removeAll(SUGGESTED_ACCOUNT_KEYS);
         if (hideSuggestedAccounts) {
             overrides.put(PROFILE_SUGGESTIONS, false);
             overrides.put(SEARCH_SUGGESTIONS, false);
             overrides.put(LEGACY_SEARCH_SUGGESTIONS, false);
+            overrides.put(STORY_NETEGO_SUGGESTIONS, false);
+            overrides.put(STORY_MIDCARD_SUGGESTIONS, false);
+            overrides.put(REMOVE_INBOX_SUGGESTIONS, true);
         }
         for (ActionBarButton button : ActionBarButton.values()) {
             Boolean old = previous.remove(button.catalogKey);
@@ -150,15 +176,33 @@ public class HookFlags {
         }
     }
 
-    static Map<String, Long> loadLongFlags(boolean hideSuggestedAccounts) {
+    public static boolean hideInboxSuggestions(String category) {
+        // The same response also carries pending follow requests.
+        return hideSuggestedAccounts && ("message_suggestions".equals(category)
+                || "people_who_follow_you".equals(category)
+                || "suggested_accounts_to_follow".equals(category));
+    }
+
+    static Map<String, Long> loadLongFlags() {
         Map<String, Long> flags = SettingsStatus.recommendedFlags ? FlagsSharedPref.getAllLong() : new HashMap<>();
-        if (hideSuggestedAccounts) {
-            // Older catalogs used this delay to suppress inbox suggestion requests.
-            flags.put(INBOX_SUGGESTIONS_DELAY, 9_000_000_000L);
-        } else {
-            flags.remove(INBOX_SUGGESTIONS_DELAY);
-        }
+        // Ignore the removed inbox delay left in older backups.
+        flags.remove(INBOX_SUGGESTIONS_DELAY);
         return flags;
+    }
+
+    private static Map<String, Object> loadExtendedFlags(Context context) {
+        return FlagsSharedPref.extendedOverrides(
+                context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll());
+    }
+
+    static Set<String> savedCatalogIds() {
+        Set<String> ids = new HashSet<>(FlagsSharedPref.getAll().keySet());
+        // These overrides are handled independently of the downloaded catalog.
+        ids.removeIf(HookFlags::ownsCatalogEntry);
+        ids.removeAll(CAPTION_COMMENT_SHEET_FLAGS);
+        ids.addAll(loadLongFlags().keySet());
+        ids.addAll(loadExtendedFlags(Utils.getContext()).keySet());
+        return ids;
     }
 
     public static void load() {
@@ -170,15 +214,23 @@ public class HookFlags {
                 Logger.printException(() -> "Could not finish restoring recommended flags", e);
             }
             Map<String, Boolean> choices = FlagsSharedPref.getAll();
-            boolean hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
+            hideSuggestedAccounts = (SettingsStatus.disableDiscoverPeople || SettingsStatus.recommendedFlags)
                     && Pref.disableDiscoverPeople();
             applyFeatureFlags(context.getSharedPreferences(Constants.PIKO_SETTINGS, Context.MODE_PRIVATE),
                     choices, BOOL_FLAGS, hideSuggestedAccounts);
-            LONG_FLAGS = loadLongFlags(hideSuggestedAccounts);
-            extendedFlags = SettingsStatus.recommendedFlags
-                    ? FlagsSharedPref.extendedOverrides(context.getSharedPreferences(Constants.REC_FLAGS, Context.MODE_PRIVATE).getAll())
-                    : java.util.Collections.emptyMap();
+            LONG_FLAGS = loadLongFlags();
+            extendedFlags = java.util.Collections.emptyMap();
             if (SettingsStatus.recommendedFlags) {
+                Map<String, Object> extended = loadExtendedFlags(context);
+                if (choices.isEmpty() && LONG_FLAGS.isEmpty() && extended.isEmpty()) return;
+
+                // Filter expanded choices, leaving the saved group keys and other patches' overrides intact.
+                RecommendedFlags.Catalog catalog = RecommendedFlags.readCatalog(false);
+                catalog.filterOverrides(LONG_FLAGS, Set.of());
+                extended.keySet().retainAll(catalog.activeIds);
+                extendedFlags = extended;
+                // Caption taps also have legacy overrides outside the recommended catalog.
+                catalog.filterOverrides(choices, CAPTION_COMMENT_SHEET_FLAGS);
                 BOOL_FLAGS.putAll(choices);
             }
         }
@@ -203,15 +255,12 @@ public class HookFlags {
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {
         try {
             DeveloperOptionsItem developerOptionsItem = new DeveloperOptionsItem(mobileConfigSpecifier);
-            // Sometimes I want to block all the subflags inside a universal ID.
-            // In which case I would only add the universal ID in the BOOL_MAP map.
-            // If a boolean value is found then it will return else it will check for for the usual config ID
-            String universalId = developerOptionsItem.getUniversalId();
-            Boolean universalFlag = BOOL_FLAGS.getOrDefault(universalId, null);
-            if(universalFlag!=null) return universalFlag;
-
             String configId = developerOptionsItem.getConfigId();
-            return BOOL_FLAGS.getOrDefault(configId, null);
+            // Focus Lock can expire while Instagram is running, so leave the saved overrides intact.
+            if (CAPTION_COMMENT_SHEET_FLAGS.contains(configId) && Pref.hideCommentButtons()) return false;
+
+            Boolean universalFlag = BOOL_FLAGS.get(developerOptionsItem.getUniversalId());
+            return universalFlag != null ? universalFlag : BOOL_FLAGS.get(configId);
         } catch (Exception e) {
             PikoUtils.logger(e);
         }

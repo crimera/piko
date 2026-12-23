@@ -68,6 +68,11 @@ object ProfileUserInfoViewBinderFingerprint : Fingerprint(
 
 internal object ProfileRelatedDetailsFingerprint : Fingerprint(
     returnType = "V",
-    parameters = listOf(),
-    strings = listOf("is_self", "trigger", "content_source", "destination"),
+    parameters = listOf("Landroid/content/Context;", "L", "L", "Z"),
+    filters = listOf(
+        fieldAccess(definingClass = "this", opcode = Opcode.IGET_BOOLEAN),
+        methodCall(parameters = listOf("Ljava/lang/String;", "Z"), returnType = "V", location = MatchAfterImmediately()),
+        string("trigger", location = MatchAfterImmediately()),
+        string("destination"),
+    ),
 )

@@ -76,7 +76,8 @@ internal object RandomGetCommentObjectMediaFingerprint : Fingerprint(
  */
 internal object CommentGifFieldsFingerprint : Fingerprint(
     classFingerprint = RandomGetCommentObjectMediaFingerprint,
-    strings = listOf("photo_comment_child_missing_overlay_info"),
+    isStatic = true,
+    parameters = listOf("L"),
     filters = listOf(
         // GIF tag.
         fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IPUT_OBJECT),

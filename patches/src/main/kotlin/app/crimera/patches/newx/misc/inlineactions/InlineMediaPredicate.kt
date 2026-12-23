@@ -2,14 +2,13 @@ package app.crimera.patches.newx.misc.inlineactions
 
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
-import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.newx.models.ResolvedNewXInlineMediaModels
+import app.crimera.patches.newx.models.replaceBridge
 import app.morphe.patcher.patch.PatchException
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
-import app.morphe.util.cloneMutable
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
@@ -27,23 +26,19 @@ private const val VARIANT_MATCH_LABEL = "piko_newx_inline_media_variant_match"
 private const val FALSE_LABEL = "piko_newx_inline_media_false"
 
 /** Inject the composition-only predicate into its Object boundary stub. */
-internal fun patchCompositionMediaPredicate(
-    stub: MutableMethod,
+internal fun MutableClass.patchCompositionMediaPredicate(
+    name: String,
     models: ResolvedNewXInlineMediaModels,
-): MutableMethod {
-    val registerCount = stub.implementation?.registerCount
-        ?: throw PatchException("NewX composition media predicate has no implementation: $stub")
-    val requiredRegisterCount = 14
-    val helper = if (registerCount < requiredRegisterCount) {
-        stub.cloneMutable(additionalRegisters = requiredRegisterCount - registerCount)
-    } else {
-        stub
-    }
-    if (helper.p0Register + helper.numberOfParameterRegisters > 16) {
-        throw PatchException("NewX composition media predicate exceeds four-bit registers: $helper")
-    }
-
-    helper.insertHook(0, relocateBranchTargets = false) {
+) {
+    replaceBridge(
+        name = name,
+        parameters = OBJECT_DESCRIPTOR,
+        returnType = "Z",
+        minLocals = 13,
+    ) { helper ->
+        if (helper.p0Register + helper.numberOfParameterRegisters > 16) {
+            throw PatchException("NewX composition media predicate exceeds four-bit registers: $helper")
+        }
         val mediaRegister = helper.p0Register
         val checkRegister = scratchRegister(RegisterLimit.FOUR_BIT)
         val workRegister = scratchRegister(RegisterLimit.FOUR_BIT)
@@ -128,5 +123,4 @@ internal fun patchCompositionMediaPredicate(
         constInt(checkRegister, 0)
         returnValue(checkRegister)
     }
-    return helper
 }

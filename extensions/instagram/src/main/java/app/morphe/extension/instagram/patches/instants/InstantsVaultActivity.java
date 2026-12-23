@@ -31,6 +31,7 @@ import android.view.View;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.webkit.URLUtil;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -66,7 +67,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramSearchStyle;
 import app.morphe.extension.instagram.db.PikoInstantsDb;
@@ -74,9 +75,9 @@ import app.morphe.extension.instagram.db.PikoInstantsDb.SavedInstant;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.patches.download.DownloadFileNameFormatter;
 import app.morphe.extension.instagram.settings.ActivityHook;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.SelectionCheck;
 
@@ -265,7 +266,7 @@ public final class InstantsVaultActivity {
             ImageView icon = new ImageView(activity);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             icon.setPadding(dp(11), dp(14), dp(11), dp(14));
-            UI.setThemedIcon(icon, UI.DRAWABLE_SEARCH, "igds_color_secondary_text");
+            InstagramUi.setThemedIcon(icon, InstagramUi.DRAWABLE_SEARCH, "igds_color_secondary_text");
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             bar.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(48)));
             EditText search = new EditText(activity);
@@ -605,7 +606,7 @@ public final class InstantsVaultActivity {
             bar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
 
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> handleBack());
             backAction = back;
 
@@ -795,7 +796,7 @@ public final class InstantsVaultActivity {
 
         private void showOptions(SavedInstant row) {
             String url = urlOf(row);
-            if (url == null || !url.startsWith("http")) {
+            if (!URLUtil.isNetworkUrl(url)) {
                 Toast.makeText(activity, str("piko_instants_link_unavailable"), Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -812,10 +813,10 @@ public final class InstantsVaultActivity {
                         long clickedAtMillis = System.currentTimeMillis();
                         download(row, url, opensVideo, clickedAtMillis);
                     } else if (which == 2) {
-                        Utils.setClipboard(MediaUrls.forViewing(url));
+                        InstaUtils.setClipboard(MediaUrls.forViewing(url));
                         Utils.showToastShort(str("piko_copied_media_link"));
                     } else {
-                        ActivityHook.handleUrlIntent(opensVideo, url);
+                        ActivityHook.openMediaExternally(activity, url, opensVideo);
                     }
                 } catch (Exception e) {
                     PikoUtils.logger(e);
@@ -861,7 +862,7 @@ public final class InstantsVaultActivity {
 
         private static int themed(String attr, int fallback) {
             try {
-                return UI.getThemedColour(attr);
+                return InstagramUi.getThemedColor(attr);
             } catch (Throwable t) {
                 return fallback;
             }

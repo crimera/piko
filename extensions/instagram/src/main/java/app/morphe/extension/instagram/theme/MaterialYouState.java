@@ -8,8 +8,34 @@ package app.morphe.extension.instagram.theme;
 import android.app.UiModeManager;
 import android.content.res.Configuration;
 
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 final class MaterialYouState {
+    // Include Unicode separators, such as the full-width space from Japanese keyboards.
+    private static final Pattern SEED_COLOR_INPUT =
+            Pattern.compile("[\\s\\p{Z}]*+(?:#?([0-9a-fA-F]{6}))?[\\s\\p{Z}]*");
+
     private MaterialYouState() {
+    }
+
+    static final class Seeds {
+        final Integer light;
+        final Integer dark;
+        final boolean whiteBackground;
+
+        Seeds(Integer light, Integer dark, boolean whiteBackground) {
+            this.light = light;
+            this.dark = dark;
+            this.whiteBackground = whiteBackground;
+        }
+
+        boolean matches(Seeds other, boolean night) {
+            return other != null && (night ? Objects.equals(dark, other.dark)
+                    : Objects.equals(light, other.light) && whiteBackground == other.whiteBackground);
+        }
     }
 
     static ThemeMode resolveMode(boolean materialYouEnabled, boolean amoledEnabled) {
@@ -283,4 +309,25 @@ final class MaterialYouState {
         return currentMode;
     }
 
+    /**
+     * Parses {@code #RRGGBB} or {@code RRGGBB}, case-insensitive, ignoring surrounding
+     * whitespace. Returns the opaque ARGB seed, or null when the value is empty or invalid.
+     */
+    static Integer parseSeedColor(String value) {
+        String stored = storedSeedColor(value);
+        if (stored == null || stored.isEmpty()) {
+            return null;
+        }
+        return 0xff000000 | Integer.parseInt(stored, 16);
+    }
+
+    static String storedSeedColor(String input) {
+        if (input == null) {
+            return null;
+        }
+        Matcher match = SEED_COLOR_INPUT.matcher(input);
+        if (!match.matches()) return null;
+        String value = match.group(1);
+        return value == null ? "" : value.toLowerCase(Locale.ROOT);
+    }
 }

@@ -1,11 +1,11 @@
 package app.crimera.patches.newx.models
 
 import app.crimera.patches.common.ApkScoped
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.morphe.patcher.patch.classDefByOrNull
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.isAssignableTo
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
@@ -23,13 +23,12 @@ import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val COMPOSE_MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
-internal const val INLINE_ACTION_BAR_SCOPE = "Lcom/x/inlineactionbar/"
+private const val INLINE_ACTION_BAR_SCOPE = "Lcom/x/inlineactionbar/"
 private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val ITERATOR_DESCRIPTOR = "Ljava/util/Iterator;"
@@ -128,7 +127,6 @@ internal data class ResolvedNewXInlineActionModels(
 )
 
 internal data class ResolvedNewXInlineActionBarModels(
-    val canonicalPostInterfaceDescriptor: String,
     val canonicalPostInlineActionEntryField: FieldReference,
     val inlineActionBarDescriptor: String,
     val inlineActionStateBuilder: MethodReference,
@@ -140,7 +138,6 @@ internal data class ResolvedNewXInlineDownloadModels(
 )
 
 internal data class ResolvedNewXInlineMediaModels(
-    val sharedMediaBaseDescriptor: String,
     val imageMediaDescriptor: String,
     val imageUrlField: FieldReference,
     val gifMediaDescriptor: String,
@@ -177,54 +174,23 @@ private data class ResolvedNewXPostModelAnchors(
 )
 
 private class PostModelResolutionState {
-    private var postModelAnchors: ResolvedNewXPostModelAnchors? = null
-    private var postModels: ResolvedNewXPostModels? = null
-    private var postMediaModels: ResolvedNewXPostMediaModels? = null
-    private var inlineActionModels: ResolvedNewXInlineActionModels? = null
-    private var inlineActionBarModels: ResolvedNewXInlineActionBarModels? = null
-    private var inlineDownloadModels: ResolvedNewXInlineDownloadModels? = null
-    private var compositionMediaModels: ResolvedNewXInlineMediaModels? = null
-    private var inlineActionKindOverride: ResolvedNewXInlineActionKindOverride? = null
+    private val postModelAnchors by lazy(::resolvePostModelAnchors)
+    private val postModels by lazy(::resolvePostModels)
+    private val postMediaModels by lazy { resolvePostMediaModels(postModels) }
+    private val inlineActionModels by lazy(::resolveInlineActionModels)
+    private val inlineActionBarModels by lazy { resolveInlineActionBarModels(postModels) }
+    private val inlineDownloadModels by lazy { resolveInlineDownloadModels(inlineActionModels) }
+    private val compositionMediaModels by lazy(::resolveNewXInlineMediaModels)
+    private val inlineActionKindOverride by lazy { resolveInlineActionKindOverride(inlineActionModels) }
 
-    fun postModelAnchors(): ResolvedNewXPostModelAnchors = synchronized(this) {
-        postModelAnchors ?: resolvePostModelAnchors().also { postModelAnchors = it }
-    }
-
-    fun postModels(): ResolvedNewXPostModels = synchronized(this) {
-        postModels ?: resolvePostModels().also { postModels = it }
-    }
-
-    fun postMediaModels(): ResolvedNewXPostMediaModels = synchronized(this) {
-        postMediaModels ?: resolvePostMediaModels(postModels()).also { postMediaModels = it }
-    }
-
-    fun inlineActionModels(): ResolvedNewXInlineActionModels = synchronized(this) {
-        inlineActionModels ?: resolveInlineActionModels().also { inlineActionModels = it }
-    }
-
-    fun inlineActionBarModels(): ResolvedNewXInlineActionBarModels = synchronized(this) {
-        inlineActionBarModels ?: resolveInlineActionBarModels(postModels()).also {
-            inlineActionBarModels = it
-        }
-    }
-
-    fun inlineDownloadModels(): ResolvedNewXInlineDownloadModels = synchronized(this) {
-        inlineDownloadModels ?: resolveInlineDownloadModels(inlineActionModels()).also {
-            inlineDownloadModels = it
-        }
-    }
-
-    fun compositionMediaModels(): ResolvedNewXInlineMediaModels = synchronized(this) {
-        compositionMediaModels ?: resolveNewXInlineMediaModels().also {
-            compositionMediaModels = it
-        }
-    }
-
-    fun inlineActionKindOverride(): ResolvedNewXInlineActionKindOverride = synchronized(this) {
-        inlineActionKindOverride ?: resolveInlineActionKindOverride(inlineActionModels()).also {
-            inlineActionKindOverride = it
-        }
-    }
+    fun postModelAnchors(): ResolvedNewXPostModelAnchors = postModelAnchors
+    fun postModels(): ResolvedNewXPostModels = postModels
+    fun postMediaModels(): ResolvedNewXPostMediaModels = postMediaModels
+    fun inlineActionModels(): ResolvedNewXInlineActionModels = inlineActionModels
+    fun inlineActionBarModels(): ResolvedNewXInlineActionBarModels = inlineActionBarModels
+    fun inlineDownloadModels(): ResolvedNewXInlineDownloadModels = inlineDownloadModels
+    fun compositionMediaModels(): ResolvedNewXInlineMediaModels = compositionMediaModels
+    fun inlineActionKindOverride(): ResolvedNewXInlineActionKindOverride = inlineActionKindOverride
 }
 
 private val postModelResolutionStates = ApkScoped(::PostModelResolutionState)
@@ -405,24 +371,16 @@ private fun resolvePostMediaModels(postModels: ResolvedNewXPostModels): Resolved
 }
 
 private fun resolveInlineActionModels(): ResolvedNewXInlineActionModels {
-    val inlineActionEntryMatches = InlineActionEntryModelWithCountFingerprint.scopedMatchAll()
-    if (inlineActionEntryMatches.size != 1) {
-        throw PatchException(
-            "Expected one NewX inline-action entry model across known shapes, found " +
-                "${inlineActionEntryMatches.size}: " +
-                inlineActionEntryMatches.joinToString { it.originalMethod.toString() },
-        )
-    }
-    val inlineActionEntryMatch = inlineActionEntryMatches.single()
+    val inlineActionEntryMatch = requireExactlyOne(
+        "NewX inline-action entry model",
+        InlineActionEntryModelWithCountFingerprint.scopedMatchAll(),
+    ) { it.originalMethod.toString() }
     val inlineActionEntryClass = inlineActionEntryMatch.originalClassDef
     val inlineActionTypeField =
         inlineActionEntryMatch.fieldForToStringLabel("InlineActionEntry(actionType=")
     val inlineActionEnabledField = inlineActionEntryMatch.fieldForBooleanToStringLabel(", isEnabled=")
     if (!inlineActionTypeField.type.startsWith("L")) {
         throw PatchException("NewX inline-action type field is not an object: $inlineActionTypeField")
-    }
-    if (inlineActionEnabledField.type != "Z") {
-        throw PatchException("NewX inline-action enabled field is not boolean: $inlineActionEnabledField")
     }
 
     return ResolvedNewXInlineActionModels(
@@ -456,118 +414,38 @@ private fun resolveInlineActionBarModels(
                 canonicalPostInlineActionEntryField,
         )
     }
-    val inlineActionBarMatches =
-        listOf(
-            Fingerprint(
-                definingClass = INLINE_ACTION_BAR_SCOPE,
-                filters = listOf(
-                    methodCall(
-                        definingClass = canonicalPostInterfaceDescriptor,
-                        parameters = emptyList(),
-                        returnType = canonicalPostInlineActionEntryField.type,
-                    ),
-                    methodCall(smali = "Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"),
-                ),
-                custom = { method, _ ->
-                    method.parameterTypes.firstOrNull()?.toString() == COMPOSER_DESCRIPTOR &&
-                        method.parameterTypes.drop(1).all { it.toString() == "I" } &&
-                        method.hasInlineActionCollectionResultFlow(
-                            definingClass = canonicalPostInterfaceDescriptor,
-                            collectionType = canonicalPostInlineActionEntryField.type,
-                            elementType = inlineActionModels.inlineActionEntryDescriptor,
-                        )
-                },
-            ).scopedMatchAllOrNull().orEmpty(),
-            Fingerprint(
-                definingClass = INLINE_ACTION_BAR_SCOPE,
-                filters = listOf(
-                    methodCall(
-                        definingClass = anchors.contextualPostDescriptor,
-                        parameters = emptyList(),
-                        returnType = inlineActionModels.inlineActionEntryDescriptor,
-                    ),
-                    methodCall(smali = "Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"),
-                ),
-                custom = { method, _ ->
-                    method.parameterTypes.firstOrNull()?.toString() == COMPOSER_DESCRIPTOR &&
-                        method.parameterTypes.drop(1).all { it.toString() == "I" } &&
-                        method.hasInlineActionResultFlow(
-                            definingClass = anchors.contextualPostDescriptor,
-                            returnType = inlineActionModels.inlineActionEntryDescriptor,
-                        )
-                },
-            ).scopedMatchAllOrNull().orEmpty(),
-        ).flatten()
-            .distinctBy { it.originalMethod.toString() }
-    if (inlineActionBarMatches.size != 1) {
-        throw PatchException(
-            "Expected one NewX inline action state builder, found ${inlineActionBarMatches.size}: " +
-                inlineActionBarMatches.joinToString { it.originalMethod.toString() },
-        )
-    }
-    val inlineActionBarMatch = inlineActionBarMatches.single()
+    val inlineActionBarMatch = Fingerprint(
+        definingClass = INLINE_ACTION_BAR_SCOPE,
+        filters = listOf(
+            methodCall(
+                definingClass = canonicalPostInterfaceDescriptor,
+                parameters = emptyList(),
+                returnType = canonicalPostInlineActionEntryField.type,
+            ),
+            methodCall(smali = "Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z"),
+        ),
+        custom = { method, _ ->
+            method.parameterTypes.firstOrNull()?.toString() == COMPOSER_DESCRIPTOR &&
+                method.parameterTypes.drop(1).all { it.toString() == "I" } &&
+                method.hasInlineActionCollectionResultFlow(
+                    definingClass = canonicalPostInterfaceDescriptor,
+                    collectionType = canonicalPostInlineActionEntryField.type,
+                    elementType = inlineActionModels.inlineActionEntryDescriptor,
+                )
+        },
+    ).requireSingle("inline action state builder")
 
     return ResolvedNewXInlineActionBarModels(
-        canonicalPostInterfaceDescriptor = canonicalPostInterfaceDescriptor,
         canonicalPostInlineActionEntryField = canonicalPostInlineActionEntryField,
         inlineActionBarDescriptor = inlineActionBarMatch.originalClassDef.type,
         inlineActionStateBuilder = inlineActionBarMatch.originalMethod,
     )
 }
 
-private fun Method.hasInlineActionResultFlow(
-    definingClass: String,
-    returnType: String,
-): Boolean {
-    val methodInstructions = implementation?.instructions?.toList() ?: return false
-    val accessorCalls = methodInstructions.mapIndexedNotNull { index, instruction ->
-        val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-        if (
-            reference.definingClass != definingClass ||
-                reference.parameterTypes.isNotEmpty() ||
-                reference.returnType != returnType ||
-                methodInstructions.getOrNull(index + 1)?.opcode != Opcode.MOVE_RESULT_OBJECT
-        ) {
-            return@mapIndexedNotNull null
-        }
-        val resultRegister =
-            (methodInstructions[index + 1] as? OneRegisterInstruction)?.registerA
-            ?: return@mapIndexedNotNull null
-        index to resultRegister
-    }
-    if (accessorCalls.size != 1) return false
-
-    val (accessorIndex, resultRegister) = accessorCalls.single()
-    val valueRegisters = linkedSetOf(resultRegister)
-    val consumerIndices = methodInstructions.mapIndexedNotNull { index, instruction ->
-        if (index <= accessorIndex + 1) return@mapIndexedNotNull null
-        val reference = instruction.getReference<MethodReference>()
-            ?: return@mapIndexedNotNull null
-        val arguments = instruction.registersUsed
-        if (
-            reference.definingClass == "Ljava/util/ArrayList;" &&
-                reference.name == "add" &&
-                reference.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") &&
-                reference.returnType == "Z" &&
-                arguments.size == 2 &&
-                arguments[1] in valueRegisters
-        ) {
-            return@mapIndexedNotNull index
-        }
-        if (instruction.opcode == Opcode.MOVE_OBJECT || instruction.opcode == Opcode.MOVE) {
-            val move = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-            if (move.registerB in valueRegisters) valueRegisters += move.registerA
-        }
-        null
-    }
-    return consumerIndices.size == 1
-}
-
 /**
  * The canonical-post accessor returns a collection of inline-action entries. The presenter
  * iterates that collection, casts each element to the resolved model, optionally maps it through
- * a copy/factory method, and adds the resulting entry to an ArrayList. Keep this separate from
- * the direct-entry path above because the collection descriptor is not the model descriptor.
+ * a copy/factory method, and adds the resulting entry to an ArrayList.
  */
 private fun Method.hasInlineActionCollectionResultFlow(
     definingClass: String,
@@ -577,72 +455,51 @@ private fun Method.hasInlineActionCollectionResultFlow(
     val methodInstructions = implementation?.instructions?.toList() ?: return false
 
     fun moveResultObjectRegister(index: Int): Int? {
-        val moveResult = methodInstructions.getOrNull(index + 1)
-            ?: return null
+        val moveResult = methodInstructions.getOrNull(index + 1) ?: return null
         if (moveResult.opcode != Opcode.MOVE_RESULT_OBJECT) return null
         return (moveResult as? OneRegisterInstruction)?.registerA
     }
 
+    fun singleFlowCall(
+        startIndex: Int,
+        initialRegister: Int,
+        matches: (MethodReference) -> Boolean,
+    ): Pair<Int, Int>? {
+        val aliases = linkedSetOf(initialRegister)
+        var hit: Pair<Int, Int>? = null
+        for (index in startIndex until methodInstructions.size) {
+            val instruction = methodInstructions[index]
+            val reference = instruction.getReference<MethodReference>()
+            if (reference != null && matches(reference) && instruction.registersUsed.firstOrNull() in aliases) {
+                val result = moveResultObjectRegister(index) ?: continue
+                if (hit != null) return null
+                hit = index to result
+            }
+            updateObjectAliases(instruction, aliases)
+        }
+        return hit
+    }
+
     val accessorCalls = methodInstructions.mapIndexedNotNull { index, instruction ->
         val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-        if (
-            reference.definingClass != definingClass ||
-                reference.parameterTypes.isNotEmpty() ||
-                reference.returnType != collectionType
-        ) {
-            return@mapIndexedNotNull null
-        }
-        val resultRegister = moveResultObjectRegister(index)
-            ?: return@mapIndexedNotNull null
-        index to resultRegister
+        if (reference.definingClass != definingClass ||
+            reference.parameterTypes.isNotEmpty() ||
+            reference.returnType != collectionType
+        ) return@mapIndexedNotNull null
+        moveResultObjectRegister(index)?.let { index to it }
     }
     if (accessorCalls.size != 1) return false
 
     val (accessorIndex, collectionResultRegister) = accessorCalls.single()
-    val collectionRegisters = linkedSetOf(collectionResultRegister)
-    val iteratorCalls = mutableListOf<Pair<Int, Int>>()
-    for (index in accessorIndex + 2 until methodInstructions.size) {
-        val instruction = methodInstructions[index]
-        val reference = instruction.getReference<MethodReference>()
-        if (
-            reference != null &&
-                reference.definingClass == ITERABLE_DESCRIPTOR &&
-                reference.name == "iterator" &&
-                reference.parameterTypes.isEmpty() &&
-                reference.returnType == ITERATOR_DESCRIPTOR &&
-                instruction.registersUsed.firstOrNull() in collectionRegisters
-        ) {
-            moveResultObjectRegister(index)?.let { iteratorResultRegister ->
-                iteratorCalls += index to iteratorResultRegister
-            }
-        }
-        updateObjectAliases(instruction, collectionRegisters)
-    }
-    if (iteratorCalls.size != 1) return false
+    val (iteratorIndex, iteratorResultRegister) = singleFlowCall(accessorIndex + 2, collectionResultRegister) { ref ->
+        ref.definingClass == ITERABLE_DESCRIPTOR && ref.name == "iterator" &&
+            ref.parameterTypes.isEmpty() && ref.returnType == ITERATOR_DESCRIPTOR
+    } ?: return false
+    val (nextIndex, nextResultRegister) = singleFlowCall(iteratorIndex + 2, iteratorResultRegister) { ref ->
+        ref.definingClass == ITERATOR_DESCRIPTOR && ref.name == "next" &&
+            ref.parameterTypes.isEmpty() && ref.returnType == OBJECT_DESCRIPTOR
+    } ?: return false
 
-    val (iteratorIndex, iteratorResultRegister) = iteratorCalls.single()
-    val iteratorRegisters = linkedSetOf(iteratorResultRegister)
-    val nextCalls = mutableListOf<Pair<Int, Int>>()
-    for (index in iteratorIndex + 2 until methodInstructions.size) {
-        val instruction = methodInstructions[index]
-        val reference = instruction.getReference<MethodReference>()
-        if (
-            reference != null &&
-                reference.definingClass == ITERATOR_DESCRIPTOR &&
-                reference.name == "next" &&
-                reference.parameterTypes.isEmpty() &&
-                reference.returnType == "Ljava/lang/Object;" &&
-                instruction.registersUsed.firstOrNull() in iteratorRegisters
-        ) {
-            moveResultObjectRegister(index)?.let { nextResultRegister ->
-                nextCalls += index to nextResultRegister
-            }
-        }
-        updateObjectAliases(instruction, iteratorRegisters)
-    }
-    if (nextCalls.size != 1) return false
-
-    val (nextIndex, nextResultRegister) = nextCalls.single()
     val elementRegisters = linkedSetOf(nextResultRegister)
     val elementCastIndices = mutableListOf<Pair<Int, Int>>()
     for (index in nextIndex + 2 until methodInstructions.size) {
@@ -660,6 +517,7 @@ private fun Method.hasInlineActionCollectionResultFlow(
 
     val (elementCastIndex, elementRegister) = elementCastIndices.single()
     val valueRegisters = linkedSetOf(elementRegister)
+    val replacementRegisters = mutableSetOf<Int>()
     val pendingEntryResults = mutableMapOf<Int, Int>()
     val consumerIndices = mutableListOf<Int>()
     for (index in elementCastIndex + 1 until methodInstructions.size) {
@@ -667,23 +525,18 @@ private fun Method.hasInlineActionCollectionResultFlow(
         val reference = instruction.getReference<MethodReference>()
         val arguments = instruction.registersUsed
 
-        if (
-            reference != null &&
-                reference.definingClass == ARRAY_LIST_DESCRIPTOR &&
-                reference.name == "add" &&
-                reference.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") &&
-                reference.returnType == "Z" &&
-                arguments.size == 2 &&
-                arguments[1] in valueRegisters
+        if (reference != null &&
+            reference.definingClass == ARRAY_LIST_DESCRIPTOR &&
+            reference.name == "add" &&
+            reference.parameterTypes.map(CharSequence::toString) == listOf(OBJECT_DESCRIPTOR) &&
+            reference.returnType == "Z" &&
+            arguments.size == 2 &&
+            arguments[1] in valueRegisters
         ) {
             consumerIndices += index
         }
 
-        if (
-            reference != null &&
-                reference.returnType == elementType &&
-                arguments.any { it in valueRegisters }
-        ) {
+        if (reference != null && reference.returnType == elementType && arguments.any { it in valueRegisters }) {
             moveResultObjectRegister(index)?.let { resultRegister ->
                 pendingEntryResults[index + 1] = resultRegister
             }
@@ -693,12 +546,32 @@ private fun Method.hasInlineActionCollectionResultFlow(
             val resultRegister = (instruction as? OneRegisterInstruction)?.registerA
             if (resultRegister != null) {
                 valueRegisters.remove(resultRegister)
+                replacementRegisters.remove(resultRegister)
                 if (pendingEntryResults.remove(index) == resultRegister) {
                     valueRegisters += resultRegister
                 }
             }
+        } else if (instruction.opcode == Opcode.NEW_INSTANCE &&
+            instruction.getReference<TypeReference>()?.type == elementType
+        ) {
+            // 12.52+ builds the Dislike replacement entry in a scratch register and then moves it
+            // into the element register; only that move keeps the replacement in the value flow.
+            (instruction as? OneRegisterInstruction)?.registerA
+                ?.takeIf { it !in valueRegisters }
+                ?.let(replacementRegisters::add)
+        } else if (instruction.opcode in OBJECT_MOVE_OPCODES &&
+            (instruction as TwoRegisterInstruction).registerB in replacementRegisters &&
+            instruction.registerA in valueRegisters
+        ) {
+            replacementRegisters.remove(instruction.registerB)
         } else {
             updateObjectAliases(instruction, valueRegisters)
+            if (instruction.opcode.setsRegister()) {
+                (instruction as? OneRegisterInstruction)?.registerA?.let { dest ->
+                    replacementRegisters.remove(dest)
+                    if (instruction.opcode.setsWideRegister()) replacementRegisters.remove(dest + 1)
+                }
+            }
         }
     }
     return consumerIndices.size == 1
@@ -708,19 +581,15 @@ private fun updateObjectAliases(
     instruction: Instruction,
     registers: MutableSet<Int>,
 ) {
-    when (instruction.opcode) {
-        Opcode.MOVE_OBJECT,
-        Opcode.MOVE_OBJECT_FROM16,
-        Opcode.MOVE_OBJECT_16,
-        -> {
+    when {
+        instruction.opcode in OBJECT_MOVE_OPCODES -> {
             val move = instruction as? TwoRegisterInstruction ?: return
             registers.remove(move.registerA)
             if (move.registerB in registers) registers += move.registerA
         }
-        Opcode.MOVE_RESULT_OBJECT -> {
+        instruction.opcode == Opcode.MOVE_RESULT_OBJECT -> {
             (instruction as? OneRegisterInstruction)?.registerA?.let(registers::remove)
         }
-        else -> Unit
     }
 }
 
@@ -781,34 +650,15 @@ private fun resolveNewXInlineMediaModels(): ResolvedNewXInlineMediaModels {
     val variantDescriptor = variantMatch.originalClassDef.type
     val imageUrlField = imageMatch.fieldForToStringLabel(", imageUrl=")
     val videoVariantsField = videoMatch.fieldForToStringLabel(", variants=")
-    val gifVariantsField = resolveInlineGifVariantsField(
-        gifMatch.originalMethod,
-        gifDescriptor,
-        videoVariantsField.type,
-    )
+    val gifVariantsField = gifMatch.originalMethod.fieldForOutlinedToStringLabel(", variants=")
     val variantUrlField = variantMatch.fieldForToStringLabel("MediaVariant(url=")
-    val variantContentTypeField = resolveInlineMediaVariantContentTypeField(
-        variantMatch.originalMethod,
-        variantDescriptor,
-        variantUrlField,
-    )
+    val variantContentTypeField = variantMatch.originalMethod.fieldForOutlinedToStringLabel(", contentType=")
 
     requireInlineMediaField(imageDescriptor, imageUrlField, "image URL", STRING_DESCRIPTOR)
     requireInlineMediaField(gifDescriptor, gifVariantsField, "GIF variants")
     requireInlineMediaField(videoDescriptor, videoVariantsField, "video variants")
-    requireInlineMediaVariantAccessors(
-        gifDescriptor,
-        gifVariantsField,
-        videoDescriptor,
-        videoVariantsField,
-    )
     requireInlineMediaField(variantDescriptor, variantUrlField, "variant URL", STRING_DESCRIPTOR)
-    requireInlineMediaField(
-        variantDescriptor,
-        variantContentTypeField,
-        "variant content type",
-        STRING_DESCRIPTOR,
-    )
+    requireInlineMediaField(variantDescriptor, variantContentTypeField, "variant content type", STRING_DESCRIPTOR)
     if (!isAssignableTo(gifVariantsField.type, LIST_DESCRIPTOR)) {
         throw PatchException("NewX inline GIF variants are not a List: $gifVariantsField")
     }
@@ -816,24 +666,7 @@ private fun resolveNewXInlineMediaModels(): ResolvedNewXInlineMediaModels {
         throw PatchException("NewX inline video variants are not a List: $videoVariantsField")
     }
 
-    val imageHierarchy = superclassChain(imageDescriptor)
-    val sharedMediaBases = imageHierarchy.filter { candidate ->
-        candidate != OBJECT_DESCRIPTOR &&
-            isAssignableTo(gifDescriptor, candidate) &&
-            isAssignableTo(videoDescriptor, candidate)
-    }
-    val mostSpecificSharedBases = sharedMediaBases.filter { candidate ->
-        sharedMediaBases.none { other ->
-            other != candidate && isAssignableTo(other, candidate)
-        }
-    }
-    val sharedMediaBase = requireExactlyOne(
-        "NewX inline image/GIF/video common media base",
-        mostSpecificSharedBases,
-    )
-
     return ResolvedNewXInlineMediaModels(
-        sharedMediaBaseDescriptor = sharedMediaBase,
         imageMediaDescriptor = imageDescriptor,
         imageUrlField = imageUrlField,
         gifMediaDescriptor = gifDescriptor,
@@ -844,178 +677,6 @@ private fun resolveNewXInlineMediaModels(): ResolvedNewXInlineMediaModels {
         variantUrlField = variantUrlField,
         variantContentTypeField = variantContentTypeField,
     )
-}
-
-/**
- * The GIF `, variants=` label is another terminal packed-helper argument, so the shared label
- * resolver cannot connect it to the following field read. Resolve the video slot first; the GIF
- * toString must then contain exactly one instance read of that same collection type. Its exact
- * field accessor must share the video's getter signature through a common model interface.
- */
-internal fun resolveInlineGifVariantsField(
-    gifToString: Method,
-    gifDescriptor: String,
-    variantsFieldType: String,
-): FieldReference {
-    if (gifToString.definingClass != gifDescriptor) {
-        throw PatchException("NewX GIF media toString owner changed: $gifToString / $gifDescriptor")
-    }
-    val instructions = gifToString.implementation?.instructions?.toList()
-        ?: throw PatchException("NewX GIF media toString has no implementation: $gifToString")
-    requireExactlyOne(
-        "NewX GIF media toString variants label",
-        instructions.indices.filter { index ->
-            instructions[index].getReference<StringReference>()?.string == ", variants="
-        },
-    )
-    val fieldReads = instructions.mapIndexedNotNull { index, instruction ->
-        val field = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
-        if (
-            instruction.opcode == Opcode.IGET_OBJECT &&
-                field.definingClass == gifDescriptor && field.type == variantsFieldType
-        ) {
-            index to field
-        } else {
-            null
-        }
-    }
-    return requireExactlyOne(
-        "NewX GIF variants field read matching the video variants slot type",
-        fieldReads,
-    ).second
-}
-
-private fun requireInlineMediaVariantAccessors(
-    gifDescriptor: String,
-    gifVariantsField: FieldReference,
-    videoDescriptor: String,
-    videoVariantsField: FieldReference,
-) {
-    val gifGetter = requireDirectInlineVariantsGetter(gifDescriptor, gifVariantsField)
-    val videoGetter = requireDirectInlineVariantsGetter(videoDescriptor, videoVariantsField)
-    if (!sameMethodSignature(gifGetter, videoGetter)) {
-        throw PatchException(
-            "NewX GIF/video variants getters disagree: $gifGetter / $videoGetter",
-        )
-    }
-    val gifInterfaces = modelInterfaceHierarchy(gifDescriptor)
-    val videoInterfaces = modelInterfaceHierarchy(videoDescriptor)
-    val commonAccessorInterfaces = gifInterfaces.intersect(videoInterfaces).filter { descriptor ->
-        val interfaceClass = classDefByOrNull(descriptor) ?: return@filter false
-        AccessFlags.INTERFACE.isSet(interfaceClass.accessFlags) &&
-            interfaceClass.methods.any { method ->
-                AccessFlags.ABSTRACT.isSet(method.accessFlags) && sameMethodSignature(method, gifGetter)
-            }
-    }
-    requireExactlyOne(
-        "NewX GIF/video variants getter shared interface",
-        commonAccessorInterfaces,
-    )
-}
-
-private fun requireDirectInlineVariantsGetter(
-    modelDescriptor: String,
-    variantsField: FieldReference,
-): Method {
-    val modelClass = classDefByOrNull(modelDescriptor)
-        ?: throw PatchException("NewX inline media model class was not found: $modelDescriptor")
-    val getters = modelClass.methods.filter { method ->
-        if (
-            AccessFlags.STATIC.isSet(method.accessFlags) ||
-                method.parameterTypes.isNotEmpty() || method.returnType != variantsField.type
-        ) {
-            return@filter false
-        }
-        val code = method.implementation?.instructions?.toList() ?: return@filter false
-        if (code.size != 2 || code[0].opcode != Opcode.IGET_OBJECT || code[1].opcode != Opcode.RETURN_OBJECT) {
-            return@filter false
-        }
-        val read = code[0] as? TwoRegisterInstruction ?: return@filter false
-        val returned = code[1] as? OneRegisterInstruction ?: return@filter false
-        val registerCount = method.implementation?.registerCount ?: return@filter false
-        code[0].getReference<FieldReference>()?.toString() == variantsField.toString() &&
-            read.registerB == registerCount - 1 && returned.registerA == read.registerA
-    }
-    return requireExactlyOne("NewX inline media variants getter for $variantsField", getters)
-}
-
-private fun modelInterfaceHierarchy(modelDescriptor: String): Set<String> {
-    val interfaces = linkedSetOf<String>()
-    val pending = mutableListOf(modelDescriptor)
-    val visited = mutableSetOf<String>()
-    while (pending.isNotEmpty()) {
-        val descriptor = pending.removeAt(pending.lastIndex)
-        if (!visited.add(descriptor)) continue
-        val modelClass = classDefByOrNull(descriptor)
-            ?: throw PatchException("NewX inline media hierarchy class was not found: $descriptor")
-        modelClass.interfaces.forEach { interfaceDescriptor ->
-            if (interfaces.add(interfaceDescriptor)) pending += interfaceDescriptor
-        }
-        modelClass.superclass?.takeIf { it != OBJECT_DESCRIPTOR }?.let(pending::add)
-    }
-    return interfaces
-}
-
-private fun sameMethodSignature(first: Method, second: Method): Boolean =
-    first.name == second.name &&
-        first.parameterTypes.map(CharSequence::toString) == second.parameterTypes.map(CharSequence::toString) &&
-        first.returnType == second.returnType
-
-/**
- * Resolves the remaining media-variant String field from its validated model schema. In current
- * targets the `, contentType=` label is the final argument to a packed builder helper, while the
- * content type value is appended by a later helper call; the shared label resolver cannot connect
- * those calls. The URL still comes from that shared resolver, and only the verified two-String,
- * boxed-bitrate instance schema makes its complement the content type without relying on order or
- * obfuscated field names.
- */
-internal fun resolveInlineMediaVariantContentTypeField(
-    variantToString: Method,
-    variantDescriptor: String,
-    variantUrlField: FieldReference,
-): FieldReference {
-    val instructions = variantToString.implementation?.instructions?.toList()
-        ?: throw PatchException("NewX media variant toString has no implementation: $variantToString")
-    listOf("MediaVariant(url=", ", bitRate=", ", contentType=").forEach { label ->
-        requireExactlyOne(
-            "NewX media variant toString label '$label'",
-            instructions.indices.filter { index ->
-                instructions[index].getReference<StringReference>()?.string == label
-            },
-        )
-    }
-    if (variantToString.definingClass != variantDescriptor) {
-        throw PatchException(
-            "NewX media variant toString owner changed: $variantToString / $variantDescriptor",
-        )
-    }
-    if (variantUrlField.definingClass != variantDescriptor || variantUrlField.type != STRING_DESCRIPTOR) {
-        throw PatchException("NewX media variant URL field changed: $variantUrlField")
-    }
-
-    val modelFieldReads = instructions.mapNotNull { instruction ->
-        val field = instruction.getReference<FieldReference>() ?: return@mapNotNull null
-        field.takeIf { it.definingClass == variantDescriptor }?.let { instruction to it }
-    }
-    if (modelFieldReads.any { (instruction, _) -> instruction.opcode != Opcode.IGET_OBJECT }) {
-        throw PatchException(
-            "NewX media variant toString has a non-object instance field read: $variantToString",
-        )
-    }
-    val modelFields = modelFieldReads.map { it.second }.distinctBy(FieldReference::toString)
-    val stringFields = modelFields.filter { it.type == STRING_DESCRIPTOR }
-    val bitrateFields = modelFields.filter { it.type == "Ljava/lang/Integer;" }
-    if (modelFields.size != 3 || stringFields.size != 2 || bitrateFields.size != 1) {
-        throw PatchException(
-            "NewX media variant toString schema changed; expected two String fields and one boxed " +
-                "Integer field, found ${modelFields.joinToString()}: $variantToString",
-        )
-    }
-    if (variantUrlField !in stringFields) {
-        throw PatchException("NewX media variant URL is not a toString String field: $variantUrlField")
-    }
-    val contentTypeCandidates = stringFields.filter { it.toString() != variantUrlField.toString() }
-    return requireExactlyOne("NewX media variant content type field", contentTypeCandidates)
 }
 
 private fun requireInlineMediaField(
@@ -1040,91 +701,47 @@ private fun requireInlineMediaField(
     if (AccessFlags.STATIC.isSet(declaration.accessFlags)) {
         throw PatchException("NewX inline $semanticName field is static: $field")
     }
-    if (!AccessFlags.PUBLIC.isSet(declaration.accessFlags)) {
-        throw PatchException("NewX inline $semanticName field is not public: $field")
-    }
     mutableClassDefBy(field.definingClass).requirePublicFields(listOf(field))
 }
 
-private fun superclassChain(descriptor: String): List<String> {
-    val result = mutableListOf<String>()
-    var current: String? = descriptor
-    while (current != null && current != OBJECT_DESCRIPTOR) {
-        if (current in result) {
-            throw PatchException("NewX inline media hierarchy contains a cycle at $current")
-        }
-        result += current
-        current = classDefByOrNull(current)?.superclass
-            ?: if (result.last() == descriptor) {
-                throw PatchException("NewX inline media model class was not found: $descriptor")
-            } else {
-                null
-            }
-    }
-    return result
-}
-
-private fun resolveInlineActionKindLayoutLambda(
+private fun resolveInlineActionKindOverride(
     entryModels: ResolvedNewXInlineActionModels,
-): Method =
-    resolveInlineActionKindLayoutMethod(
+): ResolvedNewXInlineActionKindOverride {
+    val layoutLambda = requireExactlyOne(
+        "NewX inline-action kind layout lambda",
         Fingerprint(
             definingClass = INLINE_ACTION_BAR_SCOPE,
             name = "invoke",
-            returnType = "Ljava/lang/Object;",
-            // The lambda may acquire a layout receiver. Resolve it by the entry field read
-            // and the kind model it constructs, independently of erased arity.
+            returnType = OBJECT_DESCRIPTOR,
             filters = listOf(
                 fieldAccess(
                     opcode = Opcode.IGET_OBJECT,
                     reference = entryModels.inlineActionTypeField,
                 ),
             ),
-        ).scopedMatchAll().map { it.originalMethod },
-        entryModels.inlineActionTypeField,
-    ) { descriptor ->
-        classDefByOrNull(descriptor)?.let { kindClass ->
-            AccessFlags.ENUM.isSet(kindClass.accessFlags) &&
-                kindClass.fields.any { it.name == "IconOnly" && it.type == descriptor }
-        } == true
-    }
-
-internal fun resolveInlineActionKindLayoutMethod(
-    methods: Collection<Method>,
-    actionTypeField: FieldReference,
-    isKindEnum: (String) -> Boolean,
-): Method = requireExactlyOne(
-    "NewX inline-action kind layout lambda",
-    methods.filter { method ->
-        val instructions = method.implementation?.instructions?.toList().orEmpty()
-        method.definingClass.startsWith(INLINE_ACTION_BAR_SCOPE) &&
-            method.name == "invoke" && method.returnType == "Ljava/lang/Object;" &&
-            instructions.any { instruction ->
-                instruction.opcode == Opcode.IGET_OBJECT &&
-                    instruction.getReference<FieldReference>()?.toString() == actionTypeField.toString()
-            } &&
-            instructions.any { isInlineActionKindModelConstructor(it, isKindEnum) }
-    },
-)
-
-private fun resolveInlineActionKindOverride(
-    entryModels: ResolvedNewXInlineActionModels,
-): ResolvedNewXInlineActionKindOverride {
-    // The download action is injected with the TwitterShare carrier so it keeps the native share
-    // slot's icon/click wiring. 12.29's action-bar layout classifies TwitterShare as Countless
-    // because its kind switch has no entry for it, which reserves a wider slot than the icon-only
-    // layout. Resolve the shared layout lambda and the kind model it constructs so the patch can
-    // rewrite only the injected action's kind. The action-type field read grounds the lambda as
-    // the one that consumes the inline-action entries.
-    val layoutLambda = resolveInlineActionKindLayoutLambda(entryModels)
-
-    val kindConstructor = resolveInlineActionEnumKindConstructor(layoutLambda)
+        ).scopedMatchAll().map { it.originalMethod }.filter { method ->
+            method.implementation?.instructions?.any { instruction ->
+                isInlineActionKindModelConstructor(instruction) { descriptor ->
+                    classDefByOrNull(descriptor)?.let { kindClass ->
+                        AccessFlags.ENUM.isSet(kindClass.accessFlags) &&
+                            kindClass.fields.any { it.name == "IconOnly" && it.type == descriptor }
+                    } == true
+                }
+            } == true
+        },
+    )
+    val kindConstructor = requireExactlyOne(
+        "NewX inline-action kind model constructor",
+        layoutLambda.implementation?.instructions?.toList().orEmpty().filter { instruction ->
+            isInlineActionKindModelConstructor(instruction) { type ->
+                classDefByOrNull(type)?.let { AccessFlags.ENUM.isSet(it.accessFlags) } == true
+            }
+        },
+    ).getReference<MethodReference>()
+        ?: throw PatchException("NewX inline-action kind model constructor has no reference")
     val kindEnumDescriptor = kindConstructor.parameterTypes.last().toString()
     val kindEnumClass = classDefByOrNull(kindEnumDescriptor)
         ?: throw PatchException("NewX inline-action kind enum was not found: $kindEnumDescriptor")
-    if (!AccessFlags.ENUM.isSet(kindEnumClass.accessFlags)) {
-        throw PatchException("NewX inline-action kind type is not an enum: $kindEnumClass")
-    }
     val iconOnlyField = requireExactlyOne(
         "NewX inline-action IconOnly kind",
         kindEnumClass.fields.filter { field ->
@@ -1133,7 +750,6 @@ private fun resolveInlineActionKindOverride(
                 AccessFlags.STATIC.isSet(field.accessFlags)
         },
     )
-
     return ResolvedNewXInlineActionKindOverride(
         layoutLambda = layoutLambda,
         kindModelConstructor = kindConstructor,
@@ -1141,47 +757,17 @@ private fun resolveInlineActionKindOverride(
     )
 }
 
-private fun resolveInlineActionEnumKindConstructor(
-    layoutLambda: Method,
-): MethodReference {
-    val kindConstructors = layoutLambda.implementation
-        ?.instructions
-        ?.toList()
-        .orEmpty()
-        .mapIndexedNotNull { index, instruction ->
-            index.takeIf {
-                isInlineActionKindModelConstructor(instruction) { type ->
-                    classDefByOrNull(type)?.let { kindClass ->
-                        AccessFlags.ENUM.isSet(kindClass.accessFlags)
-                    } == true
-                }
-            }?.let { constructorIndex -> constructorIndex to instruction }
-        }
-    val candidate = requireExactlyOne(
-        "NewX inline-action kind model constructor",
-        kindConstructors,
-    )
-    return candidate.second.getReference<MethodReference>()
-        ?: throw PatchException(
-            "NewX inline-action kind model constructor has no reference: ${candidate.second}",
-        )
-}
-
 /**
  * A kind model constructor takes exactly three parameters and its final parameter is the kind
- * enum. The final parameter is a reference type, so it is never wide; the intermediate layout
- * constructors this must not match (for example `Modifier` padding) have different arities.
+ * enum.
  */
-internal fun isInlineActionKindModelConstructor(
+private fun isInlineActionKindModelConstructor(
     instruction: Instruction,
     isEnumType: (String) -> Boolean,
 ): Boolean {
     if (instruction.opcode != Opcode.INVOKE_DIRECT) return false
     val reference = instruction.getReference<MethodReference>() ?: return false
-    if (reference.name != "<init>") return false
-    val parameterTypes = reference.parameterTypes.map(CharSequence::toString)
-    if (parameterTypes.size != 3) return false
-    val kindType = parameterTypes.last()
-    if (kindType == "J" || kindType == "D") return false
-    return isEnumType(kindType)
+    if (reference.name != "<init>" || reference.parameterTypes.size != 3) return false
+    val kindType = reference.parameterTypes.last().toString()
+    return kindType != "J" && kindType != "D" && isEnumType(kindType)
 }

@@ -3,7 +3,7 @@
 <img src="https://socialify.git.ci/crimera/piko/image?forks=1&language=1&name=1&owner=1&pattern=Circuit%20Board&stargazers=1&theme=Auto" alt="piko" width="640" height="320" />
 
 <h1>
-    Morphe patches focused on Twitter/X & Instagram<br>
+    Morphe patches focused on Twitter, NewX & Instagram<br>
     <a href="https://t.me/pikopatches">
         <img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
     </a>
@@ -26,8 +26,8 @@ Tap the button to add Piko as a patch source in Morphe Manager:
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Then patch Twitter/X or Instagram:
-1. Tap X or Instagram app icon in Morphe
+Then patch Twitter, NewX or Instagram:
+1. Tap the app icon in Morphe Manager.
 2. Download original APKM file from ApkMirror. Do _not_ unspilt or modify the file, Morphe patches APKM directly
 3. Wait for patching to complete, install
 
@@ -39,7 +39,7 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 
 ### X-Shim
 
-Starting `12.5.0-release.0` **you need not** apply X-Shim along with Piko patches. X login and XChat will work fine without X-Shim patches.
+Starting with version `12.5.0-release.0`, X-Shim is **no longer required** to log in to Twitter or use XChat.
 
 <details>
 
@@ -47,7 +47,7 @@ Starting `12.5.0-release.0` **you need not** apply X-Shim along with Piko patche
 
 <del>
 
-To patch with Twitter/X version 11.88 to 12.4, you must include patches from another repo/project called [X-Shim](https://gitlab.com/inotia00/x-shim) developed by [@inotia00](https://github.com/inotia00)
+To patch with Twitter version 11.88 to 12.4, you must include patches from another repo/project called [X-Shim](https://gitlab.com/inotia00/x-shim) developed by [@inotia00](https://github.com/inotia00)
 
 [➕ Add X-Shim to Morphe](https://morphe.software/add-source?gitlab=inotia00/x-shim)
 
@@ -71,14 +71,14 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.12.0](https://github.com/crimera/piko/releases/tag/v3.12.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;203 patches total
+> **[v3.13.0-dev.4](https://github.com/crimera/piko/releases/tag/v3.13.0-dev.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;206 patches total
 <details>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;54 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;56 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 12.45.1-prod.01 | 12.46.1-prod.01 | 12.47.0-prod.01 | 12.48.1-prod.01 |
+| 12.48.1-prod.01 | 12.49.0-prod.01 | 12.50.0-prod.01 | 12.53.0-prod.01 |
 | :---: | :---: | :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
@@ -116,12 +116,14 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [NewX: Hide post reply bar](#newx-hide-post-reply-bar) | Hides the persistent post-detail reply bar while keeping the compose button available. |  |
 | [NewX: Hide posts by verified account type](#newx-hide-posts-by-verified-account-type) | Hides posts and replies authored by selected timeline-reported verification types. |  |
 | [NewX: Hide premium upsell](#newx-hide-premium-upsell) | Hides the premium upsell chip from the NewX home top bar. |  |
+| [NewX: Hide profile Grok button](#newx-hide-profile-grok-button) | Hides the Grok button from NewX profile headers. |  |
 | [NewX: Hide timeline tabs bar](#newx-hide-timeline-tabs-bar) | Removes the For You and Following tabs bar from NewX home timelines, with an option to hide the add-tab (+) button. |  |
 | [NewX: Hide who to follow](#newx-hide-who-to-follow) | Hides recommended-user sections ("Who to follow") from NewX timelines and profile pages. |  |
 | [NewX: Inline download button](#newx-inline-download-button) | Adds a Download button below NewX posts and saves media to a folder you choose, with a customizable filename template. |  |
+| [NewX: Native text selection menu](#newx-native-text-selection-menu) | Restores Android's native floating text selection menu with Share and standard PROCESS_TEXT actions. |  |
 | [NewX: Open canonical URLs](#newx-open-canonical-urls) | Opens the expanded (canonical) URL directly when clicking links instead of the shortened t.co link. |  |
 | [NewX: Permanent share links](#newx-permanent-share-links) | Uses stable account and post IDs in shared links when enabled. |  |
-| [NewX: Redirect downloads to chosen folder](#newx-redirect-downloads-to-chosen-folder) | Saves media downloaded with NewX's own download buttons into the folders chosen for the download feature, using the configured filename template. |  |
+| [NewX: Redirect downloads to chosen folder](#newx-redirect-downloads-to-chosen-folder) | Saves media downloaded with NewX's own download buttons, including the gallery viewer's Save button, into the folders chosen for the download feature, using the configured filename template. |  |
 | [NewX: Remove ads](#newx-remove-ads) | Filters promoted posts and modules from NewX timelines. |  |
 | [NewX: Remove share tracking parameters](#newx-remove-share-tracking-parameters) | Adds a Links setting to remove the a= and s= attribution parameters from shared X URLs. |  |
 | [NewX: Restore Twitter branding](#newx-restore-twitter-branding) | Bring back old Twitter icons and name |  |
@@ -141,12 +143,12 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 </details>
 
 <details>
-<summary>📦 Instagram&nbsp;&nbsp;•&nbsp;&nbsp;72 patches</summary>
+<summary>📦 Instagram&nbsp;&nbsp;•&nbsp;&nbsp;73 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 456.0.0.53.78 |
+| 458.0.0.58.163 |
 | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
@@ -156,12 +158,13 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Change like animation](#change-like-animation) | Change the animation to one from existing Rings like animations |  |
 | [Clone](#clone) | Changes the package name and the app name. This allows you to install the patched app alongside the original Instagram app. | • Package name<br>• App name |
 | [Copy comment](#copy-comment) | Adds buttons to copy comments and their authors' usernames on posts and reels. |  |
+| [Copy media comment](#copy-media-comment) | Adds a button to copy images and GIFs from comments on posts and reels. |  |
 | [Custom emoji font](#custom-emoji-font) | Adds options to import or delete a custom emoji font. |  |
 | [Custom font](#custom-font) | Adds an option to replace the app font with a font file from the device storage. |  |
 | [Custom sharing domain](#custom-sharing-domain) | Allows for using custom domains when sharing posts, reels and stories. |  |
 | [Customise story ring size](#customise-story-ring-size) |  |  |
 | [Customise story timestamp](#customise-story-timestamp) | Customise the timestamp that shows when the story was posted |  |
-| [Customize navigation bar](#customize-navigation-bar) | Choose which tabs appear in the bottom navigation bar and reorder them |  |
+| [Customize navigation bar](#customize-navigation-bar) | Choose and reorder bottom navigation tabs and the Saved shortcut |  |
 | [Disable Play Store updates](#disable-play-store-updates) | Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version. |  |
 | [Disable Reels scrolling](#disable-reels-scrolling) | Disables the endless scrolling behavior in Instagram Reels, preventing swiping to the next Reel. Note: On a clean install, the 'Tip' animation may appear but will stop on its own after a few seconds. |  |
 | [Disable ads](#disable-ads) |  |  |
@@ -170,6 +173,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Disable discover people](#disable-discover-people) | Hides suggested accounts |  |
 | [Disable double tap like](#disable-double-tap-like) | Disable double tap like on post, reel, comment and message |  |
 | [Disable explore](#disable-explore) |  |  |
+| [Disable feed auto-refresh](#disable-feed-auto-refresh) |  |  |
 | [Disable highlights](#disable-highlights) |  |  |
 | [Disable screenshot detection](#disable-screenshot-detection) | Disables screenshots detection in DM |  |
 | [Disable stories](#disable-stories) |  |  |
@@ -186,8 +190,8 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Friendship status indicator](#friendship-status-indicator) | Adds a follows you back status label on the profile page and shows a detailed friendship status breakdown on click |  |
 | [Hidden chats](#hidden-chats) | Adds an option to the chat menu that moves the chat to a private inbox, opened from Piko settings. |  |
 | [Hide Reels comment bar](#hide-reels-comment-bar) | Hides the comment bar at the bottom of Reels |  |
-| [Hide Reels follow button](#hide-reels-follow-button) | Removes the follow button from Reels. |  |
 | [Hide feed posts](#hide-feed-posts) | Hides posts from the home feed |  |
+| [Hide follow button](#hide-follow-button) | Hides the follow button on feed posts, reels and stories. |  |
 | [Hide group creation button on sharesheet](#hide-group-creation-button-on-sharesheet) |  |  |
 | [Hide hidden requests](#hide-hidden-requests) | Hides the hidden requests (spam) button in the message requests page |  |
 | [Hide like buttons](#hide-like-buttons) | Hides like buttons on posts, reels and stories |  |
@@ -196,17 +200,16 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Hide save buttons](#hide-save-buttons) | Hides save buttons on posts and reels |  |
 | [Hide share button](#hide-share-button) | Hides the share button on posts, reels and stories |  |
 | [Hide stories tray](#hide-stories-tray) | Hides stories tray from main feed. |  |
-| [Hide story follow button](#hide-story-follow-button) | Hides the follow button at the top of stories. |  |
 | [Hide suggested content](#hide-suggested-content) | Hides suggested stories, reels, threads (Suggested posts will still be shown). |  |
 | [Improve image viewing](#improve-image-viewing) | Fetches max resolution images from server. |  |
 | [Inbox lock](#inbox-lock) | Asks for your fingerprint, face or screen lock before the inbox is shown. |  |
 | [Limit feed to following profiles](#limit-feed-to-following-profiles) | Filters the home feed to display only content from profiles you follow. |  |
 | [Loop story](#loop-story) | Replay the current story when it ends |  |
 | [Make ephemeral media permanent](#make-ephemeral-media-permanent) | Changes unexpired view once, view twice media to permanent view. |  |
-| [Mark as read after reply](#mark-as-read-after-reply) | Adds an option to mark chats as read after replying while viewing DMs anonymously. |  |
 | [Mark chat as read manually](#mark-chat-as-read-manually) | Adds option to mark a thread aka message as read manually |  |
-| [More options on post](#more-options-on-post) | Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc |  |
+| [More options](#more-options) | Adds an overflow menu button to get more options on post/reels/stories, like copy description, copy username etc |  |
 | [More options on profile](#more-options-on-profile) | Adds a new button to handle user related data like copy handle, download profile picture etc |  |
+| [Open Reels on Following](#open-reels-on-following) |  |  |
 | [Open links externally](#open-links-externally) | Changes links to always open in your external browser, instead of the in-app browser. |  |
 | [Pause Reels watch history](#pause-reels-watch-history) |  |  |
 | [Recommended flags](#recommended-flags) | Developer flags suggested by the community |  |
@@ -217,7 +220,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Save deleted messages](#save-deleted-messages) | Captures incoming DMs locally as they arrive from the server and marks them when the sender deletes them. |  |
 | [Save media comment](#save-media-comment) | Adds a button to save media comments on posts and reels. |  |
 | [Send keyboard GIFs](#send-keyboard-gifs) | Sends GIFs picked in the keyboard's GIF picker as animated images in DMs |  |
-| [Theme](#theme) | Adds Material You and AMOLED controls to Piko settings on Android 12 and later. On Android 8–11, it applies a fixed Material You-style theme or an optional AMOLED theme. | • Pure-black AMOLED theme for Android 8–11 |
+| [Theme](#theme) | On Android 12 and later, use Piko settings to customize Material You colors and toggle AMOLED | • AMOLED (Android 9–11) |
 | [Unlock developer options](#unlock-developer-options) | Unlocks developer option by long pressing home icon |  |
 | [View DMs anonymously](#view-dms-anonymously) |  |  |
 | [View live anonymously](#view-live-anonymously) |  |  |
@@ -264,7 +267,7 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 | [Disable Play Store updates](#disable-play-store-updates) | Prevents the patched app from being listed in Play Store updates by setting the version code to the maximum allowed. This also allows downgrading an existing app install to an older app version. |  |
 | [Disable auto timeline scroll on launch](#disable-auto-timeline-scroll-on-launch) |  |  |
 | [Disable chirp font](#disable-chirp-font) |  |  |
-| [Download patch](#download-patch) | Unlocks the ability to download videos and gifs from Twitter/X |  |
+| [Download patch](#download-patch) | Unlocks the ability to download videos and gifs from Twitter |  |
 | [Dynamic color](#dynamic-color) | Replaces the default Twitter Blue with the user's Material You palette. |  |
 | [Enable PiP mode automatically](#enable-pip-mode-automatically) | Enables PiP mode when you close the app |  |
 | [Enable Undo Posts](#enable-undo-posts) | Enables ability to undo posts before posting |  |
@@ -321,15 +324,16 @@ To patch with Twitter/X version 11.88 to 12.4, you must include patches from ano
 
 ## 🛠️ Building
 
-To build Piko Patches, follow the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation).
+To build Piko patches, follow the [Morphe documentation](https://github.com/MorpheApp/morphe-documentation).
 
 ## Contributing
 
-Thank you for considering contributing to Piko Patches.
+Thank you for considering contributing to Piko.
 
 - If you plan to add a new feature, it is recommended to open a [discussion](https://github.com/crimera/piko/discussions)
 to discuss the feature with the maintainers of Piko beforehand. This will help you determine whether
 your feature is acceptable and whether it is worth your time to implement it.
+- Please read the [contribution guidelines](CONTRIBUTING.md) before opening a pull request.
 - Development happens on the `dev` branch. Create your branch from `dev`. Submit a pull request to `dev`.
 - Our team will review your pull request and provide feedback. Once your pull request is approved,
 it will be merged into the `dev` branch and will be included in the next release of patches.

@@ -42,10 +42,7 @@ val profileInfoEntity =
                     val session = viewModel.instanceFields.single { it.type == USER_SESSION_CLASS }
                     GetProfileSessionExtensionFingerprint.changeFirstString(session.name)
 
-                    val isSelfProfileFieldName =
-                        profileRelatedDetailsClass.fields
-                            .last { it.type == "Z" }
-                            .name
+                    val isSelfProfileFieldName = ProfileRelatedDetailsFingerprint.instructionMatches.first().fieldReference.name
                     IsSelfProfileExtensionFingerprint.changeFirstString(isSelfProfileFieldName)
                 }
             }

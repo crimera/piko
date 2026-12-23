@@ -4,51 +4,47 @@
  * See the included NOTICE file for GPLv3 §7(b) terms that apply to this code.
  */
 
-
 package app.morphe.extension.instagram.patches.devFlags;
 
-import java.util.List;
+import static app.morphe.extension.instagram.utils.IgStr.str;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.File;
-
-import static app.morphe.extension.instagram.utils.IgStr.str;
+import java.util.regex.Pattern;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.entity.DeveloperOptions;
-import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.settings.RestartPolicy;
+import app.morphe.extension.instagram.settings.SettingsRestart;
+import app.morphe.extension.instagram.settings.SettingsStatus;
 import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.shared.Utils;
 
 public class RecommendedFlags {
-    private static final String MENU_ICON = "117613::0"; // ig_overflow_menu_icon::use_more_lines_icon
-    // The shared v3 catalog keeps the original group keys for older clients.
-    private static final Set<String> UNAVAILABLE_FLAGS_456 = Set.of(
-            "112822::0", // ig_android_aura_upsell::story_viewer_list_aura_icon_enabled
-            "136688::11", // subs_entrypoint_experience_rollout::viewer_list_use_orbit_android
-            "116170::0", // ig_android_instants_heic_upload::enable_heic_upload
-            "97046::1", // ig_android_h2_2025_remix_changes::is_pivot_page_entrypoint_disabled
-            // 75689::0 = ig_android_video_super_resolution_ml::enable_clips_hq
-            // 75689::1 = ig_android_video_super_resolution_ml::enable_story
-            // 75689::2 = ig_android_video_super_resolution_ml::enable_clips
-            // 75689::3 = ig_android_video_super_resolution_ml::enable_story_480
-            // 75689::4 = ig_android_video_super_resolution_ml::enable_clips_1080
-            // 75689::5 = ig_android_video_super_resolution_ml::enable_story_720
-            // 75689::6 = ig_android_video_super_resolution_ml::enable_clips_480
-            // 75689::7 = ig_android_video_super_resolution_ml::enable_clips_720
-            // 75689::8 = ig_android_video_super_resolution_ml::enable_story_1080
-            "75689::0", "75689::1", "75689::2", "75689::3", "75689::4", "75689::5", "75689::6", "75689::7", "75689::8"
-    );
+    private static final String ASSET = "piko/recommended_flags.json";
+    private static final String DOWNLOAD_PATH = Constants.PIKO_MAPPINGS_PATH + "recommended_flags/";
+    private static final Pattern FLAG_ID = Pattern.compile("[0-9]+(?:::[0-9]+)?");
     private static final Set<Runnable> changeListeners = new CopyOnWriteArraySet<>();
-
-    static Set<String> unavailableFlags() {
-        return "456.0.0.53.78".equals(Utils.getAppVersionName()) ? UNAVAILABLE_FLAGS_456 : Set.of();
-    }
 
     public static void addChangeListener(Runnable listener) {
         changeListeners.add(listener);
@@ -58,28 +54,124 @@ public class RecommendedFlags {
         changeListeners.remove(listener);
     }
 
-    private static File getCachedCatalog() {
-        return new File(Utils.getContext().getFilesDir(), Constants.REC_FLAGS + ".json");
+    private static File cachedCatalog(String version) {
+        return new File(Utils.getContext().getFilesDir(), "piko_recommended_flags_" + version + ".json");
     }
 
     public static long getLastModified() {
-        return getCachedCatalog().lastModified();
+        return readCatalog(false).lastModified;
     }
 
-    private static JSONArray readFlagsFromFileDir(boolean notifyErrors){
-        try{
-            File recFlagsFile = getCachedCatalog();
-            if (!recFlagsFile.exists()) {
-                if (notifyErrors) PikoUtils.toast(str("piko_rec_flags_no_file"));
-            } else {
-                String data = PikoUtils.readFile(recFlagsFile);
-                return new JSONArray(data);
+    static final class Catalog {
+        final List<JSONObject> entries = new ArrayList<>();
+        final Set<String> activeIds = new HashSet<>();
+        private final Map<String, Set<String>> groupFields = new HashMap<>();
+        private long lastModified;
+
+        Map<String, Set<String>> targetsFor(Set<String> savedIds) {
+            Map<String, Set<String>> targets = new HashMap<>();
+            for (String id : savedIds) {
+                if (activeIds.contains(id)) targets.put(id, groupFields.getOrDefault(id, Set.of()));
             }
+            return targets;
+        }
+
+        <T> void filterOverrides(Map<String, T> overrides, Set<String> legacyIds) {
+            overrides.keySet().removeIf(id -> !activeIds.contains(id) && !legacyIds.contains(id));
+            for (Map.Entry<String, Set<String>> group : groupFields.entrySet()) {
+                T value = overrides.remove(group.getKey());
+                // Keep the existing precedence of a group over individual choices.
+                if (value != null) {
+                    for (String field : group.getValue()) overrides.put(field, value);
+                }
+            }
+        }
+    }
+
+    private static Catalog parseCatalog(String version, String data) throws JSONException {
+        JSONObject document = new JSONObject(data);
+        if (!document.getString("version").equals(version)) throw new JSONException("Wrong Instagram version");
+        JSONArray entries = document.getJSONArray("flags");
+        if (entries.length() == 0) throw new JSONException("Empty recommended flags");
+
+        Catalog catalog = new Catalog();
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            List<String> members = Arrays.asList(Flag.preferenceKey(entry).split(",", -1));
+            for (String id : members) {
+                if (!FLAG_ID.matcher(id).matches()) throw new JSONException("Invalid flag ID: " + id);
+            }
+            for (String id : entry.getString("code").split(",", -1)) {
+                if (!members.contains(id) || !catalog.activeIds.add(id)) {
+                    throw new JSONException("Unexpected or duplicate flag ID: " + id);
+                }
+            }
+            catalog.entries.add(entry);
+        }
+        if (document.has("groupFields")) {
+            JSONObject groups = document.getJSONObject("groupFields");
+            for (Iterator<String> keys = groups.keys(); keys.hasNext();) {
+                String group = keys.next();
+                JSONArray fields = groups.getJSONArray(group);
+                if (group.contains("::") || !catalog.activeIds.contains(group) || fields.length() == 0) {
+                    throw new JSONException("Invalid restricted group: " + group);
+                }
+                Set<String> allowed = new HashSet<>();
+                for (int i = 0; i < fields.length(); i++) {
+                    String id = fields.getString(i);
+                    if (!id.startsWith(group + "::") || !FLAG_ID.matcher(id).matches() || !allowed.add(id)) {
+                        throw new JSONException("Invalid group field: " + id);
+                    }
+                }
+                catalog.groupFields.put(group, allowed);
+            }
+        }
+        return catalog;
+    }
+
+    static synchronized Catalog readCatalog(boolean notifyErrors) {
+        String version = Utils.getAppVersionName();
+        File cache = cachedCatalog(version);
+        if (cache.isFile()) {
+            try {
+                Catalog catalog = parseCatalog(version, new String(Files.readAllBytes(cache.toPath()), UTF_8));
+                catalog.lastModified = cache.lastModified();
+                return catalog;
+            } catch (Exception e) {
+                PikoUtils.logger(e);
+                if (notifyErrors) PikoUtils.toast(str("piko_rec_flags_read_error"));
+            }
+        }
+
+        // Restored choices must work before the first refresh, even when offline.
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                Utils.getContext().getAssets().open(ASSET), UTF_8))) {
+            StringBuilder data = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) data.append(line);
+            return parseCatalog(version, data.toString());
         } catch (Exception e) {
             PikoUtils.logger(e);
-            if (notifyErrors) PikoUtils.toast(str("piko_rec_flags_read_error"));
+            if (notifyErrors) PikoUtils.toast(str("piko_rec_flags_no_file"));
+            return new Catalog();
         }
-        return new JSONArray();
+    }
+
+    public static final class Snapshot {
+        public final List<Flag> flags;
+        public final long lastModified;
+
+        private Snapshot(Catalog catalog) {
+            lastModified = catalog.lastModified;
+            flags = new ArrayList<>(catalog.entries.size());
+            for (JSONObject entry : catalog.entries) {
+                if (!HookFlags.ownsCatalogEntry(Flag.preferenceKey(entry))) flags.add(new Flag(entry));
+            }
+        }
+    }
+
+    public static Snapshot getSnapshot(boolean notifyErrors) {
+        return new Snapshot(SettingsStatus.recommendedFlags ? readCatalog(notifyErrors) : new Catalog());
     }
 
     public static List<Flag> getFlags() {
@@ -87,44 +179,43 @@ public class RecommendedFlags {
     }
 
     public static List<Flag> getFlags(boolean notifyErrors) {
-        List<Flag> flags = new ArrayList();
+        return getSnapshot(notifyErrors).flags;
+    }
+
+    private static void replaceCatalog(Path cache, String data) throws IOException {
+        Path temp = Files.createTempFile(cache.getParent(), "recommended_flags_", ".tmp");
         try {
-            JSONArray arr = readFlagsFromFileDir(notifyErrors);
-            Set<String> unavailable = unavailableFlags();
-            boolean hasMenuIcon = false;
-            for (int i = 0; i < arr.length(); i++) {
-                JSONObject obj = arr.getJSONObject(i);
-                String code = obj.optString("code");
-                if (code.isEmpty() || unavailable.containsAll(Arrays.asList(code.split(",")))
-                        || HookFlags.ownsCatalogEntry(code)) continue;
-                if (MENU_ICON.equals(code)) hasMenuIcon = true;
-                flags.add(new Flag(obj));
-                // Older patches read only top-level entries, so nesting keeps 456-only flags out of their lists.
-                JSONArray parameters = obj.optJSONArray("parameters");
-                if (parameters != null) {
-                    for (int j = 0; j < parameters.length(); j++) {
-                        flags.add(new Flag(parameters.getJSONObject(j)));
-                    }
-                }
-            }
-            // Previously downloaded catalogs predate the menu icon's move out of the download patch.
-            if (arr.length() > 0 && !hasMenuIcon) {
-                flags.add(new Flag(new JSONObject().put("code", MENU_ICON).put("category", "other")
-                        .put("name", str("piko_rec_flag_117613_0_name"))));
-            }
+            Files.write(temp, data.getBytes(UTF_8), StandardOpenOption.WRITE, StandardOpenOption.SYNC);
+            // AtomicFile.finishWrite can log a failed replacement without reporting it to the caller.
+            Files.move(temp, cache, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    static synchronized boolean saveCatalog(String data) {
+        String version = Utils.getAppVersionName();
+        Map<String, Set<String>> previous;
+        Map<String, Set<String>> next;
+        try {
+            Catalog updated = parseCatalog(version, data);
+            Set<String> savedIds = HookFlags.savedCatalogIds();
+            previous = readCatalog(false).targetsFor(savedIds);
+            next = updated.targetsFor(savedIds);
+            replaceCatalog(cachedCatalog(version).toPath(), data);
         } catch (Exception e) {
             PikoUtils.logger(e);
-            if (notifyErrors) PikoUtils.toast("getFlags failed");
+            return false;
         }
-        return flags;
+        SettingsRestart.markChanged(ASSET, RestartPolicy.REQUIRED, previous, next);
+        return true;
     }
 
     public static void downloadRecommendedFlagsFile() {
-        File destination = getCachedCatalog();
-        InstaUtils.downloadFile(Constants.PIKO_MAPPINGS_PATH, destination.getName(), destination, () -> {
-            for (Runnable listener : changeListeners) {
-                listener.run();
-            }
-        });
+        String version = Utils.getAppVersionName();
+        InstaUtils.downloadFile(DOWNLOAD_PATH, version + ".json", cachedCatalog(version).getName(),
+                RecommendedFlags::saveCatalog, () -> {
+                    for (Runnable listener : changeListeners) listener.run();
+                });
     }
 }

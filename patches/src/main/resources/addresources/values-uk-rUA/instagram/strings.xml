@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Режим невидимки</string>
     <string name="piko_view_stories_anonymously">Переглядати історії анонімно</string>
+    <string name="piko_mark_story_seen_after_interaction">Позначати історії як переглянуті після взаємодії</string>
     <string name="piko_pause_reels_watch_history">Призупинити історію переглядів Reels</string>
     <string name="piko_view_live_anonymously">Переглядати прямі ефіри анонімно</string>
     <string name="piko_disable_typing_status">Приховати статус набору тексту</string>
     <string name="piko_disable_screenshot_detection">Вимкнути виявлення знімків екрана</string>
     <string name="piko_view_dm_anonymously">Читати приватні повідомлення анонімно</string>
     <string name="piko_mark_as_read_after_reply">Позначати як прочитане після відповіді</string>
-    <string name="piko_mark_as_read_after_reply_desc">Позначати чат як прочитаний після надсилання відповіді, навіть під час анонімного перегляду повідомлень Direct або використання всіх режимів невидимки (ghost modes)</string>
+    <string name="piko_mark_as_read_after_reply_desc">Позначати чат як прочитаний після вашої відповіді або реакції, навіть під час анонімного перегляду Direct</string>
     <string name="piko_view_dm_anonymously_desc">Якщо ввімкнено, інші не бачитимуть, коли ви прочитали їхні повідомлення. Якщо вимкнено і цей параметр, і «Увімкнути всі режими невидимки», використовуватиметься стандартний параметр Instagram «Показувати сповіщення про прочитання»</string>
     <string name="piko_turn_on_all_ghost_modes">Увімкнути всі режими невидимки</string>
     <string name="piko_ghost_modes_on">Режим невидимки: УВІМКНЕНО</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">Фільтрує головну стрічку, залишаючи лише контент від профілів, за якими ви стежите.</string>
     <string name="piko_hide_feed_posts">Приховати дописи у стрічці</string>
     <string name="piko_hide_feed_posts_desc">Приховує дописи з головної стрічки</string>
+    <string name="piko_disable_feed_auto_refresh">Вимкнути автооновлення стрічки</string>
     <string name="piko_disable_discover_people">Приховати рекомендовані акаунти</string>
     <string name="piko_focus_lock">Блокування фокусу</string>
     <string name="piko_focus_lock_targets">Налаштування для блокування</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">Приховати панель нотаток</string>
     <string name="piko_hide_notes_tray_desc">Сховує панель нотаток у розділі повідомлень</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Приховати кнопку створення групи в меню поширення</string>
+    <string name="piko_hide_follow_button">Приховати кнопку підписки</string>
     <string name="piko_hide_reels_follow_button">Приховати кнопку підписки в Reels</string>
     <string name="piko_hide_likes">Приховати кнопки вподобань</string>
     <string name="piko_hide_share_button">Приховати кнопку «Поділитися»</string>
@@ -129,6 +132,30 @@
     <string name="piko_app_icon_throwback">Ретро</string>
     <string name="piko_category_posts">Дописи</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Колір Material You</string>
+    <string name="piko_material_you_seed_summary_system">Системний</string>
+    <string name="piko_material_you_seed_red">Червоний</string>
+    <string name="piko_material_you_seed_orange">Помаранчевий</string>
+    <string name="piko_material_you_seed_yellow">Жовтий</string>
+    <string name="piko_material_you_seed_green">Зелений</string>
+    <string name="piko_material_you_seed_cyan">Блакитний</string>
+    <string name="piko_material_you_seed_blue">Синій</string>
+    <string name="piko_material_you_seed_purple">Фіолетовий</string>
+    <string name="piko_material_you_seed_pink">Рожевий</string>
+    <string name="piko_material_you_seed_brown">Коричневий</string>
+    <string name="piko_material_you_seed_gray">Сірий</string>
+    <string name="piko_material_you_seed_custom">Власний</string>
+    <string name="piko_material_you_seed_hue">Відтінок</string>
+    <string name="piko_material_you_seed_sv">Насиченість і яскравість</string>
+    <string name="piko_material_you_seed_levels">Насиченість %1$d%%, яскравість %2$d%%</string>
+    <string name="piko_material_you_seed_common">Використовувати спільний колір</string>
+    <string name="piko_material_you_seed_modes">Кольори світлого та темного режимів</string>
+    <string name="piko_material_you_seed_light">Світлий режим</string>
+    <string name="piko_material_you_seed_dark">Темний режим</string>
+    <string name="piko_material_you_seed_white">Білий фон у світлому режимі</string>
+    <string name="piko_material_you_seed_reset">Скинути кольори</string>
+    <string name="piko_material_you_seed_reset_confirm">Очистити збережені кольори, використовувати системні кольори для обох режимів і вимкнути білий фон?</string>
+    <string name="piko_material_you_seed_save_failed">Не вдалося зберегти колір. Спробуйте знову</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Увімкнути індикатор взаємної підписки</string>
     <string name="piko_follow_back_indicator_desc">Додає позначку «Стежить за вами» на сторінці профілю та показує детальну інформацію про статус дружби після натискання</string>
@@ -139,6 +166,7 @@
     <string name="piko_friendship_status">Статус дружби</string>
     <string name="piko_follow_list_non_follower_badge">Показувати тих, хто не підписаний на вас, у списку підписок</string>
     <string name="piko_follow_list_non_follower_badge_desc">Додає значок у рядках у вашому власному списку підписок для акаунтів, які не підписані на вас у відповідь</string>
+    <string name="piko_open_reels_on_following">Відкривати Reels на вкладці «Відстежувані»</string>
     <string name="piko_resume_reels_after_scrolling">Запам\'ятовувати позицію відтворення в Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Запам\'ятовує позицію відтворення, коли ви перегортаєте на інший Reel</string>
     <string name="piko_hide_reels_comment_bar">Приховати панель коментарів у Reels</string>
@@ -211,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">Вимкнути швидкі реакції проведенням угору</string>
     <string name="piko_loop_story">Зациклювати історію</string>
     <string name="piko_loop_story_desc">Повторювати поточну історію після її завершення</string>
-    <string name="piko_hide_story_follow_button">Приховати кнопку підписки в історіях</string>
-    <string name="piko_hide_story_follow_button_desc">Приховує кнопку підписки вгорі історій від акаунтів, на які ви не підписані</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Завантаження медіа</string>
     <string name="piko_category_downloads">Завантаження</string>
@@ -222,6 +248,10 @@
     <string name="piko_download_buttons_stories">Історії</string>
     <string name="piko_save_media_comment">Зберегти медіа з коментаря</string>
     <string name="piko_save_media_comment_desc">Додає кнопку для збереження медіафайлів із коментарів під дописами та Reels</string>
+    <string name="piko_copy_media_comment">Копіювання медіа з коментарів</string>
+    <string name="piko_copy_media_comment_desc">Додає кнопку для копіювання зображень і GIF із коментарів до дописів і Reels</string>
+    <string name="piko_copy_media">Копіювати медіа</string>
+    <string name="piko_media_copy_failed">Не вдалося скопіювати медіа</string>
     <string name="piko_enable_direct_download">Увімкнути пряме завантаження</string>
     <string name="piko_enable_direct_download_desc">Торкніться кнопки завантаження на дописах, Reels або історіях, щоб зберегти поточне медіа. Якщо медіафайлів кілька, утримуйте кнопку, щоб зберегти їх усі</string>
     <string name="piko_select_media_download">Виберіть медіа для завантаження</string>
@@ -291,8 +321,8 @@
     <string name="piko_copy_post_description">Скопіювати опис допису</string>
     <string name="piko_copy_post_owner_username">Скопіювати ім\'я автора допису</string>
     <string name="piko_copy_post_owner_fullname">Скопіювати повне ім\'я автора допису</string>
-    <string name="piko_enable_more_options_on_post">Увімкнути додаткові параметри дописів</string>
-    <string name="piko_enable_more_options_on_post_desc">Додає кнопку додаткового меню для дописів/Reels із можливостями копіювання опису, імені користувача тощо</string>
+    <string name="piko_enable_more_options_on_post">Увімкнути додаткові параметри</string>
+    <string name="piko_enable_more_options_on_post_desc">Додає кнопку додаткового меню для розширених дій із дописами, Reels та історіями, як-от копіювання опису, імені користувача тощо</string>
     <string name="piko_more_options">Більше параметрів</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Приховати кнопки навігації</string>
@@ -310,6 +340,7 @@
     <string name="piko_navigation_tab_profile">Профіль</string>
     <string name="piko_navigation_tab_notifications">Сповіщення</string>
     <string name="piko_navigation_tab_create">Створити</string>
+    <string name="piko_navigation_saved_shortcut_label">Збережене</string>
     <string name="piko_navigation_settings_lockout_title">Без кнопки налаштувань Piko</string>
     <string name="piko_navigation_settings_lockout_message">Це налаштування приховує всі пункти налаштувань Piko з видимих вкладок. Ви все одно зможете відкрити налаштування Piko, утримуючи піктограму застосунку та вибравши «Налаштування Piko».</string>
     <!-- Information Section -->
@@ -335,7 +366,10 @@
     <string name="piko_file_picker_unavailable">Системний засіб вибору файлів недоступний</string>
     <string name="piko_restart_app">Застосунок потрібно перезапустити, щоб зміни набули чинності</string>
     <string name="piko_close">Закрити</string>
+    <string name="piko_back">Назад</string>
     <string name="piko_ok">ОК</string>
+    <string name="piko_select">Вибрати</string>
+    <string name="piko_apply">Застосувати</string>
     <string name="piko_reset">Скинути</string>
     <string name="piko_cancel">Скасувати</string>
     <string name="piko_debug">Відлагодження Piko</string>
@@ -381,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Піктограма інформації профілю</string>
     <string name="piko_action_bar_button_create_icon">Значок «Створити»</string>
     <string name="piko_action_bar_button_notifications_icon">Значок сповіщень</string>
+    <string name="piko_action_bar_button_saved_icon">Значок «Збережене»</string>
     <string name="piko_settings_search_hint">Пошук</string>
     <string name="piko_settings_search_clear">Очистити пошук</string>
     <string name="piko_settings_search_no_results">Результатів не знайдено</string>
@@ -549,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Натисніть значок близьких друзів, і ви побачите кнопку виходу."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Надсилати історії утриманням кнопки паперового літачка"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Оновлений дизайн списку переглядів історій"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Показувати кнопку закриття в історіях"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Вимкніть, щоб приховати хрестик у верхньому правому куті"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Замінити логотип Instagram на «Для вас» у стрічці."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Перегляд Reels і відео у стрічці зі швидкістю 2x"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Натисніть і утримуйте кути екрана для відтворення у стрічці."</string>
