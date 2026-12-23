@@ -39,15 +39,20 @@ body:
       description: |
         - What happened and what did you expect?
         - List the steps to reproduce the bug.
-        - Attach screenshots or a video if possible.
     validations:
       required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording
+      description: Hide any personal information.
 
   - type: textarea
     id: logs
     attributes:
       label: Error logs
-      description: Paste relevant logs if available. Remove any personal information and tokens first.
+      description: Remove any personal information and tokens.
       render: shell
 
   - type: checkboxes
