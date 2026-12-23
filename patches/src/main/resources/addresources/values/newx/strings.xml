@@ -588,4 +588,6 @@
     <string name="piko_newx_bookmark_folders_sort_oldest">Oldest first</string>
     <string name="piko_newx_bookmark_folders_move_up">Move up</string>
     <string name="piko_newx_bookmark_folders_move_down">Move down</string>
+    <string name="piko_newx_disable_bottom_home_retap_title">Keep your place on Home</string>
+    <string name="piko_newx_disable_bottom_home_retap_summary">Tapping the selected Home tab no longer scrolls to the top. The top X logo still works.</string>
 </resources>
