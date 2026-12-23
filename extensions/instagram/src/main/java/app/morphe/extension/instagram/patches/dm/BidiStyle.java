@@ -22,7 +22,6 @@ import android.view.View;
 
 import app.morphe.extension.shared.Utils;
 
-import java.lang.reflect.Constructor;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,15 +46,7 @@ public final class BidiStyle {
     }
 
     public static Object composer(Object style, Object state) {
-        int direction = CONTENT;
-        try {
-            Object editor = state.getClass().getField("A0H").get(state);
-            CharSequence draft = (CharSequence) editor.getClass().getMethod("A0C").invoke(editor);
-            direction = messageDirection(draft);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            // The original content-based direction is the safe fallback.
-        }
-        return withContentDirection(style, 0, direction, true);
+        return withContentDirection(style, 0, messageDirection(draftText(state)), true);
     }
 
     public static int messageDirection(CharSequence text) {
@@ -87,13 +78,7 @@ public final class BidiStyle {
     }
 
     public static CharSequence layoutMentions(Object style, CharSequence text) {
-        try {
-            Object paragraph = style.getClass().getField("A00").get(style);
-            if (paragraph.getClass().getField("A03").getInt(paragraph) != CONTENT_WITH_MENTIONS) return text;
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            return text;
-        }
-        return isolateMentions(text);
+        return textDirection(style) == CONTENT_WITH_MENTIONS ? isolateMentions(text) : text;
     }
 
     private static CharSequence isolateMentions(CharSequence text) {
@@ -175,29 +160,28 @@ public final class BidiStyle {
 
     private static Object withContentDirection(Object style, int defaultAlignment, int direction,
                                                boolean replaceFixedDirection) {
-        try {
-            Class<?> styleType = style.getClass();
-            Object paragraph = styleType.getField("A00").get(style);
-            Class<?> paragraphType = paragraph.getClass();
-            int alignment = paragraphType.getField("A02").getInt(paragraph);
-            int originalDirection = paragraphType.getField("A03").getInt(paragraph);
-            if (originalDirection != 0 && (!replaceFixedDirection || originalDirection > 2)) return style;
+        if (style == null) return null;
+        int originalDirection = textDirection(style);
+        if (originalDirection != 0 && (!replaceFixedDirection || originalDirection > 2)) return style;
+        int alignment = textAlignment(style);
+        return copyStyle(style, alignment == 0 ? defaultAlignment : alignment, direction);
+    }
 
-            Constructor<?> paragraphConstructor = paragraphType.getConstructor(
-                    paragraphType.getField("A05").getType(), paragraphType.getField("A06").getType(),
-                    paragraphType.getField("A07").getType(), paragraphType.getField("A08").getType(),
-                    int.class, int.class, int.class, int.class, long.class);
-            Object copy = paragraphConstructor.newInstance(
-                    paragraphType.getField("A05").get(paragraph), paragraphType.getField("A06").get(paragraph),
-                    paragraphType.getField("A07").get(paragraph), paragraphType.getField("A08").get(paragraph),
-                    alignment == 0 ? defaultAlignment : alignment, direction,
-                    paragraphType.getField("A01").getInt(paragraph), paragraphType.getField("A00").getInt(paragraph),
-                    paragraphType.getField("A04").getLong(paragraph));
-            return styleType.getConstructor(paragraphType, styleType.getField("A01").getType(),
-                    styleType.getField("A02").getType()).newInstance(
-                    copy, styleType.getField("A01").get(style), styleType.getField("A02").get(style));
-        } catch (ReflectiveOperationException | RuntimeException exception) {
-            return style;
-        }
+    // The patch replaces the methods below with direct access to Instagram's text style and message box.
+
+    static int textAlignment(Object style) {
+        return 0;
+    }
+
+    static int textDirection(Object style) {
+        return 0;
+    }
+
+    static Object copyStyle(Object style, int alignment, int direction) {
+        return style;
+    }
+
+    static CharSequence draftText(Object state) {
+        return null;
     }
 }

@@ -16,6 +16,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.string
@@ -23,6 +24,7 @@ import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
@@ -31,6 +33,8 @@ import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 
 private const val HELPER = "$PATCHES_DESCRIPTOR/dm/BidiStyle;"
 private const val CHAR_SEQUENCE = "Ljava/lang/CharSequence;"
@@ -98,6 +102,121 @@ private fun MutableMethod.rangeCalls(predicate: (List<String>) -> Boolean) =
             predicate(instruction.getReference<MethodReference>()!!.types())
     }
 
+/** The constructor that takes a value for every field, with those fields in parameter order. */
+private fun ClassDef.fieldConstructor(): Pair<MethodReference, List<FieldReference>> {
+    for (constructor in directMethods) {
+        val types = constructor.types()
+        if (constructor.name != "<init>" || types.size != instanceFields.count()) continue
+        val code = constructor.implementation ?: continue
+        val first = code.registerCount - types.registerOffset(types.size)
+        val fields = code.instructions.filter { it.opcode.name.startsWith("iput") }
+            .map { it as TwoRegisterInstruction }
+            .filter { it.registerB == first - 1 }
+            .associate { it.registerA to it.getReference<FieldReference>()!! }
+        val ordered = types.indices.mapNotNull { fields[first + types.registerOffset(it)] }
+        if (ordered.size == types.size && ordered.map { it.type } == types) return constructor to ordered
+    }
+    throw PatchException("Constructor for all fields not found in $type")
+}
+
+private fun FieldReference.read(target: String, source: String) = when (type) {
+    "J", "D" -> "iget-wide"
+    "Z" -> "iget-boolean"
+    "I", "F" -> "iget"
+    else -> "iget-object"
+} + " $target, $source, $this"
+
+/** Replaces the body of a helper method that takes [parameters] single registers. */
+private fun replaceHelper(name: String, parameters: Int, locals: Int, smali: String) {
+    val methods = mutableClassDefBy(HELPER).methods
+    val stub = methods.single { it.name == name }
+    val replacement = MutableMethod(
+        ImmutableMethod(
+            stub.definingClass, stub.name, stub.parameters, stub.returnType,
+            stub.accessFlags, stub.annotations, stub.hiddenApiRestrictions,
+            ImmutableMethodImplementation(locals + parameters, emptyList(), emptyList(), emptyList()),
+        ),
+    )
+    replacement.addInstructions(0, smali)
+    methods.remove(stub)
+    methods.add(replacement)
+}
+
+/** Lets the helper read and copy the text style, given the fields that hold its paragraph style and direction. */
+private fun connectTextStyle(paragraph: FieldReference, direction: FieldReference) {
+    val (createStyle, styleFields) = classDefBy(paragraph.definingClass).fieldConstructor()
+    val (createParagraph, paragraphFields) = classDefBy(paragraph.type).fieldConstructor()
+    val directionParameter = paragraphFields.indexOfFirst { it.name == direction.name }
+    // Compose declares the paragraph style as textAlign, textDirection, ...
+    val alignment = paragraphFields.getOrNull(directionParameter - 1)?.takeIf { it.type == "I" }
+        ?: throw PatchException("Text alignment not found")
+
+    for ((name, field) in listOf("textAlignment" to alignment, "textDirection" to direction)) {
+        replaceHelper(
+            name, parameters = 1, locals = 0,
+            """
+                check-cast p0, ${paragraph.definingClass}
+                ${paragraph.read("p0", "p0")}
+                ${field.read("p0", "p0")}
+                return p0
+            """,
+        )
+    }
+
+    val paragraphTypes = createParagraph.types()
+    val styleTypes = createStyle.types()
+    val lastRegister = 1 + paragraphTypes.registerOffset(paragraphTypes.size)
+    val paragraphValues = paragraphFields.withIndex().joinToString("\n") { (index, field) ->
+        val register = "v${1 + paragraphTypes.registerOffset(index)}"
+        when (field) {
+            alignment -> "move $register, p1"
+            paragraphFields[directionParameter] -> "move $register, p2"
+            else -> field.read(register, "v$lastRegister")
+        }
+    }
+    val styleValues = styleFields.withIndex().joinToString("\n") { (index, field) ->
+        val register = "v${2 + styleTypes.registerOffset(index)}"
+        if (field.name == paragraph.name) "move-object $register, v0" else field.read(register, "p0")
+    }
+    replaceHelper(
+        "copyStyle", parameters = 3, locals = lastRegister + 1,
+        """
+            check-cast p0, ${paragraph.definingClass}
+            ${paragraph.read("v$lastRegister", "p0")}
+            new-instance v0, ${paragraph.type}
+            $paragraphValues
+            invoke-direct/range { v0 .. v${lastRegister - 1} }, $createParagraph
+            new-instance v1, ${paragraph.definingClass}
+            $styleValues
+            invoke-direct/range { v1 .. v${1 + styleTypes.registerOffset(styleTypes.size)} }, $createStyle
+            return-object v1
+        """,
+    )
+}
+
+/** Lets the helper read the draft: the message box state holds an editor with one method that returns its text. */
+private fun connectMessageBox(state: String) {
+    val (editor, text) = classDefBy(state).instanceFields.filter { it.type.startsWith("LX/") }.mapNotNull { field ->
+        classDefBy(field.type).virtualMethods
+            .filter { it.returnType == CHAR_SEQUENCE && it.parameterTypes.isEmpty() }
+            .singleOrNull()?.let { field to it }
+    }.singleOrNull() ?: throw PatchException("Message box text not found")
+    replaceHelper(
+        "draftText", parameters = 1, locals = 0,
+        """
+            if-nez p0, :read
+            const/4 p0, 0x0
+            return-object p0
+            :read
+            check-cast p0, $state
+            ${editor.read("p0", "p0")}
+            invoke-virtual { p0 }, $text
+            move-result-object p0
+            return-object p0
+        """,
+    )
+}
+
 @Suppress("unused")
 val bidiPatch = patch(
     name = "Fix bidirectional text",
@@ -135,6 +254,10 @@ val bidiPatch = patch(
         if (directionIndex !in 1 until ParagraphIntrinsicsFingerprint.instructionMatches.first().index) {
             throw PatchException("Paragraph direction not found")
         }
+        connectTextStyle(
+            paragraph = intrinsics.getInstruction(directionIndex - 1).getReference<FieldReference>()!!,
+            direction = intrinsics.getInstruction(directionIndex).getReference<FieldReference>()!!,
+        )
         val directionRegister = intrinsics.getInstruction<TwoRegisterInstruction>(directionIndex).registerA
         intrinsics.addInstructions(
             directionIndex + 1,
@@ -231,6 +354,7 @@ val bidiPatch = patch(
             val types = call.getReference<MethodReference>()!!.types()
             val styleParameterIndex = types.indexOf(textStyle)
             val style = call.firstRegister + types.registerOffset(styleParameterIndex)
+            connectMessageBox(types[styleParameterIndex + 2])
             match.method.addInstructions(
                 index,
                 """
