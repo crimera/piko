@@ -54,6 +54,8 @@ internal object Constants {
     const val POLL_RESULTS_FORMATTER_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/PollResultsFormatter;"
     const val FONT_CLASS = "$EXTENSION_PACKAGE/misc/UpdateFont"
     const val FONT_UPDATE_DESCRIPTOR = "$FONT_CLASS;"
+    const val IN_APP_BROWSER_ADBLOCK_DESCRIPTOR = "$EXTENSION_PACKAGE/adblock/InAppBrowserAdblock;"
+    const val ADBLOCK_FRAGMENT_DESCRIPTOR = "$EXTENSION_PACKAGE/adblock/AdblockFragment;"
     const val BOOKMARK_FOLDERS_DESCRIPTOR = "$EXTENSION_PACKAGE/bookmarks/BookmarkFolders;"
     const val OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
         "$EXTENSION_PACKAGE/bookmarks/OpenBookmarkFoldersAction;"
