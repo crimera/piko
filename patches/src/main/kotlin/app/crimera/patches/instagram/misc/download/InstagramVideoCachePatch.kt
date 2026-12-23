@@ -72,7 +72,7 @@ internal val instagramVideoCachePatch = patch {
         if (spanLongs.size != 3 || spanLongs.distinct().size != 3 ||
             spanLongs.any { it.definingClass != spanClass.type || it.type != "J" }
         ) throw PatchException("Unexpected video cache span description")
-        val lookup = Fingerprint(definingClass = VIDEO_CACHE, name = "openTrack")
+        val lookup = Fingerprint(definingClass = VIDEO_CACHE, name = "openCompleteCopy")
         lookup.changeString("videoCacheField", cache.name)
         lookup.changeString("videoSpansMethod", spans.name)
         lookup.changeString("videoContentLengthMethod", length.name)
