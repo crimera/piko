@@ -23,37 +23,41 @@ import java.util.Map;
 import java.util.NavigableSet;
 
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest.DashIndex;
+import app.morphe.extension.instagram.utils.MediaUrls;
 
 public final class InstagramVideoCache {
     private static final class Entry {
         final WeakReference<Object> manager;
         /** Null once the key has named two files, because it cannot tell them apart. */
-        final String path;
+        final String fileId;
 
-        Entry(Object manager, String path) {
+        Entry(Object manager, String fileId) {
             this.manager = new WeakReference<>(manager);
-            this.path = path;
+            this.fileId = fileId;
         }
     }
 
     // A URL alone cannot reproduce the key: the player also supplies the track and video identifiers.
-    // Instagram signs the URL anew each time it lists the media, so only the path identifies the file.
     // One file can have several keys, as a song in two posts does, and be complete under only one of them.
     private static final LruCache<String, Entry> entries = new LruCache<>(512);
 
     public static synchronized void remember(Object manager, Uri uri, String key) {
         if (manager != null && uri != null && key != null) {
-            String path = mediaPath(uri);
-            if (path == null) return;
+            String fileId = fileId(uri);
+            if (fileId == null) return;
             Entry entry = entries.get(key);
-            if (entry != null && !path.equals(entry.path)) path = null;
-            if (entry == null || path == null || entry.manager.get() != manager) {
-                entries.put(key, new Entry(manager, path));
+            if (entry != null && !fileId.equals(entry.fileId)) fileId = null;
+            if (entry == null || fileId == null || entry.manager.get() != manager) {
+                entries.put(key, new Entry(manager, fileId));
             }
         }
     }
 
-    private static String mediaPath(Uri uri) {
+    /**
+     * Instagram re-signs CDN URLs, but their encoded paths stay stable. Decoding would turn %2F into a path separator.
+     * Other URLs can identify the file in the query, as DM media_fallback links do with entity_id.
+     */
+    private static String fileId(Uri uri) {
         // The player builds its cache key from the remote URI when opening its loopback proxy.
         if ("127.0.0.1".equals(uri.getHost())) {
             if (!("http".equals(uri.getScheme()) || "https".equals(uri.getScheme()))
@@ -64,8 +68,11 @@ public final class InstagramVideoCache {
             uri = Uri.parse(remote);
             if ("127.0.0.1".equals(uri.getHost())) return null;
         }
-        return "https".equals(uri.getScheme()) && uri.getHost() != null
-                && !uri.getHost().isEmpty() && uri.getUserInfo() == null ? uri.getPath() : null;
+
+        String host = uri.getHost();
+        if (!"https".equals(uri.getScheme()) || host == null
+                || host.isEmpty() || uri.getUserInfo() != null) return null;
+        return MediaUrls.isCdn(host) ? uri.getEncodedPath() : uri.toString();
     }
 
     public static synchronized void clear() {
@@ -77,10 +84,10 @@ public final class InstagramVideoCache {
     }
 
     static InputStream openTrack(String url, DashIndex index) {
-        String path = mediaPath(Uri.parse(url));
-        if (path == null) return null;
+        String fileId = fileId(Uri.parse(url));
+        if (fileId == null) return null;
         for (Map.Entry<String, Entry> candidate : entries.snapshot().entrySet()) {
-            if (!path.equals(candidate.getValue().path)) continue;
+            if (!fileId.equals(candidate.getValue().fileId)) continue;
             InputStream copy = openCompleteCopy(candidate.getKey(), candidate.getValue(), index);
             if (copy != null) return copy;
         }

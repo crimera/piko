@@ -43,6 +43,8 @@ public class InstagramVideoCacheTest {
     private static final String LISTED = "https://a.cdninstagram.com/o1/v/story.mp4?_nc_gid=one&oh=00_A";
     private static final String LISTED_AGAIN = "https://b.cdninstagram.com/o1/v/story.mp4?_nc_gid=two&oh=00_B";
     private static final String OTHER_FILE = "https://a.cdninstagram.com/o1/v/other.mp4?_nc_gid=one&oh=00_A";
+    private static final String FALLBACK = "https://i.instagram.com/api/v1/direct_v2/media_fallback/?entity_id=111";
+    private static final String OTHER_FALLBACK = "https://i.instagram.com/api/v1/direct_v2/media_fallback/?entity_id=222";
     private static final byte[] VIDEO = {1, 2, 3, 4, 5};
     private static final byte[] START = {1, 2};
 
@@ -71,6 +73,30 @@ public class InstagramVideoCacheTest {
 
         assertNull(InstagramVideoCache.open(LISTED));
         assertNull(InstagramVideoCache.open(OTHER_FILE));
+    }
+
+    @Test
+    public void aVideoNamedByTheQueryIsNotServedForAnotherOne() throws IOException {
+        play(FALLBACK, KEY, VIDEO);
+
+        assertServed(InstagramVideoCache.open(FALLBACK));
+        assertNull(InstagramVideoCache.open(OTHER_FALLBACK));
+    }
+
+    @Test
+    public void anIncompleteFallbackDoesNotUseAnotherCachedVideo() throws IOException {
+        play(FALLBACK, KEY, VIDEO);
+        play(OTHER_FALLBACK, "2.456v.mp4", START);
+
+        assertNull(InstagramVideoCache.open(OTHER_FALLBACK));
+    }
+
+    @Test
+    public void anEncodedSlashIsNotAPathSeparator() throws IOException {
+        play("https://a.cdninstagram.com/video/a%2Fb.mp4?oh=one", KEY, VIDEO);
+
+        assertServed(InstagramVideoCache.open("https://b.fbcdn.net/video/a%2Fb.mp4?oh=two"));
+        assertNull(InstagramVideoCache.open("https://a.cdninstagram.com/video/a/b.mp4?oh=one"));
     }
 
     // The incomplete copies come before and after the complete one, so neither the first nor the last key is enough.
