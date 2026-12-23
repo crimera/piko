@@ -1,3 +1,16 @@
+## [3.13.0-dev.5](https://github.com/crimera/piko/compare/v3.13.0-dev.4...v3.13.0-dev.5) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Keep Reels above the tab bar with a custom startup tab ([#2622](https://github.com/crimera/piko/issues/2622)) ([66deb62](https://github.com/crimera/piko/commit/66deb6231a88b4ad6dd2b4c603437fe94b0e39c9))
+* **Instagram:** Keep using a cached video after Instagram signs its link again ([#2628](https://github.com/crimera/piko/issues/2628)) ([c3e6ebe](https://github.com/crimera/piko/commit/c3e6ebe45c1a91be13ca732978db610e5444b555))
+* **Instagram:** Scroll smoothly to the oldest chat message ([7df0d58](https://github.com/crimera/piko/commit/7df0d589b668944babd406e02c16c42d55951f1a))
+* **Instagram:** Show the splash screen immediately when opening from the app icon ([#2624](https://github.com/crimera/piko/issues/2624)) ([b053c5e](https://github.com/crimera/piko/commit/b053c5ebaf74fb224efea4c140989f008ad4788f))
+
+### 🔧 Improvements
+
+* **Instagram:** Add icons to the Stories menu and unify the More options icon ([9fbb65f](https://github.com/crimera/piko/commit/9fbb65fef005dd8f2fe3ee7a29783135d1495c23))
+
 ## [3.13.0-dev.4](https://github.com/crimera/piko/compare/v3.13.0-dev.3...v3.13.0-dev.4) (2026-12-22)
 
 ### 🐛 Bug Fixes
