@@ -321,6 +321,8 @@
     <string name="piko_copy_post_description">Copiar descrição da postagem.</string>
     <string name="piko_copy_post_owner_username">Copiar o nome de usuário do dono do post</string>
     <string name="piko_copy_post_owner_fullname">Copiar nome completo do dono do post</string>
+    <string name="piko_enable_more_options_on_post">Ativar mais opções</string>
+    <string name="piko_enable_more_options_on_post_desc">Adiciona um botão de menu de opções adicionais para exibir mais detalhes em posts/reels/stories, como copiar a descrição, copiar o nome de usuário etc</string>
     <string name="piko_more_options">Mais opções</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ocultar botões de navegação</string>

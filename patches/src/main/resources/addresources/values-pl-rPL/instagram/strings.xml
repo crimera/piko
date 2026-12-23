@@ -321,6 +321,8 @@
     <string name="piko_copy_post_description">Kopiuj opis posta</string>
     <string name="piko_copy_post_owner_username">Kopiuj nazwę twórcy</string>
     <string name="piko_copy_post_owner_fullname">Kopiuj wyświetlaną nazwę twórcy</string>
+    <string name="piko_enable_more_options_on_post">Włącz więcej opcji</string>
+    <string name="piko_enable_more_options_on_post_desc">Dodaje przycisk menu z dodatkowymi opcjami pod postami, rolkami i relacjami (np. kopiowanie opisu, nazwy użytkownika itp.)</string>
     <string name="piko_more_options">Więcej opcji</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ukrywanie przycisków nawigacji</string>
@@ -582,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Kliknij ikonę bliskich znajomych, aby zobaczyć przycisk opuszczenia listy."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Wysyłaj relacje przez przytrzymanie przycisku samolotu w relacjach"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Nowy wygląd listy oglądających relacje"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Pokaż przycisk zamykania w Relacjach"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Wyłącz, aby ukryć X w prawym górnym rogu"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Zastąp logo Instagrama napisem \"Dla Ciebie\" na stronie głównej."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Oglądanie rolek i filmów na stronie głównej z prędkością 2x"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Przytrzymaj krawędzie ekranu, aby przyspieszyć odtwarzanie na stronie głównej."</string>

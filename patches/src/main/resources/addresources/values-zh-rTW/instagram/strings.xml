@@ -321,6 +321,8 @@
     <string name="piko_copy_post_description">複製貼文說明文字</string>
     <string name="piko_copy_post_owner_username">複製發文者的用戶名稱</string>
     <string name="piko_copy_post_owner_fullname">複製發文者的全名</string>
+    <string name="piko_enable_more_options_on_post">啟用更多選項</string>
+    <string name="piko_enable_more_options_on_post_desc">新增更多功能表按鈕以在貼文、Reels 與限時動態上取得更多選項，例如複製說明、複製使用者名稱等</string>
     <string name="piko_more_options">更多選項</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隱藏導覽按鈕</string>
@@ -582,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"點按「摯友」圖示即可看到退出按鈕。"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"長按紙飛機按鈕來傳送限時動態"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"重新設計限時動態觀看者清單"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"在限時動態中顯示關閉按鈕"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"停用即可隱藏右上角的 X 按鈕"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"將動態消息中的 Instagram 標誌替換為「為你推薦」。"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"以 2 倍速播放動態消息中的 Reels 和影片"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"在動態消息中長按影片角落即可播放。"</string>
