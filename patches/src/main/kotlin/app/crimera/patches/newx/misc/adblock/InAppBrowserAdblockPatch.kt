@@ -87,7 +87,7 @@ val inAppBrowserAdblockPatch =
             category(Categories.LINKS) {
                 customScreen(
                     id = "newx.links.adblock",
-                    strings = settingStrings("piko_newx_adblock"),
+                    strings = settingStrings("piko_newx_adblock_title", summary = "piko_newx_adblock_summary"),
                     order = 530,
                     fragmentClassDescriptor = ADBLOCK_FRAGMENT_DESCRIPTOR,
                     iconResourceName = "ic_vector_shield_check",
@@ -148,7 +148,7 @@ private fun MutableMethod.addMenuRow(labelIndex: Int) {
     val insertIndex = rowIndex + 1
 
     fun registerOf(parameter: Int) =
-        call.startRegister + types.take(parameter).sumOf { type -> (if (type == "J" || type == "D") 2 else 1).toInt() }
+        call.startRegister + types.take(parameter).sumOf { type -> if (type == "J" || type == "D") 2L else 1L }.toInt()
 
     // The title is the first string; a later one is an optional badge.
     val titleParameter = types.indexOf(STRING_DESCRIPTOR)
