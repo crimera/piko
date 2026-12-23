@@ -10,11 +10,9 @@ import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.anyInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.literal
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
@@ -53,11 +51,7 @@ private object ParagraphIntrinsicsFingerprint : Fingerprint(
 private object ComposeCommentFingerprint : Fingerprint(
     returnType = "V",
     isStatic = true,
-    filters = listOf(
-        string("hash_tag"),
-        // 461 reads this tag from a string table, where it is entry 1685.
-        anyInstruction(string("row_comment_textview_comment"), literal(1685)),
-    ),
+    filters = listOf(string("hash_tag")),
 )
 
 private object LithoCommentTextFingerprint : Fingerprint(
@@ -269,9 +263,8 @@ val bidiPatch = patch(
 
         // Comments.
         val comment = ComposeCommentFingerprint.method
-        val tagIndex = ComposeCommentFingerprint.instructionMatches.last().index
         val (commentIndex, commentCall) = comment.rangeCalls { textStyle in it && MAP in it && FUNCTION in it }
-            .firstOrNull { it.index > tagIndex } ?: throw PatchException("Comment text call not found")
+            .singleOrNull() ?: throw PatchException("Comment text call not found")
         val commentTypes = commentCall.getReference<MethodReference>()!!.types()
         val commentStyleParameter = commentTypes.indexOf(textStyle)
         val annotatedString = commentTypes[commentStyleParameter - 1]
