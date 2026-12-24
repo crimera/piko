@@ -60,6 +60,9 @@ public class ListPref extends ListPreference {
             if (key == Settings.CUSTOMISE_STORY_TIMESTAMP.key) {
                 entries = ResourceUtils.getStringArray("piko_array_customise_story_timestamp");
                 entriesValues = ResourceUtils.getStringArray("piko_array_customise_story_timestamp_val");
+            } else if (Settings.STORY_TRAY_ORDER.key.equals(key)) {
+                entries = ResourceUtils.getStringArray("piko_array_story_tray_order");
+                entriesValues = ResourceUtils.getStringArray("piko_array_story_tray_order_val");
             } else if (Settings.DOWNLOAD_CONFLICT_POLICY.key.equals(key)) {
                 entries = ResourceUtils.getStringArray("piko_array_download_conflict_policy");
                 entriesValues = ResourceUtils.getStringArray("piko_array_download_conflict_policy_val");

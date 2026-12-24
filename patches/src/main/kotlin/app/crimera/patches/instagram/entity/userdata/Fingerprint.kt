@@ -34,3 +34,8 @@ internal object FetchProfileUserExtensionFingerprint : Fingerprint(
     definingClass = EXTENSION_CLASS_DESCRIPTOR,
     name = "fetchProfileUser",
 )
+
+internal object FetchProfileUserByUsernameExtensionFingerprint : Fingerprint(
+    definingClass = EXTENSION_CLASS_DESCRIPTOR,
+    name = "fetchProfileUserByUsername",
+)

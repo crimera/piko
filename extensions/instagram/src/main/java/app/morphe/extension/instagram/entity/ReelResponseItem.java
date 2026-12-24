@@ -7,6 +7,7 @@
 
 package app.morphe.extension.instagram.entity;
 
+import java.util.List;
 
 public class ReelResponseItem extends Entity {
     private final Object obj;
@@ -33,6 +34,28 @@ public class ReelResponseItem extends Entity {
 
     public int getMediaCount() throws Exception {
         return (Integer) super.getMethod("methodName");
+    }
+
+    public Long getLatestReelMedia() throws Exception {
+        return (Long) super.getMethod("methodName");
+    }
+
+    /** In seconds. */
+    public Long getExpiringAt() throws Exception {
+        return (Long) super.getMethod("methodName");
+    }
+
+    public List<String> getMediaIds() throws Exception {
+        return (List<String>) super.getMethod("methodName");
+    }
+
+    /** The time of the newest story that the user has seen, in seconds. */
+    public Integer getSeen() throws Exception {
+        return (Integer) super.getMethod("methodName");
+    }
+
+    public boolean hasBestiesMedia() throws Exception {
+        return Boolean.TRUE.equals(super.getMethod("methodName"));
     }
 
 

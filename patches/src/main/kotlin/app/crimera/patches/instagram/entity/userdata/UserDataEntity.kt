@@ -9,10 +9,14 @@ package app.crimera.patches.instagram.entity.userdata
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.patches.instagram.entity.userfriendshipstatus.userFriendshipStatusEntity
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.patch
+import app.morphe.util.cloneMutable
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 
 val userDataEntity =
     patch(
@@ -36,6 +40,32 @@ val userDataEntity =
                     return-object p0
                     """.trimIndent(),
                 )
+            }
+
+            // Instagram's only profile request that waits for the response takes an ID.
+            val requestByUsername = request.cloneMutable(name = "requestByUsername").apply {
+                val pathIndex = ProfileUserRequestFingerprint.instructionMatches[1].index
+                val pathRegister = getInstruction<OneRegisterInstruction>(pathIndex).registerA
+                replaceInstruction(pathIndex, "const-string v$pathRegister, \"users/%s/usernameinfo/\"")
+            }
+            ProfileUserRequestFingerprint.classDef.methods.add(requestByUsername)
+
+            val stub = FetchProfileUserByUsernameExtensionFingerprint.method
+            val fetchByUsername = stub.cloneMutable(additionalRegisters = 1).apply {
+                removeInstructions(0, instructions.size)
+                addInstructions(
+                    0,
+                    """
+                    sget-object v0, $repository
+                    invoke-virtual { v0, p0, p1 }, $requestByUsername
+                    move-result-object v0
+                    return-object v0
+                    """.trimIndent(),
+                )
+            }
+            FetchProfileUserByUsernameExtensionFingerprint.classDef.methods.apply {
+                remove(stub)
+                add(fetchByUsername)
             }
         }
     }
