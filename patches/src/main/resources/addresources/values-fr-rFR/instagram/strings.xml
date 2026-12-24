@@ -321,6 +321,8 @@
     <string name="piko_copy_post_description">Copier la description du post</string>
     <string name="piko_copy_post_owner_username">Copier le nom d\'utilisateur du propriétaire du post</string>
     <string name="piko_copy_post_owner_fullname">Copier le nom complet du propriétaire du post</string>
+    <string name="piko_enable_more_options_on_post">Activer plus d\'options</string>
+    <string name="piko_enable_more_options_on_post_desc">Ajoute un bouton de menu pour accéder à plus d\'options sur les posts/reels/stories, comme copier la description, copier le nom d\'utilisateur ect</string>
     <string name="piko_more_options">Plus d\'options</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Masquer les boutons de navigation</string>
@@ -582,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Appuyez sur l'icône 'Amis proches', et vous verrez un bouton quitter."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Envoyer des 'Stories' en appuyant longuement sur le bouton en forme d'avion en papier"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Refonte de la liste des personnes ayant vu les stories"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Afficher le bouton de fermeture dans les Stories"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Désactiver pour masquer le X dans le coin supérieur droit"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Remplacer le logo Instagram par 'Pour vous' dans le fil"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Regarder les Reels et les vidéos du fil en vitesse x2"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Appuyez longuement sur les coins pour lire les vidéos dans le fil."</string>
