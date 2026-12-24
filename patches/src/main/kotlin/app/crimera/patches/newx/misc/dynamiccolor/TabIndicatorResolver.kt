@@ -92,45 +92,99 @@ internal fun resolveTabIndicatorTintSite(
     slotMethod: Method,
     horizon: String,
 ): TabIndicatorTintSite {
-    val use = requireExactlyOne(
-        "NewX tab indicator callback field use",
-        slotMethod.callbackFieldUses(),
-    ) { candidate -> "call ${candidate.callIndex} field ${candidate.field}" }
-    val registry = mutableClassDefByOrNull(use.field.definingClass)
-        ?: throw PatchException("NewX tab indicator callback owner is missing: ${use.field}")
-    // A mutable callback cache could be replaced outside <clinit>, so the SGET would not prove the
-    // constructed callback. Only a static final field pins the initializer's value.
-    val callbackField = requireExactlyOne(
-        "NewX tab indicator callback field definition",
-        registry.fields.filter { field ->
-            field.name == use.field.name && field.type == use.field.type
-        },
-    )
-    if (
-        !AccessFlags.STATIC.isSet(callbackField.accessFlags) ||
-            !AccessFlags.FINAL.isSet(callbackField.accessFlags)
-    ) {
-        throw PatchException("NewX tab indicator callback field is not static final: $callbackField")
-    }
-    val initializer = requireExactlyOne(
-        "NewX tab indicator callback initializer method",
-        registry.methods.filter { method -> method.name == STATIC_INITIALIZER_NAME },
-    )
-    val store = requireExactlyOne(
-        "NewX tab indicator callback initializer",
-        initializer.fieldStores(use.field),
-    ) { candidate -> "index ${candidate.index}" }
-    val wrapper = requireExactlyOne(
-        "NewX tab indicator callback wrapper",
-        initializer.findAllocatedConstructors(
-            targetIndex = store.index,
-            targetRegister = store.register,
-            typeMatches = { it.startsWith(COMPOSE_RUNTIME_SCOPE) },
-            constructorMatches = { ref ->
-                ref.parameterTypes.map(CharSequence::toString) == listOf("I", "Z", OBJECT_DESCRIPTOR)
-            },
-        ),
-    ) { candidate -> "allocation ${candidate.allocationIndex} constructor ${candidate.constructorIndex}" }
+    val eagerUses = slotMethod.callbackFieldUses()
+    val (callbackFieldLabel, initializer, wrapper) =
+        if (eagerUses.isNotEmpty()) {
+            val use = requireExactlyOne(
+                "NewX tab indicator callback field use",
+                eagerUses,
+            ) { candidate -> "call ${candidate.callIndex} field ${candidate.field}" }
+            val registry = mutableClassDefByOrNull(use.field.definingClass)
+                ?: throw PatchException("NewX tab indicator callback owner is missing: ${use.field}")
+            // A mutable callback cache could be replaced outside <clinit>, so the SGET would not prove the
+            // constructed callback. Only a static final field pins the initializer's value.
+            val callbackField = requireExactlyOne(
+                "NewX tab indicator callback field definition",
+                registry.fields.filter { field ->
+                    field.name == use.field.name && field.type == use.field.type
+                },
+            )
+            if (
+                !AccessFlags.STATIC.isSet(callbackField.accessFlags) ||
+                    !AccessFlags.FINAL.isSet(callbackField.accessFlags)
+            ) {
+                throw PatchException("NewX tab indicator callback field is not static final: $callbackField")
+            }
+            val clinit = requireExactlyOne(
+                "NewX tab indicator callback initializer method",
+                registry.methods.filter { method -> method.name == STATIC_INITIALIZER_NAME },
+            )
+            val store = requireExactlyOne(
+                "NewX tab indicator callback initializer",
+                clinit.fieldStores(use.field),
+            ) { candidate -> "index ${candidate.index}" }
+            val eagerWrapper = requireExactlyOne(
+                "NewX tab indicator callback wrapper",
+                clinit.findAllocatedConstructors(
+                    targetIndex = store.index,
+                    targetRegister = store.register,
+                    typeMatches = { it.startsWith(COMPOSE_RUNTIME_SCOPE) },
+                    constructorMatches = { ref ->
+                        ref.parameterTypes.map(CharSequence::toString) == listOf("I", "Z", OBJECT_DESCRIPTOR)
+                    },
+                ),
+            ) { candidate -> "allocation ${candidate.allocationIndex} constructor ${candidate.constructorIndex}" }
+            Triple(use.field.toString(), clinit as Method, eagerWrapper)
+        } else {
+            // 12.54.2+: R8/Compose lazily initializes the composable lambda wrapper inline in
+            // `slotMethod` (`sget-object` fast path, else `new-instance` + `sput-object` slow path)
+            // before passing it to the framework animation call.
+            val code = slotMethod.instructionList()
+            val animCalls = code.indices.filter { callIndex ->
+                val call = code[callIndex]
+                (call.opcode == Opcode.INVOKE_STATIC || call.opcode == Opcode.INVOKE_STATIC_RANGE) &&
+                    call.getReference<MethodReference>()?.isAnimationCallbackCall() == true
+            }
+            val callIndex = requireExactlyOne(
+                "NewX tab indicator inline animation call in $slotMethod",
+                animCalls,
+            )
+            val callRef = code[callIndex].getReference<MethodReference>()!!
+            val callbackParameter = requireExactlyOne(
+                "NewX tab indicator animation Function3 parameter",
+                callRef.parameterTypes.withIndex().filter { it.value.toString() == FUNCTION3_DESCRIPTOR },
+            ).index
+            val callbackRegister = code[callIndex].argumentRegister(callRef, callbackParameter)
+                ?: throw PatchException("NewX tab indicator animation callback argument is missing in $slotMethod")
+            val inlineCandidates = code.withIndex().mapNotNull { (storeIndex, insn) ->
+                if (insn.opcode != Opcode.SPUT_OBJECT) return@mapNotNull null
+                val field = insn.getReference<FieldReference>() ?: return@mapNotNull null
+                val storeReg = (insn as OneRegisterInstruction).registerA
+                val hasMatchingSget = code.any { other ->
+                    other.opcode == Opcode.SGET_OBJECT &&
+                        other.getReference<FieldReference>()?.toString() == field.toString()
+                }
+                if (!hasMatchingSget) return@mapNotNull null
+                val wrappers = slotMethod.findAllocatedConstructors(
+                    targetIndex = storeIndex,
+                    targetRegister = storeReg,
+                    typeMatches = { it.startsWith(COMPOSE_RUNTIME_SCOPE) },
+                    constructorMatches = { ref ->
+                        ref.parameterTypes.map(CharSequence::toString) == listOf("I", "Z", OBJECT_DESCRIPTOR)
+                    },
+                )
+                val allocated = wrappers.singleOrNull() ?: return@mapNotNull null
+                val allocReg = (code[allocated.allocationIndex] as OneRegisterInstruction).registerA
+                if (!slotMethod.provesValueFromInstructionOnSourcePaths(allocated.allocationIndex, allocReg, callIndex, callbackRegister)) {
+                    return@mapNotNull null
+                }
+                Triple(field.toString(), slotMethod, allocated)
+            }
+            requireExactlyOne(
+                "NewX tab indicator inline callback wrapper in $slotMethod",
+                inlineCandidates,
+            ) { (field, _, w) -> "field $field allocation ${w.allocationIndex} constructor ${w.constructorIndex}" }
+        }
     val objectParameter = wrapper.constructor.parameterTypes.indexOfFirst { it.toString() == OBJECT_DESCRIPTOR }
     val objectRegister = initializer.instructionList()[wrapper.constructorIndex]
         .argumentRegister(wrapper.constructor, objectParameter)
@@ -233,7 +287,7 @@ internal fun resolveTabIndicatorTintSite(
     }
     val reachable = selectedReach - otherReach
     return requireExactlyOne(
-        "NewX tab indicator color site in $invoke for ${use.field}",
+        "NewX tab indicator color site in $invoke for $callbackFieldLabel",
         invoke.tabIndicatorColorSites(reachable, horizon),
     ) { candidate -> "load ${candidate.loadIndex} call ${candidate.callIndex}" }
 }
