@@ -1,28 +1,27 @@
 package app.crimera.patches.newx.misc.inlineactions
 
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.models.replaceBridge
+import app.crimera.patches.newx.models.requireSingle
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
-import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.util.cloneMutable
-import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.numberOfParameterRegisters
+import app.morphe.patcher.string
 import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val BRIDGE_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/NewXInAppNotification;"
@@ -68,6 +67,18 @@ private data class ResolvedNotificationRuntime(
  * release-specific notification model calls.  The extension deliberately keeps the Toast
  * fallback, so a notification facade that is not ready at runtime cannot lose a status message.
  */
+private object InAppNotificationApiModelFingerprint : Fingerprint(
+    definingClass = API_SCOPE,
+    name = "toString",
+    returnType = STRING_DESCRIPTOR,
+    parameters = emptyList(),
+    filters = listOf(
+        string("InAppNotification(message="),
+        string(", messageBoldRanges="),
+        string(", priority="),
+    ),
+)
+
 internal val newXInAppNotificationPatch =
     patch(default = false) {
         compatibleWith(COMPATIBILITY_NEW_X)
@@ -76,27 +87,23 @@ internal val newXInAppNotificationPatch =
         execute {
             val runtime = resolveNotificationRuntime()
             patchFacadeConstructor(runtime)
-            patchBridge(runtime)
+            patchNotificationBridge(runtime)
         }
     }
 
 private fun resolveNotificationRuntime(): ResolvedNotificationRuntime {
-    val classDefs = buildList<ClassDef> {
-        classDefForEach { add(it) }
-    }
-
-    val apiClass = resolveApiClass(classDefs)
+    val apiClass = InAppNotificationApiModelFingerprint.requireSingle("in-app notification API model").originalClassDef
     val apiConstructor = resolveApiConstructor(apiClass)
-    val parameters = apiConstructor.parameterTypes.map(CharSequence::toString)
-    val baseDescriptor = parameters[0]
-    val messageDescriptor = parameters[4]
-    if (!baseDescriptor.startsWith(MODEL_SCOPE) || !messageDescriptor.startsWith(MODEL_SCOPE)) {
-        throw PatchException(
-            "NewX in-app notification constructor does not use model parameters: $apiConstructor",
-        )
-    }
+    val baseDescriptor = apiConstructor.parameterTypes[0].toString()
 
-    val literalClass = resolveLiteralClass(classDefs, baseDescriptor)
+    val literalClass = Fingerprint(
+        definingClass = MODEL_SCOPE,
+        name = "toString",
+        returnType = STRING_DESCRIPTOR,
+        parameters = emptyList(),
+        filters = listOf(string("Literal(text="), string(")")),
+        custom = { _, classDef -> classDef.superclass == baseDescriptor },
+    ).requireSingle("in-app notification Literal model").originalClassDef
     val literalConstructor = requireExactlyOne(
         "NewX in-app notification Literal(String) constructor in ${literalClass.type}",
         literalClass.methods.filter { method ->
@@ -106,7 +113,7 @@ private fun resolveNotificationRuntime(): ResolvedNotificationRuntime {
         },
     )
 
-    val facade = resolveFacade(classDefs, apiClass.type)
+    val facade = resolveFacade(apiClass.type)
     val facadeConstructor = requireExactlyOne(
         "NewX in-app notification facade constructor in ${facade.classDef.type}",
         facade.constructors,
@@ -125,31 +132,6 @@ private fun resolveNotificationRuntime(): ResolvedNotificationRuntime {
         literalDescriptor = literalClass.type,
         literalConstructor = literalConstructor,
     )
-}
-
-private fun resolveApiClass(classDefs: List<ClassDef>): ClassDef {
-    val candidates = classDefs.filter { classDef ->
-        classDef.type.startsWith(API_SCOPE) &&
-            classDef.methods.any { method ->
-                method.hasStringAnchors(
-                    "InAppNotification(message=",
-                    ", messageBoldRanges=",
-                    ", priority=",
-                )
-            }
-    }
-    val apiClass = requireExactlyOne("NewX in-app notification API model class", candidates)
-    requireExactlyOne(
-        "NewX in-app notification API model toString method in ${apiClass.type}",
-        apiClass.methods.filter { method ->
-            method.hasStringAnchors(
-                "InAppNotification(message=",
-                ", messageBoldRanges=",
-                ", priority=",
-            )
-        },
-    )
-    return apiClass
 }
 
 /**
@@ -183,33 +165,10 @@ private fun resolveApiConstructor(apiClass: ClassDef): Method {
     )
 }
 
-private fun resolveLiteralClass(
-    classDefs: List<ClassDef>,
-    baseDescriptor: String,
-): ClassDef {
-    val candidates = classDefs.filter { classDef ->
-        classDef.type.startsWith(MODEL_SCOPE) &&
-            classDef.superclass == baseDescriptor &&
-            classDef.methods.any { method ->
-                method.hasStringAnchors("Literal(text=", ")")
-            }
-    }
-    val literalClass = requireExactlyOne("NewX Literal model class", candidates)
-    requireExactlyOne(
-        "NewX Literal toString method in ${literalClass.type}",
-        literalClass.methods.filter { method ->
-            method.hasStringAnchors("Literal(text=", ")")
-        },
-    )
-    return literalClass
-}
-
-private fun resolveFacade(
-    classDefs: List<ClassDef>,
-    apiDescriptor: String,
-): FacadeCandidate {
-    val candidates = classDefs.mapNotNull { classDef ->
-        if (!classDef.type.startsWith(IMPL_SCOPE)) return@mapNotNull null
+private fun resolveFacade(apiDescriptor: String): FacadeCandidate {
+    val candidates = mutableListOf<FacadeCandidate>()
+    classDefForEach { classDef ->
+        if (!classDef.type.startsWith(IMPL_SCOPE)) return@classDefForEach
 
         val constructors = classDef.methods.filter { method ->
             val parameters = method.parameterTypes.map(CharSequence::toString)
@@ -232,18 +191,17 @@ private fun resolveFacade(
                 method.returnType == VOID_DESCRIPTOR &&
                 parameters == listOf(classDef.type, apiDescriptor)
         }
-        if (constructors.isEmpty() || senders.isEmpty()) return@mapNotNull null
-        FacadeCandidate(classDef, constructors, senders)
+        if (constructors.isNotEmpty() && senders.isNotEmpty()) {
+            candidates += FacadeCandidate(classDef, constructors, senders)
+        }
     }
 
     return requireExactlyOne("NewX in-app notification facade", candidates)
 }
 
 private fun patchFacadeConstructor(runtime: ResolvedNotificationRuntime) {
-    val facadeClass = mutableClassDefBy(runtime.facadeDescriptor)
-    val constructor = requireExactlyOne(
+    val (_, constructor) = runtime.facadeConstructor.resolveMutableMethodOwner(
         "NewX in-app notification mutable facade constructor",
-        facadeClass.methods.filter { method -> method.matches(runtime.facadeConstructor) },
     )
     val exitIndex = requireExactlyOne(
         "NewX in-app notification facade constructor return",
@@ -251,12 +209,8 @@ private fun patchFacadeConstructor(runtime: ResolvedNotificationRuntime) {
             index.takeIf { instruction.opcode == Opcode.RETURN_VOID }
         },
     )
-    // `p0` is the receiver; `insertHook` emits `invoke-static/range` itself when the
-    // receiver does not fit the four-bit operand of `invoke-static`.
     constructor.insertHook(
         index = exitIndex,
-        // The old insertion left every label on the constructor's return, so a branch that reaches
-        // the exit directly keeps bypassing the capture, exactly as before.
         relocateBranchTargets = false,
     ) {
         invokeStatic(
@@ -266,90 +220,35 @@ private fun patchFacadeConstructor(runtime: ResolvedNotificationRuntime) {
     }
 }
 
-private fun patchBridge(runtime: ResolvedNotificationRuntime) {
-    val bridgeClass = mutableClassDefBy(BRIDGE_DESCRIPTOR)
-    val placeholder = requireExactlyOne(
-        "NewX in-app notification bridge method",
-        bridgeClass.methods.filter { method ->
-            method.name == SEND_HELPER &&
-                method.parameterTypes.map(CharSequence::toString) == listOf(STRING_DESCRIPTOR) &&
-                method.returnType == "Z"
-        },
-    )
-    if (!AccessFlags.STATIC.isSet(placeholder.accessFlags)) {
-        throw PatchException("NewX in-app notification bridge is unexpectedly non-static: $placeholder")
-    }
+private fun patchNotificationBridge(runtime: ResolvedNotificationRuntime) {
+    val localCount = FIXED_LOCAL_REGISTER_COUNT + runtime.apiConstructor.parameterTypes.size
+    mutableClassDefBy(BRIDGE_DESCRIPTOR).replaceBridge(
+        name = SEND_HELPER,
+        parameters = STRING_DESCRIPTOR,
+        returnType = "Z",
+        minLocals = localCount,
+    ) { helper ->
+        val messageRegister = helper.p0Register
+        sget(0, fieldReference(BRIDGE_FACADE_FIELD))
+        ifEqz(0, Target.Local(UNAVAILABLE_LABEL))
+        checkCast(0, runtime.facadeDescriptor)
+        newInstance(1, runtime.apiDescriptor)
+        newInstance(2, runtime.literalDescriptor)
+        invokeDirect(runtime.literalConstructor, 2, messageRegister)
+        // Parameter 0 is the literal; the middle parameters stay null and the trailing int is the
+        // Kotlin default mask. Registers follow the resolved arity: receiver v1, parameters v2..v(n+1).
+        val parameterCount = runtime.apiConstructor.parameterTypes.size
+        val maskRegister = parameterCount + 1
+        (SUPPLIED_PARAMETER_COUNT + 2 until maskRegister).forEach { register -> constInt(register, 0) }
+        // Every parameter after the message defaults: one bit per real parameter, past the message bit.
+        constInt(maskRegister, (1 shl parameterCount) - 2)
+        invokeDirect(runtime.apiConstructor, 1, *IntArray(parameterCount) { index -> index + 2 })
+        invokeStatic(runtime.sender, 0, 1)
+        constInt(0, 1)
+        returnValue(0)
 
-    val implementation = placeholder.implementation
-        ?: throw PatchException("NewX in-app notification bridge has no implementation: $placeholder")
-    val requiredRegisterCount = placeholder.numberOfParameterRegisters + localRegisterCount(runtime)
-    val helper =
-        if (implementation.registerCount >= requiredRegisterCount) {
-            placeholder
-        } else {
-            placeholder.cloneMutable(
-                additionalRegisters = requiredRegisterCount - implementation.registerCount,
-            ).also { expanded ->
-                bridgeClass.methods.remove(placeholder)
-                bridgeClass.methods.add(expanded)
-            }
-        }
-
-    helper.insertHook(0, relocateBranchTargets = false) {
-        notificationInstructions(runtime, helper.p0Register)
-    }
-}
-
-private fun localRegisterCount(runtime: ResolvedNotificationRuntime): Int =
-    FIXED_LOCAL_REGISTER_COUNT + runtime.apiConstructor.parameterTypes.size
-
-/**
- * Emits the bridge body into the locals the frame growth above reserved: the facade captured
- * by [patchFacadeConstructor], one API model around the `p0` message, and the facade's generic
- * sender. Both paths return a boolean, so the stub's own trailing return is never reached.
- *
- * The receiver and the literal constructor argument are the only non-zero operands; the remaining
- * model and collection parameters stay null and the priority uses the default argument mask.
- */
-private fun Block.notificationInstructions(
-    runtime: ResolvedNotificationRuntime,
-    messageRegister: Int,
-) {
-    sget(0, fieldReference(BRIDGE_FACADE_FIELD))
-    ifEqz(0, Target.Local(UNAVAILABLE_LABEL))
-    checkCast(0, runtime.facadeDescriptor)
-    newInstance(1, runtime.apiDescriptor)
-    newInstance(2, runtime.literalDescriptor)
-    invokeDirect(runtime.literalConstructor, 2, messageRegister)
-    // Parameter 0 is the literal; the middle parameters stay null and the trailing int is the
-    // Kotlin default mask. Registers follow the resolved arity: receiver v1, parameters v2..v(n+1).
-    val parameterCount = runtime.apiConstructor.parameterTypes.size
-    val maskRegister = parameterCount + 1
-    (SUPPLIED_PARAMETER_COUNT + 2 until maskRegister).forEach { register -> constInt(register, 0) }
-    // Every parameter after the message defaults: one bit per real parameter, past the message bit.
-    constInt(maskRegister, (1 shl parameterCount) - 2)
-    invokeDirect(runtime.apiConstructor, 1, *IntArray(parameterCount) { index -> index + 2 })
-    invokeStatic(runtime.sender, 0, 1)
-    constInt(0, 1)
-    returnValue(0)
-
-    label(UNAVAILABLE_LABEL)
-    constInt(0, 0)
-    returnValue(0)
-}
-
-private fun Method.hasStringAnchors(vararg anchors: String): Boolean {
-    if (name != "toString" || returnType != STRING_DESCRIPTOR || parameterTypes.isNotEmpty()) return false
-    val instructions = implementation?.instructions ?: return false
-    return anchors.all { anchor ->
-        instructions.any { instruction ->
-            instruction.getReference<StringReference>()?.string == anchor
-        }
+        label(UNAVAILABLE_LABEL)
+        constInt(0, 0)
+        returnValue(0)
     }
 }
-
-private fun Method.matches(reference: MethodReference): Boolean =
-    definingClass == reference.definingClass &&
-        name == reference.name &&
-        returnType == reference.returnType &&
-        parameterTypes.map(CharSequence::toString) == reference.parameterTypes.map(CharSequence::toString)

@@ -21,7 +21,9 @@ internal const val INIT_COPY_BUTTON_EXTENSION_CLASS = "${COMMENT_COPY_EXTENSION_
 internal const val COPY_USERNAME_BUTTON_EXTENSION_CLASS = "${COMMENT_COPY_EXTENSION_CLASS}/CopyUsernameButton;"
 
 internal fun commentButtonLabelFingerprint(stringClass: String) = Fingerprint(
-    returnType = "V",
+    isStatic = true,
+    parameters = listOf("Landroid/content/Context;", "Ljava/util/List;"),
+    returnType = "Ljava/util/List;",
     filters = listOf(
         fieldAccess(definingClass = stringClass, type = "I", opcode = Opcode.IGET),
         methodCall(

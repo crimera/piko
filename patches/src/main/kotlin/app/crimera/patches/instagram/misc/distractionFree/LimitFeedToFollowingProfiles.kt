@@ -43,7 +43,12 @@ private object MainFeedRequestParametersFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(
         string("pagination_source"),
-        methodCall(smali = "Ljava/util/AbstractMap;->entrySet()Ljava/util/Set;"),
+        methodCall(
+            parameters = listOf("Ljava/lang/String;", "Ljava/lang/String;"),
+            returnType = "V",
+            opcode = Opcode.INVOKE_VIRTUAL,
+            location = MatchAfterImmediately(),
+        ),
         fieldAccess(type = "Ljava/util/Map;", opcode = Opcode.IGET_OBJECT),
         string("is_retry_request", location = MatchAfterImmediately()),
     ),
@@ -70,26 +75,26 @@ val limitFeedToFollowingProfiles =
 
             val match = MainFeedRequestParametersFingerprint.match()
             val method = match.method
-            val (_, feedEntries, requestParams) = match.instructionMatches
-            val feedMap = feedEntries.instruction.registersUsed.single()
+            val (_, sourceWrite, requestParams) = match.instructionMatches
+            val source = sourceWrite.instruction.registersUsed.last()
             val overrides = requestParams.instruction.registersUsed.first()
             // Keep the resolved feed until Instagram reads the parameters that can override it.
-            val occupied = (feedEntries.index..requestParams.index).flatMap { index ->
-                // Reserve the second word too, so a native wide operand cannot clobber the saved map.
+            val occupied = (sourceWrite.index..requestParams.index).flatMap { index ->
+                // Reserve the second word too, so a native wide operand cannot clobber the saved source.
                 method.getInstruction(index).registersUsed.flatMap { listOf(it, it + 1) }
             }
-            val savedFeed = method.findFreeRegister(feedEntries.index, occupied)
+            val savedFeed = method.findFreeRegister(sourceWrite.index, occupied)
             if (savedFeed !in 0..15 || overrides !in 0..15) {
                 throw PatchException("No encodable registers for the main feed parameters")
             }
             method.addInstructions(
                 requestParams.index + 1,
                 """
-                invoke-static {v$savedFeed, v$overrides}, $EXTENSION_CLASS_DESCRIPTOR->filterRequestParameters(Ljava/util/Map;Ljava/util/Map;)Ljava/util/Map;
+                invoke-static {v$savedFeed, v$overrides}, $EXTENSION_CLASS_DESCRIPTOR->filterRequestParameters(Ljava/lang/String;Ljava/util/Map;)Ljava/util/Map;
                 move-result-object v$overrides
                 """,
             )
-            method.addInstructionsAtControlFlowLabel(feedEntries.index, "move-object/from16 v$savedFeed, v$feedMap")
+            method.addInstructionsAtControlFlowLabel(sourceWrite.index, "move-object/from16 v$savedFeed, v$source")
 
             enableSettings("limitFollowingFeed")
         }

@@ -6,14 +6,16 @@
 
 package app.morphe.extension.instagram.settings;
 
-import app.morphe.extension.instagram.patches.dm.HiddenChats;
-import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
-import app.morphe.extension.instagram.theme.MaterialYouTheme;
-import java.util.TreeMap;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
+import java.util.TreeMap;
+
+import app.morphe.extension.instagram.patches.comment.CopyMediaImage;
+import app.morphe.extension.instagram.patches.dm.HiddenChats;
+import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch;
+
 public class SettingsStatus {
-    public static TreeMap<String,Boolean> FLAGS = new TreeMap();
+    public static final TreeMap<String, Boolean> PATCH_STATUS_BY_TITLE = new TreeMap<>();
 
     public static boolean theme = false;
     public static void theme() { theme = true; }
@@ -44,6 +46,10 @@ public class SettingsStatus {
     public static void viewStoriesAnonymously() {
         viewStoriesAnonymously = true;
     }
+    public static boolean markStorySeenAfterInteraction = false;
+    public static void markStorySeenAfterInteraction() {
+        markStorySeenAfterInteraction = true;
+    }
     public static boolean pauseReelsWatchHistory = false;
     public static void pauseReelsWatchHistory() {
         pauseReelsWatchHistory = true;
@@ -72,7 +78,7 @@ public class SettingsStatus {
     public static void saveDeletedMessages() {
         saveDeletedMessages = true;
     }
-    public static boolean ghostSection() {
+    public static boolean hasGhostModeFeatures() {
         return (viewStoriesAnonymously || pauseReelsWatchHistory || viewLiveAnonymously || disableScreenshotDetection || disableTypingStatus || viewDmAnonymously || markAsReadAfterReply);
     }
 
@@ -92,7 +98,6 @@ public class SettingsStatus {
     }
     public static boolean sendKeyboardGifs = false;
     public static void sendKeyboardGifs() { sendKeyboardGifs = true; }
-    public static boolean dmSection(){ return markChatAsRead || unlimitedReplaysOnEphemeralMedia || saveDeletedMessages || inboxLock || hiddenChats || disableDisappearingMessagesGesture || sendKeyboardGifs ;}
 
     //Story section
     public static boolean customiseStoryTimestamp = false;
@@ -117,12 +122,11 @@ public class SettingsStatus {
     }
     public static boolean customiseStoryRingSize = false;
     public static void customiseStoryRingSize() { customiseStoryRingSize = true; }
-    public static boolean hideStoryFollowButton = false;
-    public static void hideStoryFollowButton() {
-        hideStoryFollowButton = true;
-    }
+
     public static boolean storySection() {
-        return (customiseStoryTimestamp || viewStoryMentions || disableStoryFlipping || disableStorySwipeUpReply || loopStory || customiseStoryRingSize || hideStoryFollowButton);
+        return customiseStoryTimestamp || viewStoryMentions
+                || disableStoryFlipping || disableStorySwipeUpReply
+                || loopStory || customiseStoryRingSize;
     }
 
     //Links section.
@@ -175,6 +179,10 @@ public class SettingsStatus {
     public static void hideFeedPosts() {
         hideFeedPosts = true;
     }
+    public static boolean disableFeedAutoRefresh = false;
+    public static void disableFeedAutoRefresh() {
+        disableFeedAutoRefresh = true;
+    }
     public static boolean hideGroupCreationOnSharesheet = false;
     public static void hideGroupCreationOnSharesheet() {
         hideGroupCreationOnSharesheet = true;
@@ -198,10 +206,12 @@ public class SettingsStatus {
     public static void disableDoubleTapLike() {
         disableDoubleTapLike = true;
     }
-    public static boolean hideReelsFollowButton = false;
-    public static void hideReelsFollowButton() {
-        hideReelsFollowButton = true;
+
+    public static boolean hideFollowButton = false;
+    public static void hideFollowButton() {
+        hideFollowButton = true;
     }
+
     public static boolean disableDiscoverPeople = false;
     public static void disableDiscoverPeople() {
         disableDiscoverPeople = true;
@@ -222,9 +232,6 @@ public class SettingsStatus {
     public static void hideReshareButton() {
         hideReshareButton = true;
     }
-    public static boolean distractionFreeSection() {
-        return (hideReelsFollowButton || disableDoubleTapLike || hideHiddenRequests || hideNotesTray || disableHighlights || disableStories || disableExplore || disableComments || hideStoriesTray || limitFollowingFeed || hideFeedPosts || disableVideoAutoplay || disableDiscoverPeople || recommendedFlags || hideGroupCreationOnSharesheet || hideReshareButton || hideSaveButtons || hideLikes || hideShareButton || disableReelsScrolling || disableSwipeToCreate || focusLock);
-    }
 
     public static boolean changeLikeAnimation = false;
     public static void changeLikeAnimation() { changeLikeAnimation = true; }
@@ -234,6 +241,8 @@ public class SettingsStatus {
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
     public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
+    public static boolean openReelsOnFollowing = false;
+    public static void openReelsOnFollowing() { openReelsOnFollowing = true; }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
     public static boolean hideReelsCommentBar = false;
@@ -248,6 +257,15 @@ public class SettingsStatus {
     public static void copyCommentButton() {
         copyCommentButton = true;
     }
+    public static boolean copyMediaCommentButton = false;
+    public static void copyMediaCommentButton() {
+        copyMediaCommentButton = true;
+        CopyMediaImage.cleanupOnStartup();
+    }
+    public static boolean saveMediaCommentButton = false;
+    public static void saveMediaCommentButton() {
+        saveMediaCommentButton = true;
+    }
     public static boolean removeEmptyBottomSpace = false;
     public static void removeEmptyBottomSpace() {
         removeEmptyBottomSpace = true;
@@ -256,15 +274,15 @@ public class SettingsStatus {
     public static void moreOptionsOnPost() { moreOptionsOnPost = true; }
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
-    public static boolean appearanceSection() {
-        return changeAppIcon || changeLikeAnimation || removeEmptyBottomSpace || fontSection()
-                || MaterialYouTheme.isAmoledAvailable() || MaterialYouTheme.isMaterialYouAvailable();
-    }
     public static boolean profileSection() {
         return followBackIndicator || followListNonFollowerBadge;
     }
     public static boolean postsSection() {
-        return moreOptionsOnPost || improveImageViewing || copyCommentButton;
+        return moreOptionsOnPost || improveImageViewing || copyCommentButton
+                || copyMediaCommentButton || saveMediaCommentButton;
+    }
+    public static boolean reelsSection() {
+        return openReelsOnFollowing || resumeReelsAfterScrolling || hideReelsCommentBar;
     }
 
     //Font section.
@@ -272,15 +290,10 @@ public class SettingsStatus {
     public static void customFont() { customFont = true; }
     public static boolean customEmojiFont = false;
     public static void customEmojiFont() { customEmojiFont = true; }
-    public static boolean fontSection(){ return customFont || customEmojiFont; }
 
     //Download section.
     public static boolean downloadMedia = false;
     public static void downloadMedia() {downloadMedia = true;}
-     public static boolean saveMediaCommentButton = false;
-    public static void saveMediaCommentButton() {
-        saveMediaCommentButton = true;
-    }
     public static boolean feedDownloadButton = false;
     public static void feedDownloadButton() {feedDownloadButton = true;}
     public static boolean reelDownloadButton = false;
@@ -291,9 +304,6 @@ public class SettingsStatus {
     public static void downloadVoiceMessage() { downloadVoiceMessage = true; }
     public static boolean downloadWithExternalDownloader = false;
     public static void downloadWithExternalDownloader() { downloadWithExternalDownloader = true; }
-    public static boolean downloadSection() {
-        return downloadMedia || saveMediaCommentButton || downloadVoiceMessage || downloadWithExternalDownloader;
-    }
 
     //Instants Section
     public static boolean instantsDownload = false;
@@ -302,11 +312,11 @@ public class SettingsStatus {
     }
 
     //Navigation Section
-    public static boolean hideNavigationButtons = false;
-    public static void hideNavigationButtons() {
+    public static boolean customizeNavigationBar = false;
+    public static void customizeNavigationBar() {
         // Registering the callback during navigation patch initialization avoids an extra Instagram startup hook.
-        if (!hideNavigationButtons) NavigationBarPatch.registerStartupFeed();
-        hideNavigationButtons = true;
+        if (!customizeNavigationBar) NavigationBarPatch.registerStartupFeed();
+        customizeNavigationBar = true;
     }
 
     // Developer section.
@@ -316,95 +326,93 @@ public class SettingsStatus {
     }
     public static boolean recommendedFlags = false;
     public static void recommendedFlags() {recommendedFlags = true;}
-    public static boolean developerOptionsSection() {
-        return (enableDeveloperOptions || recommendedFlags);
-    }
 
+    private static void loadPatchStatusMap() {
+        PATCH_STATUS_BY_TITLE.put(str("piko_patch_theme"), SettingsStatus.theme);
+        PATCH_STATUS_BY_TITLE.put(str("piko_patch_settings"), SettingsStatus.addSettings);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_reels_scrolling"), SettingsStatus.disableReelsScrolling);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_ads"), SettingsStatus.disableAds);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_suggested_content"), SettingsStatus.hideSuggestedContent);
 
+        PATCH_STATUS_BY_TITLE.put(str("piko_category_hide_navigation_buttons"), SettingsStatus.customizeNavigationBar);
 
-        public static void loadStatusMap(){
-        FLAGS.put(str("piko_patch_theme"), SettingsStatus.theme);
-        FLAGS.put(str("piko_patch_settings"), SettingsStatus.addSettings);
-        FLAGS.put(str("piko_disable_reels_scrolling"), SettingsStatus.disableReelsScrolling);
-        FLAGS.put(str("piko_disable_ads"),SettingsStatus.disableAds);
-        FLAGS.put(str("piko_hide_suggested_content"),SettingsStatus.hideSuggestedContent);
+        PATCH_STATUS_BY_TITLE.put(str("piko_category_downloads"), SettingsStatus.downloadMedia);
+        PATCH_STATUS_BY_TITLE.put(str("piko_download_voice_media"), SettingsStatus.downloadVoiceMessage);
+        PATCH_STATUS_BY_TITLE.put(str("piko_download_with_external_downloader"), SettingsStatus.downloadWithExternalDownloader);
+        PATCH_STATUS_BY_TITLE.put(str("piko_more_profile_options"), SettingsStatus.moreOptionsOnProfile);
+        PATCH_STATUS_BY_TITLE.put(str("piko_enable_more_options_on_post"), SettingsStatus.moreOptionsOnPost);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_video_autoplay"), SettingsStatus.disableVideoAutoplay);
+        PATCH_STATUS_BY_TITLE.put(str("piko_remove_empty_bottom_space"), SettingsStatus.removeEmptyBottomSpace);
+        PATCH_STATUS_BY_TITLE.put(str("piko_save_media_comment"), SettingsStatus.saveMediaCommentButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_copy_media_comment"), SettingsStatus.copyMediaCommentButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_copy_comment"), SettingsStatus.copyCommentButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_reshare_button"), SettingsStatus.hideReshareButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_save_buttons"), SettingsStatus.hideSaveButtons);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_likes"), SettingsStatus.hideLikes);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_share_button"), SettingsStatus.hideShareButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_improve_image_viewing"), SettingsStatus.improveImageViewing);
+        PATCH_STATUS_BY_TITLE.put(str("piko_open_reels_on_following"), SettingsStatus.openReelsOnFollowing);
+        PATCH_STATUS_BY_TITLE.put(str("piko_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
+        PATCH_STATUS_BY_TITLE.put(str("piko_unlimited_replays"), SettingsStatus.unlimitedReplaysOnEphemeralMedia);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_disappearing_messages_gesture"), SettingsStatus.disableDisappearingMessagesGesture);
+        PATCH_STATUS_BY_TITLE.put(str("piko_send_keyboard_gifs"), SettingsStatus.sendKeyboardGifs);
 
-        FLAGS.put(str("piko_category_hide_navigation_buttons"),SettingsStatus.hideNavigationButtons);
+        PATCH_STATUS_BY_TITLE.put(str("piko_customise_story_timestamp"), SettingsStatus.customiseStoryTimestamp);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_story_flipping"), SettingsStatus.disableStoryFlipping);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
+        PATCH_STATUS_BY_TITLE.put(str("piko_loop_story"), SettingsStatus.loopStory);
+        PATCH_STATUS_BY_TITLE.put(str("piko_view_story_mentions"), SettingsStatus.viewStoryMentions);
+        PATCH_STATUS_BY_TITLE.put(str("piko_follow_back_indicator"), SettingsStatus.followBackIndicator);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_discover_people"), SettingsStatus.disableDiscoverPeople);
+        PATCH_STATUS_BY_TITLE.put(str("piko_customise_story_ring_size"), SettingsStatus.customiseStoryRingSize);
 
-        FLAGS.put(str("piko_category_downloads"),SettingsStatus.downloadMedia);
-        FLAGS.put(str("piko_download_voice_media"),SettingsStatus.downloadVoiceMessage);
-        FLAGS.put(str("piko_download_with_external_downloader"),SettingsStatus.downloadWithExternalDownloader);
-        FLAGS.put(str("piko_more_profile_options"),SettingsStatus.moreOptionsOnProfile);
-        FLAGS.put(str("piko_enable_more_options_on_post"),SettingsStatus.moreOptionsOnPost);
-        FLAGS.put(str("piko_disable_video_autoplay"),SettingsStatus.disableVideoAutoplay);
-        FLAGS.put(str("piko_remove_empty_bottom_space"),SettingsStatus.removeEmptyBottomSpace);
-        FLAGS.put(str("piko_save_media_comment"),SettingsStatus.saveMediaCommentButton);
-        FLAGS.put(str("piko_copy_comment"),SettingsStatus.copyCommentButton);
-        FLAGS.put(str("piko_hide_reshare_button"),SettingsStatus.hideReshareButton);
-        FLAGS.put(str("piko_hide_save_buttons"), SettingsStatus.hideSaveButtons);
-        FLAGS.put(str("piko_hide_likes"), SettingsStatus.hideLikes);
-        FLAGS.put(str("piko_hide_share_button"), SettingsStatus.hideShareButton);
-        FLAGS.put(str("piko_improve_image_viewing"),SettingsStatus.improveImageViewing);
-        FLAGS.put(str("piko_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
-        FLAGS.put(str("piko_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
-        FLAGS.put(str("piko_unlimited_replays"),SettingsStatus.unlimitedReplaysOnEphemeralMedia);
-        FLAGS.put(str("piko_disable_disappearing_messages_gesture"), SettingsStatus.disableDisappearingMessagesGesture);
-        FLAGS.put(str("piko_send_keyboard_gifs"), SettingsStatus.sendKeyboardGifs);
+        PATCH_STATUS_BY_TITLE.put(str("piko_app_icon"), SettingsStatus.changeAppIcon);
+        PATCH_STATUS_BY_TITLE.put(str("piko_change_like_animation"), SettingsStatus.changeLikeAnimation);
+        PATCH_STATUS_BY_TITLE.put(str("piko_inbox_lock"), SettingsStatus.inboxLock);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hidden_chats"), SettingsStatus.hiddenChats);
 
-        FLAGS.put(str("piko_customise_story_timestamp"),SettingsStatus.customiseStoryTimestamp);
-        FLAGS.put(str("piko_disable_story_flipping"),SettingsStatus.disableStoryFlipping);
-        FLAGS.put(str("piko_disable_story_swipe_up_reply"), SettingsStatus.disableStorySwipeUpReply);
-        FLAGS.put(str("piko_loop_story"),SettingsStatus.loopStory);
-        FLAGS.put(str("piko_hide_story_follow_button"),SettingsStatus.hideStoryFollowButton);
-        FLAGS.put(str("piko_view_story_mentions"),SettingsStatus.viewStoryMentions);
-        FLAGS.put(str("piko_follow_back_indicator"),SettingsStatus.followBackIndicator);
-        FLAGS.put(str("piko_disable_discover_people"),SettingsStatus.disableDiscoverPeople);
-        FLAGS.put(str("piko_customise_story_ring_size"),SettingsStatus.customiseStoryRingSize);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_double_tap_to_like"), SettingsStatus.disableDoubleTapLike);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_group_creation_button_on_sharesheet"), SettingsStatus.hideGroupCreationOnSharesheet);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_follow_button"), SettingsStatus.hideFollowButton);
+        PATCH_STATUS_BY_TITLE.put(str("piko_limit_following_feed"), SettingsStatus.limitFollowingFeed);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_feed_posts"), SettingsStatus.hideFeedPosts);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_feed_auto_refresh"), SettingsStatus.disableFeedAutoRefresh);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_notes_tray"), SettingsStatus.hideNotesTray);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_stories_tray"), SettingsStatus.hideStoriesTray);
+        PATCH_STATUS_BY_TITLE.put(str("piko_hide_hidden_requests"), SettingsStatus.hideHiddenRequests);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_comments"), SettingsStatus.disableComments);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_explore"), SettingsStatus.disableExplore);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_highlights"), SettingsStatus.disableHighlights);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_stories"), SettingsStatus.disableStories);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_swipe_to_create"), SettingsStatus.disableSwipeToCreate);
+        PATCH_STATUS_BY_TITLE.put(str("piko_focus_lock"), SettingsStatus.focusLock);
 
-        FLAGS.put(str("piko_app_icon"), SettingsStatus.changeAppIcon);
-        FLAGS.put(str("piko_change_like_animation"),SettingsStatus.changeLikeAnimation);
-        FLAGS.put(str("piko_inbox_lock"),SettingsStatus.inboxLock);
-        FLAGS.put(str("piko_hidden_chats"),SettingsStatus.hiddenChats);
+        PATCH_STATUS_BY_TITLE.put(str("piko_view_dm_anonymously"), SettingsStatus.viewDmAnonymously);
+        PATCH_STATUS_BY_TITLE.put(str("piko_mark_as_read_after_reply"), SettingsStatus.markAsReadAfterReply);
+        PATCH_STATUS_BY_TITLE.put(str("piko_save_deleted_messages"), SettingsStatus.saveDeletedMessages);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_screenshot_detection"), SettingsStatus.disableScreenshotDetection);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_typing_status"), SettingsStatus.disableTypingStatus);
+        PATCH_STATUS_BY_TITLE.put(str("piko_view_live_anonymously"), SettingsStatus.viewLiveAnonymously);
+        PATCH_STATUS_BY_TITLE.put(str("piko_view_stories_anonymously"), SettingsStatus.viewStoriesAnonymously);
+        PATCH_STATUS_BY_TITLE.put(str("piko_mark_story_seen_after_interaction"), SettingsStatus.markStorySeenAfterInteraction);
+        PATCH_STATUS_BY_TITLE.put(str("piko_pause_reels_watch_history"), SettingsStatus.pauseReelsWatchHistory);
+        PATCH_STATUS_BY_TITLE.put(str("piko_instants_title"), SettingsStatus.instantsDownload);
 
-        FLAGS.put(str("piko_disable_double_tap_to_like"),SettingsStatus.disableDoubleTapLike);
-        FLAGS.put(str("piko_hide_group_creation_button_on_sharesheet"),SettingsStatus.hideGroupCreationOnSharesheet);
-        FLAGS.put(str("piko_hide_reels_follow_button"),SettingsStatus.hideReelsFollowButton);
-        FLAGS.put(str("piko_limit_following_feed"),SettingsStatus.limitFollowingFeed);
-        FLAGS.put(str("piko_hide_feed_posts"),SettingsStatus.hideFeedPosts);
-        FLAGS.put(str("piko_hide_notes_tray"),SettingsStatus.hideNotesTray);
-        FLAGS.put(str("piko_hide_stories_tray"),SettingsStatus.hideStoriesTray);
-        FLAGS.put(str("piko_hide_hidden_requests"),SettingsStatus.hideHiddenRequests);
-        FLAGS.put(str("piko_disable_comments"),SettingsStatus.disableComments);
-        FLAGS.put(str("piko_disable_explore"),SettingsStatus.disableExplore);
-        FLAGS.put(str("piko_disable_highlights"),SettingsStatus.disableHighlights);
-        FLAGS.put(str("piko_disable_stories"),SettingsStatus.disableStories);
-        FLAGS.put(str("piko_disable_swipe_to_create"), SettingsStatus.disableSwipeToCreate);
-        FLAGS.put(str("piko_focus_lock"), SettingsStatus.focusLock);
+        PATCH_STATUS_BY_TITLE.put(str("piko_sanitize_share_links"), SettingsStatus.sanitizeShareLinks);
+        PATCH_STATUS_BY_TITLE.put(str("piko_custom_sharing_domain"), SettingsStatus.customSharingDomain);
+        PATCH_STATUS_BY_TITLE.put(str("piko_open_links_externally"), SettingsStatus.openLinksExternally);
+        PATCH_STATUS_BY_TITLE.put(str("piko_enable_dev_options"), SettingsStatus.enableDeveloperOptions);
 
-        FLAGS.put(str("piko_view_dm_anonymously"),SettingsStatus.viewDmAnonymously);
-        FLAGS.put(str("piko_mark_as_read_after_reply"), SettingsStatus.markAsReadAfterReply);
-        FLAGS.put(str("piko_save_deleted_messages"),SettingsStatus.saveDeletedMessages);
-        FLAGS.put(str("piko_disable_screenshot_detection"),SettingsStatus.disableScreenshotDetection);
-        FLAGS.put(str("piko_disable_typing_status"),SettingsStatus.disableTypingStatus);
-        FLAGS.put(str("piko_view_live_anonymously"),SettingsStatus.viewLiveAnonymously);
-        FLAGS.put(str("piko_view_stories_anonymously"),SettingsStatus.viewStoriesAnonymously);
-        FLAGS.put(str("piko_pause_reels_watch_history"), SettingsStatus.pauseReelsWatchHistory);
-        FLAGS.put(str("piko_instants_title"),SettingsStatus.instantsDownload);
-
-        FLAGS.put(str("piko_sanitize_share_links"),SettingsStatus.sanitizeShareLinks);
-        FLAGS.put(str("piko_custom_sharing_domain"),SettingsStatus.customSharingDomain);
-        FLAGS.put(str("piko_open_links_externally"),SettingsStatus.openLinksExternally);
-        FLAGS.put(str("piko_enable_dev_options"),SettingsStatus.enableDeveloperOptions);
-
-        FLAGS.put(str("piko_enable_mark_chat_as_read"),SettingsStatus.markChatAsRead);
-        FLAGS.put(str("piko_category_filter_content"),SettingsStatus.storyFilters);
-        FLAGS.put(str("piko_category_rec_flags"),SettingsStatus.recommendedFlags);
-        FLAGS.put(str("piko_custom_font"),SettingsStatus.customFont);
-        FLAGS.put(str("piko_emoji_font"),SettingsStatus.customEmojiFont);
+        PATCH_STATUS_BY_TITLE.put(str("piko_enable_mark_chat_as_read"), SettingsStatus.markChatAsRead);
+        PATCH_STATUS_BY_TITLE.put(str("piko_category_filter_content"), SettingsStatus.storyFilters);
+        PATCH_STATUS_BY_TITLE.put(str("piko_category_rec_flags"), SettingsStatus.recommendedFlags);
+        PATCH_STATUS_BY_TITLE.put(str("piko_custom_font"), SettingsStatus.customFont);
+        PATCH_STATUS_BY_TITLE.put(str("piko_emoji_font"), SettingsStatus.customEmojiFont);
 
     }
 
     public static void load() {
-        loadStatusMap();
+        loadPatchStatusMap();
     }
 }

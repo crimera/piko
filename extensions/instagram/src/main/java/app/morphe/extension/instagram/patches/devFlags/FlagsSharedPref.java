@@ -73,8 +73,6 @@ public class FlagsSharedPref extends BaseSharedPref {
         } catch (Exception e) {
 
         }
-        // Keep v3 group keys intact for backups. Only filter their expanded overrides.
-        outFlags.keySet().removeAll(RecommendedFlags.unavailableFlags());
         return outFlags;
     }
 

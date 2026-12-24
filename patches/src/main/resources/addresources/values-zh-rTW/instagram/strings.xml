@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">幽靈選項</string>
     <string name="piko_view_stories_anonymously">匿名觀看限時動態</string>
+    <string name="piko_mark_story_seen_after_interaction">互動後將限時動態標示為已看過</string>
     <string name="piko_pause_reels_watch_history">暫停 Reels 觀看紀錄</string>
     <string name="piko_view_live_anonymously">匿名觀看直播</string>
     <string name="piko_disable_typing_status">隱藏「正在輸入…」狀態</string>
     <string name="piko_disable_screenshot_detection">停用截圖偵測</string>
     <string name="piko_view_dm_anonymously">匿名查看私訊</string>
     <string name="piko_mark_as_read_after_reply">回覆後標示為已讀</string>
-    <string name="piko_mark_as_read_after_reply_desc">傳送回覆後自動將對話標示為已讀，即使在匿名瀏覽私訊或使用所有幽靈模式時亦同</string>
+    <string name="piko_mark_as_read_after_reply_desc">回覆或傳送表情符號後將對話標示為已讀，即使匿名查看私訊也一樣</string>
     <string name="piko_view_dm_anonymously_desc">開啟後，其他人將無法得知你是否已讀訊息。當此設定與「開啟所有幽靈模式」皆關閉時，將使用 Instagram 原生的「顯示已讀標記」設定</string>
     <string name="piko_turn_on_all_ghost_modes">開啟所有幽靈模式</string>
     <string name="piko_ghost_modes_on">幽靈模式：開啟</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">篩選首頁動態消息，僅顯示你追蹤的帳號所發佈的內容。</string>
     <string name="piko_hide_feed_posts">隱藏動態消息中的貼文</string>
     <string name="piko_hide_feed_posts_desc">隱藏首頁動態消息中的貼文</string>
+    <string name="piko_disable_feed_auto_refresh">停用動態消息自動重新整理</string>
     <string name="piko_disable_discover_people">隱藏建議帳號</string>
     <string name="piko_focus_lock">專注鎖</string>
     <string name="piko_focus_lock_targets">鎖定設定</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">隱藏便利貼橫幅</string>
     <string name="piko_hide_notes_tray_desc">在私訊中隱藏便利貼橫幅</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">在分享選單中隱藏「傳送到新的群組聊天」按鈕</string>
+    <string name="piko_hide_follow_button">隱藏追蹤按鈕</string>
     <string name="piko_hide_reels_follow_button">隱藏 Reels 追蹤按鈕</string>
     <string name="piko_hide_likes">隱藏按讚按鈕</string>
     <string name="piko_hide_share_button">隱藏分享按鈕</string>
@@ -129,6 +132,30 @@
     <string name="piko_app_icon_throwback">懷舊</string>
     <string name="piko_category_posts">貼文</string>
     <string name="piko_material_you_title">Material You 模式</string>
+    <string name="piko_material_you_seed_title">Material You</string>
+    <string name="piko_material_you_seed_summary_system">系統</string>
+    <string name="piko_material_you_seed_red">紅色</string>
+    <string name="piko_material_you_seed_orange">橘色</string>
+    <string name="piko_material_you_seed_yellow">黃色</string>
+    <string name="piko_material_you_seed_green">綠色</string>
+    <string name="piko_material_you_seed_cyan">青色</string>
+    <string name="piko_material_you_seed_blue">藍色</string>
+    <string name="piko_material_you_seed_purple">紫色</string>
+    <string name="piko_material_you_seed_pink">粉紅色</string>
+    <string name="piko_material_you_seed_brown">棕色</string>
+    <string name="piko_material_you_seed_gray">灰色</string>
+    <string name="piko_material_you_seed_custom">自訂</string>
+    <string name="piko_material_you_seed_hue">色相</string>
+    <string name="piko_material_you_seed_sv">飽和度與亮度</string>
+    <string name="piko_material_you_seed_levels">飽和度 %1$d%%，亮度 %2$d%%</string>
+    <string name="piko_material_you_seed_common">使用常用色彩</string>
+    <string name="piko_material_you_seed_modes">淺色與深色模式色彩</string>
+    <string name="piko_material_you_seed_light">淺色模式</string>
+    <string name="piko_material_you_seed_dark">深色模式</string>
+    <string name="piko_material_you_seed_white">淺色模式使用白色背景</string>
+    <string name="piko_material_you_seed_reset">重設顏色</string>
+    <string name="piko_material_you_seed_reset_confirm">清除已儲存的色彩、兩個模式皆改用系統色彩並關閉白色背景？</string>
+    <string name="piko_material_you_seed_save_failed">無法儲存色彩。請再試一次</string>
     <string name="piko_amoled_title">AMOLED 純黑模式</string>
     <string name="piko_follow_back_indicator">顯示追蹤關係</string>
     <string name="piko_follow_back_indicator_desc">在個人檔案顯示「已回追你」標籤，點按即可查看詳細的追蹤關係</string>
@@ -139,6 +166,7 @@
     <string name="piko_friendship_status">追蹤關係</string>
     <string name="piko_follow_list_non_follower_badge">啟用追蹤狀態指示器</string>
     <string name="piko_follow_list_non_follower_badge_desc">增加一個標籤顯示你正在追蹤的帳號是否追蹤你</string>
+    <string name="piko_open_reels_on_following">在「追蹤中」開啟 Reels</string>
     <string name="piko_resume_reels_after_scrolling">記住 Reels 的播放進度</string>
     <string name="piko_resume_reels_after_scrolling_desc">當您滑動至其他 Reels 時，自動記住目前的播放進度</string>
     <string name="piko_hide_reels_comment_bar">隱藏 Reels 留言列</string>
@@ -211,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">停用向上滑動快速表情回覆</string>
     <string name="piko_loop_story">循環播放限時動態</string>
     <string name="piko_loop_story_desc">目前限時動態播放結束後自動重播</string>
-    <string name="piko_hide_story_follow_button">隱藏限時動態中的追蹤按鈕</string>
-    <string name="piko_hide_story_follow_button_desc">在未追蹤帳號的限時動態上方隱藏追蹤按鈕</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">下載媒體</string>
     <string name="piko_category_downloads">下載</string>
@@ -222,6 +248,10 @@
     <string name="piko_download_buttons_stories">限時動態</string>
     <string name="piko_save_media_comment">儲存媒體留言</string>
     <string name="piko_save_media_comment_desc">在貼文和 Reels 新增一個儲存媒體留言的按鈕</string>
+    <string name="piko_copy_media_comment">複製媒體留言</string>
+    <string name="piko_copy_media_comment_desc">新增按鈕以複製貼文與 Reels 留言中的圖片與 GIF</string>
+    <string name="piko_copy_media">複製媒體</string>
+    <string name="piko_media_copy_failed">無法複製媒體</string>
     <string name="piko_enable_direct_download">啟用直接下載</string>
     <string name="piko_enable_direct_download_desc">點擊貼文、Reels 或限時動態上的下載按鈕即可儲存當前媒體。若包含多個媒體，長按按鈕即可全部儲存</string>
     <string name="piko_select_media_download">選擇要下載的媒體</string>
@@ -291,8 +321,8 @@
     <string name="piko_copy_post_description">複製貼文說明文字</string>
     <string name="piko_copy_post_owner_username">複製發文者的用戶名稱</string>
     <string name="piko_copy_post_owner_fullname">複製發文者的全名</string>
-    <string name="piko_enable_more_options_on_post">在貼文中啟用更多選項</string>
-    <string name="piko_enable_more_options_on_post_desc">在貼文與 Reels 新增選單按鈕以提供更多選項，例如複製描述、複製用戶名稱等</string>
+    <string name="piko_enable_more_options_on_post">啟用更多選項</string>
+    <string name="piko_enable_more_options_on_post_desc">新增更多功能表按鈕以在貼文、Reels 與限時動態上取得更多選項，例如複製說明、複製使用者名稱等</string>
     <string name="piko_more_options">更多選項</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隱藏導覽按鈕</string>
@@ -310,6 +340,7 @@
     <string name="piko_navigation_tab_profile">個人檔案</string>
     <string name="piko_navigation_tab_notifications">通知</string>
     <string name="piko_navigation_tab_create">建立</string>
+    <string name="piko_navigation_saved_shortcut_label">已儲存</string>
     <string name="piko_navigation_settings_lockout_title">隱藏 Piko 設定按鈕</string>
     <string name="piko_navigation_settings_lockout_message">此設定將從所有分頁中移除 Piko 設定入口。你仍可透過長按應用程式圖示並選擇「Piko 設定」來開啟。</string>
     <!-- Information Section -->
@@ -335,7 +366,10 @@
     <string name="piko_file_picker_unavailable">無法使用系統檔案選擇器</string>
     <string name="piko_restart_app">需要重新啟動應用程式以套用變更</string>
     <string name="piko_close">關閉</string>
+    <string name="piko_back">返回</string>
     <string name="piko_ok">確認</string>
+    <string name="piko_select">選擇</string>
+    <string name="piko_apply">套用</string>
     <string name="piko_reset">重設</string>
     <string name="piko_cancel">取消</string>
     <string name="piko_debug">Piko 偵錯</string>
@@ -381,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">個人檔案圖示</string>
     <string name="piko_action_bar_button_create_icon">建立圖示</string>
     <string name="piko_action_bar_button_notifications_icon">通知圖示</string>
+    <string name="piko_action_bar_button_saved_icon">已儲存的圖示</string>
     <string name="piko_settings_search_hint">搜尋</string>
     <string name="piko_settings_search_clear">清除搜尋</string>
     <string name="piko_settings_search_no_results">未找到結果</string>
@@ -549,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"點按「摯友」圖示即可看到退出按鈕。"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"長按紙飛機按鈕來傳送限時動態"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"重新設計限時動態觀看者清單"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"在限時動態中顯示關閉按鈕"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"停用即可隱藏右上角的 X 按鈕"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"將動態消息中的 Instagram 標誌替換為「為你推薦」。"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"以 2 倍速播放動態消息中的 Reels 和影片"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"在動態消息中長按影片角落即可播放。"</string>

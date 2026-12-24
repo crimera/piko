@@ -4,6 +4,7 @@ import android.app.Application;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ShortcutInfo;
@@ -12,7 +13,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
 
-import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -29,6 +29,7 @@ import app.morphe.extension.instagram.constants.Constants;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
@@ -45,8 +46,7 @@ public class AppIconsTest {
     private ActivityInfo floral;
     private ActivityInfo custom;
 
-    @Before
-    public void setUp() {
+    private void installPatchedLaunchers() {
         ActivityInfo stock = addActivity(STOCK, STOCK_CATEGORY, true);
         stock.targetActivity = MAIN;
         shadowOf(pm).addOrUpdateActivity(stock);
@@ -59,7 +59,31 @@ public class AppIconsTest {
     }
 
     @Test
+    public void skipsIconChangesWithoutPikoLaunchers() {
+        addActivity(STOCK, Intent.CATEGORY_LAUNCHER, true);
+        AppIcons.initialize(app, task -> fail("Unexpected icon change without Piko launchers"));
+        AppIcons.onAppReady();
+        stockChanged(STOCK);
+        assertEquals(List.of(STOCK), active(Intent.CATEGORY_LAUNCHER));
+    }
+
+    @Test
+    public void keepsSavedIconWithoutPikoLaunchers() {
+        addActivity(STOCK, Intent.CATEGORY_LAUNCHER, true);
+        SharedPreferences settings = app.getSharedPreferences(Constants.PIKO_SETTINGS, 0);
+        SharedPreferences installation = app.getSharedPreferences("piko_app_icon_installation", 0);
+        settings.edit().putString("piko_app_icon", PIKO + "floral").apply();
+        installation.edit().putString("piko_custom_icon_hash", "sha256:image").apply();
+
+        restart();
+
+        assertEquals(PIKO + "floral", settings.getString("piko_app_icon", null));
+        assertEquals("sha256:image", installation.getString("piko_custom_icon_hash", null));
+    }
+
+    @Test
     public void selectingAnIconLeavesTheRunningLauncherAloneUntilRestart() {
+        installPatchedLaunchers();
         AppIcons.select(app, floral);
         stockChanged(STOCK);
         assertEquals(List.of(initial.name), active(Intent.CATEGORY_LAUNCHER));
@@ -70,6 +94,7 @@ public class AppIconsTest {
 
     @Test
     public void customSelectionSurvivesNativeRepairAndCanReturnToOriginal() {
+        installPatchedLaunchers();
         AppIcons.select(app, floral);
         restart();
         AppIcons.setInstagramComponentState(pm, new ComponentName(app, initial.name),
@@ -87,6 +112,7 @@ public class AppIconsTest {
 
     @Test
     public void followsNativeIconUntilTheUserOverridesIt() {
+        installPatchedLaunchers();
         AppIcons.setInstagramComponentState(pm, new ComponentName(app, STOCK + ".floral"),
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
         stockChanged(STOCK + ".floral");
@@ -101,6 +127,7 @@ public class AppIconsTest {
 
     @Test
     public void returningFromAnImportedImageToOriginalMovesTheLongPressShortcuts() {
+        installPatchedLaunchers();
         installImage("sha256:custom");
         ShortcutManager manager = app.getSystemService(ShortcutManager.class);
         manager.setDynamicShortcuts(List.of(new ShortcutInfo.Builder(app, "camera")
@@ -116,6 +143,7 @@ public class AppIconsTest {
 
     @Test
     public void onlyWritesToPikoLauncherComponentsBypassInstagramsDeferredDispatch() throws Exception {
+        installPatchedLaunchers();
         Method write = PackageManager.class.getMethod("setComponentEnabledSetting", ComponentName.class, int.class, int.class);
         Method read = PackageManager.class.getMethod("getComponentEnabledSetting", ComponentName.class);
         for (ActivityInfo icon : List.of(initial, original, custom, floral)) {
@@ -132,6 +160,7 @@ public class AppIconsTest {
 
     @Test
     public void newImageBecomesTheDefaultAndAnUnchangedImageKeepsAManualSelection() {
+        installPatchedLaunchers();
         installImage("sha256:first");
         assertEquals(List.of(initial.name), active(Intent.CATEGORY_LAUNCHER));
         assertEquals(custom.name, AppIcons.current(app));
@@ -152,6 +181,7 @@ public class AppIconsTest {
 
     @Test
     public void removingAnAutomaticImageResumesFollowingInstagram() {
+        installPatchedLaunchers();
         installImage("sha256:image");
         installImage(null);
 
@@ -165,6 +195,7 @@ public class AppIconsTest {
 
     @Test
     public void removingAnAutomaticImageKeepsAManuallySelectedIcon() {
+        installPatchedLaunchers();
         installImage("sha256:image");
         AppIcons.select(app, floral);
         restart();
@@ -175,6 +206,7 @@ public class AppIconsTest {
 
     @Test
     public void patchPresetTakesPriorityOverAnImageAndKeepsOtherChoicesAvailable() {
+        installPatchedLaunchers();
         installIcon(floral.name, "sha256:first");
         assertTrue(AppIcons.hasCustomImage(app));
         assertEquals(floral.name, AppIcons.current(app));
@@ -200,6 +232,7 @@ public class AppIconsTest {
 
     @Test
     public void resettingSettingsAndReturningToAutomaticUseTheInstalledDefault() {
+        installPatchedLaunchers();
         installIcon(custom.name, "sha256:image");
         AppIcons.select(app, original);
         restart();
@@ -225,6 +258,7 @@ public class AppIconsTest {
 
     @Test
     public void bothLauncherAndRestartOpenInstagramThroughItsPermanentActivity() {
+        installPatchedLaunchers();
         for (ActivityInfo icon : List.of(initial, original, custom, floral)) {
             Intent launcher = Intent.makeMainActivity(new ComponentName(app, icon.name));
             launcher.putExtra("notification_id", "message");
@@ -245,6 +279,7 @@ public class AppIconsTest {
 
     @Test
     public void oldIconCanOpenTheAppBeforeItIsDisabledOnAColdStart() {
+        installPatchedLaunchers();
         AppIcons.select(app, floral);
         AppIcons.initialize(app, Runnable::run);
         assertEquals(List.of(initial.name), active(Intent.CATEGORY_LAUNCHER));

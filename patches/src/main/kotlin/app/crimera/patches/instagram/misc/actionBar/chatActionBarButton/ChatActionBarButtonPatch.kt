@@ -15,7 +15,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.fieldAccess
@@ -30,14 +29,12 @@ import app.morphe.patcher.resourceLiteral
 import app.morphe.patcher.string
 import app.morphe.patcher.util.addFreeRegisters
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
-import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
-import app.morphe.util.indexOfFirstInstructionOrThrow
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 private const val FIND_VIEW = "Landroid/view/View;->findViewById(I)Landroid/view/View;"
 private const val JUMP_OLDEST = "$PATCHES_DESCRIPTOR/dm/JumpToOldestMessage;"
+private const val LAZY_LIST_STATE = "Landroidx/compose/foundation/lazy/LazyListState;"
 
 private object ThreadLoaderFingerprint : Fingerprint(
     filters = listOf(string("DirectThreadViewDataLoader"), string("InboxLoad.onSnapshotRequestComplete")),
@@ -45,7 +42,8 @@ private object ThreadLoaderFingerprint : Fingerprint(
 
 private object OlderPageStateFingerprint : Fingerprint(
     classFingerprint = ThreadLoaderFingerprint,
-    parameters = emptyList(),
+    isStatic = true,
+    parameters = listOf("L"),
     returnType = "V",
     filters = listOf(
         methodCall(definingClass = "this", parameters = emptyList(), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
@@ -59,10 +57,46 @@ private object OlderPageStateFingerprint : Fingerprint(
 
 private object HistoryEndExtensionFingerprint : Fingerprint(definingClass = JUMP_OLDEST, name = "historyComplete")
 
+private fun patchComposeScroll() {
+    // Follow Instagram's own lookup on the chat host. The tag tracks the list across recompositions.
+    val state = Fingerprint(
+        filters = listOf(
+            resourceLiteral(ResourceType.ID, "direct_thread_lazy_column_host"),
+            resourceLiteral(ResourceType.ID, "direct_thread_row_anchor_lookup"),
+            methodCall(smali = "Landroid/view/View;->getTag(I)Ljava/lang/Object;", location = MatchAfterImmediately()),
+            fieldAccess(type = LAZY_LIST_STATE, opcode = Opcode.IGET_OBJECT),
+        ),
+    ).instructionMatches.last().fieldReference
+    val dispatchRawDelta = Fingerprint(
+        definingClass = LAZY_LIST_STATE,
+        isStatic = false,
+        parameters = listOf("F"),
+        returnType = "F",
+        filters = listOf(methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf("F"), returnType = "F")),
+    ).originalMethod
+
+    val scroll = Fingerprint(definingClass = JUMP_OLDEST, name = "scrollCompose").method.addFreeRegisters(1).first
+    scroll.removeInstructions(0, scroll.instructions.size)
+    scroll.addInstructions(0, """
+        instance-of v0, p0, ${state.definingClass}
+        if-eqz v0, :unavailable
+        check-cast p0, ${state.definingClass}
+        iget-object p0, p0, $state
+        if-eqz p0, :unavailable
+        invoke-virtual {p0, p1}, $dispatchRawDelta
+        move-result v0
+        return v0
+        :unavailable
+        sget v0, Ljava/lang/Float;->NaN:F
+        return v0
+    """.trimIndent())
+}
+
 object ChatActionBarBuilderFingerprint : Fingerprint(
     returnType = "V",
     filters =
         listOf(
+            fieldAccess(definingClass = "this", type = "Landroid/view/View;", opcode = Opcode.IGET_OBJECT),
             resourceLiteral(ResourceType.ID, "direct_thread_header"),
             methodCall(smali = FIND_VIEW, location = MatchAfterImmediately()),
             opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
@@ -85,14 +119,18 @@ val chatActionBarButtonPatch =
         dependsOn(sharedExtensionPatch)
 
         execute {
+            patchComposeScroll()
             ChatActionBarBuilderFingerprint.match().let { match ->
-                val root = match.instructionMatches[1].instruction.registersUsed.first()
-                val join = match.instructionMatches[9]
-                val contextBuilder = match.instructionMatches[10]
+                val rootRead = match.instructionMatches.first()
+                val (root, builder) = rootRead.instruction.registersUsed
+                val join = match.instructionMatches[10]
+                val contextBuilder = match.instructionMatches[11]
                 val thread = contextBuilder.instruction.registersUsed.last()
                 val threadType = contextBuilder.methodReference.parameterTypes.last().toString()
                 val (scratch, receiver) = join.instruction.registersUsed
-                if (root > 15 || thread > 15 || scratch in listOf(root, receiver, thread)) {
+                if (builder != receiver || root != match.instructionMatches[2].instruction.registersUsed.first() ||
+                    thread > 15 || root in listOf(receiver, thread) || scratch in listOf(root, receiver, thread)
+                ) {
                     throw PatchException("Expected a free destination at the chat header layout join")
                 }
                 val headerId = resourceId(ResourceType.ID, "direct_thread_header")
@@ -100,11 +138,31 @@ val chatActionBarButtonPatch =
                 val state = OlderPageStateFingerprint.instructionMatches
                 val hasOlder = state[0].methodReference
                 val page = state[4].fieldReference
-                val loaderRead = match.method.indexOfFirstInstructionOrThrow(
-                    contextBuilder.index,
-                    fieldAccess(definingClass = threadType, type = hasOlder.definingClass, opcode = Opcode.IGET_OBJECT),
-                )
-                val loader = match.method.getInstruction(loaderRead).getReference<FieldReference>()!!
+                // The loader clears page flags while row updates or a thread resnapshot can still be pending.
+                val updatesPending = Fingerprint(
+                    definingClass = hasOlder.definingClass,
+                    isStatic = true,
+                    parameters = listOf(hasOlder.definingClass),
+                    returnType = "Z",
+                    filters = listOf(
+                        fieldAccess(type = "I", opcode = Opcode.IGET),
+                        opcode(Opcode.IF_EQZ, location = MatchAfterImmediately()),
+                        opcode(Opcode.RETURN, location = MatchAfterImmediately()),
+                        fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT, location = MatchAfterImmediately()),
+                        fieldAccess(type = "Z", opcode = Opcode.IGET_BOOLEAN, location = MatchAfterImmediately()),
+                    ),
+                ).originalMethod
+                // The thread stores two loaders. Its lazy accessor returns the one used by the action bar.
+                val loader = Fingerprint(
+                    definingClass = threadType,
+                    isStatic = true,
+                    parameters = listOf("Lkotlin/jvm/functions/Function0;"),
+                    returnType = hasOlder.definingClass,
+                    filters = listOf(
+                        fieldAccess(definingClass = "this", type = hasOlder.definingClass, opcode = Opcode.IGET_OBJECT),
+                        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+                    ),
+                ).instructionMatches.first().fieldReference
                 val flags = classDefBy(page.type).instanceFields.filter { it.type == "Z" }
                 if (page.type != state[3].methodReference.definingClass || flags.size != 4) {
                     throw PatchException("Expected the four older-page state flags")
@@ -116,6 +174,9 @@ val chatActionBarButtonPatch =
                 historyEnd.addInstructions(0, """
                     check-cast p0, $threadType
                     iget-object p0, p0, $loader
+                    invoke-static {p0}, $updatesPending
+                    move-result v0
+                    if-nez v0, :pending
                     invoke-virtual {p0}, $hasOlder
                     move-result v0
                     if-nez v0, :pending
@@ -128,10 +189,11 @@ val chatActionBarButtonPatch =
                     return v0
                 """.trimIndent())
 
-                // Both layouts now have their native children. Inflation can overwrite the original header register.
+                // The preinflated branch reuses the root register for the inflater. Reload the root at the join.
                 match.method.addInstructionsAtControlFlowLabel(
                     join.index,
                     """
+                    iget-object v$root, v$builder, ${rootRead.fieldReference}
                     const v$scratch, $headerId
                     invoke-virtual {v$root, v$scratch}, $FIND_VIEW
                     move-result-object v$scratch

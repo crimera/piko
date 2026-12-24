@@ -20,7 +20,7 @@ val newXRemoveShareTrackingQueryPatch =
         newXToggle(
             id = "newx.links.remove_share_tracking_query",
             category = Categories.LINKS,
-            strings = settingStrings("piko_newx_remove_share_tracking_query"),
+            strings = settingStrings("piko_newx_remove_share_tracking_query_title", summary = "piko_newx_remove_share_tracking_query_summary"),
             order = 520,
             defaultValue = true,
         )

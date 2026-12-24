@@ -9,11 +9,13 @@ package app.morphe.extension.instagram.patches.download;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.ColorFilter;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
 import android.util.TypedValue;
+import android.view.View;
 
 import com.instagram.common.session.UserSession;
 
@@ -139,18 +141,23 @@ public final class ReelDownload {
     public static Function1<Object, Object> click(Function1<Object, Object> original) {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
-        return new DownloadClick(copy);
+        return event -> {
+            download(copy, event, false);
+            return Unit.INSTANCE;
+        };
     }
 
     public static Function1<Object, Object> longClick(Function1<Object, Object> original) {
         Copy copy = CURRENT.get();
         if (copy == null) return original;
         if (!DownloadUtils.directDownloadEnabled()) return null;
-        return ignored -> DownloadUtils.onPostDownloadLongClick(copy.context, copy.userSession,
-                media(copy.component), currentIndex(copy.component));
+        return event -> {
+            download(copy, event, true);
+            return true;
+        };
     }
 
-    private static void download(Copy copy) {
+    private static void download(Copy copy, Object event, boolean longPress) {
         try {
             Context context = copy.context;
             UserSession userSession = copy.userSession;
@@ -158,28 +165,44 @@ public final class ReelDownload {
             if (context == null) throw new IllegalStateException("Reel download has no context");
             if (userSession == null) throw new IllegalStateException("Reel download has no user session");
             if (media == null) throw new IllegalStateException("Reel download has no media");
-            DownloadUtils.downloadPost(context, userSession, media, currentIndex(copy.component));
+            DownloadUtils.downloadPost(context, userSession, media, currentIndex(copy.component),
+                    eventView(event), longPress);
         } catch (Exception e) {
             Logger.printException(() -> "Error at reel download", e);
             Utils.showToastShort(e.getMessage());
         }
     }
 
-    private static final class DownloadClick implements Function1<Object, Object> {
-        private final Copy copy;
-
-        DownloadClick(Copy copy) {
-            this.copy = copy;
+    public static DialogInterface.OnDismissListener pauseForDialog(Object fragment) {
+        Object controller = playerController(fragment);
+        if (controller == null) return null;
+        Object item;
+        try {
+            item = unpausedItem(controller);
+            if (item == null) return null;
+            pausePlayer(controller);
+        } catch (RuntimeException e) {
+            Logger.printException(() -> "Could not pause reel for dialog", e);
+            return null;
         }
-
-        @Override
-        public Object invoke(Object ignored) {
-            download(copy);
-            return Unit.INSTANCE;
-        }
+        return dialog -> {
+            try {
+                // A backgrounded viewer or a different reel must not start playing on dismissal.
+                if (playerController(fragment) == controller && unpausedItem(controller) == item) {
+                    resumePlayer(controller);
+                }
+            } catch (RuntimeException e) {
+                Logger.printException(() -> "Could not resume reel after dialog", e);
+            }
+        };
     }
 
-    // The patch replaces the bodies below with direct reads of the resolved fields.
+    // The patch supplies the Litho event fields and the viewer's native playback methods.
+    private static View eventView(Object event) { return null; }
+    private static Object playerController(Object fragment) { return null; }
+    private static Object unpausedItem(Object controller) { return null; }
+    private static void pausePlayer(Object controller) {}
+    private static void resumePlayer(Object controller) {}
 
     /** The `Media` the save component renders, or null. */
     static Object media(Object saveComponent) {

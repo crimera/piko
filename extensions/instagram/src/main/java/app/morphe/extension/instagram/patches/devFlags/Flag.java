@@ -58,6 +58,11 @@ public class Flag {
         }
     }
 
+    static String preferenceKey(JSONObject entry) {
+        // A version may support only part of the group used for preferences and translations.
+        return entry.optString("key", entry.optString("code"));
+    }
+
     public Flag(JSONObject jsonObject) {
         try {
             this.name = jsonObject.optString("name");
@@ -71,7 +76,7 @@ public class Flag {
                     break;
                 }
             }
-            String codeKey = jsonObject.optString("code");
+            String codeKey = preferenceKey(jsonObject);
             // Default leaves Instagram's value in effect, including overrides set through developer options.
             this.code = new StringSetting(codeKey, FlagState.DEFAULT.toString(), REQUIRED);
             localize(codeKey);

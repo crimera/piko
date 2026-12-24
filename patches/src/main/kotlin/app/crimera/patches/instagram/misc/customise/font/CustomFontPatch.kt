@@ -60,9 +60,7 @@ val customFontPatch =
                 .filter { it.returnsTypeface() }
                 .forEach { it.markAsContentFontResolver() }
 
-            PlatformTextWidgetFingerprint.matchAll().distinctBy { it.classDef.type }.forEach {
-                it.classDef.overrideTypefaceAssignment()
-            }
+            PlatformTextWidgetFingerprint.matchAllClasses().forEach { it.overrideTypefaceAssignment() }
 
             // Creative text drawn by the content font resolvers themselves keeps its font.
             val contentFontClasses =

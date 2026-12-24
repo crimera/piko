@@ -1,36 +1,28 @@
 name: "⭐ Twitter feature"
-description: Request a Twitter/X feature.
+description: Request a Twitter feature (12.19.1-release.0).
 title: "feature(Twitter): "
 labels: ["enhancement", "twitter"]
 body:
   - type: markdown
     attributes:
       value: |
-        Feature requests are accepted only for Instagram and Twitter.
-        Search open and closed issues before posting. Keep the title prefix unchanged.
+        Search [open and closed issues](https://github.com/crimera/piko/issues?q=is%3Aissue) before posting.
+        Feature requests are accepted only for Twitter, NewX and Instagram. Keep the title prefix unchanged.
 
   - type: textarea
     id: feature
     attributes:
-      label: What do you want?
-      description: Describe the feature clearly.
-    validations:
-      required: true
-
-  - type: textarea
-    id: motivation
-    attributes:
-      label: Why?
-      description: State the use case and benefit.
+      label: Feature description
+      description: Describe what the feature should do and how it should work.
     validations:
       required: true
 
   - type: checkboxes
     id: acknowledgements
     attributes:
-      label: Confirm
+      label: Checklist
       options:
-        - label: I searched open and closed issues; this is not a duplicate.
+        - label: I have checked for duplicate issues, including closed ones.
           required: true
         - label: This request is for Twitter.
           required: true

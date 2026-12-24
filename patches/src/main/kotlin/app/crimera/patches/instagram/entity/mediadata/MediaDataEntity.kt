@@ -6,51 +6,28 @@
 
 package app.crimera.patches.instagram.entity.mediadata
 
-import app.crimera.patches.instagram.entity.decoder.MEDIAEXT_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.patches.instagram.entity.originalSoundDataIntf.originalSoundDataIntfEntity
 import app.crimera.patches.instagram.entity.trackDataIntf.trackDataIntfEntity
 import app.crimera.patches.instagram.entity.userdata.userDataEntity
 import app.crimera.patches.instagram.entity.videoData.videoDataEntity
-import app.crimera.patches.instagram.utils.typeReference
 import app.crimera.utils.changeFirstString
 import app.crimera.utils.changeString
-import app.crimera.utils.changeStringAt
 import app.crimera.utils.classNameToExtension
 import app.morphe.patcher.patch.patch
 
 internal val mediaUrlPatch = patch {
     dependsOn(decoderEntity, videoDataEntity)
     execute {
-        // Extracting image variants list.
-        GetImageVariantsExtensionFingerprint.changeStringAt(
-            1,
+        IsVideoExtensionFingerprint.changeFirstString(mediaVideoGetter.name)
+        GetImageVariantsExtensionFingerprint.changeString(
+            "methodName",
             ImageInfoCandidatesMapperFingerprint.instructionMatches.first().methodReference.name,
         )
-        GetImageVariantsExtensionFingerprint.changeFirstString(
-            ExtMediaDictImageInfoMapperFingerprint.instructionMatches[1].fieldReference.name,
+        GetMessageAudioUrlExtensionFingerprint.changeString(
+            "BAj",
+            AudioIntfMapperFingerprint.instructionMatches.last().methodReference.name,
         )
-
-        VideoVersionsGetterFingerprint.let {
-            GetVideoVariantsV1ExtensionFingerprint.changeFirstString(it.originalMethod.name)
-            GetMoreExtendedDataExtensionFingerprint.changeFirstString(it.instructionMatches[1].fieldReference.name)
-            GetVideoVariantsV2ExtensionFingerprint.changeFirstString(it.instructionMatches[2].fieldReference.name)
-        }
-
-        // Extracting method is video used in media class.
-        IsVideoExtensionFingerprint.changeFirstString(
-            mediaVideoGetterFingerprint(MediaIsVideoFingerprint.instructionMatches.first().methodReference)
-                .originalMethod.name,
-        )
-
-        // Message audio (voice notes): media -> audio interface -> url. The interface is taken
-        // from the "audio_src" getter, since its name changes between builds.
-        AudioIntfMapperFingerprint.instructionMatches.last().methodReference.let {
-            GetMessageAudioUrlExtensionFingerprint.changeStringAt(1, it.name)
-            GetMessageAudioUrlExtensionFingerprint.changeFirstString(
-                messageAudioGetterFingerprint(it.definingClass).originalMethod.name,
-            )
-        }
     }
 }
 
@@ -60,7 +37,7 @@ val mediaDataEntity =
     ) {
         dependsOn(mediaUrlPatch, userDataEntity, originalSoundDataIntfEntity, trackDataIntfEntity)
         execute {
-            GetHelperClassExtensionFingerprint.changeFirstString(classNameToExtension(MEDIAEXT_CLASS_NAME))
+            GetHelperClassExtensionFingerprint.changeFirstString(classNameToExtension(GetOriginalSoundDataIntfFromMediaFingerprint.originalClassDef.type))
 
             // Extracting get original sound info data using media and user session.
             GetOriginalSoundDataIntfExtensionFingerprint.changeFirstString(
@@ -89,56 +66,16 @@ val mediaDataEntity =
                 AdditionalImageCandidatesMapperFingerprint.instructionMatches[4].methodReference.name,
             )
 
-            // Extracting the get mention set method used media helper class.
-            GetMentionSetExtensionFingerprint.changeFirstString(ReelsMentionGetterFingerprint.originalMethod.name)
-            GetMentionSetExtensionFingerprint.changeStringAt(
-                1,
-                InstagramMainActivityNotificationRelatedFingerprint.instructionMatches[1].methodReference.name,
-            )
-
-            // DASH manifest and audio flag, for downloads above the progressive 720p.
-            GetVideoDashManifestExtensionFingerprint.changeFirstString(VideoDashManifestGetterFingerprint.originalMethod.name)
-            HasAudioTrackExtensionFingerprint.changeFirstString(HasAudioGetterFingerprint.originalMethod.name)
-
-            // Extraction of the media list.
-            GetMediaListExtensionFingerprint.changeFirstString(
-                EditMediaInfoFragmentMediaSizeFingerprint.instructionMatches.first().methodReference.name,
-            )
-
-            // Extraction of media pkid from media class.
             GetMediaPkIdExtensionFingerprint.changeFirstString(
                 FanClubContentPreviewInteractorImplFingerprint.instructionMatches.last().methodReference.name,
             )
 
-            GetTakenAtSecondsExtensionFingerprint.changeFirstString(TakenAtGetterFingerprint.originalMethod.name)
-
-            // Extraction of user data used in extended media class.
-            GetUserDataWithoutUserSessionExtensionFingerprint.changeFirstString(MediaGetUserFingerprint.originalMethod.name)
-
-            // Extraction of description.
-            MediaCaptionGetterFingerprint.let {
-                val text = captionTextGetterFingerprint(it.instructionMatches.last().typeReference)
-                GetDescriptionTextExtensionFingerprint.changeString("captionMethod", it.originalMethod.name)
-                GetDescriptionTextExtensionFingerprint.changeString("textMethod", text.originalMethod.name)
-            }
-
-            // Both metadata interfaces expose MusicInfo without requiring a user session.
             listOf("clips", "music").forEach { kind ->
-                val key = "${kind}_metadata"
-                val metadataGetter = mediaMetadataGetterFingerprint(key).originalMethod
-                GetTrackDataIntfExtensionFingerprint.changeString("${kind}Metadata", metadataGetter.name)
+                val metadata = metadataFieldFingerprint("${kind}_metadata").instructionMatches.first().fieldReference
                 GetTrackDataIntfExtensionFingerprint.changeString(
                     if (kind == "clips") "clipsMusicInfo" else "musicInfo",
-                    musicInfoGetterFingerprint(metadataGetter.returnType).originalMethod.name,
+                    musicInfoGetterFingerprint(metadata.type).originalMethod.name,
                 )
             }
-
-            ExtMediaDictImageInfoMapperFingerprint.instructionMatches[1].fieldReference.let {
-                GetAdditionalImageCandidatesExtensionFingerprint.changeFirstString(it.name)
-            }
-
-            GetPostTypeKeyExtensionFingerprint.changeFirstString(
-                ProductInfoMapperFingerprint.instructionMatches.last().fieldReference.name,
-            )
         }
     }

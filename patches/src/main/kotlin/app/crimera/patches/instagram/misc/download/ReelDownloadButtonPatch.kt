@@ -7,6 +7,7 @@
 package app.crimera.patches.instagram.misc.download
 
 import app.crimera.patches.instagram.entity.decoder.CURRENT_MEDIA_FIELD
+import app.crimera.patches.instagram.entity.decoder.MEDIA_CLASS_NAME
 import app.crimera.patches.instagram.entity.decoder.decoderEntity
 import app.crimera.patches.instagram.misc.extension.sharedExtensionPatch
 import app.crimera.patches.instagram.misc.overflowMenuButton.reels.ClipsItemStateToStringFingerprint
@@ -16,8 +17,11 @@ import app.crimera.patches.instagram.utils.Constants.DOWNLOAD_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.PREF_DESCRIPTOR
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
@@ -56,7 +60,7 @@ private const val DRAWABLE_DESCRIPTOR = "Landroid/graphics/drawable/Drawable;"
 private const val SCALE_TYPE_DESCRIPTOR = "Landroid/widget/ImageView\$ScaleType;"
 private const val CHAR_SEQUENCE_DESCRIPTOR = "Ljava/lang/CharSequence;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
-private const val MEDIA_DESCRIPTOR = "Lcom/instagram/feed/media/Media;"
+private const val IS_RESUMED = "Landroidx/fragment/app/Fragment;->isResumed()Z"
 
 /** Names of the view properties the tap and long press handlers are stored under. */
 private const val ON_CLICK_PROPERTY = "ON_CLICK"
@@ -78,6 +82,14 @@ private const val LONG_CLICK = "$REEL_DOWNLOAD_DESCRIPTOR->longClick($FUNCTION1_
 
 private val STATIC_INVOKE_OPCODES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
 
+internal val reelDialogPlaybackPatch = patch {
+    compatibleWith(COMPATIBILITY_INSTAGRAM)
+    dependsOn(sharedExtensionPatch)
+    execute {
+        bridgeDialogPlayback()
+    }
+}
+
 /**
  * Reels download button. The reels action column is a Litho UFI: like, comment, repost, share and save
  * are separate components, and views added by hand are rejected. The save button component (the
@@ -96,7 +108,7 @@ private val STATIC_INVOKE_OPCODES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_ST
  */
 val reelDownloadButtonPatch = patch {
     compatibleWith(COMPATIBILITY_INSTAGRAM)
-    dependsOn(sharedExtensionPatch, settingsPatch, decoderEntity)
+    dependsOn(sharedExtensionPatch, settingsPatch, decoderEntity, reelDialogPlaybackPatch)
     execute {
         injectReelDownloadButton()
         enableSettings("reelDownloadButton")
@@ -139,6 +151,7 @@ private fun injectReelDownloadButton() {
 
     hookSaveRender(render, composerType, mediaPath.state.type)
     hookBuilderCallSites(builder, builderCallSites)
+    bridgeClickView()
 
     bridge("media", 2, """
         check-cast p0, $componentType
@@ -188,6 +201,165 @@ private fun injectReelDownloadButton() {
     """)
 }
 
+private fun bridgeClickView() {
+    val view = "Landroid/view/View;"
+    val click = Fingerprint(
+        name = "onClick", parameters = listOf(view), returnType = "V",
+        filters = listOf(
+            string("onClick_<cls>"),
+            fieldAccess(opcode = Opcode.IPUT_OBJECT, type = view),
+            methodCall(
+                opcode = Opcode.INVOKE_VIRTUAL, parameters = listOf(OBJECT_DESCRIPTOR),
+                returnType = OBJECT_DESCRIPTOR, location = MatchAfterImmediately(),
+            ),
+        ),
+    ).instructionMatches
+    val tapView = click[1].fieldReference
+    val longPressView = Fingerprint(
+        name = "onLongClick", parameters = listOf(view), returnType = "Z",
+        filters = listOf(
+            fieldAccess(opcode = Opcode.IPUT_OBJECT, type = view),
+            methodCall(smali = click[2].methodReference.toString(), location = MatchAfterImmediately()),
+        ),
+    ).instructionMatches.first().fieldReference
+
+    // Litho dispatches a different event class for a long press.
+    bridge("eventView", 2, """
+        instance-of v0, p0, ${tapView.definingClass}
+        if-eqz v0, :long_press
+        check-cast p0, ${tapView.definingClass}
+        iget-object v0, p0, $tapView
+        return-object v0
+        :long_press
+        instance-of v0, p0, ${longPressView.definingClass}
+        if-eqz v0, :none
+        check-cast p0, ${longPressView.definingClass}
+        iget-object v0, p0, $longPressView
+        return-object v0
+        :none
+        const/4 v0, 0
+        return-object v0
+    """)
+}
+
+private fun bridgeDialogPlayback() {
+    // More options can be installed without the download button. Read the item type from the player.
+    val pauseFingerprint = Fingerprint(
+        isStatic = false, parameters = listOf("Ljava/lang/String;", "Z", "Z"), returnType = "V",
+        filters = listOf(
+            methodCall(
+                name = "getId", parameters = emptyList(), returnType = "Ljava/lang/String;",
+                opcode = Opcode.INVOKE_VIRTUAL,
+            ),
+            string("ClipsVideoPlayerController.pauseCurrentPlayer pauseReason=", location = MatchAfterImmediately()),
+        ),
+    )
+    val pause = pauseFingerprint.originalMethod
+    val itemType = pauseFingerprint.instructionMatches.first().methodReference.definingClass
+    val controller = pause.definingClass
+    bridgePlayerController(pause)
+    bridgeUnpausedItem(controller, itemType, ClipsItemStateToStringFingerprint.originalClassDef.type)
+
+    // Use the native dialog's player calls without also hiding its unrelated overlay.
+    val dialog = Fingerprint(
+        parameters = emptyList(), returnType = "V",
+        filters = listOf(string("dialog"), methodCall(smali = pause.toString())),
+    ).originalClassDef
+    val resume = Fingerprint(
+        definingClass = dialog.type, parameters = emptyList(), returnType = "V",
+        filters = listOf(
+            string("resume"),
+            methodCall(
+                definingClass = controller, parameters = listOf("Ljava/lang/String;"),
+                returnType = "V", opcode = Opcode.INVOKE_VIRTUAL,
+            ),
+        ),
+    ).instructionMatches.last().methodReference
+    bridge("pausePlayer", 4, """
+        check-cast p0, $controller
+        const-string v0, "dialog"
+        const/4 v1, 0
+        const/4 v2, 1
+        invoke-virtual {p0, v0, v1, v2}, $pause
+        return-void
+    """)
+    bridge("resumePlayer", 2, """
+        check-cast p0, $controller
+        const-string v0, "resume"
+        invoke-virtual {p0, v0}, $resume
+        return-void
+    """)
+}
+
+private fun bridgePlayerController(pause: MethodReference) {
+    val viewer = Fingerprint(
+        isStatic = false, parameters = emptyList(), returnType = "V",
+        filters = listOf(
+            fieldAccess(definingClass = "this", opcode = Opcode.IGET_OBJECT),
+            string("clipsViewerFragmentController"),
+            fieldAccess(type = pause.definingClass, opcode = Opcode.IGET_OBJECT),
+            string("swipe_to_camera", location = MatchAfterImmediately()),
+            methodCall(smali = pause.toString()),
+        ),
+    ).instructionMatches
+    val host = viewer[0].fieldReference
+    val player = viewer[2].fieldReference
+    require(host.type == player.definingClass) { "Unexpected Reels viewer controller path" }
+    bridge("playerController", 2, """
+        instance-of v0, p0, ${host.definingClass}
+        if-eqz v0, :none
+        check-cast p0, ${host.definingClass}
+        invoke-virtual {p0}, $IS_RESUMED
+        move-result v0
+        if-eqz v0, :none
+        iget-object v0, p0, $host
+        if-eqz v0, :none
+        iget-object v0, v0, $player
+        return-object v0
+        :none
+        const/4 v0, 0
+        return-object v0
+    """)
+}
+
+private fun bridgeUnpausedItem(controller: String, itemType: String, stateType: String) {
+    // The viewer distinguishes a manual pause from the position saved when leaving a reel.
+    val selection = Fingerprint(
+        definingClass = controller, isStatic = false, parameters = emptyList(), returnType = "Z",
+        filters = listOf(
+            methodCall(definingClass = "this", parameters = emptyList(), returnType = "L", opcode = Opcode.INVOKE_VIRTUAL),
+            methodCall(parameters = emptyList(), returnType = itemType, opcode = Opcode.INVOKE_INTERFACE),
+            methodCall(smali = IS_RESUMED),
+            methodCall(parameters = listOf(itemType), returnType = stateType, opcode = Opcode.INVOKE_INTERFACE),
+            methodCall(definingClass = stateType, parameters = emptyList(), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
+        ),
+    ).instructionMatches
+    val pager = selection[0].methodReference
+    val current = selection[1].methodReference
+    val state = selection[3].methodReference
+    val paused = selection[4].methodReference
+    require(pager.returnType == current.definingClass && pager.returnType == state.definingClass) {
+        "Unexpected Reels pager for the selected item and playback state"
+    }
+    bridge("unpausedItem", 3, """
+        check-cast p0, $controller
+        invoke-virtual {p0}, $pager
+        move-result-object v0
+        invoke-interface {v0}, $current
+        move-result-object v1
+        if-eqz v1, :none
+        invoke-interface {v0, v1}, $state
+        move-result-object v0
+        invoke-virtual {v0}, $paused
+        move-result v0
+        if-nez v0, :none
+        return-object v1
+        :none
+        const/4 v1, 0
+        return-object v1
+    """)
+}
+
 /**
  * The save button component's render method: the only one that carries the [REEL_SAVE_BUTTON_ID]
  * id literal together with the [REEL_SAVE_BUTTON_ID] tag string.
@@ -208,7 +380,7 @@ private fun reelMediaPath(componentClass: ClassDef): ReelMediaPath =
             val stateClass = classDefByOrNull(state.type) ?: return@flatMap emptyList()
             stateClass.instanceFields.flatMap { model ->
                 val modelClass = classDefByOrNull(model.type) ?: return@flatMap emptyList()
-                modelClass.fieldsOfType(MEDIA_DESCRIPTOR).map { media -> ReelMediaPath(state, model, media) }
+                modelClass.fieldsOfType(MEDIA_CLASS_NAME).map { media -> ReelMediaPath(state, model, media) }
             }
         },
         describe = { "${it.state}.${it.model}.${it.media}" },

@@ -51,12 +51,13 @@ public final class FocusLockTargets {
     public static List<Target> available() {
         List<Target> targets = new ArrayList<>();
 
-        add(targets, SettingsStatus.hideNavigationButtons,
+        add(targets, SettingsStatus.customizeNavigationBar,
                 REELS_TAB_KEY, "piko_focus_lock_reels_tab", "piko_focus_lock_reels_tab_desc");
         add(targets, SettingsStatus.disableReelsScrolling,
                 Settings.DISABLE_REELS_SCROLLING, "piko_disable_reels_scrolling", null);
-        add(targets, SettingsStatus.hideReelsFollowButton,
-                Settings.HIDE_REELS_FOLLOW_BUTTON, "piko_hide_reels_follow_button", null);
+        add(targets, SettingsStatus.hideFollowButton,
+                Settings.HIDE_REELS_FOLLOW_BUTTON,
+                "piko_hide_reels_follow_button", "piko_hide_reels_follow_button_desc");
         add(targets, SettingsStatus.disableExplore,
                 Settings.DISABLE_EXPLORE, "piko_disable_explore", null);
         add(targets, SettingsStatus.disableStories,

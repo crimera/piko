@@ -1,55 +1,66 @@
 name: "🐞 Twitter bug"
-description: Report a reproducible Twitter/X bug.
+description: Report a reproducible Twitter bug (12.19.1-release.0).
 title: "bug(Twitter): "
 labels: ["bug", "twitter"]
 body:
   - type: markdown
     attributes:
       value: |
-        Search open and closed issues first.
+        Search [open and closed issues](https://github.com/crimera/piko/issues?q=is%3Aissue) before posting.
         Report one bug per issue. Keep the title prefix unchanged.
 
-  - type: textarea
-    id: problem
-    attributes:
-      label: What happened?
-      description: Include expected behavior, actual behavior, and steps to reproduce.
-      placeholder: |
-        Expected:
-        Actual:
-        Steps:
-    validations:
-      required: true
+        Check that the bug still occurs with the latest [release or pre-release](https://github.com/crimera/piko/releases)
+        on a [supported app version](https://github.com/crimera/piko/blob/dev/README.md#%EF%B8%8F-patch-details).
 
   - type: input
     id: app-version
     attributes:
-      label: Twitter/X version
-      description: Version of the patched app.
+      label: App version
+      description: Enter the full version of the app you tried to patch.
+      placeholder: "e.g. 12.19.1-release.0"
     validations:
       required: true
 
   - type: input
     id: patches-version
     attributes:
-      label: Piko patch version
-      description: Version of the Piko patch bundle.
+      label: Patches version
+      description: |
+        Open Piko settings > About in the patched app.
+        If patching failed, enter the version of the Piko patch bundle you used.
+      placeholder: "e.g. 3.13.0"
     validations:
       required: true
 
   - type: textarea
+    id: problem
+    attributes:
+      label: Bug description
+      description: |
+        - What happened and what did you expect?
+        - List the steps to reproduce the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or screen recording
+      description: Hide any personal information.
+
+  - type: textarea
     id: logs
     attributes:
-      label: Logs
-      description: Paste relevant logs, if available.
+      label: Error logs
+      description: Remove any personal information and tokens.
       render: shell
 
   - type: checkboxes
     id: acknowledgements
     attributes:
-      label: Confirm
+      label: Checklist
       options:
-        - label: I searched open and closed issues; this is not a duplicate.
+        - label: I have checked for duplicate issues, including closed ones.
           required: true
-        - label: I included all relevant details.
+        - label: I provided all the requested information.
           required: true

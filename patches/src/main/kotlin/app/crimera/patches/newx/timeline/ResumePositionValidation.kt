@@ -1,13 +1,11 @@
 package app.crimera.patches.newx.timeline
 
-import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
@@ -22,28 +20,12 @@ internal data class ResumePositionValidation(
     val matcher: MethodReference,
 )
 
-/** Resolve the same list-index / entry-id / sort-index validation whether R8 extracts or inlines it. */
+/** Resolve the list-index / entry-id / sort-index validation inlined into the post-load method. */
 internal fun resolveResumePositionValidation(
     postLoad: Method,
     resumeType: String,
-    classByType: (String) -> ClassDef?,
 ): ResumePositionValidation? {
-    val external = requireAtMostOne(
-        "NewX extracted resume validator in $postLoad",
-        postLoad.implementation!!.instructions.mapNotNull { instruction ->
-            val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
-            reference.takeIf {
-                instruction.opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) &&
-                    reference.parameterTypes.map(CharSequence::toString) == listOf(resumeType, "Ljava/util/List;") &&
-                    reference.returnType == "Z"
-            }
-        }.distinctBy(MethodReference::toString),
-    )
-    val source = if (external == null) postLoad else requireExactlyOne(
-        "NewX extracted resume validator $external",
-        classByType(external.definingClass)?.methods?.filter { it.toString() == external.toString() }.orEmpty(),
-    )
-    val code = source.implementation!!.instructions.toList()
+    val code = postLoad.implementation!!.instructions.toList()
     val lookups = code.indices.filter { index ->
         val reference = code[index].getReference<MethodReference>()
         code[index].opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) &&
@@ -52,16 +34,16 @@ internal fun resolveResumePositionValidation(
             reference.parameterTypes.map(CharSequence::toString) == listOf("Ljava/util/List;", "I") &&
             reference.returnType == "Ljava/lang/Object;"
     }
-    if (external == null && lookups.isEmpty()) return null
-    val lookup = requireExactlyOne("NewX resume validator list lookup in $source", lookups)
+    if (lookups.isEmpty()) return null
+    val lookup = requireExactlyOne("NewX resume validator list lookup in $postLoad", lookups)
     val indexRead = code.fieldValueBefore(lookup, code[lookup].registersUsed[1])
-        ?: throw PatchException("NewX resume list index has no proven field source in $source")
+        ?: throw PatchException("NewX resume list index has no proven field source in $postLoad")
     if (indexRead.field.definingClass != resumeType || indexRead.field.type != "I") {
         throw PatchException("NewX resume list index is not read from the resume model: ${indexRead.field}")
     }
     val result = code.getOrNull(lookup + 1) as? OneRegisterInstruction
     if (result?.opcode != Opcode.MOVE_RESULT_OBJECT) {
-        throw PatchException("NewX resume list lookup has no object result in $source")
+        throw PatchException("NewX resume list lookup has no object result in $postLoad")
     }
     val offsets = code.runningFold(0) { offset, instruction -> offset + instruction.codeUnits }
     val matchers = code.indices.mapNotNull { index ->
@@ -95,13 +77,13 @@ internal fun resolveResumePositionValidation(
                 val branch = code[branchIndex] as? OffsetInstruction ?: return@any false
                 val target = offsets[branchIndex] + branch.codeOffset
                 target > offsets[lookup] && target <= offsets[index]
-            } || source.implementation!!.tryBlocks.isNotEmpty()
+            } || postLoad.implementation!!.tryBlocks.isNotEmpty()
         ) return@mapNotNull null
         reference
     }
     return ResumePositionValidation(
         indexRead.field,
-        requireExactlyOne("NewX resume entry-id/sort-index matcher in $source", matchers),
+        requireExactlyOne("NewX resume entry-id/sort-index matcher in $postLoad", matchers),
     )
 }
 

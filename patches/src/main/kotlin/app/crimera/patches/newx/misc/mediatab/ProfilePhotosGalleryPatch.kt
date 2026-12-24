@@ -5,9 +5,16 @@ import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister as sharedArgumentRegister
 import app.crimera.patches.newx.misc.inlineactions.newXThumbnailCachePatch
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister as sharedParameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
+import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.flatMapParallel
+import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
 import app.crimera.patches.settings.customScreen
@@ -18,16 +25,15 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.checkCast
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.string
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
-import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
-import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -43,14 +49,12 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction11n
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction21s
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
-import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 private const val URT_UI_SCOPE = "Lcom/x/urt/ui/"
 private const val URT_POST_SCOPE = "Lcom/x/urt/items/post/"
@@ -88,7 +92,6 @@ private const val FUNCTION2 = "Lkotlin/jvm/functions/Function2;"
 private const val OBJECT = "Ljava/lang/Object;"
 private const val STRING = "Ljava/lang/String;"
 private val INT_LIKE_PRIMITIVES = setOf("Z", "B", "S", "C", "I")
-private const val JAVA_LIST = "Ljava/util/List;"
 private const val OBJECT_ARRAY = "[Ljava/lang/Object;"
 private const val BOOLEAN = "Ljava/lang/Boolean;"
 private const val INTEGER = "Ljava/lang/Integer;"
@@ -101,19 +104,19 @@ private const val GALLERY_EXTENSION = "Lapp/morphe/extension/newx/misc/ProfilePh
 
 private data class ResolvedTimelineType(
     val descriptor: String,
-    val photosField: String,
+    val photosField: FieldReference,
 )
 
 private data class ResolvedComposeContracts(
     val paddingValuesDescriptor: String,
-    val paddingTop: Method,
-    val paddingBottom: Method,
-    val androidView: Method,
+    val paddingTop: MethodReference,
+    val paddingBottom: MethodReference,
+    val androidView: MethodReference,
 )
 private data class ResolvedPagingEvent(
     val eventType: String,
-    val constructorReference: String,
-    val eventKindField: String,
+    val constructorReference: MethodReference,
+    val eventKindField: FieldReference,
     val paginatorType: String,
     val paginatorClassName: String,
     val state: ResolvedPagingState,
@@ -128,22 +131,35 @@ private data class ResolvedPagingState(
     val threshold: NativeMethodCall,
 )
 
-
-private fun Method.parameterDescriptors(): List<String> =
-    parameterTypes.map(CharSequence::toString)
-
 private fun isDirectDescriptorInScope(type: String, scope: String): Boolean =
     type.startsWith(scope) &&
         !type.removePrefix(scope).removeSuffix(";").contains("/")
 
-private fun FieldReference.toSmaliDescriptor(): String =
-    "${definingClass}->${name}:${type}"
-
-private fun MethodReference.toSmaliDescriptor(): String =
-    "${definingClass}->${name}(${parameterTypes.joinToString("")})${returnType}"
-
-private fun Method.smaliReference(): String =
-    "$definingClass->$name(${parameterTypes.joinToString("")})$returnType"
+private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: String): List<Pair<Instruction, MethodReference>> {
+    val instructions = implementation?.instructions?.toList() ?: return emptyList()
+    return instructions.withIndex().mapNotNull { (index, instruction) ->
+        if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
+        val lambdaType = instruction.getReference<TypeReference>()?.type ?: return@mapNotNull null
+        if (!lambdaType.startsWith(URT_UI_SCOPE)) return@mapNotNull null
+        instructions.drop(index + 1).take(32).firstNotNullOfOrNull { constructorInstruction ->
+            if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT &&
+                constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE
+            ) return@firstNotNullOfOrNull null
+            val constructor = constructorInstruction.getReference<MethodReference>()
+                ?: return@firstNotNullOfOrNull null
+            val constructorParameters = constructor.parameterTypes.map(CharSequence::toString)
+            (constructorInstruction to constructor).takeIf {
+                constructor.definingClass == lambdaType &&
+                    constructor.name == "<init>" &&
+                    constructorParameters.firstOrNull() == FUNCTION3 &&
+                    constructorParameters.count { it == timelineListDescriptor } == 1 &&
+                    constructorParameters.none { it == MODIFIER } &&
+                    constructorParameters.any { it.startsWith(PAGING_SCOPE) } &&
+                    constructorParameters.any { it == FUNCTION1 }
+            }
+        }
+    }
+}
 
 private fun isNewXTimelineBody(
     method: Method,
@@ -164,29 +180,7 @@ private fun isNewXTimelineBody(
     if (parameters.count { it == COMPOSER } != 1) return false
     val composerIndex = parameters.indexOf(COMPOSER)
     if (parameters.drop(composerIndex + 1) != listOf(INT_DESCRIPTOR)) return false
-    val instructions = method.implementation?.instructions?.toList() ?: return false
-    return instructions.withIndex().any { (index, instruction) ->
-        if (instruction.opcode != Opcode.NEW_INSTANCE) return@any false
-        val type = (instruction as? ReferenceInstruction)?.reference as? com.android.tools.smali.dexlib2.iface.reference.TypeReference
-        val lambdaType = type?.type ?: return@any false
-        if (!lambdaType.startsWith(URT_UI_SCOPE)) return@any false
-        instructions.drop(index + 1).take(32).any { constructorInstruction ->
-            if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT &&
-                constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE
-            ) return@any false
-            val constructor =
-                (constructorInstruction as? ReferenceInstruction)?.reference as? MethodReference
-                    ?: return@any false
-            val constructorParameters = constructor.parameterTypes.map(CharSequence::toString)
-            constructor.definingClass == lambdaType &&
-                constructor.name == "<init>" &&
-                constructorParameters.firstOrNull() == FUNCTION3 &&
-                constructorParameters.count { it == timelineListDescriptor } == 1 &&
-                constructorParameters.none { it == MODIFIER } &&
-                constructorParameters.any { it.startsWith(PAGING_SCOPE) } &&
-                constructorParameters.any { it == FUNCTION1 }
-        }
-    }
+    return method.findTimelineStateConstructorCalls(timelineListDescriptor).isNotEmpty()
 }
 
 /** The URT timeline body. Owner and method names are release-specific. */
@@ -195,21 +189,6 @@ private object NewXTimelineBodyFingerprint : Fingerprint(
     returnType = VOID_DESCRIPTOR,
     custom = { method, classDef -> isNewXTimelineBody(method, classDef.type) },
 )
-
-private fun registerWidth(type: CharSequence): Int =
-    if (type.toString() == "J" || type.toString() == "D") 2 else 1
-
-private fun parameterRegister(method: Method, index: Int): Int {
-    val implementation = method.implementation
-        ?: throw PatchException("Photos timeline renderer has no implementation: $method")
-    val parameterWidth = method.parameterTypes.sumOf(::registerWidth)
-    val receiverWidth = if (AccessFlags.STATIC.isSet(method.accessFlags)) 0 else 1
-    var register = implementation.registerCount - parameterWidth - receiverWidth + receiverWidth
-    repeat(index) { parameterIndex ->
-        register += registerWidth(method.parameterTypes[parameterIndex])
-    }
-    return register
-}
 
 private fun allClassDefs(): List<ClassDef> =
     buildList {
@@ -230,7 +209,7 @@ private fun resolveTimelineType(classDefs: List<ClassDef>): ResolvedTimelineType
                             AccessFlags.STATIC.isSet(field.accessFlags) &&
                             field.type == classDef.type
                     }
-                    .forEach { field -> add(classDef.type to field.toString()) }
+                    .forEach { field -> add(classDef.type to field) }
             }
     }
     val (classType, photosField) =
@@ -323,7 +302,7 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
             ) {
                 return@mapNotNull null
             }
-            val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
+            val field = instruction.getReference<FieldReference>()
                 ?: return@mapNotNull null
             field.takeIf { it.type == FLOAT_DESCRIPTOR }
         }.distinctBy(FieldReference::toString)
@@ -343,8 +322,7 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
                         method.returnType == FLOAT_DESCRIPTOR &&
                         method.implementation?.instructions?.count { instruction ->
                             if (instruction.opcode != Opcode.IGET) return@count false
-                            val reference =
-                                (instruction as? ReferenceInstruction)?.reference as? FieldReference
+                            val reference = instruction.getReference<FieldReference>()
                             reference?.toString() == field.toString()
                         } == 1
                 },
@@ -466,7 +444,6 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
     }
     val eventKindField =
         requireExactlyOne("NewX bottom pagination lazy-scroll event kind", eventKindFields)
-            .toSmaliDescriptor()
 
     // The state contract is identified by shape, not by the obfuscated method
     // names: the abstract surface is exactly one no-arg int and two no-arg
@@ -533,13 +510,13 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
                 // The scroll state (LazyListState) is obfuscated too; match it by the
                 // stable lazy scope instead of its release-specific short name. The
                 // lazy/grid state lives deeper and is excluded by the direct-scope check.
+                // 12.53 R8 reorders the parameters, so only their roles are compared.
                 val parameters = method.parameterDescriptors()
+                val lazyStates = parameters.filter { isDirectDescriptorInScope(it, COMPOSE_LAZY_SCOPE) }
                 parameters.size == 5 &&
-                    parameters[0] == stateInterface.type &&
-                    isDirectDescriptorInScope(parameters[1], COMPOSE_LAZY_SCOPE) &&
-                    parameters[2] == FUNCTION2 &&
-                    parameters[3] == COMPOSER &&
-                    parameters[4] == INT_DESCRIPTOR
+                    lazyStates.size == 1 &&
+                    parameters.toSet() ==
+                    setOf(stateInterface.type, lazyStates.single(), FUNCTION2, COMPOSER, INT_DESCRIPTOR)
             }
     val nativeTrigger =
         requireExactlyOne("NewX native bottom paginator scroll trigger", nativeTriggerCandidates)
@@ -576,7 +553,7 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
 
     return ResolvedPagingEvent(
         eventType = requestEventType,
-        constructorReference = requestConstructor.smaliReference(),
+        constructorReference = requestConstructor,
         eventKindField = eventKindField,
         paginatorType = dispatch.definingClass,
         paginatorClassName = dispatch.definingClass
@@ -597,100 +574,38 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
 
 private fun patchPagingEventBridge(event: ResolvedPagingEvent) {
     val extensionClass = mutableClassDefBy(GALLERY_EXTENSION)
-    val placeholder =
-        requireExactlyOne(
-            "NewX gallery paging-event bridge",
-            extensionClass.methods.filter { method ->
-                method.name == PAGING_EVENT_HELPER &&
-                    method.parameterTypes.isEmpty() &&
-                    method.returnType == OBJECT &&
-                    AccessFlags.STATIC.isSet(method.accessFlags)
-            },
-        )
-    val implementation =
-        placeholder.implementation
-            ?: throw PatchException("NewX gallery paging-event bridge has no implementation: $placeholder")
-    val requiredRegisterCount = 4
-    val helper =
-        if (implementation.registerCount >= requiredRegisterCount) {
-            placeholder
-        } else {
-            placeholder.cloneMutable(
-                additionalRegisters = requiredRegisterCount - implementation.registerCount,
-            ).also { expanded ->
-                extensionClass.methods.remove(placeholder)
-                extensionClass.methods.add(expanded)
-            }
-        }
-    val helperImplementation =
-        helper.implementation
-            ?: throw PatchException("NewX gallery paging-event bridge has no implementation: $helper")
-    while (helperImplementation.instructions.isNotEmpty()) {
-        helperImplementation.removeInstruction(helperImplementation.instructions.lastIndex)
-    }
-    // The stub body is replaced wholesale, so the block runs in the four registers the frame
-    // growth above reserves below the parameter block.
-    helper.insertHook(0, relocateBranchTargets = false) {
-        sget(0, fieldReference(event.eventKindField))
+    extensionClass.replaceBridge(
+        name = PAGING_EVENT_HELPER,
+        parameters = "",
+        returnType = OBJECT,
+        minLocals = 4,
+    ) {
+        sget(0, event.eventKindField)
         newInstance(1, event.eventType)
         constInt(2, 0)
         constInt(3, 0)
-        invokeDirect(methodReference(event.constructorReference), 1, 0, 2, 3)
+        invokeDirect(event.constructorReference, 1, 0, 2, 3)
         returnObject(1)
     }
-    patchPagingStateBridge(event)
-    patchBottomPaginatorClassBridge(event.paginatorClassName)
-}
-
-private fun patchPagingStateBridge(event: ResolvedPagingEvent) {
-    val extensionClass = mutableClassDefBy(GALLERY_EXTENSION)
-    val placeholder =
-        requireExactlyOne(
-            "NewX gallery paging-state bridge",
-            extensionClass.methods.filter { method ->
-                method.name == PAGING_STATE_HELPER &&
-                    method.parameterTypes.map(CharSequence::toString) == listOf(OBJECT) &&
-                    method.returnType == OBJECT_ARRAY &&
-                    AccessFlags.STATIC.isSet(method.accessFlags)
-            },
-        )
-    val implementation =
-        placeholder.implementation
-            ?: throw PatchException("NewX gallery paging-state bridge has no implementation: $placeholder")
-    val requiredRegisterCount = 7
-    val helper =
-        if (implementation.registerCount >= requiredRegisterCount) {
-            placeholder
-        } else {
-            placeholder.cloneMutable(
-                additionalRegisters = requiredRegisterCount - implementation.registerCount,
-            ).also { expanded ->
-                extensionClass.methods.remove(placeholder)
-                extensionClass.methods.add(expanded)
-            }
-        }
-    val helperImplementation =
-        helper.implementation
-            ?: throw PatchException("NewX gallery paging-state bridge has no implementation: $helper")
-    while (helperImplementation.instructions.isNotEmpty()) {
-        helperImplementation.removeInstruction(helperImplementation.instructions.lastIndex)
-    }
     val state = event.state
-    // The stub body is replaced wholesale; all registers are explicit because the frame growth
-    // above reserved them below the parameter block (`helper.p0Register` stays the paginator).
-    helper.insertHook(0, relocateBranchTargets = false) {
+    extensionClass.replaceBridge(
+        name = PAGING_STATE_HELPER,
+        parameters = OBJECT,
+        returnType = OBJECT_ARRAY,
+        minLocals = 7,
+    ) { helper ->
         move(0, helper.p0Register, OBJECT)
         checkCast(0, event.paginatorType)
-        invoke(state.stateFlowGetter.opcode, methodReference(state.stateFlowGetter.descriptor), listOf(0))
+        invoke(state.stateFlowGetter.opcode, state.stateFlowGetter.reference, listOf(0))
         moveResult(1, OBJECT)
-        invoke(state.stateValueGetter.opcode, methodReference(state.stateValueGetter.descriptor), listOf(1))
+        invoke(state.stateValueGetter.opcode, state.stateValueGetter.reference, listOf(1))
         moveResult(0, OBJECT)
         checkCast(0, state.stateType)
-        invoke(state.needsMore.opcode, methodReference(state.needsMore.descriptor), listOf(0))
+        invoke(state.needsMore.opcode, state.needsMore.reference, listOf(0))
         moveResult(1, "Z")
-        invoke(state.terminated.opcode, methodReference(state.terminated.descriptor), listOf(0))
+        invoke(state.terminated.opcode, state.terminated.reference, listOf(0))
         moveResult(2, "Z")
-        invoke(state.threshold.opcode, methodReference(state.threshold.descriptor), listOf(0))
+        invoke(state.threshold.opcode, state.threshold.reference, listOf(0))
         moveResult(3, INT_DESCRIPTOR)
         // Three boxed values in the fixed (needs-more, terminated, threshold) order.
         constInt(5, 3)
@@ -709,67 +624,31 @@ private fun patchPagingStateBridge(event: ResolvedPagingEvent) {
         aputObject(6, 4, 5)
         returnObject(4)
     }
-}
-
-private fun patchBottomPaginatorClassBridge(className: String) {
-    val extensionClass = mutableClassDefBy(GALLERY_EXTENSION)
-    val placeholder =
-        requireExactlyOne(
-            "NewX bottom paginator class bridge",
-            extensionClass.methods.filter { method ->
-                method.name == PAGINATOR_TYPE_HELPER &&
-                    method.parameterTypes.isEmpty() &&
-                    method.returnType == STRING &&
-                    AccessFlags.STATIC.isSet(method.accessFlags)
-            },
-        )
-    val implementation =
-        placeholder.implementation
-            ?: throw PatchException("NewX bottom paginator class bridge has no implementation: $placeholder")
-    val helper =
-        if (implementation.registerCount >= 1) {
-            placeholder
-        } else {
-            placeholder.cloneMutable(additionalRegisters = 1).also { expanded ->
-                extensionClass.methods.remove(placeholder)
-                extensionClass.methods.add(expanded)
-            }
-        }
-    val helperImplementation =
-        helper.implementation
-            ?: throw PatchException("NewX bottom paginator class bridge has no implementation: $helper")
-    while (helperImplementation.instructions.isNotEmpty()) {
-        helperImplementation.removeInstruction(helperImplementation.instructions.lastIndex)
-    }
-    // The stub body is replaced wholesale with the release-specific paginator class name.
-    helper.insertHook(0, relocateBranchTargets = false) {
-        constString(0, className)
+    extensionClass.replaceBridge(
+        name = PAGINATOR_TYPE_HELPER,
+        parameters = "",
+        returnType = STRING,
+        minLocals = 1,
+    ) {
+        constString(0, event.paginatorClassName)
         returnObject(0)
     }
 }
 
-private fun isMoveObject(instruction: Instruction): Boolean =
-    instruction.opcode == Opcode.MOVE_OBJECT ||
-        instruction.opcode == Opcode.MOVE_OBJECT_FROM16 ||
-        instruction.opcode == Opcode.MOVE_OBJECT_16
-
 private fun writesRegister(instruction: Instruction, register: Int): Boolean {
-    if (!instruction.opcode.setsRegister()) return false
-    val destination = instruction.registersUsed.firstOrNull() ?: return false
-    return destination == register || instruction.opcode.setsWideRegister() && destination + 1 == register
+    val destination = instruction.destinationRegisterOrNull() ?: return false
+    return destination == register || (instruction.opcode.setsWideRegister() && destination + 1 == register)
 }
 
-// Reads the destination of a const/4, const/16, or const/high16 instruction.
+// Reads the destination of a const/4 or const/16 instruction.
 // Uses the format interface directly: the shared OneRegisterInstruction cast does
-// not resolve against dexlib2 instruction objects in this runtime (every such
-// cast yields null), while the format interface resolves correctly.
+// not resolve against dexlib2 instruction objects in this runtime.
 private fun constDestination(instruction: Instruction): Int? =
     when (instruction.opcode) {
         Opcode.CONST_4 -> (instruction as? Instruction11n)?.registerA
         Opcode.CONST_16 -> (instruction as? Instruction21s)?.registerA
         else -> null
     }
-
 
 private fun traceParameterIndex(
     method: Method,
@@ -779,14 +658,15 @@ private fun traceParameterIndex(
     var register = initialRegister
     var cursor = beforeIndex
     val parameterRegisters =
-        method.parameterTypes.indices.associateBy { parameterRegister(method, it) }
+        method.parameterTypes.indices.associateBy { method.sharedParameterRegister(it) }
+    val instructions = method.implementation?.instructions?.toList() ?: return null
     while (cursor > 0) {
         parameterRegisters[register]?.let { return it }
         var followed = false
         for (index in cursor - 1 downTo 0) {
-            val instruction = method.implementation?.instructions?.elementAt(index) ?: return null
+            val instruction = instructions[index]
             val registers = instruction as? TwoRegisterInstruction
-            if (isMoveObject(instruction) && registers?.registerA == register) {
+            if (instruction.opcode in OBJECT_MOVE_OPCODES && registers?.registerA == register) {
                 register = registers.registerB
                 cursor = index
                 followed = true
@@ -799,89 +679,26 @@ private fun traceParameterIndex(
     return parameterRegisters[register]
 }
 
-private fun argumentRegister(
-    instruction: Instruction,
-    reference: MethodReference,
-    parameterIndex: Int,
-): Int? {
-    val offset = 1 + reference.parameterTypes.take(parameterIndex).sumOf(::registerWidth)
-    return instruction.registersUsed.getOrNull(offset)
-}
-
 private fun resolveTimelineItemCallbackIndex(method: Method, timelineListDescriptor: String): Int {
     val instructions = method.implementation?.instructions?.toList()
         ?: throw PatchException("Photos timeline renderer has no implementation: $method")
-    fun isTimelineStateConstructor(reference: MethodReference): Boolean {
-        val parameters = reference.parameterTypes.map(CharSequence::toString)
-        return reference.name == "<init>" &&
-            parameters.firstOrNull() == FUNCTION3 &&
-            parameters.count { it == timelineListDescriptor } == 1 &&
-            parameters.none { it == MODIFIER } &&
-            parameters.any { it.startsWith(PAGING_SCOPE) } &&
-            parameters.any { it == FUNCTION1 }
-    }
-
-    val timelineStateType = requireExactlyOne(
-        label = "NewX timeline state class",
-        candidates = instructions.withIndex().mapNotNull { (index, instruction) ->
-            if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
-            val type = (instruction as? ReferenceInstruction)?.reference?.toString()
-                ?: return@mapNotNull null
-            if (!type.startsWith(URT_UI_SCOPE)) return@mapNotNull null
-            val hasStateConstructor = instructions.drop(index + 1).take(32).any { constructorInstruction ->
-                if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT &&
-                    constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE
-                ) {
-                    return@any false
-                }
-                val reference = constructorInstruction.getReference<MethodReference>()
-                    ?: return@any false
-                reference.definingClass == type &&
-                    isTimelineStateConstructor(reference)
-            }
-            type.takeIf { hasStateConstructor }
-        }.distinct(),
-    )
-    val timelineState = mutableClassDefBy(timelineStateType)
     val stateConstructorCall = requireExactlyOne(
         label = "NewX timeline state constructor call",
-        candidates = instructions.mapNotNull { instruction ->
-            if (instruction.opcode != Opcode.INVOKE_DIRECT &&
-                instruction.opcode != Opcode.INVOKE_DIRECT_RANGE
-            ) {
-                return@mapNotNull null
-            }
-            val reference = instruction.getReference<MethodReference>()
-                ?: return@mapNotNull null
-            reference.takeIf {
-                it.name == "<init>" &&
-                    it.definingClass == timelineStateType
-            }?.let { instruction to it }
-        },
+        candidates = method.findTimelineStateConstructorCalls(timelineListDescriptor),
     )
-    val stateConstructor =
-        requireExactlyOne(
-            "NewX timeline state constructor",
-            timelineState.methods.filter {
-                it.name == stateConstructorCall.second.name &&
-                    it.parameterTypes.map(CharSequence::toString) ==
-                        stateConstructorCall.second.parameterTypes.map(CharSequence::toString)
-            },
-        )
     val functionParameterIndexes =
-        stateConstructor.parameterTypes.indices.filter {
-            stateConstructor.parameterTypes[it].toString() == FUNCTION1
+        stateConstructorCall.second.parameterTypes.indices.filter {
+            stateConstructorCall.second.parameterTypes[it].toString() == FUNCTION1
         }
     if (functionParameterIndexes.size != 2) {
         throw PatchException(
             "NewX timeline state constructor must expose exactly two Function1 callbacks: " +
-                "${stateConstructor.parameterTypes}",
+                "${stateConstructorCall.second.parameterTypes}",
         )
     }
     // The state lambda's final Function1 is the item-click callback; the first renders each item.
     val constructorParameterIndex = functionParameterIndexes.last()
-    val callbackRegister = argumentRegister(
-        stateConstructorCall.first,
+    val callbackRegister = stateConstructorCall.first.sharedArgumentRegister(
         stateConstructorCall.second,
         constructorParameterIndex,
     ) ?: throw PatchException("NewX timeline state constructor has no callback argument register")
@@ -890,7 +707,7 @@ private fun resolveTimelineItemCallbackIndex(method: Method, timelineListDescrip
 }
 
 private data class NativeMethodCall(
-    val descriptor: String,
+    val reference: MethodReference,
     val opcode: Opcode,
 )
 
@@ -907,24 +724,24 @@ private data class NativePhotoViewerTarget(
     val navigationCall: NativeMethodCall,
 )
 
-internal data class ItemClickViewerTarget(
+private data class ItemClickViewerTarget(
     val ownerType: String,
     val methodName: String,
     val parameterTypes: List<String>,
     val itemEventType: String,
-    val itemEventField: String,
-    val navigationField: String,
+    val itemEventField: FieldReference,
+    val navigationField: FieldReference,
 )
 
 private data class ItemMediaDelegate(
     val itemType: String,
-    val holderField: String?,
-    val w0Field: String,
-    val postFields: List<String>,
+    val holderField: FieldReference?,
+    val w0Field: FieldReference,
+    val postFields: List<FieldReference>,
 )
 
 private fun invocationOpcode(owner: String): Opcode {
-    val classDef = runCatching { mutableClassDefBy(owner) }.getOrNull()
+    val classDef = classDefByOrNull(owner)
     return if (classDef != null && AccessFlags.INTERFACE.isSet(classDef.accessFlags)) {
         Opcode.INVOKE_INTERFACE
     } else {
@@ -932,23 +749,8 @@ private fun invocationOpcode(owner: String): Opcode {
     }
 }
 
-private fun methodDescriptor(
-    owner: String,
-    name: String,
-    parameters: List<String>,
-    returnType: String,
-): String = "$owner->$name(${parameters.joinToString("")})$returnType"
-
-private fun Method.toNativeCall(): NativeMethodCall =
-    NativeMethodCall(
-        descriptor = methodDescriptor(
-            owner = definingClass,
-            name = name,
-            parameters = parameterTypes.map(CharSequence::toString),
-            returnType = returnType,
-        ),
-        opcode = invocationOpcode(definingClass),
-    )
+private fun MethodReference.toNativeCall(): NativeMethodCall =
+    NativeMethodCall(reference = this, opcode = invocationOpcode(definingClass))
 
 private fun isStateFlowInterface(
     type: String,
@@ -990,21 +792,10 @@ private fun resolveStateValueGetter(
     )
 }
 
-private fun MethodReference.toNativeCall(): NativeMethodCall =
-    NativeMethodCall(
-        descriptor = methodDescriptor(
-            owner = definingClass,
-            name = name,
-            parameters = parameterTypes.map(CharSequence::toString),
-            returnType = returnType,
-        ),
-        opcode = invocationOpcode(definingClass),
-    )
-
 private fun classImplements(classType: String, target: String, seen: Set<String> = emptySet()): Boolean {
     if (classType == target) return true
     if (classType in seen) return false
-    val classDef = runCatching { mutableClassDefBy(classType) }.getOrNull() ?: return false
+    val classDef = classDefByOrNull(classType) ?: return false
     return classDef.interfaces.any { classImplements(it, target, seen + classType) }
 }
 
@@ -1042,132 +833,87 @@ private fun resolveNativePhotoViewerTarget(
     val dispatch = requireExactlyOne(
         label = "NewX post action dispatcher",
         candidates = dispatchCandidates.distinctBy { (method, reference) ->
-            "${method.definingClass}->${method.name}:${reference.toSmaliDescriptor()}"
+            "${method.definingClass}->${method.name}:$reference"
         },
     )
-    val hostClass = mutableClassDefBy(dispatch.second.definingClass)
-    val hostMethods = hostClass.methods.filter {
-        it.name == dispatch.second.name &&
-            it.parameterTypes.map(CharSequence::toString) ==
-                dispatch.second.parameterTypes.map(CharSequence::toString) &&
-            it.returnType == dispatch.second.returnType
-    }
-    val hostMethod = requireExactlyOne("NewX post media event handler", hostMethods)
+    val hostClass = classDefBy(dispatch.second.definingClass)
+    val hostMethod = requireExactlyOne(
+        "NewX post media event handler",
+        hostClass.methods.filter {
+            it.name == dispatch.second.name &&
+                it.parameterTypes.map(CharSequence::toString) ==
+                    dispatch.second.parameterTypes.map(CharSequence::toString) &&
+                it.returnType == dispatch.second.returnType
+        },
+    )
     val postType = dispatch.second.parameterTypes[1].toString()
 
-    // Post-context route (eb): built in the media branch from the post model, two
-    // scribe strings, and a w0. Matched by construction in the host method plus a
-    // 5-arg constructor led by the post model.
-    val ebConstructors = buildList {
-        hostMethod.instructions
-            .mapNotNull { instruction ->
-                if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
-                (instruction as? ReferenceInstruction)?.reference?.toString()
-            }
-            .distinct()
-            .forEach { ebClass ->
-                val eb = runCatching { mutableClassDefBy(ebClass) }.getOrNull()
-                    ?: return@forEach
-                eb.methods
-                    .filter { method ->
-                        method.name == "<init>" &&
-                            !AccessFlags.SYNTHETIC.isSet(method.accessFlags) &&
-                            method.parameterTypes.size == 5 &&
-                            method.parameterTypes.first().toString() == postType
-                    }
-                    .forEach { constructor ->
-                        add(ebClass to constructor)
-                    }
-            }
-    }
+    val newInstanceTypes = hostMethod.implementation?.instructions?.toList().orEmpty()
+        .mapNotNull { instruction ->
+            if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
+            instruction.getReference<TypeReference>()?.type
+        }.distinct()
+
     val ebRoute = requireExactlyOne(
         label = "NewX viewer post-context route",
-        candidates = ebConstructors,
+        candidates = newInstanceTypes.flatMap { ebClass ->
+            classDefByOrNull(ebClass)?.methods?.toList().orEmpty().filter { method ->
+                method.name == "<init>" &&
+                    !AccessFlags.SYNTHETIC.isSet(method.accessFlags) &&
+                    method.parameterTypes.size == 5 &&
+                    method.parameterTypes.first().toString() == postType
+            }.map { ebClass to it }
+        },
     )
     val ebClass = ebRoute.first
     val ebConstructor = ebRoute.second.toNativeCall()
-    val w0Type = ebRoute.second.parameterTypes.map(CharSequence::toString)[3]
+    val w0Type = ebRoute.second.parameterTypes[3].toString()
 
-    // Full viewer destination: (media list, selected index, post context, three
-    // strings, flags). The single-media constructor on the same class opens the
-    // bare viewer without post chrome (profile headers, cards); the media branch
-    // always uses this full one. No destination check here: the destination
-    // interface is R8-renamed every release and is derived from the navigate
-    // call below instead.
-    val viewerConstructors = buildList {
-        hostMethod.instructions
-            .mapNotNull { instruction ->
-                if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
-                (instruction as? ReferenceInstruction)?.reference?.toString()
-            }
-            .distinct()
-            .forEach { routeClass ->
-                val route = runCatching { mutableClassDefBy(routeClass) }.getOrNull()
-                    ?: return@forEach
-                route.methods
-                    .filter { method ->
-                        if (method.name != "<init>") return@filter false
-                        val parameters = method.parameterTypes.map(CharSequence::toString)
-                        // Semantic prefix + trailing default-mask int; auxiliary primitive
-                        // parameters (e.g. the Boolean added in 12.41) are adapted, not matched.
-                        parameters.size >= 7 &&
-                            parameters[0] == JAVA_LIST &&
-                            parameters[1] == INT_DESCRIPTOR &&
-                            parameters[2] == ebClass &&
-                            parameters[3] == STRING &&
-                            parameters[4] == STRING &&
-                            parameters[5] == STRING &&
-                            parameters.last() == INT_DESCRIPTOR &&
-                            parameters.subList(6, parameters.size - 1).all { it in INT_LIKE_PRIMITIVES }
-                    }
-                    .forEach { constructor ->
-                        add(routeClass to constructor)
-                    }
-            }
-    }
     val viewerRoute = requireExactlyOne(
         label = "NewX full viewer destination",
-        candidates = viewerConstructors,
+        candidates = newInstanceTypes.flatMap { routeClass ->
+            classDefByOrNull(routeClass)?.methods?.toList().orEmpty().filter { method ->
+                if (method.name != "<init>") return@filter false
+                val parameters = method.parameterTypes.map(CharSequence::toString)
+                parameters.size >= 7 &&
+                    parameters[0] == LIST_DESCRIPTOR &&
+                    parameters[1] == INT_DESCRIPTOR &&
+                    parameters[2] == ebClass &&
+                    parameters[3] == STRING &&
+                    parameters[4] == STRING &&
+                    parameters[5] == STRING &&
+                    parameters.last() == INT_DESCRIPTOR &&
+                    parameters.subList(6, parameters.size - 1).all {
+                        it in INT_LIKE_PRIMITIVES || it.startsWith("L")
+                    }
+            }.map { routeClass to it }
+        },
     )
     val routeClass = viewerRoute.first
     val routeConstructor = viewerRoute.second.toNativeCall()
     val routeParameterCount = viewerRoute.second.parameterTypes.size
-    val viewerFlags = resolveViewerFlags(hostMethod, routeConstructor.descriptor, routeParameterCount)
+    val viewerFlags = resolveViewerFlags(hostMethod, routeConstructor.reference, routeParameterCount)
 
-    val postClass = mutableClassDefBy(postType)
+    val postClass = classDefBy(postType)
     val postAccessors =
         (postClass.methods + postClass.interfaces.flatMap { interfaceType ->
-            runCatching { mutableClassDefBy(interfaceType) }
-                .getOrNull()
-                ?.methods
-                .orEmpty()
-        }).distinctBy { it.toNativeCall().descriptor }
-    val hostAccessorDescriptors = hostMethod.instructions
-        .mapNotNull { it.getReference<MethodReference>() }
-        .map {
-            methodDescriptor(
-                owner = it.definingClass,
-                name = it.name,
-                parameters = it.parameterTypes.map(CharSequence::toString),
-                returnType = it.returnType,
-            )
-        }
-        .toSet()
-    val usedPostAccessors = postAccessors.filter {
-        it.toNativeCall().descriptor in hostAccessorDescriptors
-    }
-    val mediaGetters = usedPostAccessors.filter {
-        it.parameterTypes.isEmpty() && it.returnType == timelineListDescriptor
+            classDefByOrNull(interfaceType)?.methods?.toList().orEmpty()
+        }).distinctBy { it.toString() }
+    val hostAccessorDescriptors = hostMethod.implementation?.instructions
+        ?.mapNotNull { it.getReference<MethodReference>()?.toString() }
+        ?.toSet()
+        .orEmpty()
+    val mediaGetters = postAccessors.filter {
+        it.toString() in hostAccessorDescriptors &&
+            it.parameterTypes.isEmpty() && it.returnType == timelineListDescriptor
     }
     val mediaGetter = requireExactlyOne(
         label = "NewX post media list accessor for $postType list=$timelineListDescriptor " +
             "media=${mediaGetters.joinToString { it.toString() }}",
-        candidates = mediaGetters.distinctBy { it.toNativeCall().descriptor },
+        candidates = mediaGetters.distinctBy { it.toString() },
     ).toNativeCall()
 
-    // The route can implement several destination interfaces. Only the native call that
-    // consumes this viewer allocation identifies the post's navigation controller.
-    val hostCode = hostMethod.instructions.withIndex().toList()
+    val hostCode = hostMethod.implementation?.instructions?.toList().orEmpty().withIndex().toList()
     val routeAllocations = hostCode.filter { (_, instruction) ->
         instruction.opcode == Opcode.NEW_INSTANCE &&
             instruction.getReference<TypeReference>()?.type == routeClass
@@ -1188,20 +934,18 @@ private fun resolveNativePhotoViewerTarget(
                     sourceIndex, (allocation as OneRegisterInstruction).registerA, callIndex, routeRegister,
                 )
             }
-        }
+        }?.toString()
     }.toSet()
     val navigationCandidates =
         hostClass.fields.flatMap { field ->
-            val navigationClass =
-                runCatching { mutableClassDefBy(field.type) }.getOrNull()
-                    ?: return@flatMap emptyList()
+            val navigationClass = classDefByOrNull(field.type) ?: return@flatMap emptyList()
             navigationClass.methods.mapNotNull { method ->
                 val parameters = method.parameterTypes.map(CharSequence::toString)
                 if (parameters.size != 2 || parameters[1] != "Z") return@mapNotNull null
                 if (method.returnType != "V") return@mapNotNull null
                 if (!parameters[0].startsWith("L")) return@mapNotNull null
                 if (!classImplements(routeClass, parameters[0])) return@mapNotNull null
-                if (method !in viewerNavigationCalls) return@mapNotNull null
+                if (method.toString() !in viewerNavigationCalls) return@mapNotNull null
                 Triple(field, method, parameters[0])
             }
         }
@@ -1229,13 +973,9 @@ private fun resolveNativePhotoViewerTarget(
     )
 }
 
-// Viewer flags: the int constant feeding the destination constructor's last
-// argument at its media-branch call site. The mask selects which constructor
-// params fall back to defaults, so it is read from the call site, never
-// hardcoded: R8 keeps values but source changes could move them.
 private fun resolveViewerFlags(
     hostMethod: Method,
-    constructorDescriptor: String,
+    constructorRef: MethodReference,
     parameterCount: Int,
 ): Int {
     val instructions = hostMethod.implementation?.instructions?.toList()
@@ -1245,27 +985,14 @@ private fun resolveViewerFlags(
         val range = instruction as? Instruction3rc ?: return@mapIndexedNotNull null
         if (range.registerCount != parameterCount + 1) return@mapIndexedNotNull null
         val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-        if (reference.name != "<init>") return@mapIndexedNotNull null
-        val descriptor = methodDescriptor(
-            owner = reference.definingClass,
-            name = reference.name,
-            parameters = reference.parameterTypes.map(CharSequence::toString),
-            returnType = reference.returnType,
-        )
-        if (descriptor != constructorDescriptor) return@mapIndexedNotNull null
-        // Only call sites whose auxiliary primitive arguments are constant 0 reproduce what the
-        // emitter passes (it defaults them to 0); a site forwarding a runtime value is a
-        // different configuration whose flags must not be borrowed.
+        if (reference.toString() != constructorRef.toString()) return@mapIndexedNotNull null
         val auxiliaryAreZero = (6 until parameterCount - 1).all { parameter ->
             nearbyFlagsConstant(instructions, index, range.startRegister + 1 + parameter) == 0
         }
         if (!auxiliaryAreZero) return@mapIndexedNotNull null
         nearbyFlagsConstant(instructions, index, range.startRegister + parameterCount)
     }.distinct()
-    return requireExactlyOne(
-        "NewX viewer destination flags",
-        flags,
-    )
+    return requireExactlyOne("NewX viewer destination flags", flags)
 }
 
 // Reads a flags int constant without crossing a write to either tracked register slot.
@@ -1289,21 +1016,6 @@ private fun nearbyFlagsConstant(
     return null
 }
 
-private fun receiverRegister(method: Method): Int {
-    val implementation = method.implementation
-        ?: throw PatchException("NewX native photo handler has no implementation: $method")
-    val parameterWidth = method.parameterTypes.sumOf(::registerWidth)
-    return implementation.registerCount - parameterWidth - 1
-}
-
-/**
- * Diverts a gallery tap before the item-event consumer runs: a tap whose item carries a pending
- * gallery photo index opens the viewer here, every other item falls through to the original body.
- *
- * The block runs in the caller's frame growth (v0..v7). The event parameter sits above them and is
- * copied down first, because `instance-of` is format 22c and encodes both operands in four bits;
- * the tail keeps the consecutive v0..v7 run the viewer constructors are invoked with.
- */
 private fun Block.itemClickViewerInstructions(
     event: NativePhotoViewerTarget,
     target: ItemClickViewerTarget,
@@ -1311,7 +1023,7 @@ private fun Block.itemClickViewerInstructions(
     eventRegister: Int,
     receiverRegister: Int,
 ) {
-    val mediaOwner = event.mediaGetter.descriptor.substringBefore("->")
+    val mediaOwner = event.mediaGetter.reference.definingClass
     val havePostContext = "piko_newx_gallery_have_q1"
     val clearPending = "piko_newx_gallery_clear"
 
@@ -1319,13 +1031,9 @@ private fun Block.itemClickViewerInstructions(
     instanceOf(1, 0, target.itemEventType)
     ifEqz(1, Target.Original)
     checkCast(0, target.itemEventType)
-    iget(0, 0, fieldReference(target.itemEventField))
+    iget(0, 0, target.itemEventField)
     move(2, 0, OBJECT)
 
-    // Per item type: narrow to the model, resolve its media holder into v4, then hunt the post
-    // model for the viewer post context into v5 (the holder first, then the item fields that can
-    // hold it). Every miss falls through with the pending entry intact, so the Java side degrades
-    // to the deep-link fallback. v0 work, v1 flags, v2 item, v4 holder, v5 w0.
     delegates.forEachIndexed { index, delegate ->
         val nextType = "piko_newx_gallery_next_$index"
         val postContextOnHolder = "piko_newx_gallery_qh_${index}_holder"
@@ -1334,23 +1042,21 @@ private fun Block.itemClickViewerInstructions(
         ifEqz(1, Target.Local(nextType))
         checkCast(0, delegate.itemType)
         checkCast(2, delegate.itemType)
-        delegate.holderField?.let { holderField ->
-            iget(0, 0, fieldReference(holderField))
-        }
+        delegate.holderField?.let { holderField -> iget(0, 0, holderField) }
         checkCast(0, mediaOwner)
         move(4, 0, OBJECT)
         instanceOf(1, 0, event.postType)
         ifEqz(1, Target.Local(postContextOnHolder))
-        iget(5, 2, fieldReference(delegate.w0Field))
+        iget(5, 2, delegate.w0Field)
         goto(Target.Local(havePostContext))
         label(postContextOnHolder)
 
         delegate.postFields.forEachIndexed { fieldIndex, postField ->
             val postContextOnField = "piko_newx_gallery_qh_${index}_$fieldIndex"
-            iget(0, 2, fieldReference(postField))
+            iget(0, 2, postField)
             instanceOf(1, 0, event.postType)
             ifEqz(1, Target.Local(postContextOnField))
-            iget(5, 2, fieldReference(delegate.w0Field))
+            iget(5, 2, delegate.w0Field)
             goto(Target.Local(havePostContext))
             label(postContextOnField)
         }
@@ -1367,9 +1073,9 @@ private fun Block.itemClickViewerInstructions(
     )
     moveResult(1, INT_DESCRIPTOR)
     ifLtz(1, Target.Original)
-    invoke(event.mediaGetter.opcode, methodReference(event.mediaGetter.descriptor), listOf(4))
+    invoke(event.mediaGetter.opcode, event.mediaGetter.reference, listOf(4))
     moveResult(2, OBJECT)
-    invokeInterface(methodReference("$JAVA_LIST->size()I"), 2)
+    invokeInterface(methodReference("$LIST_DESCRIPTOR->size()I"), 2)
     moveResult(3, INT_DESCRIPTOR)
     invokeStatic(methodReference("$GALLERY_EXTENSION->reportGalleryTap(II)V"), 3, 1)
     ifLtz(1, Target.Local(clearPending))
@@ -1383,7 +1089,7 @@ private fun Block.itemClickViewerInstructions(
     constInt(2, 0)
     constInt(3, 0)
     constInt(5, 0)
-    invokeDirect(methodReference(event.ebConstructor.descriptor), 0, 1, 2, 3, 4, 5)
+    invokeDirect(event.ebConstructor.reference, 0, 1, 2, 3, 4, 5)
     move(3, 0, OBJECT)
     newInstance(0, event.routeClass)
     move(1, 7, OBJECT)
@@ -1391,20 +1097,20 @@ private fun Block.itemClickViewerInstructions(
     constInt(4, 0)
     constInt(5, 0)
     constInt(6, 0)
-    // Auxiliary primitive constructor parameters (between the strings and the mask) default to 0.
+    // Auxiliary constructor parameters (between the strings and the mask) default to 0 / null.
     for (extra in 7 until event.routeParameterCount) constInt(extra, 0)
     constInt(event.routeParameterCount, event.viewerFlags)
     invokeDirect(
-        methodReference(event.routeConstructor.descriptor),
+        event.routeConstructor.reference,
         *(0..event.routeParameterCount).toList().toIntArray(),
     )
     move(5, 0, OBJECT)
     move(7, receiverRegister, OBJECT)
-    iget(6, 7, fieldReference(target.navigationField))
+    iget(6, 7, target.navigationField)
     constInt(7, 0)
     invoke(
         event.navigationCall.opcode,
-        methodReference(event.navigationCall.descriptor),
+        event.navigationCall.reference,
         listOf(6, 5, 7),
     )
     returnVoid()
@@ -1416,12 +1122,8 @@ private fun resolveItemClickViewerTargets(
     event: NativePhotoViewerTarget,
     classDefs: List<ClassDef>,
 ): Pair<List<ItemClickViewerTarget>, List<ItemMediaDelegate>> {
-    // The gallery tap invokes the timeline item-click callback, which wraps the item
-    // in an item-click event (x0 wrapping the o0 item) and dispatches it to the URT
-    // component. Hooking the media-tap handler (g5.z) can never fire from that path,
-    // so the divert moves to the item-event consumers instead.
-    val mediaOwner = event.mediaGetter.descriptor.substringBefore("->")
-    val navigationOwner = event.navigationCall.descriptor.substringBefore("->")
+    val mediaOwner = event.mediaGetter.reference.definingClass
+    val navigationOwner = event.navigationCall.reference.definingClass
     val closures = mutableMapOf<String, Set<String>>()
     fun closure(type: String): Set<String> {
         closures[type]?.let { return it }
@@ -1471,7 +1173,7 @@ private fun resolveItemClickViewerTargets(
     // Item-click event fields: the single instance field of a final event class whose type
     // is an interface that a media holder also implements. On this target that is x0.a:o0
     // with the j1 timeline item delegating its u5 media contract to its o6 holder field.
-    data class ItemEvent(val field: String, val eventType: String, val itemType: String)
+    data class ItemEvent(val field: FieldReference, val eventType: String, val itemType: String)
     // The structural prefilter is pure and runs in parallel; the closure checks below use the
     // memoized (single-threaded) closure map, so they stay serial over the few survivors.
     val itemEventShapes = classDefs.flatMapParallel { classDef ->
@@ -1480,7 +1182,6 @@ private fun resolveItemClickViewerTargets(
         if (AccessFlags.ABSTRACT.isSet(classDef.accessFlags)) return@flatMapParallel emptyList()
         val instanceFields = classDef.fields.filter { !AccessFlags.STATIC.isSet(it.accessFlags) }
         if (instanceFields.size != 1) return@flatMapParallel emptyList()
-        // newx-resolver-lint: allow raw-index because the size guard above skips non-candidate classes
         val field = instanceFields[0]
         val itemType = field.type
         if (!itemType.startsWith("L")) return@flatMapParallel emptyList()
@@ -1494,7 +1195,7 @@ private fun resolveItemClickViewerTargets(
         if (!AccessFlags.INTERFACE.isSet(itemClass.accessFlags)) return@mapNotNull null
         val heldByMediaHolder = implementors(itemType).any { holder -> holder in mediaHolders }
         if (!heldByMediaHolder) return@mapNotNull null
-        ItemEvent(field.toSmaliDescriptor(), type, itemType)
+        ItemEvent(field, type, itemType)
     }
     val itemEvent = requireExactlyOne(
         "NewX gallery item-click event",
@@ -1521,7 +1222,7 @@ private fun resolveItemClickViewerTargets(
                     field.type in implementors(mediaOwner)
             }
             if (holderFields.size != 1) return@mapNotNull null
-            holderFields[0].toSmaliDescriptor()
+            holderFields[0]
         }
         val w0Fields = classDef.fields.filter { field ->
             !AccessFlags.STATIC.isSet(field.accessFlags) &&
@@ -1534,11 +1235,10 @@ private fun resolveItemClickViewerTargets(
                     field.type.startsWith("L") &&
                     implements(event.postType, field.type)
             }
-            .map { it.toSmaliDescriptor() }
         ItemMediaDelegate(
             itemType = type,
             holderField = holderField,
-            w0Field = w0Fields[0].toSmaliDescriptor(),
+            w0Field = w0Fields[0],
             postFields = postFields,
         )
     }
@@ -1558,25 +1258,21 @@ private fun resolveItemClickViewerTargets(
         type != itemEvent.eventType &&
             classDefByOrNull(type)?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) } == true
     }.toSet()
+    // A dispatcher can delegate the field read to a separate method, so find casts independently.
+    val dispatcherClasses = Fingerprint(
+        isStatic = false,
+        returnType = VOID_DESCRIPTOR,
+        filters = listOf(checkCast(itemEvent.eventType)),
+    ).matchAllOrNull().orEmpty().map { it.originalClassDef }.distinctBy { it.type }
     val requiredDispatcherOwners = resolveRequiredItemEventDispatcherOwners(
-        classDefs = classDefs,
+        classDefs = dispatcherClasses,
         itemEventType = itemEvent.eventType,
         eventInterfaces = eventInterfaces,
         navigationOwner = navigationOwner,
     )
     // Every target reads the item field, so only those methods are checked.
-    val itemFieldOwner = itemEvent.field.substringBefore("->")
-    val itemFieldName = itemEvent.field.substringAfter("->").substringBefore(":")
-    val itemFieldType = itemEvent.field.substringAfter(":")
     val consumerCandidates = Fingerprint(
-        filters = listOf(
-            fieldAccess(
-                definingClass = itemFieldOwner,
-                name = itemFieldName,
-                type = itemFieldType,
-                opcode = Opcode.IGET_OBJECT,
-            ),
-        ),
+        filters = listOf(fieldAccess(itemEvent.field, Opcode.IGET_OBJECT)),
     ).matchAllOrNull().orEmpty().map { match ->
         match.originalClassDef to match.originalMethod
     }
@@ -1591,7 +1287,7 @@ private fun resolveItemClickViewerTargets(
     return targets to delegates
 }
 
-internal fun resolveRequiredItemEventDispatcherOwners(
+private fun resolveRequiredItemEventDispatcherOwners(
     classDefs: List<ClassDef>,
     itemEventType: String,
     eventInterfaces: Set<String>,
@@ -1617,10 +1313,10 @@ internal fun resolveRequiredItemEventDispatcherOwners(
         if (dispatchesEvent) listOf(classDef.type) else emptyList()
     }.toSet()
 
-internal fun resolveItemClickConsumerTargets(
+private fun resolveItemClickConsumerTargets(
     candidates: Collection<Pair<ClassDef, Method>>,
     itemEventType: String,
-    itemEventField: String,
+    itemEventField: FieldReference,
     eventInterfaces: Set<String>,
     navigationOwner: String,
     requiredDispatcherOwners: Set<String>,
@@ -1646,7 +1342,7 @@ internal fun resolveItemClickConsumerTargets(
             parameterTypes = method.parameterTypes.map(CharSequence::toString),
             itemEventType = itemEventType,
             itemEventField = itemEventField,
-            navigationField = navigationField.toSmaliDescriptor(),
+            navigationField = navigationField,
         )
     }.distinct()
     if (targets.isEmpty()) {
@@ -1691,101 +1387,76 @@ private fun patchItemClickPhotoViewer(timelineListDescriptor: String) {
                 event = event,
                 target = target,
                 delegates = delegates,
-                eventRegister = parameterRegister(expanded, 0),
-                receiverRegister = receiverRegister(expanded),
+                eventRegister = expanded.sharedParameterRegister(0),
+                receiverRegister = expanded.p0Register,
             )
         }
     }
     val itemInterface = requireExactlyOne(
         "NewX gallery item-click item interface",
-        targets.map { it.itemEventField.substringAfter(":") }.distinct(),
+        targets.map { it.itemEventField.type }.distinct(),
     )
-    patchGalleryPostBridges(event, itemInterface, classDefs)
+    patchGalleryPostBridges(event, itemInterface)
 }
 
-/**
- * Field a model's formatter prints right after [label]. The formatter's label is the semantic
- * anchor; the first object field read after it is the labelled value, and its owner and type
- * are checked so a reordered formatter fails instead of binding a neighbouring field.
- */
 private fun resolveLabeledField(
-    classDefs: List<ClassDef>,
     label: String,
     ownerInterface: String?,
     fieldType: String,
     semanticLabel: String,
-): String {
-    val candidates = classDefs.mapNotNull { classDef ->
-        if (!classDef.type.startsWith(TIMELINE_MODEL_SCOPE)) return@mapNotNull null
-        if (ownerInterface != null && classDef.interfaces.none { it.toString() == ownerInterface }) {
-            return@mapNotNull null
-        }
-        val formatter = requireAtMostOne(
-            "NewX model formatter in ${classDef.type}",
-            classDef.methods.filter { method ->
-                method.name == "toString" && method.parameterTypes.isEmpty() && method.returnType == STRING
+): FieldReference {
+    val match = requireExactlyOne(
+        semanticLabel,
+        Fingerprint(
+            definingClass = TIMELINE_MODEL_SCOPE,
+            name = "toString",
+            returnType = STRING,
+            parameters = emptyList(),
+            filters = listOf(string(label)),
+            custom = { _, classDef ->
+                ownerInterface == null || classDef.interfaces.any { it.toString() == ownerInterface }
             },
-        ) ?: return@mapNotNull null
-        val instructions = formatter.implementation?.instructions?.toList() ?: return@mapNotNull null
-        val labelIndex = instructions.indexOfFirst { instruction ->
-            (instruction.opcode == Opcode.CONST_STRING || instruction.opcode == Opcode.CONST_STRING_JUMBO) &&
-                instruction.getReference<StringReference>()?.string?.startsWith(label) == true
-        }
-        if (labelIndex < 0) return@mapNotNull null
-        // newx-resolver-lint: allow instruction-order raw-first because the formatter prints the labelled field next
-        val field = instructions.subList(labelIndex + 1, instructions.size).firstNotNullOfOrNull { instruction ->
-            if (instruction.opcode == Opcode.IGET_OBJECT) instruction.getReference<FieldReference>() else null
-        } ?: return@mapNotNull null
-        field.takeIf { it.definingClass == classDef.type && it.type == fieldType }?.toSmaliDescriptor()
+        ).scopedMatchAll(),
+    )
+    val field = match.originalMethod.fieldForOutlinedToStringLabel(label)
+    if (field.definingClass != match.originalClassDef.type || field.type != fieldType) {
+        throw PatchException("$semanticLabel resolved to unexpected field: $field")
     }
-    return requireExactlyOne(semanticLabel, candidates)
+    return field
 }
 
-/**
- * Patch-time bridges the gallery uses to build one cell per media entry of each post: a reply
- * rendered with its parent arrives as a timeline module, and a post's formatter also prints its
- * quoted post's media, so neither the item nor its text maps to the viewer's media index.
- */
 private fun patchGalleryPostBridges(
     event: NativePhotoViewerTarget,
     itemInterface: String,
-    classDefs: List<ClassDef>,
 ) {
     val moduleItemsField = resolveLabeledField(
-        classDefs,
         MODULE_LABEL,
         ownerInterface = itemInterface,
-        fieldType = JAVA_LIST,
+        fieldType = LIST_DESCRIPTOR,
         semanticLabel = "NewX timeline module inner-content field",
     )
     val moduleItemContentField = resolveLabeledField(
-        classDefs,
         MODULE_ITEM_LABEL,
         ownerInterface = null,
         fieldType = itemInterface,
         semanticLabel = "NewX timeline module item content field",
     )
-    val mediaOwner = event.mediaGetter.descriptor.substringBefore("->")
-
-    replaceGalleryBridge(MODULE_ITEMS_HELPER, "NewX gallery module-items bridge") { input ->
-        val owner = moduleItemsField.substringBefore("->")
-        bridgeInstanceGuard(input, owner)
-        iget(0, 0, fieldReference(moduleItemsField))
-        returnObject(0)
-        bridgeNullReturn()
-    }
-    replaceGalleryBridge(MODULE_ITEM_CONTENT_HELPER, "NewX gallery module-item content bridge") { input ->
-        val owner = moduleItemContentField.substringBefore("->")
-        bridgeInstanceGuard(input, owner)
-        iget(0, 0, fieldReference(moduleItemContentField))
-        returnObject(0)
-        bridgeNullReturn()
-    }
-    replaceGalleryBridge(POST_MEDIA_HELPER, "NewX gallery post media bridge") { input ->
-        bridgeInstanceGuard(input, mediaOwner)
-        invoke(event.mediaGetter.opcode, methodReference(event.mediaGetter.descriptor), listOf(0))
+    val extensionClass = mutableClassDefBy(GALLERY_EXTENSION)
+    fun patchFieldBridge(name: String, returnType: String, field: FieldReference) =
+        extensionClass.replaceBridge(name, OBJECT, returnType, minLocals = 2) { helper ->
+            bridgeInstanceGuard(helper.p0Register, field.definingClass)
+            iget(0, 0, field)
+            returnObject(0)
+            bridgeNullReturn()
+        }
+    patchFieldBridge(MODULE_ITEMS_HELPER, LIST_DESCRIPTOR, moduleItemsField)
+    patchFieldBridge(MODULE_ITEM_CONTENT_HELPER, OBJECT, moduleItemContentField)
+    val mediaOwner = event.mediaGetter.reference.definingClass
+    extensionClass.replaceBridge(POST_MEDIA_HELPER, OBJECT, LIST_DESCRIPTOR, minLocals = 2) { helper ->
+        bridgeInstanceGuard(helper.p0Register, mediaOwner)
+        invoke(event.mediaGetter.opcode, event.mediaGetter.reference, listOf(0))
         moveResult(0, OBJECT)
-        checkCast(0, JAVA_LIST)
+        checkCast(0, LIST_DESCRIPTOR)
         returnObject(0)
         bridgeNullReturn()
     }
@@ -1807,39 +1478,6 @@ private fun Block.bridgeNullReturn() {
     returnObject(0)
 }
 
-/** Replaces a static (Object) extension placeholder's body; the block owns v0 and v1. */
-private fun replaceGalleryBridge(name: String, label: String, body: Block.(input: Int) -> Unit) {
-    val extensionClass = mutableClassDefBy(GALLERY_EXTENSION)
-    val placeholder = requireExactlyOne(
-        label,
-        extensionClass.methods.filter { method ->
-            method.name == name &&
-                method.parameterTypes.map(CharSequence::toString) == listOf(OBJECT) &&
-                AccessFlags.STATIC.isSet(method.accessFlags)
-        },
-    )
-    val implementation = placeholder.implementation
-        ?: throw PatchException("$label has no implementation: $placeholder")
-    val requiredRegisterCount = 3
-    val helper =
-        if (implementation.registerCount >= requiredRegisterCount) {
-            placeholder
-        } else {
-            placeholder.cloneMutable(
-                additionalRegisters = requiredRegisterCount - implementation.registerCount,
-            ).also { expanded ->
-                extensionClass.methods.remove(placeholder)
-                extensionClass.methods.add(expanded)
-            }
-        }
-    val helperImplementation = helper.implementation
-        ?: throw PatchException("$label has no implementation: $helper")
-    while (helperImplementation.instructions.isNotEmpty()) {
-        helperImplementation.removeInstruction(helperImplementation.instructions.lastIndex)
-    }
-    helper.insertHook(0, relocateBranchTargets = false) { body(helper.p0Register) }
-}
-
 /**
  * Emits one gallery factory call: the media list, both item callbacks and the two padding values
  * in the consecutive v0..v4 run the invoke reads, with the factory landing in [resultRegister].
@@ -1857,9 +1495,9 @@ private fun Block.emitGalleryFactory(
     move(1, callbackRegister, OBJECT)
     move(2, itemClickCallbackRegister, OBJECT)
     move(6, paddingValuesRegister, OBJECT)
-    invokeInterface(methodReference(compose.paddingTop.smaliReference()), 6)
+    invokeInterface(compose.paddingTop, 6)
     moveResult(3, "F")
-    invokeInterface(methodReference(compose.paddingBottom.smaliReference()), 6)
+    invokeInterface(compose.paddingBottom, 6)
     moveResult(4, "F")
     invokeStatic(methodReference(factoryDescriptor), 0, 1, 2, 3, 4)
     moveResult(resultRegister, FUNCTION1)
@@ -1894,7 +1532,7 @@ private fun Block.galleryInstructions(
     val androidViewFlagSlots = androidViewParameters.drop(4).indices
     val androidViewRegisters = IntArray(androidViewLastRegister + 1) { index -> index }
 
-    sget(0, fieldReference(timeline.photosField))
+    sget(0, timeline.photosField)
     move(1, timelineTypeRegister, OBJECT)
     ifNe(1, 0, Target.Original)
     invokeStatic(methodReference("$GALLERY_EXTENSION->isEnabled()Z"))
@@ -1926,10 +1564,7 @@ private fun Block.galleryInstructions(
     move(1, modifierRegister, OBJECT)
     move(3, composerRegister, OBJECT)
     androidViewFlagSlots.forEach { index -> constInt(4 + index, 0) }
-    invokeStatic(
-        methodReference(compose.androidView.smaliReference()),
-        *androidViewRegisters,
-    )
+    invokeStatic(compose.androidView, *androidViewRegisters)
     returnVoid()
 }
 
@@ -1944,21 +1579,20 @@ val newXProfilePhotosGalleryPatch =
         category("NewX patches")
         dependsOn(newXExtensionPatch, newXDefaultMediaTabPatch, newXThumbnailCachePatch)
 
-        val galleryToggle =
-            newXToggle(
-                id = "newx.post_actions_media.gallery_profile_photos",
-                category = Categories.POST_ACTIONS_MEDIA,
-                strings = settingStrings("piko_newx_gallery_profile_photos"),
-                order = 105,
-                defaultValue = true,
-            )
+        newXToggle(
+            id = "newx.post_actions_media.gallery_profile_photos",
+            category = Categories.POST_ACTIONS_MEDIA,
+            strings = settingStrings("piko_newx_gallery_profile_photos_title", summary = "piko_newx_gallery_profile_photos_summary"),
+            order = 105,
+            defaultValue = true,
+        )
 
         newXSettings {
             category(Categories.ADVANCED) {
                 group(Groups.DEBUG_TOOLS) {
                     customScreen(
                         id = "newx.advanced.debug_tools.gallery_cache_stats",
-                        strings = settingStrings("piko_newx_gallery_cache_stats"),
+                        strings = settingStrings("piko_newx_gallery_cache_stats_title", summary = "piko_newx_gallery_cache_stats_summary"),
                         order = 175,
                         fragmentClassDescriptor =
                             "Lapp/morphe/extension/newx/misc/GalleryCacheStatsFragment;",
@@ -2013,13 +1647,13 @@ val newXProfilePhotosGalleryPatch =
                 match.classDef.methods.remove(originalMethod)
                 match.classDef.methods.add(expanded)
             }
-            val listRegister = parameterRegister(method, listIndex)
-            val timelineTypeRegister = parameterRegister(method, timelineTypeIndex)
-            val callbackRegister = parameterRegister(method, callbackIndex)
-            val itemClickCallbackRegister = parameterRegister(method, itemClickCallbackIndex)
-            val paddingValuesRegister = parameterRegister(method, paddingValuesIndex)
-            val modifierRegister = parameterRegister(method, modifierIndex)
-            val composerRegister = parameterRegister(method, composerIndex)
+            val listRegister = method.sharedParameterRegister(listIndex)
+            val timelineTypeRegister = method.sharedParameterRegister(timelineTypeIndex)
+            val callbackRegister = method.sharedParameterRegister(callbackIndex)
+            val itemClickCallbackRegister = method.sharedParameterRegister(itemClickCallbackIndex)
+            val paddingValuesRegister = method.sharedParameterRegister(paddingValuesIndex)
+            val modifierRegister = method.sharedParameterRegister(modifierIndex)
+            val composerRegister = method.sharedParameterRegister(composerIndex)
             // The block is the method's one-time replacement preamble: it either returns into the
             // gallery or falls into the native body, so a label on the method head stays on the
             // original instruction (what the plain insertion did) and a branch to the head keeps

@@ -9,6 +9,7 @@ package app.crimera.patches.twitter.entity.tweet
 import app.crimera.patches.twitter.utils.Constants.ENTITY_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.string
@@ -116,6 +117,12 @@ internal object LongTweetObjectFingerprint : Fingerprint(
 internal object GetTextFromTextObjectFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     name = "getText",
+    parameters = emptyList(),
     returnType = "Ljava/lang/CharSequence;",
     definingClass = "Lcom/twitter/model/core/entity/",
+    // Tweet.getShortText casts the result to String. The rich-text getter returns a Spannable.
+    filters = listOf(
+        fieldAccess(type = "Ljava/lang/String;", opcode = Opcode.IGET_OBJECT),
+        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+    ),
 )

@@ -11,9 +11,8 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.proxy.mutableTypes.MutableField.Companion.toMutable
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.smali.toInstruction
 import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
@@ -64,10 +63,6 @@ internal fun pikoSettingsIconGetter(iconType: String): MethodReference {
         ).toMutable()
     owner.fields.add(cacheField)
 
-    val placeholder =
-        MethodImplementationBuilder(2).apply {
-            addInstruction("return-void".toInstruction())
-        }.methodImplementation
     val getter =
         MutableMethod(
             ImmutableMethod(
@@ -78,14 +73,10 @@ internal fun pikoSettingsIconGetter(iconType: String): MethodReference {
                 AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
                 emptySet(),
                 emptySet(),
-                placeholder,
+                MutableMethodImplementation(2),
             ),
         )
     owner.methods.add(getter)
-    val implementation =
-        getter.implementation
-            ?: throw PatchException("NewX Piko settings icon accessor has no implementation")
-    implementation.removeInstruction(implementation.instructions.lastIndex)
     getter.insertHook(0, relocateBranchTargets = false) {
         // A racing first call builds two equal icons (the type is a data class keyed on the
         // drawable id), so the unsynchronized cache is safe.

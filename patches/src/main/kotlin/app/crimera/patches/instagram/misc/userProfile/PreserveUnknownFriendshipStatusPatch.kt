@@ -12,14 +12,15 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionFilter
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
-import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
+import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction21t
@@ -66,20 +67,27 @@ val preserveUnknownFriendshipStatusPatch = patch(
             definingClass = USER_MODEL_CLASS_NAME,
             parameters = listOf(BOXED_BOOLEAN),
             returnType = "V",
-            filters = listOf(string("is_following_current_user")),
+            filters = listOf(literal("is_following_current_user".hashCode())),
         ).originalMethod
         val updater = Fingerprint(
-            definingClass = "Lcom/instagram/user/model/UserExtKt;",
+            isStatic = true,
             parameters = listOf(USER_MODEL_CLASS_NAME, "Z"),
             returnType = "V",
             filters = listOf(methodCall(reference = currentUserSetter)),
         ).originalMethod
-        val followedByGetter = Fingerprint(
+        // Suggested-user updates read the cached field populated by the LiveTree refresh.
+        val followedByField = Fingerprint(
             definingClass = USER_MODEL_CLASS_NAME,
-            parameters = emptyList(),
-            returnType = BOXED_BOOLEAN,
-            filters = listOf(string("followed_by")),
-        ).originalMethod
+            isStatic = true,
+            parameters = listOf(USER_MODEL_CLASS_NAME, "[I"),
+            returnType = "V",
+            filters = listOf(
+                literal("followed_by".hashCode()),
+                methodCall(name = "getOptionalBooleanValueByHashCode", location = MatchAfterImmediately()),
+                opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+                fieldAccess(type = BOXED_BOOLEAN, opcode = Opcode.IPUT_OBJECT, location = MatchAfterImmediately()),
+            ),
+        ).instructionMatches.last().fieldReference
 
         fun updaterCall() = methodCall(reference = updater, location = MatchAfterImmediately())
 
@@ -88,18 +96,22 @@ val preserveUnknownFriendshipStatusPatch = patch(
             parameters = emptyList(),
             returnType = "Ljava/lang/Object;",
             filters = listOf(
-                methodCall(reference = followedByGetter),
-                opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+                fieldAccess(reference = followedByField, opcode = Opcode.IGET_OBJECT),
                 // Converts the nullable value to false.
-                methodCall(parameters = listOf("Ljava/lang/Object;"), returnType = "Z", location = MatchAfterWithin(4)),
+                methodCall(
+                    parameters = listOf("Ljava/lang/Object;"),
+                    returnType = "Z",
+                    opcode = Opcode.INVOKE_STATIC,
+                    location = MatchAfterImmediately(),
+                ),
                 opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
                 updaterCall(),
             ),
         ).let {
-            val converterIndex = it.instructionMatches[2].index
-            val sourceRegister = it.instructionMatches[1].getInstruction<OneRegisterInstruction>().registerA
+            val converter = it.instructionMatches[1]
+            val sourceRegister = converter.instruction.registersUsed.single()
             it.method.addInstructions(
-                converterIndex,
+                converter.index,
                 "if-eqz v$sourceRegister, :preserve_friendship",
                 ExternalLabel("preserve_friendship", it.method.getInstruction(it.instructionMatches.last().index + 1)),
             )
