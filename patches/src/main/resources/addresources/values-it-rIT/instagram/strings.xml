@@ -10,6 +10,7 @@
     <string name="piko_enable_dev_options">Attiva Opzioni sviluppatore</string>
     <string name="piko_enable_dev_options_desc">Sblocca le opzioni sviluppatore premendo a lungo l\'icona Home</string>
     <string name="piko_directly_open_metaconfig">Apre direttamente le sovrascritture delle MetaConfig</string>
+    <string name="piko_directly_open_metaconfig_desc">Apre direttamente la sovrascrittura delle MetaConfig alla pressione prolungata dell\'icona home</string>
     <string name="piko_export_dev_overrides">Esporta sovrascritture</string>
     <string name="piko_import_dev_overrides">Importa sovrascritture</string>
     <string name="piko_import_id_mapping">Importa file di mappatura</string>
@@ -26,10 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Fantasma</string>
     <string name="piko_view_stories_anonymously">Vedi le storie anonimamente</string>
+    <string name="piko_mark_story_seen_after_interaction">Segna le storie come viste dopo aver interagito</string>
+    <string name="piko_pause_reels_watch_history">Metti in pausa la cronologia di visualizzazione dei Reels</string>
     <string name="piko_view_live_anonymously">Vedi le dirette anonimamente</string>
     <string name="piko_disable_typing_status">Disabilita lo stato sta scrivendo</string>
     <string name="piko_disable_screenshot_detection">Disabilita il rilevamento degli screenshot</string>
     <string name="piko_view_dm_anonymously">Visualizza i messaggi diretti anonimamente</string>
+    <string name="piko_mark_as_read_after_reply">Segna come letto dopo aver risposto</string>
+    <string name="piko_mark_as_read_after_reply_desc">Segna una chat come letta dopo aver risposto o reagito, anche durante la visualizzazione anonima dei DM</string>
     <string name="piko_view_dm_anonymously_desc">Se abilitato, altri non possono vedere quando hai letto i loro messaggi. Quando entrambe queste impostazioni e Attiva tutte le modalità fantasma sono disabilitate, verrà utilizzata l\'impostazione Mostra ricevute di lettura di Instagram</string>
     <string name="piko_turn_on_all_ghost_modes">Attiva tutte le modalità fantasma</string>
     <string name="piko_ghost_modes_on">Modalità fantasma: ON</string>
@@ -42,7 +47,13 @@
     <string name="piko_disable_comments">Disattiva commenti</string>
     <string name="piko_limit_following_feed">Limita il feed ai profili seguiti</string>
     <string name="piko_limit_following_feed_desc">Filtra la home per visualizzare solo il contenuto dai profili che segui.</string>
+    <string name="piko_hide_feed_posts_desc">Nasconde i post dal feed home</string>
+    <string name="piko_disable_feed_auto_refresh">Disabilita aggiornamento automatico del feed</string>
     <string name="piko_disable_discover_people">Nascondi account suggeriti</string>
+    <string name="piko_focus_lock">Blocco Focus</string>
+    <string name="piko_focus_lock_targets">Impostazioni da bloccare</string>
+    <string name="piko_focus_lock_reels_tab">Tab dei reels</string>
+    <string name="piko_focus_lock_reels_tab_desc">Rimuove il tab Reels dalla barra di navigazione. i Reels condivisi con te si apriranno ancora.</string>
     <string name="piko_focus_lock_duration">Blocca per</string>
     <string name="piko_focus_lock_duration_1_minute">1 minuto</string>
     <string name="piko_focus_lock_duration_5_minutes">5 minuti</string>
@@ -58,16 +69,40 @@
     <string name="piko_focus_lock_duration_2_weeks">2 settimane</string>
     <string name="piko_focus_lock_duration_1_month">1 mese</string>
     <string name="piko_focus_lock_duration_3_months">3 mesi</string>
+    <string name="piko_focus_lock_enforced">Forzato da Focus Lock.</string>
+    <string name="piko_focus_lock_button_lock">Blocca ora</string>
+    <string name="piko_focus_lock_button_request_unlock">Richiedi sblocco</string>
+    <string name="piko_focus_lock_button_cancel_unlock">Annulla richiesta di sblocco</string>
+    <string name="piko_focus_lock_button_unlock">Sblocca</string>
+    <string name="piko_focus_lock_status_unlocked">Spento. Scegli cosa bloccare e per quanto tempo, quindi bloccalo.</string>
+    <string name="piko_focus_lock_status_locked">Bloccato fino a %1$s. Lo sblocco richiede un periodo di riflessione di 24 ore.</string>
+    <string name="piko_focus_lock_status_unlock_pending">Sblocco disponibile in %1$s (il blocco scade %2$s). Tocca per annullare la richiesta.</string>
+    <string name="piko_focus_lock_status_unlock_ready">Il periodo di ricarica è finito. Tocca per sbloccare.</string>
+    <string name="piko_focus_lock_nothing_selected">Scegli almeno un\'impostazione da bloccare.</string>
+    <string name="piko_focus_lock_confirm_lock">Abilitare Focus Lock?</string>
+    <string name="piko_focus_lock_confirm_lock_desc">Le impostazioni che hai scelto rimangono attive per %1$s. Per sbloccare presto è necessario richiederlo e attendere fino a %2$d ore. Il ripristino e l\'importazione delle impostazioni sono bloccati durante il blocco. L\'app verrà riavviata.</string>
+    <string name="piko_focus_lock_confirm_request_unlock">Richiedi sblocco?</string>
+    <string name="piko_focus_lock_confirm_request_unlock_desc">Il blocco rimane attivo per altre %1$d ore. Dopo di che, torna qui e conferma lo sblocco.</string>
+    <string name="piko_focus_lock_confirm_unlock">Sbloccare ora?</string>
+    <string name="piko_focus_lock_confirm_unlock_desc">Questo termina il Focus Lock. L\'app verrà riavviata.</string>
+    <string name="piko_focus_lock_locked_toast">Focus Lock abilitato.</string>
+    <string name="piko_focus_lock_blocked_action">Non disponibile mentre il Focus Lock è attivo.</string>
     <string name="piko_disable_reels_scrolling">Disabilita Scorrimento Reels</string>
     <string name="piko_disable_reels_scrolling_desc">Disabilita il comportamento di scroll infinito nei Reel di Instagram, impedendo lo scorrimento verso il Reel successivo. Nota: su un\'installazione pulita, l\'animazione \'Suggerimento\' può apparire ma si fermerà da sola dopo pochi secondi.</string>
     <string name="piko_disable_swipe_to_create">Disabilita lo scorrimento per creare</string>
     <string name="piko_disable_swipe_to_create_desc">Impedisce di aprire la schermata di creazione scorrendo a destra sulla scheda Home.</string>
     <string name="piko_hide_stories_tray">Nascondi il riquadro delle storie</string>
     <string name="piko_hide_stories_tray_desc">Nascondi il riquadro delle storie dal feed principale</string>
+    <string name="piko_hide_hidden_requests">Nascondi le richieste nascoste</string>
+    <string name="piko_hide_hidden_requests_desc">Nasconde il pulsante delle richieste nascoste (spam) nella pagina delle richieste dei messaggi</string>
     <string name="piko_hide_notes_tray">Nascondi il riquadro delle note</string>
     <string name="piko_hide_notes_tray_desc">Nasconde il riquadro delle note nella sezione DM</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Nascondi il pulsante per la creazione di gruppi nella schermata di condivisione</string>
+    <string name="piko_hide_follow_button">Nascondi il pulsante segui</string>
     <string name="piko_hide_reels_follow_button">Nascondi il pulsante segui sui reel</string>
+    <string name="piko_hide_likes">Nascondi il pulsante Mi Piace</string>
+    <string name="piko_hide_share_button">Nascondi il pulsante Condividi</string>
+    <string name="piko_hide_save_buttons">Nascondi il pulsante Salva</string>
     <string name="piko_hide_reshare_button">Nascondi pulsante di ricondivisione</string>
     <string name="piko_hide_reels_follow_button_desc">Rimuove il pulsante segui dalla riga dell\'autore dei reel</string>
     <string name="piko_disable_video_autoplay">Disabilita la riproduzione automatica dei video</string>
@@ -77,7 +112,49 @@
     <string name="piko_disable_double_tap_like_message">Disabilita il doppio tocco per mettere like sui messaggi</string>
     <string name="piko_disable_double_tap_to_like">Disabilita il doppio tocco per mettere like</string>
     <!-- Miscellaneous Section -->
+    <string name="piko_category_appearance">Aspetto</string>
+    <string name="piko_app_icon">Icona app</string>
+    <string name="piko_app_icon_original">Originale</string>
+    <string name="piko_app_icon_custom">Icona personalizzata</string>
+    <string name="piko_app_icon_kpop">K-pop</string>
+    <string name="piko_app_icon_floral">Floreale</string>
+    <string name="piko_app_icon_flame">Fuoco</string>
+    <string name="piko_app_icon_slime">Melma</string>
+    <string name="piko_app_icon_neon">Neon</string>
+    <string name="piko_app_icon_metal">Metal</string>
+    <string name="piko_app_icon_haruko">Haruko</string>
+    <string name="piko_app_icon_felipe">Felipe</string>
+    <string name="piko_app_icon_humberto">Humberto</string>
+    <string name="piko_app_icon_zipeng">Zipeng</string>
+    <string name="piko_app_icon_uzo">Uzo</string>
+    <string name="piko_app_icon_ricky">Ricky</string>
+    <string name="piko_app_icon_throwback">Ricordi</string>
+    <string name="piko_category_posts">Post</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Colore Material You</string>
+    <string name="piko_material_you_seed_summary_system">Sistema</string>
+    <string name="piko_material_you_seed_red">Rosso</string>
+    <string name="piko_material_you_seed_orange">Arancione</string>
+    <string name="piko_material_you_seed_yellow">Giallo</string>
+    <string name="piko_material_you_seed_green">Verde</string>
+    <string name="piko_material_you_seed_cyan">Ciano</string>
+    <string name="piko_material_you_seed_blue">Blu</string>
+    <string name="piko_material_you_seed_purple">Viola</string>
+    <string name="piko_material_you_seed_pink">Rosa</string>
+    <string name="piko_material_you_seed_brown">Marrone</string>
+    <string name="piko_material_you_seed_gray">Grigio</string>
+    <string name="piko_material_you_seed_custom">Personalizzato</string>
+    <string name="piko_material_you_seed_hue">Tinta</string>
+    <string name="piko_material_you_seed_sv">Saturazione e luminosità</string>
+    <string name="piko_material_you_seed_levels">Saturazione %1$d%%, luminosità %2$d%%</string>
+    <string name="piko_material_you_seed_common">Usa colore comune</string>
+    <string name="piko_material_you_seed_modes">Colori della modalità chiara e scura</string>
+    <string name="piko_material_you_seed_light">Modalità chiara</string>
+    <string name="piko_material_you_seed_dark">Modalità scura</string>
+    <string name="piko_material_you_seed_white">Sfondo bianco in modalità chiara</string>
+    <string name="piko_material_you_seed_reset">Ripristina i colori</string>
+    <string name="piko_material_you_seed_reset_confirm">Cancella i colori salvati, usa i colori di sistema per entrambe le modalità e disattiva lo sfondo bianco?</string>
+    <string name="piko_material_you_seed_save_failed">Impossibile salvare il colore. Riprova</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Abilita indicatore di stato amicizia</string>
     <string name="piko_follow_back_indicator_desc">Aggiunge un indicatore di follow a vicenda nella pagina di profilo e mostra uno stato dettagliato di stato di amicizia al click</string>
@@ -86,9 +163,17 @@
     <string name="piko_fbi_doesnt_follows_you">Non ti segue</string>
     <string name="piko_fbi_following_each_other">Vi seguite a vicenda</string>
     <string name="piko_friendship_status">Stato di amicizia</string>
+    <string name="piko_follow_list_non_follower_badge">Mostra i non follower nella lista dei seguiti</string>
+    <string name="piko_follow_list_non_follower_badge_desc">Aggiunge un distintivo alle righe nel tuo elenco dei seguiti per gli account che non ti seguono a loro volta</string>
+    <string name="piko_open_reels_on_following">Apri i Reels sui seguiti</string>
+    <string name="piko_resume_reels_after_scrolling">Ricorda la posizione di riproduzione dei reels</string>
+    <string name="piko_resume_reels_after_scrolling_desc">Ricorda la tua posizione di riproduzione quando scrolli su un altro reels</string>
+    <string name="piko_hide_reels_comment_bar">Nascondi barra commenti dei Reels</string>
+    <string name="piko_hide_reels_comment_bar_desc">Nasconde la barra dei commenti in fondo ai Reels</string>
     <string name="piko_improve_image_viewing">Migliora la visualizzazione delle immagini</string>
     <string name="piko_improve_image_viewing_desc">Recupera le immagini di massima risoluzione dal server. Può ridurre le prestazioni, aumentare la dimensione dei dati delle app o far passare l\'applicazione a un layout più vecchio</string>
     <string name="piko_copy_comment">Copia commento</string>
+    <string name="piko_copy_comment_desc">Aggiunge pulsanti per copiare i commenti e i nomi utente dei loro autori su post e reels</string>
     <string name="piko_comment_copied_success">Commento copiato</string>
     <string name="piko_comment_copied_failed">Nessun testo trovato da copiare</string>
     <string name="piko_copy_username">Copia il nome utente</string>
@@ -102,14 +187,28 @@
     <string name="piko_copied">Copiato</string>
     <string name="piko_more_profile_options">Altre opzioni del profilo</string>
     <string name="piko_remove_empty_bottom_space">Rimuovi spazio vuoto in basso</string>
+    <string name="piko_inbox_lock">Blocca i messaggi in arrivo</string>
+    <string name="piko_inbox_lock_desc">Nasconde la posta in arrivo richiedendo l\'impronta digitale, il viso o il blocco schermo ogni volta che apri l\'app</string>
+    <string name="piko_inbox_lock_notifications">Blocca notifiche</string>
+    <string name="piko_inbox_lock_notifications_desc">Durante il blocco Posta in arrivo, le notifiche dei messaggi nascondono il mittente e il contenuto e il banner del messaggio in-app rimane nascosto</string>
     <string name="piko_inbox_lock_notification">Nuovo messaggio</string>
     <string name="piko_inbox_lock_unlock">Sblocca</string>
     <string name="piko_inbox_lock_prompt">Sblocca i tuoi messaggi</string>
     <string name="piko_inbox_lock_no_lock">Imposta un blocco schermo sul tuo dispositivo per usare il blocco Posta in arrivo</string>
+    <string name="piko_hidden_chats">Chat nascoste</string>
+    <string name="piko_hidden_chats_hidden">Chat nascoste</string>
+    <string name="piko_hidden_chats_unhidden">Chat non nascoste</string>
+    <string name="piko_hidden_chats_unavailable">Impossibile aprire le chat nascoste</string>
+    <string name="piko_view_hidden_chats">Visualizza chat nascoste</string>
+    <string name="piko_hidden_chats_mute">Silenzia le chat nascoste</string>
+    <string name="piko_hidden_chats_mute_desc">Non mostrare le notifiche per i messaggi dalle chat che hai nascosto</string>
     <!-- DM Section -->
     <string name="piko_category_dm">DM</string>
+    <string name="piko_disable_disappearing_messages_gesture_desc">Impedisce che lo swipe in altro in una chat abiliti i messaggi temporanei</string>
     <string name="piko_unlimited_replays">Rendi permanenti i contenuti temporanei</string>
     <string name="piko_unlimited_replays_desc">Cambia la visualizzazione non scaduta una volta, visualizza due volte i media per la visualizzazione permanente</string>
+    <string name="piko_ephemeral_available_until">Disponibile fino a %s</string>
+    <string name="piko_ephemeral_expired">Scaduto</string>
     <string name="piko_enable_mark_chat_as_read">Abilita l\'opzione per contrassegnare la chat come letta</string>
     <string name="piko_enable_mark_chat_as_read_desc">Ottieni un\'opzione, premendo a lungo la chat per contrassegnarla come letta. Quando si contrassegna una chat come letta, altri possono vedere che hai letto i loro messaggi, anche quando Visualizza i messaggi diretti in modo anonimo è abilitato</string>
     <!-- Story Section -->
@@ -131,13 +230,27 @@
     <string name="piko_category_download_media">Scarica file multimediali</string>
     <string name="piko_category_downloads">Download</string>
     <string name="piko_enable_download">Abilita download</string>
+    <string name="piko_download_buttons">Mostra il pulsante di download</string>
+    <string name="piko_download_buttons_stories">Storie</string>
     <string name="piko_save_media_comment">Salva commento multimediale</string>
     <string name="piko_save_media_comment_desc">Aggiunge un pulsante per salvare i commenti multimediali sui post e sui reels</string>
     <string name="piko_enable_direct_download">Abilita download diretto</string>
+    <string name="piko_download_photo_number">Foto %d</string>
+    <string name="piko_download_video_number">Video %d</string>
+    <string name="piko_download_select_all">Seleziona tutto</string>
+    <string name="piko_download_selected_count">Download (%d)</string>
+    <string name="piko_download_copy_link_for">Copia link per %s</string>
+    <string name="piko_media_link_unavailable">Link multimediale non disponibile</string>
     <string name="piko_download_username_folder">Dividi i file per nome utente</string>
     <string name="piko_download_username_folder_desc">Crea sottocartelle in base al nome utente</string>
+    <string name="piko_prefer_dash_format">Preferisci il formato DASH</string>
     <string name="piko_embed_download_metadata">Incorpora metadati video</string>
     <string name="piko_embed_download_metadata_desc">Aggiunge la didascalia, il link del post, il creatore e la data di caricamento del file MP4 scaricato</string>
+    <string name="piko_download_conflict_policy">Quando il media esiste già</string>
+    <string name="piko_download_conflict_policy_desc">Si applica ai file con lo stesso nome nella cartella di download selezionata</string>
+    <string name="piko_download_conflict_rename">Salva con un nuovo nome</string>
+    <string name="piko_download_conflict_overwrite">Sovrascrivi il file esistente</string>
+    <string name="piko_download_media_exists">Il media esiste già</string>
     <string name="piko_download_file_name_template">Formato nome file</string>
     <string name="piko_download_file_name_template_invalid">Nome file non valido</string>
     <string name="piko_download_file_name_insert_token">Inserisci %1$s</string>
@@ -145,6 +258,15 @@
     <string name="piko_download_file_name_token_username">Username</string>
     <string name="piko_download_file_name_token_media_id">Media ID</string>
     <string name="piko_download_file_name_token_shortcode">Codice breve</string>
+    <string name="piko_download_file_name_token_upload_date">Data del post</string>
+    <string name="piko_download_file_name_token_upload_time">Orario del post</string>
+    <string name="piko_download_file_name_token_upload_timestamp">Timestamp del post</string>
+    <string name="piko_download_file_name_token_download_date">Data di download</string>
+    <string name="piko_download_file_name_token_download_time">Orario di download</string>
+    <string name="piko_download_file_name_token_download_timestamp">Timestamp del download</string>
+    <string name="piko_download_file_name_token_type">Tipo di media</string>
+    <string name="piko_download_file_name_token_post_type">Tipo di post</string>
+    <string name="piko_download_file_name_token_caption">Didascalia</string>
     <string name="piko_download_file_name_token_carousel_index">Carosello</string>
     <string name="piko_download_file_name_token_variant_suffix">Variante</string>
     <string name="piko_download_current_media">Scarica il media corrente</string>
@@ -174,8 +296,7 @@
     <string name="piko_copy_post_description">Copia descrizione post</string>
     <string name="piko_copy_post_owner_username">Copia nome utente del proprietario del post</string>
     <string name="piko_copy_post_owner_fullname">Copia nome complete del proprietario del post</string>
-    <string name="piko_enable_more_options_on_post">Abilita più opzioni sul post</string>
-    <string name="piko_enable_more_options_on_post_desc">Aggiunge un pulsante di menù fluttuante per ottenere più opzioni su post/reel, come copia la descrizione, copia nome utente, ecc</string>
+    <string name="piko_enable_more_options_on_post">Abilita più opzioni</string>
     <string name="piko_more_options">Altre opzioni</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Nascondi pulsanti di navigazione</string>
@@ -185,12 +306,15 @@
     <string name="piko_navigation_startup_tab">Scheda di avvio</string>
     <string name="piko_navigation_startup_tab_summary">Scegli quale scheda si apre all\'avvio dell\'app</string>
     <string name="piko_navigation_tab_home">Home</string>
+    <string name="piko_navigation_tab_following">Seguiti</string>
+    <string name="piko_navigation_tab_favorites">Preferiti</string>
     <string name="piko_navigation_tab_reels">Reels</string>
     <string name="piko_navigation_tab_messages">Messaggi</string>
     <string name="piko_navigation_tab_search">Cerca</string>
     <string name="piko_navigation_tab_profile">Profilo</string>
     <string name="piko_navigation_tab_notifications">Notifiche</string>
     <string name="piko_navigation_tab_create">Crea</string>
+    <string name="piko_navigation_saved_shortcut_label">Salvati</string>
     <string name="piko_navigation_settings_lockout_title">Nessun pulsante impostazioni Piko</string>
     <string name="piko_navigation_settings_lockout_message">Questa configurazione rimuove ogni voce di impostazioni Piko dalle schede visibili. Puoi ancora aprire le impostazioni Piko premendo a lungo l\'icona dell\'app e selezionando le impostazioni Piko.</string>
     <!-- Information Section -->
@@ -214,7 +338,11 @@
     <string name="piko_import_success">Importato con successo</string>
     <string name="piko_import_fail">Importazione fallita</string>
     <string name="piko_restart_app">L\'applicazione deve essere riavviata affinché le modifiche abbiano effetto</string>
+    <string name="piko_close">Chiudi</string>
+    <string name="piko_back">Indietro</string>
     <string name="piko_ok">OK</string>
+    <string name="piko_select">Seleziona</string>
+    <string name="piko_apply">Applica</string>
     <string name="piko_reset">Reset</string>
     <string name="piko_cancel">Annulla</string>
     <string name="piko_debug">Debug Piko</string>
@@ -229,6 +357,9 @@
     <!-- Like Animation Section -->
     <string name="piko_change_like_animation">Cambia animazione per i like</string>
     <string name="piko_change_like_animation_desc">Cambia l\'animazione con una di quelle delle animazioni dei like sui cerchi delle storie</string>
+    <string name="piko_like_animation_random">Casuale</string>
+    <string name="piko_like_animation_preview">Anteprima animazione</string>
+    <string name="piko_like_animation_preview_unavailable">Anteprima non disponibile</string>
     <!-- For arrays -->
     <string name="piko_array_default">Predefinito</string>
     <string name="piko_array_detailed_timestamp">Timestamp dettagliato (giorno/mese/data/ora/minuto/secondo)</string>
@@ -249,11 +380,16 @@
     <string name="piko_action_bar_chat">Icone barra d\'azione chat</string>
     <string name="piko_action_bar_chat_desc">Icone barra d\'azione all\'interno di un DM</string>
     <string name="piko_action_bar_inbox">Icone barra d\'azione Posta in arrivo</string>
+    <string name="piko_action_bar_button_audio_call_icon">Icona chiamata</string>
+    <string name="piko_action_bar_button_video_call_icon">Icona videochiamata</string>
     <string name="piko_action_bar_button_settings_icon">Icona Impostazioni</string>
     <string name="piko_action_bar_button_ghost_mode_icon">Icona modalità fantasma</string>
     <string name="piko_action_bar_button_profile_info_icon">Icona informazioni profilo</string>
     <string name="piko_action_bar_button_create_icon">Crea icona</string>
     <string name="piko_action_bar_button_notifications_icon">Icona notifiche</string>
+    <string name="piko_settings_search_hint">Cerca</string>
+    <string name="piko_settings_search_clear">Cancella ricerca</string>
+    <string name="piko_settings_search_no_results">Nessun risultato trovato</string>
     <!-- Font Section -->
     <string name="piko_category_font">Font</string>
     <string name="piko_custom_font">Font personalizzato</string>
@@ -267,11 +403,23 @@
     <string name="piko_pref_delete_font_success">Font eliminato con successo</string>
     <string name="piko_pref_delete_font_fail">Impossibile eliminare il font</string>
     <string name="piko_pref_delete_font_warn">Nessun font personalizzato trovato da cancellare</string>
+    <string name="piko_emoji_font">Font Emoji</string>
+    <string name="piko_pref_add_emoji">Aggiungi emoji</string>
+    <string name="piko_pref_delete_emoji">Elimina Emoji</string>
     <string name="piko_use_system_font">Usa font di sistema</string>
+    <string name="piko_use_system_font_desc">Si applica solo quando nessun file di font viene aggiunto sotto, aggiungendone uno sovrascrive questo interruttore.</string>
     <!-- Developer Options Section -->
     <string name="piko_category_rec_flags">Opzioni consigliate</string>
     <string name="piko_category_rec_flags_desc">Opzioni per sviluppatori suggerite dalla comunità</string>
     <string name="piko_rec_flags_read_error">Impossibile leggere il file di cache delle opzioni</string>
+    <string name="piko_rec_flags_modified">Flag modificati</string>
+    <string name="piko_rec_flags_category_reels">Reels e video</string>
+    <string name="piko_rec_flags_category_search">Cerca ed Esplora</string>
+    <string name="piko_rec_flags_category_quality">Qualità e upload</string>
+    <string name="piko_rec_flags_category_video_calls">Videochiamate</string>
+    <string name="piko_rec_flags_category_other">Altro</string>
+    <string name="piko_rec_flags_invalid_number">Inserire un numero intero tra -9223372036854775808 e 9223372036854775807</string>
+    <string name="piko_rec_flags_invalid_decimal">Inserisci un numero decimale finito</string>
     <string name="piko_rec_flags_no_file">File delle opzioni consigliate non trovato</string>
     <string name="piko_rec_flags_refresh_file">Aggiorna le opzioni</string>
     <string name="piko_rec_flags_last_modified_at">Ultima modifica: %s</string>
@@ -301,7 +449,9 @@
     <string name="piko_filter_story_minimum_item_count">Oggetti minimi della storia</string>
     <string name="piko_filter_story_maximum_item_count">Oggetti minimi della storia</string>
     <!-- Save Instants -->
+    <string name="piko_instants_link_unavailable">Link multimediale non disponibile.</string>
     <string name="piko_delete">Elimina</string>
+    <string name="piko_saved_on">Salvato su</string>
     <!-- Save & view deleted (unsent) direct messages -->
     <string name="piko_open_share_in_instagram">Apri su Instagram</string>
     <string name="piko_open_voice_with_player">Apri con il lettore musicale</string>
@@ -335,5 +485,22 @@
     <string name="piko_media_like">like</string>
     <string name="piko_media_link">link</string>
     <string name="piko_media_activity">attività</string>
+    <string name="piko_patch_theme">Tema</string>
+    <string name="piko_patch_settings">Aggiungi impostazioni</string>
     <!-- Recommended flags -->
+    <string name="piko_rec_flag_118413_desc" formatted="false">"Limite di 15 minuti per la modifica."</string>
+    <string name="piko_rec_flag_85030_name" formatted="false">"Nuovi font e animazioni per Storie"</string>
+    <string name="piko_rec_flag_125004_name" formatted="false">"Nuovi font Instagram Plus per le Storie"</string>
+    <string name="piko_rec_flag_125004_desc" formatted="false">"Assicurati di abilitare l'opzione per accedere alle funzionalità di Instagram Plus."</string>
+    <string name="piko_rec_flag_83371_0_name" formatted="false">"Scorrimento automatico reels"</string>
+    <string name="piko_rec_flag_109125_name" formatted="false">"Ultra HDR sempre attivo"</string>
+    <string name="piko_rec_flag_141766_2_name" formatted="false">"Chips che non possono importare video HDR HEVC"</string>
+    <string name="piko_rec_flag_65057_0_name" formatted="false">"Note delle mappe"</string>
+    <string name="piko_rec_flag_75711_0_name" formatted="false">"Note GIF"</string>
+    <string name="piko_rec_flag_121655_0_name" formatted="false">"Note sondaggio"</string>
+    <string name="piko_rec_flag_140592_0_name" formatted="false">"Pulsante Muse"</string>
+    <string name="piko_rec_flag_58467_20_name" formatted="false">"Pulsante thread"</string>
+    <string name="piko_rec_flag_83371_10_desc" formatted="false">"Disabilita per mantenere lo scorrimento automatico nello stato che hai lasciato, invece di reimpostarlo ogni volta che Instagram viene chiuso."</string>
+    <string name="piko_rec_flag_group_fc4d723f6d7a1bf010a75375b61a3934_name" formatted="false">"Caricamenti in alta qualità"</string>
+    <string name="piko_rec_flag_80122_1_name" formatted="false">"Compressione galleria Webp"</string>
 </resources>

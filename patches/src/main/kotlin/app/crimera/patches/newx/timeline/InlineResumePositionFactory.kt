@@ -14,7 +14,6 @@ import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
@@ -33,7 +32,6 @@ import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction11x
-import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction10x
 
 internal data class InlineResumePositionFactory(
     val method: MutableMethod,
@@ -50,7 +48,6 @@ internal fun resolveInlineResumePositionFactory(
     resumeType: String,
     itemsField: FieldReference,
     holderRegister: Int,
-    isListType: (String) -> Boolean = { type -> isAssignableTo(type, "Ljava/util/List;") },
 ): InlineResumePositionFactory {
     val code = source.instructions.toList()
     val constructorIndex = requireExactlyOne(
@@ -90,8 +87,8 @@ internal fun resolveInlineResumePositionFactory(
         }
     ) throw PatchException("NewX inline resume-position factory intersects a try block")
 
-    var body = code.subList(start, end) + ImmutableInstruction11x(Opcode.RETURN_OBJECT, resultMove.registerA)
-    var inputs = resumeFactoryInputs(body)
+    val body = code.subList(start, end) + ImmutableInstruction11x(Opcode.RETURN_OBJECT, resultMove.registerA)
+    val inputs = resumeFactoryInputs(body)
     fun fieldInput(fieldMatches: (FieldReference) -> Boolean): Pair<Int, FieldReference> {
         val matched =
             inputs.mapNotNull { register ->
@@ -117,7 +114,7 @@ internal fun resolveInlineResumePositionFactory(
     }
     val (itemsRegister, _) = fieldInput { it.toString() == itemsField.toString() }
     val (rowsRegister, rowsField) = fieldInput { field ->
-        field.toString() != itemsField.toString() && isListType(field.type)
+        field.toString() != itemsField.toString() && isAssignableTo(field.type, "Ljava/util/List;")
     }
     if (fieldInput { it.type == parameterTypes[2] }.first != holderRegister) {
         throw PatchException("NewX inline resume-position holder no longer reaches the factory")
@@ -127,33 +124,8 @@ internal fun resolveInlineResumePositionFactory(
     if (arguments.distinct().size != 4 || !inputs.containsAll(arguments)) {
         throw PatchException("NewX inline resume-position factory inputs disagree: $inputs / $arguments")
     }
-    val constantSeeds = mutableMapOf<Int, Int>()
-    val inputSpills = (inputs - arguments.toSet()).mapNotNull { register ->
-        val constantSeed = try {
-            resolveDominatingNarrowConstant(source, code, offsets, start, register)
-        } catch (_: PatchException) {
-            null
-        }
-        if (constantSeed != null) {
-            constantSeeds[register] = constantSeed
-            return@mapNotNull null
-        }
-        resolveRedundantWideObjectSpill(body, register, source)?.let { instructions -> register to instructions }
-    }
-    if (inputSpills.isNotEmpty()) {
-        val removedInstructions = inputSpills.flatMap { (_, instructions) -> instructions }.toSet()
-        // Preserve every branch's original code-unit offsets while removing value-only moves.
-        body = body.flatMapIndexed { index, instruction ->
-            if (index !in removedInstructions) listOf(instruction)
-            else List(instruction.codeUnits) { ImmutableInstruction10x(Opcode.NOP) }
-        }
-        inputs = resumeFactoryInputs(body)
-        if (inputSpills.any { (register, _) -> register in inputs }) {
-            throw PatchException("NewX inline resume-position preserved input remains live after spill removal in $source")
-        }
-    }
     val requiredConstantSeeds = (inputs - arguments.toSet()).associateWith { register ->
-        constantSeeds[register] ?: resolveDominatingNarrowConstant(source, code, offsets, start, register)
+        resolveDominatingNarrowConstant(source, code, offsets, start, register)
     }
     val localCount = body.flatMap { instruction ->
         instruction.registersUsed + if (instruction.opcode.setsWideRegister()) {
@@ -186,80 +158,6 @@ internal fun resolveInlineResumePositionFactory(
         end,
         resultMove.registerA,
     )
-}
-
-/** Remove only an object spill whose sole purpose is preserving a wide-overlapped local. */
-private fun resolveRedundantWideObjectSpill(
-    code: List<Instruction>,
-    register: Int,
-    source: Method,
-): Set<Int>? {
-    if (register <= 0 || code.none { instruction ->
-            instruction.opcode.setsWideRegister() && instruction.destinationRegisterOrNull() == register - 1
-        }
-    ) return null
-
-    val successors = resumeFactorySuccessors(code)
-    val implementation = source.implementation
-        ?: throw PatchException("NewX inline resume-position source has no implementation: $source")
-    val aliasesIn = arrayOfNulls<BooleanArray>(code.size)
-    aliasesIn[0] = BooleanArray(implementation.registerCount).also { it[register] = true }
-    val work = ArrayDeque<Int>()
-    work.add(0)
-    val removable = mutableSetOf<Int>()
-    while (work.isNotEmpty()) {
-        val index = work.removeFirst()
-        val incoming = aliasesIn[index] ?: continue
-        val instruction = code[index]
-        val destination = instruction.destinationRegisterOrNull()
-        val reads = instruction.registersUsed.let { registers ->
-            if (destination == null) registers else registers.drop(1)
-        }
-        val originReads = reads.filter { read -> incoming.getOrElse(read) { false } }
-        if (originReads.isNotEmpty()) {
-            if (instruction.opcode !in OBJECT_MOVE_OPCODES || originReads != listOf((instruction as TwoRegisterInstruction).registerB)) {
-                throw PatchException(
-                    "NewX inline resume-position input v$register is consumed outside its wide-overlap spill in $source",
-                )
-            }
-            removable += index
-        }
-
-        val outgoing = incoming.copyOf()
-        if (destination != null) {
-            when {
-                instruction.opcode in OBJECT_MOVE_OPCODES -> {
-                    val move = instruction as TwoRegisterInstruction
-                    outgoing[destination] = incoming.getOrElse(move.registerB) { false }
-                }
-                instruction.opcode == Opcode.CHECK_CAST -> Unit
-                else -> outgoing[destination] = false
-            }
-            if (instruction.opcode.setsWideRegister() && destination + 1 < outgoing.size) {
-                outgoing[destination + 1] = false
-            }
-        }
-        successors[index].forEach { next ->
-            val prior = aliasesIn[next]
-            if (prior == null) {
-                aliasesIn[next] = outgoing.copyOf()
-                work.add(next)
-                return@forEach
-            }
-            var changed = false
-            for (candidate in prior.indices) {
-                val merged = prior[candidate] || outgoing[candidate]
-                if (merged == prior[candidate]) continue
-                prior[candidate] = merged
-                changed = true
-            }
-            if (changed) work.add(next)
-        }
-    }
-    if (removable.isEmpty()) {
-        throw PatchException("NewX inline resume-position input v$register has no proven preservation moves in $source")
-    }
-    return removable
 }
 
 /** Every path reaching the extraction edge must carry the same narrow literal. */
@@ -375,10 +273,8 @@ private fun resumeFactorySuccessors(code: List<Instruction>): List<List<Int>> {
 }
 
 /** Live inputs for the deliberately narrow instruction family used by the inlined factory. */
-internal fun resumeFactoryInputs(code: List<Instruction>): Set<Int> {
-    val offsets = code.runningFold(0) { address, instruction -> address + instruction.codeUnits }
-    val indexByOffset = offsets.dropLast(1).withIndex().associate { it.value to it.index }
-    val successors = code.mapIndexed { index, instruction ->
+private fun resumeFactoryInputs(code: List<Instruction>): Set<Int> {
+    code.forEach { instruction ->
         val opcode = instruction.opcode
         if (!(opcode in INVOKE_OPCODES || opcode in MOVE_OPCODES || opcode in setOf(
                     Opcode.MOVE_WIDE, Opcode.MOVE_WIDE_FROM16, Opcode.MOVE_WIDE_16,
@@ -393,26 +289,15 @@ internal fun resumeFactoryInputs(code: List<Instruction>): Set<Int> {
                 ) || opcode.format in setOf(com.android.tools.smali.dexlib2.Format.Format21t,
                     com.android.tools.smali.dexlib2.Format.Format22t))
         ) throw PatchException("Unsupported NewX inline resume-position instruction: $opcode")
-        val target = (instruction as? OffsetInstruction)?.let {
-            indexByOffset[offsets[index] + it.codeOffset]
-                ?: throw PatchException("NewX inline resume-position branch escapes factory at $index")
-        }
-        when {
-            opcode == Opcode.RETURN_OBJECT -> emptyList()
-            !opcode.canContinue() -> listOf(target!!)
-            target != null -> listOf(target, index + 1)
-            else -> listOf(index + 1)
-        }.also { successors ->
-            if (successors.any { it !in code.indices }) throw PatchException("NewX inline factory falls through")
-        }
     }
+    val successors = resumeFactorySuccessors(code)
     val live = Array(code.size) { emptySet<Int>() }
     var changed: Boolean
     do {
         changed = false
         for (index in code.indices.reversed()) {
             val instruction = code[index]
-            val destination = if (instruction.opcode.setsRegister()) (instruction as OneRegisterInstruction).registerA else null
+            val destination = instruction.destinationRegisterOrNull()
             val writes = if (destination == null) emptySet() else buildSet {
                 add(destination)
                 if (instruction.opcode.setsWideRegister()) add(destination + 1)
@@ -427,7 +312,7 @@ internal fun resumeFactoryInputs(code: List<Instruction>): Set<Int> {
     return live.first()
 }
 
-internal fun Instruction.wideReadHighRegisters(): Set<Int> {
+private fun Instruction.wideReadHighRegisters(): Set<Int> {
     if (opcode in INVOKE_OPCODES) {
         val reference = getReference<MethodReference>() ?: return emptySet()
         val registers = registersUsed

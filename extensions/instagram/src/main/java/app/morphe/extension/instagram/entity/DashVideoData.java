@@ -69,17 +69,20 @@ public final class DashVideoData implements VideoVariant {
         final int adaptationSet;
         final int width;
         final int height;
+        final double frameRate;
         final int bandwidth;
         final Map<Integer, Double> quality;
         String url;
 
-        Track(boolean video, String codecs, int adaptationSet, int width, int height, int bandwidth, Map<Integer, Double> quality) {
+        Track(boolean video, String codecs, int adaptationSet, int width, int height, double frameRate,
+              int bandwidth, Map<Integer, Double> quality) {
             this.video = video;
             this.codec = Codec.of(codecs);
             this.codecs = codecs;
             this.adaptationSet = adaptationSet;
             this.width = width;
             this.height = height;
+            this.frameRate = frameRate;
             this.bandwidth = bandwidth;
             this.quality = quality;
         }
@@ -106,6 +109,7 @@ public final class DashVideoData implements VideoVariant {
             // Representations inherit what their AdaptationSet declares.
             String setMimeType = null;
             String setCodecs = null;
+            String setFrameRate = null;
             int adaptationSet = 0;
             boolean periodSeen = false;
             Track pending = null;
@@ -125,6 +129,7 @@ public final class DashVideoData implements VideoVariant {
                     } else if ("AdaptationSet".equals(name)) {
                         setMimeType = null;
                         setCodecs = null;
+                        setFrameRate = null;
                     }
                     continue;
                 }
@@ -138,6 +143,7 @@ public final class DashVideoData implements VideoVariant {
                         adaptationSet++;
                         setMimeType = parser.getAttributeValue(null, "mimeType");
                         setCodecs = parser.getAttributeValue(null, "codecs");
+                        setFrameRate = parser.getAttributeValue(null, "frameRate");
                         break;
                     case "Representation":
                         String mimeType = attribute(parser, "mimeType", setMimeType);
@@ -150,6 +156,7 @@ public final class DashVideoData implements VideoVariant {
                                         adaptationSet,
                                         parseInt(parser.getAttributeValue(null, "width")),
                                         parseInt(parser.getAttributeValue(null, "height")),
+                                        parseFrameRate(attribute(parser, "frameRate", setFrameRate)),
                                         parseInt(parser.getAttributeValue(null, "bandwidth")),
                                         parseQuality(parser.getAttributeValue(null, "FBPlaybackResolutionMos")))
                                 : null;
@@ -190,6 +197,11 @@ public final class DashVideoData implements VideoVariant {
     @Override
     public String getLabel() {
         return shortSide() + "p";
+    }
+
+    @Override
+    public double getFrameRate() {
+        return track.frameRate;
     }
 
     @Override
@@ -258,6 +270,19 @@ public final class DashVideoData implements VideoVariant {
 
     private static int parseInt(String value) {
         return value == null ? 0 : Integer.parseInt(value.trim());
+    }
+
+    private static double parseFrameRate(String value) {
+        if (value == null) return 0;
+        try {
+            int slash = value.indexOf('/');
+            double frames = Double.parseDouble(slash < 0 ? value : value.substring(0, slash));
+            double seconds = slash < 0 ? 1 : Double.parseDouble(value.substring(slash + 1));
+            double rate = frames / seconds;
+            return frames > 0 && seconds > 0 && Double.isFinite(rate) ? rate : 0;
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     /**

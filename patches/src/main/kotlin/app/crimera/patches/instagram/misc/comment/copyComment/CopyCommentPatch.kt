@@ -21,6 +21,7 @@ import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.registersUsed
 
@@ -46,14 +47,11 @@ internal val copyCommentLabelsPatch =
             val label = commentButtonLabelFingerprint(constructor.parameterTypes[2].toString())
             val getString = label.instructionMatches.last()
             val registers = getString.instruction.registersUsed
-            val invoke = if (registers.all { it <= 15 }) {
-                "invoke-static {v${registers[0]}, v${registers[1]}}"
-            } else {
-                "invoke-static/range {v${registers[0]} .. v${registers[1]}}"
-            }
+            if (registers.size != 2) throw PatchException("Expected a context and a comment label resource ID")
+            val (context, resourceId) = registers
             label.method.replaceInstruction(
                 getString.index,
-                "$invoke, $HANDLE_COMMENT_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
+                "invoke-static {v$context, v$resourceId}, $HANDLE_COMMENT_BUTTON_EXTENSION_CLASS->getLabel(Landroid/content/Context;I)Ljava/lang/String;",
             )
         }
     }

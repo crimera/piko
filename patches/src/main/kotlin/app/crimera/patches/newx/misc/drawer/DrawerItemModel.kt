@@ -8,11 +8,11 @@ import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructions
-import app.crimera.patches.newx.misc.navbar.toSmaliDescriptor
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
+import app.crimera.patches.newx.models.toSmaliDescriptor
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefForEach
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.util.getReference
@@ -33,31 +33,7 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
-/*
- * ITEM-MODEL DRAWER CONTRACT
- *
- * Title-row releases call one renderer per drawer row and pass a resource-backed title literal at
- * the call site (see DrawerRowAnalysis.kt). Item-model releases instead pass a list of drawer item
- * objects and resolve every row through two shared mappers in one owner class:
- *
- *   title mapper:  static (Item, Z, Composer) -> String, containing drawer_profile_title
- *   icon mapper:   static (Item) -> Lcom/x/icons/...;  in the title mapper's class
- *
- * Both mappers dispatch on the item with `sget-object X->a` + Intrinsics.areEqual (singleton items)
- * or `instance-of X` (data items). Parsing those branches yields the item class -> title resources
- * and item class -> icon field tables that replace the title-row call-site literals.
- *
- * Rows are then found by data flow, never by obfuscated names or positions:
- *   - titled renderers: static calls whose String argument is the title mapper's result;
- *   - item renderer:    the titled renderer that forwards one of its parameters to the icon mapper
- *                       (the item) and its title parameter to a row renderer (with the click);
- *   - anchor rows:      calls to a title/icon/click renderer whose icon argument is the icon
- *                       mapper's result, so per-item runtime gating can select one item's row.
- *
- * The model is absent on title-row releases; callers keep the title-row path in that case.
- */
-
-internal const val DRAWER_SCOPE = "Lcom/x/main/drawer/"
+private const val DRAWER_SCOPE = "Lcom/x/main/drawer/"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
@@ -136,17 +112,12 @@ internal fun requireDrawerItemModel(): DrawerItemModel {
     val profileTitleId = resourceId(ResourceType.STRING, PROFILE_TITLE_RESOURCE).toInt()
     val drawerClasses = buildList { classDefForEach { if (it.type.startsWith(DRAWER_SCOPE)) add(it) } }
     return resolveDrawerItemModel(drawerClasses, profileTitleId)
-        ?: throw PatchException("NewX drawer item title mapper was not found for $PROFILE_TITLE_RESOURCE")
 }
 
-/**
- * Pure resolver over the drawer-scoped classes; [profileTitleId] is the drawer_profile_title
- * string id. Exposed for fixtures.
- */
-internal fun resolveDrawerItemModel(
+private fun resolveDrawerItemModel(
     drawerClasses: List<com.android.tools.smali.dexlib2.iface.ClassDef>,
     profileTitleId: Int,
-): DrawerItemModel? {
+): DrawerItemModel {
     val stringNamespace = profileTitleId ushr 16
     val drawerMethods = drawerClasses.flatMap { classDef -> classDef.methods.map { classDef to it } }
     val methodsByDescriptor = drawerMethods.map { it.second }.associateBy { it.toSmaliDescriptor() }
@@ -159,7 +130,7 @@ internal fun resolveDrawerItemModel(
                 method.code().any { it.narrowLiteralOrNull() == profileTitleId }
         }
     val (ownerClassDef, titleMapper) =
-        requireAtMostOne("NewX drawer item title mapper", titleMappers) { it.second.toSmaliDescriptor() } ?: return null
+        requireExactlyOne("NewX drawer item title mapper", titleMappers) { it.second.toSmaliDescriptor() }
     val itemBaseType = titleMapper.parameterTypes.first().toString()
 
     val iconMappers =
@@ -213,8 +184,8 @@ internal fun resolveDrawerItemModel(
         throw PatchException("NewX drawer item title mapper has no branch loading $PROFILE_TITLE_RESOURCE")
     }
 
-    val titleMapperRef = titleMapper.reference()
-    val iconMapperRef = iconMapper.reference()
+    val titleMapperRef = titleMapper.toImmutableReference()
+    val iconMapperRef = iconMapper.toImmutableReference()
 
     // TITLED RENDERERS: every static call that receives the mapped title as a String argument.
     val titledCalls =
@@ -363,7 +334,7 @@ internal fun resolveDrawerItemModel(
                     if (sourceCall.getReference<MethodReference>()?.toSmaliDescriptor() != iconMapperDescriptor) {
                         return@mapNotNull null
                     }
-                    DrawerItemRowCall(method.reference(), ordinal, renderer.toImmutableReference())
+                    DrawerItemRowCall(method.toImmutableReference(), ordinal, renderer.toImmutableReference())
                 }
             if (callsIconMapper && hasSnapshotRowRangeCall && methodAnchors.isEmpty()) {
                 unanchoredIconMapperMethods += method.toSmaliDescriptor()
@@ -392,12 +363,8 @@ internal fun resolveDrawerItemModel(
 }
 
 /** Resolves the mutable method for a reference resolved from read-only class definitions. */
-internal fun MethodReference.mutableMethod(): MutableMethod {
-    val candidates =
-        mutableClassDefBy(definingClass).methods.filter { it.toSmaliDescriptor() == toSmaliDescriptor() }
-    return candidates.singleOrNull()
-        ?: throw PatchException("Expected one mutable NewX drawer method ${toSmaliDescriptor()}, found ${candidates.size}")
-}
+internal fun MethodReference.mutableMethod(): MutableMethod =
+    resolveMutableMethodOwner("mutable NewX drawer method ${toSmaliDescriptor()}").second
 
 /** Index of the [DrawerItemRowCall] in the current (possibly already patched) instructions. */
 internal fun MutableMethod.currentIndexOf(call: DrawerItemRowCall): Int {
@@ -437,7 +404,7 @@ private fun Method.isStaticMethod(): Boolean = AccessFlags.STATIC.isSet(accessFl
  * Leading item object plus one Composer. The arity and the Boolean flag are not part of the
  * contract: Compose lowering adds and drops trailing parameters across releases.
  */
-internal fun Method.isItemTitleMapperShape(): Boolean {
+private fun Method.isItemTitleMapperShape(): Boolean {
     val parameters = parameterDescriptors()
     return parameters.isNotEmpty() &&
         parameters[0].startsWith("L") &&
@@ -446,9 +413,6 @@ internal fun Method.isItemTitleMapperShape(): Boolean {
 }
 
 private fun Method.code(): List<Instruction> = implementation?.instructions?.toList().orEmpty()
-
-private fun Method.reference(): MethodReference =
-    ImmutableMethodReference(definingClass, name, parameterTypes.map(CharSequence::toString), returnType)
 
 private fun MethodReference.toImmutableReference(): MethodReference =
     ImmutableMethodReference(definingClass, name, parameterTypes.map(CharSequence::toString), returnType)
@@ -593,7 +557,7 @@ private fun CodeLayout.isNullFallbackOf(
  * if-eqz (branch falls through) or if-nez (branch jumps). Branch bodies are walked along every
  * edge until a return or throw.
  */
-internal fun parseItemBranches(mapper: Method): Map<String, List<Instruction>> {
+private fun parseItemBranches(mapper: Method): Map<String, List<Instruction>> {
     val layout = CodeLayout(mapper.code())
     val code = layout.instructions
     val implementation = mapper.implementation ?: return emptyMap()

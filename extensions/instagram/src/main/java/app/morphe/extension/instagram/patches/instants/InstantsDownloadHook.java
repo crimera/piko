@@ -48,6 +48,10 @@ public class InstantsDownloadHook {
                 return; // without a stable id it can't be deduped or referenced later
             }
             if (id == null || id.isEmpty() || id.equals(sLastCapturedId)) return;
+
+            // Instagram gives each sample a fresh UUID on every load, so ID deduplication misses it.
+            if (id.startsWith("instantssample-")) return;
+
             sLastCapturedId = id;
 
             Context ctx = Utils.getContext();

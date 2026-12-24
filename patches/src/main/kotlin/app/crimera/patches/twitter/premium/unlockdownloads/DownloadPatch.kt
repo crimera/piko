@@ -56,7 +56,7 @@ private object MediaEntityFingerprint : Fingerprint(
 val downloadPatch =
     patch(
         name = "Download patch",
-        description = "Unlocks the ability to download videos and gifs from Twitter/X",
+        description = "Unlocks the ability to download videos and gifs from Twitter",
     ) {
         compatibleWith(COMPATIBILITY_X)
         category("Old patches")

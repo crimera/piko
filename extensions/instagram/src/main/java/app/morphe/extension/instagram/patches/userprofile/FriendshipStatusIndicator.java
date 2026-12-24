@@ -9,15 +9,11 @@ package app.morphe.extension.instagram.patches.userprofile;
 
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
-import java.util.List;
-import java.util.ArrayList;
 import java.util.Map;
-import java.util.Arrays;
 import android.widget.TextView;
 import android.view.View;
 import android.content.Context;
 import android.app.Dialog;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -36,13 +32,12 @@ import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.entity.InstagramDialogBox;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.ui.Dim;
 
-import com.instagram.common.session.UserSession;
 
 public class FriendshipStatusIndicator {
 
@@ -108,7 +103,7 @@ public class FriendshipStatusIndicator {
                 indicatorTextSizeSp,
                 context.getResources().getDisplayMetrics()
         ));
-        int primaryTextColor = UI.getThemedColour("igds_color_primary_text");
+        int primaryTextColor = InstagramUi.getThemedColor("igds_color_primary_text");
         friendshipStatusTextView.setTextColor(primaryTextColor);
 
         int indicatorColor = indicatorColorHex == null
@@ -246,7 +241,7 @@ public class FriendshipStatusIndicator {
                     indicatorColorHex = useStatusColor ? "#3CC176" : null;
                 } else {
                     indicatorText = str("piko_fbi_doesnt_follows_you");
-                    indicatorIconDrawable = UI.DRAWABLE_USER_UNFOLLOW_ICON;
+                    indicatorIconDrawable = InstagramUi.DRAWABLE_USER_UNFOLLOW_ICON;
                     indicatorColorHex = useStatusColor ? "#EB4941" : null;
                 }
 

@@ -5,8 +5,10 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.newx.models.fieldForToStringLabel
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.utils.Constants.COMPOSE_SETTINGS_HOOK_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.Match
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -21,10 +23,9 @@ import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
-import app.morphe.patcher.util.smali.toInstruction
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
@@ -70,7 +71,7 @@ private val APPEND_ROW_DESCRIPTOR =
  * construction followed by the row model construction), derives the row model's real constructor
  * from its parameter roles, and returns it.
  */
-internal data class SettingsRowModelTarget(
+private data class SettingsRowModelTarget(
     val builderMethod: MethodReference,
     val rowConstructorIndex: Int,
     val rowRegister: Int,
@@ -82,7 +83,7 @@ internal data class SettingsRowModelTarget(
     override fun toString(): String = "$builderMethod -> $method"
 }
 
-internal data class SettingsRowModelFullConstructor(
+private data class SettingsRowModelFullConstructor(
     val constructor: MethodReference,
     val titleParameterIndex: Int,
     val iconParameterIndex: Int,
@@ -91,7 +92,7 @@ internal data class SettingsRowModelFullConstructor(
     val targetInterfaceType: String,
 )
 
-internal data class SettingsSectionListHookSite(
+private data class SettingsSectionListHookSite(
     val sectionInitIndex: Int,
     val listRegister: Int,
 )
@@ -103,7 +104,11 @@ private data class InvokedRowConstructor(
     val titleParameterIndex: Int,
 )
 
-internal fun resolveSettingsRowModelTarget(): SettingsRowModelTarget {
+/**
+ * Resolves the redesigned root Settings row model from the "Additional resources" title literal
+ * and appends a separate Piko Settings row to its section list.
+ */
+internal fun hookSettingsRowModel() {
     val titleResourceId = resourceId(ResourceType.STRING, STRING_RESOURCE_NAME)
     val builders =
         Fingerprint(
@@ -111,35 +116,54 @@ internal fun resolveSettingsRowModelTarget(): SettingsRowModelTarget {
             filters = listOf(literal(titleResourceId)),
         ).scopedMatchAllOrNull().orEmpty()
 
-    val targets =
+    val distinctTargets =
         builders.mapNotNull { match ->
-            resolveSettingsRowModelTargetInMethod(match.method, match.instructionMatches.single().index) {
-                classDefByOrNull(it)
-            }
-        }
-    val distinctTargets = targets.distinctBy { target -> target.method.toString() }
-    // Legacy SettingsListItem coexists without an `opensTray: Z` flag on 12.45+/12.46+ APKs and
-    // is handled separately; prefer the redesigned `Z`-backed model when both are present.
-    val resolvedTargets =
-        if (distinctTargets.size > 1) {
-            distinctTargets.filter { target ->
-                target.method.parameterTypes.any { it.toString() == "Z" }
-            }
-        } else {
-            distinctTargets
-        }
-    return requireExactlyOne(
-        label = "NewX settings row model target",
-        candidates = resolvedTargets,
-    )
+            resolveSettingsRowModelTargetInMethod(match.originalMethod, match.instructionMatches.single().index)
+        }.distinctBy { target -> target.method.toString() }
+    val target =
+        requireExactlyOne(
+            label = "NewX settings row model target",
+            candidates = distinctTargets,
+        )
+    val rowClass =
+        classDefByOrNull(target.method.definingClass)
+            ?: throw PatchException("NewX settings row model class was not found: ${target.method.definingClass}")
+    val fullCtor = resolveRowModelFullConstructor(rowClass = rowClass, titleBaseType = target.titleBaseType)
+    val navigateToIntentCtor =
+        resolveNavigateToIntentConstructor(
+            toStringMethods = toStringMatches(NAVIGATE_TO_INTENT_LABEL).map { it.originalMethod },
+            targetInterfaceType = fullCtor.targetInterfaceType,
+        )
+    val sectionTypes =
+        toStringMatches(SETTINGS_LIST_SECTION_TITLE_LABEL).mapTo(mutableSetOf()) { it.originalClassDef.type }
+    val (_, builderMethod) =
+        target.builderMethod.resolveMutableMethodOwner("NewX root settings list builder")
+    val hookSite =
+        resolveSettingsSectionListHookSite(
+            builderMethod = builderMethod,
+            sectionTypes = sectionTypes,
+            rowConstructorIndex = target.rowConstructorIndex,
+            rowRegister = target.rowRegister,
+        )
+    val iconGetter = pikoSettingsIconGetter(fullCtor.constructor.parameterTypes[fullCtor.iconParameterIndex].toString())
+    val appendHelper =
+        createAppendPikoSettingsRowHelper(
+            rowTarget = target,
+            fullCtor = fullCtor,
+            navigateToIntentCtor = navigateToIntentCtor,
+            iconGetter = iconGetter,
+        )
+    builderMethod.insertHook(index = hookSite.sectionInitIndex, relocateBranchTargets = true) {
+        invokeStatic(appendHelper, hookSite.listRegister)
+        moveResult(hookSite.listRegister, LIST_DESCRIPTOR)
+    }
 }
 
-internal fun resolveSettingsRowModelTargetInMethod(
+private fun resolveSettingsRowModelTargetInMethod(
     method: Method,
     literalIndex: Int,
-    classDefinition: (String) -> ClassDef?,
 ): SettingsRowModelTarget? {
-    val instructions = method.instructions.toList()
+    val instructions = method.implementation?.instructions?.toList().orEmpty()
     val literalRegister = instructions[literalIndex].registersUsed.single()
     val titleConstructorIndex = requireAtMostOne(
         "NewX settings resource-backed title constructor in $method",
@@ -195,7 +219,7 @@ internal fun resolveSettingsRowModelTargetInMethod(
             }.distinctBy { candidate -> candidate.reference.toString() }
 
     val titleClass =
-        classDefinition(titleConstructor.definingClass) ?: return null
+        classDefByOrNull(titleConstructor.definingClass) ?: return null
     val titleBaseType = titleClass.superclass ?: return null
     // The builder calls the Kotlin default-argument constructor (trailing mask `I`) or the
     // full one; the layout is judged on the parameters without the mask.
@@ -265,7 +289,7 @@ private fun isSettingsRowModelConstructor(
  * (`title`, `icon`, `onClick`, `navigationTarget`) via `toString()` field writes, failing closed if
  * any unpopulated constructor parameter has an unconditional null check.
  */
-internal fun resolveRowModelFullConstructor(
+private fun resolveRowModelFullConstructor(
     rowClass: ClassDef,
     titleBaseType: String,
 ): SettingsRowModelFullConstructor {
@@ -387,14 +411,13 @@ internal fun resolveRowModelFullConstructor(
  * Selects the redesigned `NavigateToIntent(Intent)` model implementing [targetInterfaceType],
  * excluding legacy navigation models.
  */
-internal fun resolveNavigateToIntentConstructor(
+private fun resolveNavigateToIntentConstructor(
     toStringMethods: Collection<Method>,
     targetInterfaceType: String,
-    classDefinition: (String) -> ClassDef?,
 ): MethodReference {
     val classes =
         toStringMethods
-            .mapNotNull { method -> classDefinition(method.definingClass) }
+            .mapNotNull { method -> classDefByOrNull(method.definingClass) }
             .filter { classDef -> classDef.interfaces.any { it == targetInterfaceType } }
             .distinctBy(ClassDef::getType)
     val navigateToIntentClass =
@@ -425,7 +448,7 @@ internal fun resolveNavigateToIntentConstructor(
  * Locates the `SettingsListSection.<init>` call and its `List` items register that receives the
  * "Additional resources" row model inside the root Settings list builder.
  */
-internal fun resolveSettingsSectionListHookSite(
+private fun resolveSettingsSectionListHookSite(
     builderMethod: Method,
     sectionTypes: Set<String>,
     rowConstructorIndex: Int,
@@ -545,64 +568,13 @@ private fun rowReachesSectionList(
     return false
 }
 
-private fun toStringMatches(label: String): List<app.morphe.patcher.Match> =
+private fun toStringMatches(label: String): List<Match> =
     Fingerprint(
         name = "toString",
         returnType = "Ljava/lang/String;",
         parameters = emptyList(),
         filters = listOf(string(label)),
     ).matchAllOrNull().orEmpty()
-
-/**
- * Appends a separate Piko Settings row to the redesigned root Settings section list so the stock
- * "Additional resources" row remains visible and searchable alongside Piko Settings.
- */
-internal fun patchSettingsRowModel(
-    target: SettingsRowModelTarget,
-    pikoIcon: (iconType: String) -> MethodReference,
-) {
-    val rowClass =
-        classDefByOrNull(target.method.definingClass)
-            ?: throw PatchException("NewX settings row model class was not found: ${target.method.definingClass}")
-    val fullCtor = resolveRowModelFullConstructor(rowClass = rowClass, titleBaseType = target.titleBaseType)
-    val navigateToIntentCtor =
-        resolveNavigateToIntentConstructor(
-            toStringMethods = toStringMatches(NAVIGATE_TO_INTENT_LABEL).map { it.method },
-            targetInterfaceType = fullCtor.targetInterfaceType,
-        ) { type ->
-            classDefByOrNull(type)
-        }
-    val sectionTypes = toStringMatches(SETTINGS_LIST_SECTION_TITLE_LABEL).mapTo(mutableSetOf()) { it.classDef.type }
-    val builderMethod =
-        requireExactlyOne(
-            label = "NewX root settings list builder ${target.builderMethod}",
-            candidates =
-                mutableClassDefBy(target.builderMethod.definingClass).methods.filter { method ->
-                    method.name == target.builderMethod.name &&
-                        method.parameterTypes == target.builderMethod.parameterTypes &&
-                        method.returnType == target.builderMethod.returnType
-                },
-        )
-    val hookSite =
-        resolveSettingsSectionListHookSite(
-            builderMethod = builderMethod,
-            sectionTypes = sectionTypes,
-            rowConstructorIndex = target.rowConstructorIndex,
-            rowRegister = target.rowRegister,
-        )
-    val iconGetter = pikoIcon(fullCtor.constructor.parameterTypes[fullCtor.iconParameterIndex].toString())
-    val appendHelper =
-        createAppendPikoSettingsRowHelper(
-            rowTarget = target,
-            fullCtor = fullCtor,
-            navigateToIntentCtor = navigateToIntentCtor,
-            iconGetter = iconGetter,
-        )
-    builderMethod.insertHook(index = hookSite.sectionInitIndex, relocateBranchTargets = true) {
-        invokeStatic(appendHelper, hookSite.listRegister)
-        moveResult(hookSite.listRegister, LIST_DESCRIPTOR)
-    }
-}
 
 private fun createAppendPikoSettingsRowHelper(
     rowTarget: SettingsRowModelTarget,
@@ -629,10 +601,6 @@ private fun createAppendPikoSettingsRowHelper(
     val listParamReg = firstArgReg + paramCount
     val registerCount = listParamReg + 1
 
-    val placeholder =
-        MethodImplementationBuilder(registerCount).apply {
-            addInstruction("return-void".toInstruction())
-        }.methodImplementation
     val helper =
         MutableMethod(
             ImmutableMethod(
@@ -643,14 +611,10 @@ private fun createAppendPikoSettingsRowHelper(
                 AccessFlags.PUBLIC.value or AccessFlags.STATIC.value or AccessFlags.SYNTHETIC.value,
                 emptySet(),
                 emptySet(),
-                placeholder,
+                MutableMethodImplementation(registerCount),
             ),
         )
     owner.methods.add(helper)
-    val implementation =
-        helper.implementation
-            ?: throw PatchException("NewX append Piko settings row helper has no implementation")
-    implementation.removeInstruction(implementation.instructions.lastIndex)
     helper.insertHook(index = 0, relocateBranchTargets = false) {
         newInstance(rowReceiverReg, fullCtor.constructor.definingClass)
         for (index in 0 until paramCount) {

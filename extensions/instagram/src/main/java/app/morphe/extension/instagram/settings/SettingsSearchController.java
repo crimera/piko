@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramSearchStyle;
 
@@ -104,7 +104,7 @@ public final class SettingsSearchController {
         int clearVerticalPadding = InstagramPreferenceStyle.dp(context, 16);
         clearIcon.setPadding(clearHorizontalPadding, clearVerticalPadding,
                 clearHorizontalPadding, clearVerticalPadding);
-        UI.setThemedIcon(clearIcon, UI.DRAWABLE_CLEAR, "igds_color_secondary_text");
+        InstagramUi.setThemedIcon(clearIcon, InstagramUi.DRAWABLE_CLEAR, "igds_color_secondary_text");
         clearButton = clearIcon;
         clearButton.setContentDescription(str("piko_settings_search_clear"));
         clearButton.setClickable(true);
@@ -229,7 +229,7 @@ public final class SettingsSearchController {
         int verticalPadding = InstagramPreferenceStyle.dp(context, 14);
         icon.setPadding(horizontalPadding, verticalPadding,
                 horizontalPadding, verticalPadding);
-        UI.setThemedIcon(icon, UI.DRAWABLE_SEARCH, "igds_color_secondary_text");
+        InstagramUi.setThemedIcon(icon, InstagramUi.DRAWABLE_SEARCH, "igds_color_secondary_text");
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         bar.addView(icon, new LinearLayout.LayoutParams(
                 InstagramPreferenceStyle.dp(context, 42),

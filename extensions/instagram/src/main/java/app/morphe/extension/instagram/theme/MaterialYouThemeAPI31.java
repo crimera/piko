@@ -52,6 +52,21 @@ final class MaterialYouThemeAPI31 {
     private static final Map<Resources, OverlayMode> APPLIED_MODES = new WeakHashMap<>();
     private static final Map<OverlayMode, ResourcesLoader> LOADERS =
             new EnumMap<>(OverlayMode.class);
+    private static final int[] ACCENT1_RESOURCES = {
+            android.R.color.system_accent1_0,
+            android.R.color.system_accent1_10,
+            android.R.color.system_accent1_50,
+            android.R.color.system_accent1_100,
+            android.R.color.system_accent1_200,
+            android.R.color.system_accent1_300,
+            android.R.color.system_accent1_400,
+            android.R.color.system_accent1_500,
+            android.R.color.system_accent1_600,
+            android.R.color.system_accent1_700,
+            android.R.color.system_accent1_800,
+            android.R.color.system_accent1_900,
+            android.R.color.system_accent1_1000,
+    };
 
     private static Context applicationContext;
     private static Seeds activeSeeds;
@@ -198,6 +213,30 @@ final class MaterialYouThemeAPI31 {
 
     private static String seedHex(int seedArgb) {
         return String.format(Locale.ROOT, "%06x", seedArgb & 0xffffff);
+    }
+
+    static synchronized int[] resolveAccentShades(Context context, ThemeMode mode, boolean dark) {
+        Seeds seeds = activeSeeds;
+        // A single overlay can fall back to system colors while the requested seed is retained for retry.
+        OverlayMode overlay = overlayFor(mode, dark);
+        Integer seed = seeds != null && overlay != null && isOverlayApplied(seeds, overlay)
+                ? overlay.seed(seeds) : null;
+        SeedPalette palette = seed == null ? null : new SeedPalette(seed);
+        int[] shades = new int[ACCENT1_RESOURCES.length];
+        if (palette != null) {
+            try {
+                for (int index = 0; index < shades.length; index++) {
+                    shades[index] = palette.color(0, index);
+                }
+                return shades;
+            } catch (IOException ignored) {
+                // Fall through to the platform dynamic palette.
+            }
+        }
+        for (int index = 0; index < shades.length; index++) {
+            shades[index] = context.getColor(ACCENT1_RESOURCES[index]);
+        }
+        return shades;
     }
 
     static synchronized int getSystemNightMask() {
@@ -446,9 +485,13 @@ final class MaterialYouThemeAPI31 {
             return this == MATERIAL_YOU_LIGHT && seeds.whiteBackground;
         }
 
-        SeedPalette palette(Seeds seeds, Map<Integer, SeedPalette> palettes) {
+        Integer seed(Seeds seeds) {
             if (this == AMOLED) return null;
-            Integer seed = this == MATERIAL_YOU_LIGHT ? seeds.light : seeds.dark;
+            return this == MATERIAL_YOU_LIGHT ? seeds.light : seeds.dark;
+        }
+
+        SeedPalette palette(Seeds seeds, Map<Integer, SeedPalette> palettes) {
+            Integer seed = seed(seeds);
             return seed == null ? null : palettes.computeIfAbsent(seed, SeedPalette::new);
         }
 

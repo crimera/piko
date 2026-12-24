@@ -6,10 +6,6 @@
 
 package app.crimera.patches.instagram.misc.theme
 
-import app.morphe.patcher.patch.packageMetadata
-import app.morphe.patcher.patch.resourceFile
-import java.io.File
-
 // Android system palette shades, in the order SeedPalette uses for the shade index.
 private val seedShades = listOf(0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000)
 private val seedFamilies = listOf("accent1", "accent2", "accent3", "neutral1", "neutral2")
@@ -48,23 +44,4 @@ internal fun seededOverlayValues(values: OverlayValues): OverlayValues {
         }
     }
     return seeded
-}
-
-private fun writeSeedOverlay(
-    assetName: String,
-    values: OverlayValues,
-): File =
-    buildThemeOverlayTable(
-        sourceManifest = resourceFile("AndroidManifest.xml"),
-        sourcePublic = resourceFile("res/values/public.xml"),
-        packageName = packageMetadata.packageName,
-        outputFile = resourceFile("assets/piko/$assetName", copy = false),
-        values = supportedOverlayValues(seededOverlayValues(values)),
-    )
-
-internal fun writeSeedOverlays() {
-    writeSeedOverlay("material_you_light_seed.arsc", materialYouOverlayValues(night = false))
-    writeSeedOverlay("material_you_light_white_seed.arsc", materialYouOverlayValues(night = false, whiteBackground = true))
-    writeSeedOverlay("material_you_dark_seed.arsc", materialYouOverlayValues(night = true))
-    writeSeedOverlay("amoled_material_you_seed.arsc", amoledMaterialYouOverlayValues())
 }

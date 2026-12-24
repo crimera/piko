@@ -14,6 +14,7 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
@@ -32,6 +33,7 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -107,7 +109,7 @@ private val PROCESS_TEXT_SEMANTIC_PARAMETERS =
     listOf(CONTEXT_DESCRIPTOR, BOOLEAN_DESCRIPTOR, CHAR_SEQUENCE_DESCRIPTOR, LONG_DESCRIPTOR)
 
 /** Registers of the semantic `ProcessText` builder parameters; the selection is a wide `J` pair. */
-internal data class ProcessTextParameterRegisters(
+private data class ProcessTextParameterRegisters(
     val context: Int,
     val editable: Int,
     val text: Int,
@@ -123,27 +125,15 @@ internal data class ProcessTextParameterRegisters(
  * packed selection `J` parameter registers by type presence, so added or reordered auxiliary
  * parameters (including wide ones) shift slots without breaking the hook.
  */
-internal fun resolveProcessTextParameterRegisters(method: Method): ProcessTextParameterRegisters {
-    val implementation =
-        method.implementation
-            ?: throw PatchException("NewX Compose ProcessText builder has no implementation: $method")
+private fun resolveProcessTextParameterRegisters(method: Method): ProcessTextParameterRegisters {
     val params = method.parameterTypes.map(CharSequence::toString)
-    val isStatic = AccessFlags.STATIC.isSet(method.accessFlags)
-    val parameterWords = params.sumOf(::registerWidth) + if (isStatic) 0 else 1
-    val firstParameterRegister = implementation.registerCount - parameterWords
-    if (firstParameterRegister < 0) {
-        throw PatchException("NewX Compose ProcessText builder has fewer registers than parameters: $method")
-    }
-    val slots =
-        params.runningFold(firstParameterRegister + if (isStatic) 0 else 1) { register, type ->
-            register + registerWidth(type)
-        }
-
     fun registerOf(descriptor: String): Int =
-        requireExactlyOne(
-            "NewX Compose ProcessText builder $descriptor parameter in $method",
-            params.indices.filter { params[it] == descriptor },
-        ).let(slots::get)
+        method.parameterRegister(
+            requireExactlyOne(
+                "NewX Compose ProcessText builder $descriptor parameter in $method",
+                params.indices.filter { params[it] == descriptor },
+            ),
+        )
 
     return ProcessTextParameterRegisters(
         context = registerOf(CONTEXT_DESCRIPTOR),
@@ -153,13 +143,11 @@ internal fun resolveProcessTextParameterRegisters(method: Method): ProcessTextPa
     )
 }
 
-private fun registerWidth(type: String): Int = if (type == "J" || type == "D") 2 else 1
-
 /**
  * Dalvik encodes `invoke-static` with at most five 4-bit registers, or `invoke-static/range` with a
  * strictly contiguous run. Anything else must be adapted through low locals first.
  */
-internal fun canInvokeStaticDirectly(registers: List<Int>): Boolean {
+private fun canInvokeStaticDirectly(registers: List<Int>): Boolean {
     val fitsFourBit = registers.size <= 5 && registers.all { it in 0..15 }
     val contiguous = registers.zipWithNext().all { (current, next) -> next == current + 1 }
     return fitsFourBit || contiguous
@@ -168,16 +156,6 @@ internal fun canInvokeStaticDirectly(registers: List<Int>): Boolean {
 /** `Context`, `Z`, `CharSequence`, and the wide `J` pair copied into `v0..v4` for the adapted call. */
 private val ADAPTED_RECORD_SELECTION_ARGUMENTS = intArrayOf(0, 1, 2, 3, 4)
 
-private fun firstParameterRegister(method: Method): Int {
-    val implementation =
-        method.implementation
-            ?: throw PatchException("NewX Compose ProcessText builder has no implementation: $method")
-    val parameterWords =
-        method.parameterTypes.sumOf { registerWidth(it.toString()) } +
-            if (AccessFlags.STATIC.isSet(method.accessFlags)) 0 else 1
-    return implementation.registerCount - parameterWords
-}
-
 /**
  * Hooks the Compose `ProcessText` builder entry with `recordSelection(Context, Z, CharSequence, J)`.
  * Calls directly when the resolved registers fit `invoke-static(/range)`; otherwise (auxiliary
@@ -185,14 +163,18 @@ private fun firstParameterRegister(method: Method): Int {
  * widening the method first when it has fewer than five locals. Returns the method that now holds
  * the hook, which the caller must swap into its class if it differs from [method].
  */
-internal fun patchComposeProcessTextBuilder(method: MutableMethod): MutableMethod {
+private fun patchComposeProcessTextBuilder(method: MutableMethod): MutableMethod {
     val direct = resolveProcessTextParameterRegisters(method)
     if (canInvokeStaticDirectly(direct.invokeArguments)) {
         method.insertRecordSelectionHook(direct.invokeArguments.toIntArray()) {}
         return method
     }
 
-    val missingLocals = ADAPTED_RECORD_SELECTION_ARGUMENTS.size - firstParameterRegister(method)
+    val implementation =
+        method.implementation
+            ?: throw PatchException("NewX Compose ProcessText builder has no implementation: $method")
+    val firstParameterRegister = implementation.registerCount - method.numberOfParameterRegisters
+    val missingLocals = ADAPTED_RECORD_SELECTION_ARGUMENTS.size - firstParameterRegister
     val target = if (missingLocals > 0) method.cloneMutable(additionalRegisters = missingLocals) else method
     val registers = resolveProcessTextParameterRegisters(target)
     if (registers.invokeArguments.any { it < ADAPTED_RECORD_SELECTION_ARGUMENTS.size }) {
@@ -245,7 +227,7 @@ private object ComposeTextActionModeOnCreateFingerprint : Fingerprint(
 )
 
 /** The `ComposeFoundationFlags.isNewContextMenuEnabled` field and its `MainActivity.onCreate` write. */
-internal data class NewContextMenuFlagOverride(
+private data class NewContextMenuFlagOverride(
     val flagField: FieldReference,
     val writeIndex: Int,
 ) {
@@ -261,7 +243,7 @@ internal data class NewContextMenuFlagOverride(
  * Exactly one (field, write) tuple must exist; an unrelated toolbar read that the activity does not
  * write drops out, while a second shared field or a duplicated write fails closed.
  */
-internal fun resolveNewContextMenuFlagOverride(
+private fun resolveNewContextMenuFlagOverride(
     toolbarMethod: Method,
     onCreateMethod: Method,
 ): NewContextMenuFlagOverride {
@@ -310,7 +292,7 @@ private fun branchGatingStaticBooleanReads(method: Method): List<FieldReference>
  * Finds the unique `Menu.size()` call inside Compose's `ActionMode.Callback2.onCreateActionMode`,
  * right after Compose finishes populating the menu.
  */
-internal fun resolveMenuSizeCallIndex(method: Method): Int {
+private fun resolveMenuSizeCallIndex(method: Method): Int {
     val instructions = method.implementation?.instructions?.toList().orEmpty()
     val indices =
         instructions.indices.filter { index ->
@@ -330,7 +312,7 @@ internal fun resolveMenuSizeCallIndex(method: Method): Int {
 /**
  * Finds the unique boolean `return` inside Compose's `ActionMode.Callback2.onPrepareActionMode`.
  */
-internal fun resolveBooleanReturnIndex(method: Method): Int {
+private fun resolveBooleanReturnIndex(method: Method): Int {
     val instructions = method.implementation?.instructions?.toList().orEmpty()
     val indices =
         instructions.indices.filter { index ->
@@ -362,11 +344,6 @@ private fun patchMainActivityContextMenuFlag(
             excludedRegisters = listOf(sputValueRegister),
             registerConstraint = SettingReadRegisterConstraint.FOUR_BIT,
         )
-    if (read.register == sputValueRegister) {
-        throw PatchException(
-            "NewX native text selection menu setting register aliases sput value register: v${read.register}",
-        )
-    }
 
     onCreateMethod.insertHook(
         index = read.nextIndex,
@@ -377,28 +354,28 @@ private fun patchMainActivityContextMenuFlag(
     }
 }
 
-private fun patchComposeActionModeCallback(callbackClass: MutableClass) {
-    val onCreateMethod =
-        requireExactlyOne(
-            "NewX Compose TextActionModeCallback.onCreateActionMode",
-            callbackClass.methods.filter { candidate ->
-                candidate.name == "onCreateActionMode" &&
-                    candidate.returnType == BOOLEAN_DESCRIPTOR &&
-                    candidate.parameterTypes.map(CharSequence::toString) ==
-                    listOf(ACTION_MODE_DESCRIPTOR, MENU_DESCRIPTOR)
-            },
-        )
-    val menuSizeIndex = resolveMenuSizeCallIndex(onCreateMethod)
-    val onCreateModeRegister = onCreateMethod.p0Register + 1
-    val onCreateMenuRegister = onCreateMethod.p0Register + 2
-    // All-path provenance: the hook is reached by every branch into Menu.size(), not just fall-through.
-    if (!onCreateMethod.provesParameterValue(menuSizeIndex, onCreateModeRegister, onCreateModeRegister) ||
-        !onCreateMethod.provesParameterValue(menuSizeIndex, onCreateMenuRegister, onCreateMenuRegister)
+private fun MutableMethod.requireActionModeAndMenuLiveAt(
+    index: Int,
+    label: String,
+): Pair<Int, Int> {
+    val modeRegister = p0Register + 1
+    val menuRegister = p0Register + 2
+    if (!provesParameterValue(index, modeRegister, modeRegister) ||
+        !provesParameterValue(index, menuRegister, menuRegister)
     ) {
-        throw PatchException(
-            "NewX Compose onCreateActionMode clobbers ActionMode/Menu parameter before Menu.size()",
-        )
+        throw PatchException("NewX Compose $label clobbers ActionMode/Menu parameter before hook")
     }
+    return modeRegister to menuRegister
+}
+
+private fun patchComposeActionModeCallback(
+    callbackClass: MutableClass,
+    onCreateMethod: MutableMethod,
+) {
+    val menuSizeIndex = resolveMenuSizeCallIndex(onCreateMethod)
+    // All-path provenance: the hook is reached by every branch into Menu.size(), not just fall-through.
+    val (onCreateModeRegister, onCreateMenuRegister) =
+        onCreateMethod.requireActionModeAndMenuLiveAt(menuSizeIndex, "onCreateActionMode")
     onCreateMethod.insertHook(
         index = menuSizeIndex,
         relocateBranchTargets = true,
@@ -429,15 +406,8 @@ private fun patchComposeActionModeCallback(callbackClass: MutableClass) {
             ?: throw PatchException(
                 "NewX Compose onPrepareActionMode return at $returnIndex has no register: $onPrepareMethod",
             )
-    val onPrepareModeRegister = onPrepareMethod.p0Register + 1
-    val onPrepareMenuRegister = onPrepareMethod.p0Register + 2
-    if (!onPrepareMethod.provesParameterValue(returnIndex, onPrepareModeRegister, onPrepareModeRegister) ||
-        !onPrepareMethod.provesParameterValue(returnIndex, onPrepareMenuRegister, onPrepareMenuRegister)
-    ) {
-        throw PatchException(
-            "NewX Compose onPrepareActionMode clobbers ActionMode/Menu parameter before return",
-        )
-    }
+    val (onPrepareModeRegister, onPrepareMenuRegister) =
+        onPrepareMethod.requireActionModeAndMenuLiveAt(returnIndex, "onPrepareActionMode")
     onPrepareMethod.insertHook(
         index = returnIndex,
         relocateBranchTargets = true,
@@ -482,7 +452,7 @@ val newXNativeTextSelectionMenuPatch =
             newXToggle(
                 id = "newx.post_actions_media.native_text_selection_menu",
                 category = Categories.POST_ACTIONS_MEDIA,
-                strings = settingStrings("piko_newx_native_text_selection_menu"),
+                strings = settingStrings("piko_newx_native_text_selection_menu_title", summary = "piko_newx_native_text_selection_menu_summary"),
                 order = 120,
                 defaultValue = false,
                 rebootApp = true,
@@ -531,6 +501,7 @@ val newXNativeTextSelectionMenuPatch =
                 )
             patchComposeActionModeCallback(
                 mutableClassDefBy(actionModeCallbackMatch.originalClassDef.type),
+                actionModeCallbackMatch.method,
             )
 
             // Android 11+ package visibility requires declaring PROCESS_TEXT (and Settings for

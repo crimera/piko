@@ -16,6 +16,7 @@ import app.crimera.patches.newx.utils.Constants.POLL_RESULTS_FORMATTER_DESCRIPTO
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
+import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -23,7 +24,6 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.p0Register
-import com.android.tools.smali.dexlib2.AccessFlags
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val MAP_DESCRIPTOR = "Ljava/util/Map;"
@@ -54,29 +54,25 @@ val newXShowPollResultsPatch =
         newXToggle(
             id = "newx.content.show_poll_results",
             category = Categories.CONTENT,
-            strings = settingStrings("piko_newx_show_poll_results"),
+            strings = settingStrings("piko_newx_show_poll_results_title", summary = "piko_newx_show_poll_results_summary"),
             order = 350,
             defaultValue = false,
         )
 
         execute {
-            val matches = PollBindingValueFingerprint.scopedMatchAllOrNull().orEmpty()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX poll binding-value helper, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
-                )
-            }
-
-            val method = matches.single().method
+            val match = requireExactlyOne(
+                "NewX poll binding-value helper",
+                PollBindingValueFingerprint.scopedMatchAllOrNull().orEmpty(),
+            ) { it.originalMethod.toString() }
+            val method = match.method
             if (method.instructions.isEmpty()) {
                 throw PatchException(
-                    "NewX poll binding-value helper has no instructions: ${matches.single().originalMethod}",
+                    "NewX poll binding-value helper has no instructions: ${match.originalMethod}",
                 )
             }
             if (method.p0Register == 0) {
                 throw PatchException(
-                    "NewX poll binding-value helper has no local scratch register: ${matches.single().originalMethod}",
+                    "NewX poll binding-value helper has no local scratch register: ${match.originalMethod}",
                 )
             }
 

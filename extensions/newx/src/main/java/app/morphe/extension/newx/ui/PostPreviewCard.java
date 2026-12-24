@@ -64,6 +64,8 @@ public final class PostPreviewCard extends LinearLayout {
     private final FrameLayout mediaSlot;
     private final LinearLayout tagsRow;
     @Nullable private OnMediaClickListener mediaClickListener;
+    @Nullable private String boundMediaKey;
+    private int mediaBindGeneration;
 
     public PostPreviewCard(Context context) {
         this(context, Theme.snapshot());
@@ -280,11 +282,24 @@ public final class PostPreviewCard extends LinearLayout {
     }
 
     public void setMedia(@Nullable List<MediaPreview> media) {
-        mediaSlot.removeAllViews();
         if (media == null || media.isEmpty()) {
+            if (boundMediaKey != null || mediaSlot.getChildCount() > 0) {
+                mediaBindGeneration++;
+                boundMediaKey = null;
+                mediaSlot.removeAllViews();
+            }
             mediaSlot.setVisibility(View.GONE);
             return;
         }
+
+        String mediaKey = computeMediaKey(media);
+        if (mediaKey.equals(boundMediaKey) && mediaSlot.getChildCount() > 0) {
+            mediaSlot.setVisibility(View.VISIBLE);
+            return;
+        }
+        int generation = ++mediaBindGeneration;
+        boundMediaKey = mediaKey;
+        mediaSlot.removeAllViews();
 
         int count = Math.min(media.size(), 4);
         int gap = dp(2f);
@@ -298,7 +313,7 @@ public final class PostPreviewCard extends LinearLayout {
         frame.setClipToOutline(true);
 
         if (count == 1) {
-            View tile = buildMediaTile(media.get(0), 0, "medium", 720);
+            View tile = buildMediaTile(media.get(0), 0, "medium", 720, generation);
             frame.addView(tile, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     dp(216f)
@@ -306,8 +321,8 @@ public final class PostPreviewCard extends LinearLayout {
         } else if (count == 2) {
             LinearLayout row = horizontalGridRow();
             int height = dp(180f);
-            row.addView(buildMediaTile(media.get(0), 0, "small", 480), weightedParams(0, height, 0, gap));
-            row.addView(buildMediaTile(media.get(1), 1, "small", 480), weightedParams(0, height, 0, 0));
+            row.addView(buildMediaTile(media.get(0), 0, "small", 480, generation), weightedParams(0, height, 0, gap));
+            row.addView(buildMediaTile(media.get(1), 1, "small", 480, generation), weightedParams(0, height, 0, 0));
             frame.addView(row, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     height
@@ -317,7 +332,7 @@ public final class PostPreviewCard extends LinearLayout {
             int totalH = dp(196f);
             int halfH = (totalH - gap) / 2;
 
-            row.addView(buildMediaTile(media.get(0), 0, "small", 540), weightedParams(0, totalH, 0, gap));
+            row.addView(buildMediaTile(media.get(0), 0, "small", 540, generation), weightedParams(0, totalH, 0, gap));
 
             LinearLayout rightCol = new LinearLayout(getContext());
             rightCol.setOrientation(LinearLayout.VERTICAL);
@@ -326,8 +341,8 @@ public final class PostPreviewCard extends LinearLayout {
                     halfH
             );
             topTileParams.bottomMargin = gap;
-            rightCol.addView(buildMediaTile(media.get(1), 1, "small", 420), topTileParams);
-            rightCol.addView(buildMediaTile(media.get(2), 2, "small", 420), new LinearLayout.LayoutParams(
+            rightCol.addView(buildMediaTile(media.get(1), 1, "small", 420, generation), topTileParams);
+            rightCol.addView(buildMediaTile(media.get(2), 2, "small", 420, generation), new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     totalH - halfH - gap
             ));
@@ -343,8 +358,8 @@ public final class PostPreviewCard extends LinearLayout {
             int rowH = dp(104f);
 
             LinearLayout topRow = horizontalGridRow();
-            topRow.addView(buildMediaTile(media.get(0), 0, "small", 420), weightedParams(0, rowH, 0, gap));
-            topRow.addView(buildMediaTile(media.get(1), 1, "small", 420), weightedParams(0, rowH, 0, 0));
+            topRow.addView(buildMediaTile(media.get(0), 0, "small", 420, generation), weightedParams(0, rowH, 0, gap));
+            topRow.addView(buildMediaTile(media.get(1), 1, "small", 420, generation), weightedParams(0, rowH, 0, 0));
             LinearLayout.LayoutParams topRowParams = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     rowH
@@ -353,8 +368,8 @@ public final class PostPreviewCard extends LinearLayout {
             col.addView(topRow, topRowParams);
 
             LinearLayout bottomRow = horizontalGridRow();
-            bottomRow.addView(buildMediaTile(media.get(2), 2, "small", 420), weightedParams(0, rowH, 0, gap));
-            bottomRow.addView(buildMediaTile(media.get(3), 3, "small", 420), weightedParams(0, rowH, 0, 0));
+            bottomRow.addView(buildMediaTile(media.get(2), 2, "small", 420, generation), weightedParams(0, rowH, 0, gap));
+            bottomRow.addView(buildMediaTile(media.get(3), 3, "small", 420, generation), weightedParams(0, rowH, 0, 0));
             col.addView(bottomRow, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     rowH
@@ -414,8 +429,16 @@ public final class PostPreviewCard extends LinearLayout {
     }
 
     private void loadAvatar(@Nullable String avatarUrl) {
+        if (avatarUrl != null
+                && avatarUrl.equals(avatarImageView.getTag())
+                && avatarImageView.getDrawable() != null) {
+            avatarImageView.setVisibility(View.VISIBLE);
+            return;
+        }
+        avatarImageView.animate().cancel();
         avatarImageView.setTag(avatarUrl);
         avatarImageView.setImageDrawable(null);
+        avatarImageView.setAlpha(1f);
         avatarImageView.setVisibility(View.GONE);
         if (avatarUrl == null) return;
 
@@ -442,7 +465,8 @@ public final class PostPreviewCard extends LinearLayout {
             MediaPreview item,
             int index,
             String twimgNameParam,
-            int targetSizePx
+            int targetSizePx,
+            int generation
     ) {
         Context context = getContext();
         FrameLayout tile = new FrameLayout(context);
@@ -530,7 +554,9 @@ public final class PostPreviewCard extends LinearLayout {
                 new MediaThumbnailLoader.Callback() {
                     @Override
                     public void onLoaded(Bitmap bitmap) {
-                        if (!item.url.equals(imageView.getTag())) return;
+                        if (generation != mediaBindGeneration || !item.url.equals(imageView.getTag())) {
+                            return;
+                        }
                         placeholder.setVisibility(View.GONE);
                         imageView.setImageBitmap(bitmap);
                         imageView.setAlpha(0f);
@@ -611,6 +637,17 @@ public final class PostPreviewCard extends LinearLayout {
         params.setMarginStart(marginStart);
         params.setMarginEnd(marginEnd);
         return params;
+    }
+
+    private static String computeMediaKey(List<MediaPreview> media) {
+        int count = Math.min(media.size(), 4);
+        StringBuilder sb = new StringBuilder(count * 48);
+        for (int i = 0; i < count; i++) {
+            MediaPreview item = media.get(i);
+            if (i > 0) sb.append('|');
+            sb.append(item.isVideo ? 'v' : (item.isGif ? 'g' : 'p')).append(':').append(item.url);
+        }
+        return sb.toString();
     }
 
     private static String thumbnailUrlFor(String url, String nameParam) {

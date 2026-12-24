@@ -37,8 +37,10 @@ public class Settings {
     public static final BooleanSetting DIRECTLY_OPEN_METACONFIG = new BooleanSetting("directly_open_metaconfig",true, NOT_REQUIRED);
     public static final BooleanSetting LIMIT_FOLLOWING_FEED = new BooleanSetting("limit_following_feed", false, REQUIRED);
     public static final BooleanSetting HIDE_FEED_POSTS = new BooleanSetting("hide_feed_posts", false, REQUIRED);
+    public static final BooleanSetting DISABLE_FEED_AUTO_REFRESH = new BooleanSetting("disable_feed_auto_refresh", false, NOT_REQUIRED);
     public static final BooleanSetting TURN_ON_ALL_GHOST_MODES = new BooleanSetting("turn_on_all_ghost_modes", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_STORIES_ANONYMOUSLY = new BooleanSetting("view_stories_anonymously", false, NOT_REQUIRED);
+    public static final BooleanSetting MARK_STORY_SEEN_AFTER_INTERACTION = new BooleanSetting("mark_story_seen_after_interaction", false, NOT_REQUIRED);
     public static final BooleanSetting PAUSE_REELS_WATCH_HISTORY = new BooleanSetting("pause_reels_watch_history", false, NOT_REQUIRED);
     public static final BooleanSetting VIEW_LIVE_ANONYMOUSLY = new BooleanSetting("view_live_anonymously", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_SCREENSHOT_DETECTION = new BooleanSetting("disable_screenshot_detection", false, NOT_REQUIRED);
@@ -59,12 +61,26 @@ public class Settings {
     public static final BooleanSetting DISABLE_STORY_FLIPPING = new BooleanSetting("disable_story_flipping", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_STORY_SWIPE_UP_REPLY = new BooleanSetting("disable_story_swipe_up_reply", false, NOT_REQUIRED);
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_STORY_FOLLOW_BUTTON = new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
     public static final StringSetting CUSTOMISE_STORY_TIMESTAMP = new StringSetting("customise_story_timestamp", "default", REQUIRED);
     public static final BooleanSetting UNLIMITED_REPLAYS = new BooleanSetting("unlimited_replays", false, REQUIRED);
     public static final BooleanSetting DISABLE_DISAPPEARING_MESSAGES_GESTURE = new BooleanSetting("disable_disappearing_messages_gesture", false, REQUIRED);
     public static final BooleanSetting SEND_KEYBOARD_GIFS = new BooleanSetting("send_keyboard_gifs", true, NOT_REQUIRED);
     public static final BooleanSetting EPHEMERAL_MEDIA_CAPTION = new BooleanSetting("ephemeral_media_caption", false, NOT_REQUIRED);
+
+    // Older backups store these switches separately. Focus Lock still uses the Reels key.
+    public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON =
+            new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+    private static final BooleanSetting LEGACY_HIDE_STORY_FOLLOW_BUTTON =
+            new BooleanSetting("hide_story_follow_button", false, NOT_REQUIRED);
+
+    public static final ButtonLocationSetting HIDE_FOLLOW_BUTTON_SURFACES =
+            new ButtonLocationSetting(
+                    "hide_follow_button_surfaces",
+                    NOT_REQUIRED,
+                    HIDE_REELS_FOLLOW_BUTTON,
+                    LEGACY_HIDE_STORY_FOLLOW_BUTTON
+            );
+
     public static final ButtonLocationSetting HIDE_LIKE_BUTTON_SURFACES =
             new ButtonLocationSetting("hide_like_button_surfaces", "hide_likes", REQUIRED, true);
     public static final ButtonLocationSetting HIDE_SHARE_BUTTON_SURFACES =
@@ -77,7 +93,7 @@ public class Settings {
     public static final BooleanSetting INBOX_LOCK_NOTIFICATIONS = new BooleanSetting("inbox_lock_notifications", false, NOT_REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS = new BooleanSetting("hidden_chats", false, REQUIRED);
     public static final BooleanSetting HIDDEN_CHATS_MUTE = new BooleanSetting("hidden_chats_mute", true, NOT_REQUIRED);
-    public static final BooleanSetting HIDE_REELS_FOLLOW_BUTTON = new BooleanSetting("hide_reels_follow_button", false, NOT_REQUIRED);
+    public static final BooleanSetting OPEN_REELS_ON_FOLLOWING = new BooleanSetting("open_reels_on_following", false, REQUIRED);
     public static final BooleanSetting HIDE_REELS_COMMENT_BAR = new BooleanSetting("hide_reels_comment_bar", false, NOT_REQUIRED);
     public static final BooleanSetting IMPROVE_IMAGE_VIEWING = new BooleanSetting("improve_image_viewing", false, REQUIRED);
     public static final BooleanSetting RESUME_REELS_AFTER_SCROLLING = new BooleanSetting("resume_reels_after_scrolling", false, NOT_REQUIRED);

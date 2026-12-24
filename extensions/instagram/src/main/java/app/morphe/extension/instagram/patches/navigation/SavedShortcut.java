@@ -237,24 +237,31 @@ public final class SavedShortcut {
             }
         });
 
-        view.setOnClickListener(v -> {
-            try {
-                long now = SystemClock.elapsedRealtime();
-                if (now - lastTapTime < TAP_DEBOUNCE_MS) return;
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-                Object session = activitySession(activity);
-                if (session == null) return;
-                lastTapTime = now;
-                openSavedBridge(activity, session);
-            } catch (Throwable t) {
-                Logger.printException(() -> "SavedShortcut click failed", t);
-            }
-        });
+        view.setOnClickListener(v -> open(activity));
         return view;
     }
 
+    public static boolean canOpen(Activity activity) {
+        return activity != null && activitySession(activity) != null;
+    }
+
+    // Resolve the session again on tap because the account may have changed since binding the header.
+    public static void open(Activity activity) {
+        try {
+            long now = SystemClock.elapsedRealtime();
+            if (activity == null || now - lastTapTime < TAP_DEBOUNCE_MS) return;
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            Object session = activitySession(activity);
+            if (session == null) return;
+            lastTapTime = now;
+            openSavedBridge(activity, session);
+        } catch (Throwable t) {
+            Logger.printException(() -> "SavedShortcut open failed", t);
+        }
+    }
+
     private static Object activitySession(Object activity) {
-        // Replaced by the patch: returns the user session of the activity.
+        // Replaced by the patch: returns the user session of the main activity, or null for any other.
         return null;
     }
 

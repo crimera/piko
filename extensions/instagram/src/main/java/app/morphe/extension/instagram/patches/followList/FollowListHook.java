@@ -24,7 +24,7 @@ import static app.morphe.extension.instagram.utils.IgStr.str;
 import app.morphe.extension.instagram.entity.Entity;
 import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.entity.UserFriendshipStatus;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.patches.userprofile.FriendshipStatusIndicator;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
@@ -94,7 +94,7 @@ public class FollowListHook {
     private static ImageView createBadge(Context context) {
         ImageView badge = new ImageView(context);
         badge.setTag(BADGE_TAG);
-        Drawable icon = ResourceUtils.getDrawable(UI.DRAWABLE_USER_UNFOLLOW_ICON).mutate();
+        Drawable icon = ResourceUtils.getDrawable(InstagramUi.DRAWABLE_USER_UNFOLLOW_ICON).mutate();
         badge.setImageDrawable(icon);
         badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int padding = dp(context, 4);
@@ -115,7 +115,7 @@ public class FollowListHook {
             if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
                     && value.type <= TypedValue.TYPE_LAST_COLOR_INT) return value.data;
         }
-        return UI.getThemedColour(attrName);
+        return InstagramUi.getThemedColor(attrName);
     }
 
     private static int dp(Context context, int value) {

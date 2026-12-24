@@ -10,6 +10,9 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.fragment.app.Fragment;
 
@@ -17,6 +20,8 @@ import app.morphe.extension.instagram.patches.focusLock.FocusLock;
 import app.morphe.extension.instagram.settings.SettingsRestart;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.utils.Pref;
+import app.morphe.extension.shared.ResourceType;
+import app.morphe.extension.shared.ResourceUtils;
 import app.morphe.extension.shared.Utils;
 
 import java.util.ArrayList;
@@ -392,6 +397,25 @@ public final class NavigationBarPatch {
             }
         } catch (Throwable ignored) {
             // Preserve Instagram's native startup behavior.
+        }
+    }
+
+    public static void syncTabBarMargin(Activity activity, FrameLayout.LayoutParams next, boolean tabBarVisible) {
+        if (tabBarVisible) syncTabBarMargin(activity, next);
+    }
+
+    /**
+     * Instagram swaps the content layout for shared instances, but only updates the margin of the current one.
+     * With the floating tab bar enabled, the shared layout has no margin when Reels docks the bar, which puts
+     * the video behind it. The bar's shadow always gets the same margin and is never swapped.
+     */
+    public static void syncTabBarMargin(Activity activity, FrameLayout.LayoutParams next) {
+        View shadow = activity.findViewById(
+                ResourceUtils.getIdentifier(ResourceType.ID, "tab_bar_shadow"));
+        if (shadow == null) return;
+        ViewGroup.LayoutParams current = shadow.getLayoutParams();
+        if (current instanceof ViewGroup.MarginLayoutParams) {
+            next.bottomMargin = ((ViewGroup.MarginLayoutParams) current).bottomMargin;
         }
     }
 

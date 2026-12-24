@@ -7,18 +7,17 @@ import app.crimera.patches.settings.injectRead
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
+import app.crimera.patches.common.declaredParameterRegister
 import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.p0Register
 
 private const val HOME_STATE_SCOPE = "Lcom/x/home/"
 private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
@@ -46,7 +45,7 @@ private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
 }
 
 private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/home/tabbed/",
+    definingClass = HOME_TABBED_SCOPE,
     returnType = "V",
     filters =
         listOf(
@@ -63,7 +62,6 @@ private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
  * header's only branch on it renders the upsell chip.
  */
 private object NewXHomeNavUpsellComposableFingerprint : Fingerprint(
-    classFingerprint = NewXHomeTabbedScaffoldClassFingerprint,
     returnType = "V",
     custom = { method, _ ->
         val parameters = method.parameterDescriptors()
@@ -94,28 +92,30 @@ val hidePremiumUpsellPatch =
             newXToggle(
                 id = "newx.content.hide_premium_upsell",
                 category = Categories.CONTENT,
-                strings = settingStrings("piko_newx_hide_premium_upsell"),
+                strings = settingStrings("piko_newx_hide_premium_upsell_title", summary = "piko_newx_hide_premium_upsell_summary"),
                 order = 200,
                 defaultValue = true,
                 rebootApp = true,
             )
 
         execute {
+            // Multiple scaffold methods share the marker, but only one class owns the header.
+            val scaffold =
+                requireExactlyOne(
+                    label = "NewX home tabbed scaffold class",
+                    candidates = NewXHomeTabbedScaffoldClassFingerprint.matchAllClasses(),
+                )
             val composeMatch =
                 requireExactlyOne(
                     label = "NewX home-nav upsell composable",
-                    candidates = NewXHomeNavUpsellComposableFingerprint.scopedMatchAll(),
+                    candidates = NewXHomeNavUpsellComposableFingerprint.matchAll(scaffold),
                 )
             composeMatch.method.apply {
                 // The fingerprint guarantees this register holds the nullable home-nav state.
                 val stateIndex =
                     homeNavStateParameterIndex(parameterDescriptors())
                         ?: throw PatchException("NewX home-nav upsell composable lost its state parameter")
-                val stateRegister =
-                    p0Register +
-                        parameterDescriptors().take(stateIndex).fold(0) { width, descriptor ->
-                            width + if (descriptor == "J" || descriptor == "D") 2 else 1
-                        }
+                val stateRegister = declaredParameterRegister(this, stateIndex)
                 val read =
                     hidePremiumUpsell.injectRead(
                         method = this,

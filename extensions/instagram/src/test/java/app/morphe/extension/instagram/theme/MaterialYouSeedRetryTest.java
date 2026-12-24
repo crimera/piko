@@ -256,7 +256,7 @@ public class MaterialYouSeedRetryTest {
     public static class TestCompose {
         // The patch supplies this method only in the Instagram APK.
         @Implementation
-        protected static void applyComposePrismColor(int argb, boolean refresh) {}
+        protected static void applyComposePrismColor(int argb, boolean refresh, int[] shades) {}
     }
 
     private static void select(String option) {
@@ -479,8 +479,23 @@ public class MaterialYouSeedRetryTest {
         TestTables.failAt = 1;
         initializeOverlays(SEED);
         assertFalse(MaterialYouThemeAPI31.isSeedApplied(both(SEED)));
+        assertEquals(activity.getColor(android.R.color.system_accent1_600),
+                MaterialYouThemeAPI31.resolveAccentShades(activity, ThemeMode.MATERIAL_YOU, false)[8]);
         assertTrue(ColorTarget.COMMON.save(activity, "#4285F4", true));
         assertTrue(MaterialYouThemeAPI31.isSeedApplied(both(SEED)));
+        assertEquals(new SeedPalette(SEED).color(0, 8),
+                MaterialYouThemeAPI31.resolveAccentShades(activity, ThemeMode.MATERIAL_YOU, false)[8]);
         assertEquals("4285f4", SharedPref.getStringPref(Settings.MATERIAL_YOU_SEED_COLOR));
+    }
+
+    @Test
+    @Config(shadows = TestTables.class)
+    public void darkFallbackDoesNotDiscardTheAmoledAccent() throws Exception {
+        TestTables.failAt = 2;
+        initializeOverlays(SEED);
+        assertEquals(activity.getColor(android.R.color.system_accent1_600),
+                MaterialYouThemeAPI31.resolveAccentShades(activity, ThemeMode.MATERIAL_YOU, true)[8]);
+        assertEquals(new SeedPalette(SEED).color(0, 8),
+                MaterialYouThemeAPI31.resolveAccentShades(activity, ThemeMode.AMOLED_MATERIAL_YOU, true)[8]);
     }
 }

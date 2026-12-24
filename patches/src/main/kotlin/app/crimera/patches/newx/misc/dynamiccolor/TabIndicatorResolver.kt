@@ -2,21 +2,25 @@ package app.crimera.patches.newx.misc.dynamiccolor
 
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
+import app.crimera.patches.newx.misc.inlineactions.SWITCH_OPCODES
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
 import app.crimera.patches.newx.misc.inlineactions.controlFlowSuccessors
+import app.crimera.patches.newx.misc.inlineactions.destinationRegisterOrNull
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.misc.inlineactions.switchEntries
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
+import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
@@ -31,7 +35,6 @@ private const val FUNCTION3_DESCRIPTOR = "Lkotlin/jvm/functions/Function3;"
 private const val COMPOSE_MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
 private const val ANIMATION_SCOPE = "Landroidx/compose/animation/"
 private const val COMPOSE_RUNTIME_SCOPE = "Landroidx/compose/runtime/"
-private const val COMPOSE_FOUNDATION_SCOPE = "Landroidx/compose/foundation/"
 private const val CONSTRUCTOR_NAME = "<init>"
 private const val STATIC_INITIALIZER_NAME = "<clinit>"
 private const val CALLBACK_INVOKE_NAME = "invoke"
@@ -50,7 +53,6 @@ private val FIELD_WRITE_OPCODES = setOf(
 )
 private val LITERAL_OPCODES =
     setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16)
-private val SWITCH_OPCODES = setOf(Opcode.PACKED_SWITCH, Opcode.SPARSE_SWITCH)
 private val DIRECT_INVOKE_OPCODES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
 
 /**
@@ -59,7 +61,7 @@ private val DIRECT_INVOKE_OPCODES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DI
  * [colorRegister] the low word of that read. The tint is inserted right after [loadIndex].
  */
 internal data class TabIndicatorTintSite(
-    val method: Method,
+    val method: MutableMethod,
     val loadIndex: Int,
     val callIndex: Int,
     val colorRegister: Int,
@@ -69,14 +71,7 @@ private data class CallbackFieldUse(val callIndex: Int, val field: FieldReferenc
 
 private data class FieldStore(val index: Int, val register: Int)
 
-private data class WrapperConstruction(
-    val allocationIndex: Int,
-    val allocationRegister: Int,
-    val constructorIndex: Int,
-    val constructor: MethodReference,
-)
-
-private data class LambdaConstruction(
+private data class AllocatedConstructor(
     val allocationIndex: Int,
     val constructorIndex: Int,
     val constructor: MethodReference,
@@ -91,24 +86,17 @@ private data class SelectorStore(
 
 /**
  * Resolves the callback that paints the tab indicator, starting from the tab slot renderer that
- * passes it to the framework animation. Every stage is proven with the existing provenance and
- * CFG helpers, and every stage requires exactly one candidate: the slot call, the field store, the
- * wrapper and lambda allocation, the selector contract, and the color read. Nothing relies on
- * obfuscated names, package identity, or fixed argument positions.
- *
- * [classFor] supplies the classes that hold the callback (the registry and the lambda). Production
- * passes mutable classes so that the indices reflect earlier mutations.
+ * passes it to the framework animation.
  */
 internal fun resolveTabIndicatorTintSite(
     slotMethod: Method,
     horizon: String,
-    classFor: (String) -> ClassDef?,
 ): TabIndicatorTintSite {
     val use = requireExactlyOne(
         "NewX tab indicator callback field use",
         slotMethod.callbackFieldUses(),
     ) { candidate -> "call ${candidate.callIndex} field ${candidate.field}" }
-    val registry = classFor(use.field.definingClass)
+    val registry = mutableClassDefByOrNull(use.field.definingClass)
         ?: throw PatchException("NewX tab indicator callback owner is missing: ${use.field}")
     // A mutable callback cache could be replaced outside <clinit>, so the SGET would not prove the
     // constructed callback. Only a static final field pins the initializer's value.
@@ -134,13 +122,30 @@ internal fun resolveTabIndicatorTintSite(
     ) { candidate -> "index ${candidate.index}" }
     val wrapper = requireExactlyOne(
         "NewX tab indicator callback wrapper",
-        initializer.wrapperConstructions(store),
+        initializer.findAllocatedConstructors(
+            targetIndex = store.index,
+            targetRegister = store.register,
+            typeMatches = { it.startsWith(COMPOSE_RUNTIME_SCOPE) },
+            constructorMatches = { ref ->
+                ref.parameterTypes.map(CharSequence::toString) == listOf("I", "Z", OBJECT_DESCRIPTOR)
+            },
+        ),
     ) { candidate -> "allocation ${candidate.allocationIndex} constructor ${candidate.constructorIndex}" }
+    val objectParameter = wrapper.constructor.parameterTypes.indexOfFirst { it.toString() == OBJECT_DESCRIPTOR }
+    val objectRegister = initializer.instructionList()[wrapper.constructorIndex]
+        .argumentRegister(wrapper.constructor, objectParameter)
+        ?: throw PatchException("NewX tab indicator callback wrapper Object argument is missing: $wrapper")
     val lambda = requireExactlyOne(
         "NewX tab indicator callback lambda",
-        initializer.lambdaConstructions(wrapper, classFor),
+        initializer.findAllocatedConstructors(
+            targetIndex = wrapper.constructorIndex,
+            targetRegister = objectRegister,
+            typeMatches = { type ->
+                mutableClassDefByOrNull(type)?.interfaces?.any { it == FUNCTION3_DESCRIPTOR } == true
+            },
+        ),
     ) { candidate -> "allocation ${candidate.allocationIndex} type ${candidate.type}" }
-    val lambdaClass = classFor(lambda.type)
+    val lambdaClass = mutableClassDefByOrNull(lambda.type)
         ?: throw PatchException("NewX tab indicator callback lambda class is missing: ${lambda.type}")
     val lambdaInit = requireExactlyOne(
         "NewX tab indicator lambda constructor",
@@ -168,20 +173,15 @@ internal fun resolveTabIndicatorTintSite(
     val selectedEntry: Int
     val otherEntries: Set<Int>
     if (selector == null) {
-        // Only a constructor without integral parameters can be stateless; an integral parameter
-        // whose store is unproven must not fall back to the whole-body scope.
         if (lambdaInit.parameterTypes.any { parameter -> parameter.toString() in INTEGRAL_TYPES }) {
             throw PatchException("NewX tab indicator lambda selector store is unproven: $lambdaInit")
         }
-        // Without a selector contract the whole body is the scope, so any switch means the case
-        // is unproven and the body cannot be treated as one site.
         if (invoke.instructionList().any { instruction -> instruction.opcode in SWITCH_OPCODES }) {
             throw PatchException("NewX tab indicator stateless lambda contains a switch: $invoke")
         }
         selectedEntry = 0
         otherEntries = emptySet()
     } else {
-        // A constructor value only proves the invoked case while the selector cannot change later.
         val selectorField = requireExactlyOne(
             "NewX tab indicator lambda selector field",
             lambdaClass.fields.filter { field ->
@@ -194,8 +194,6 @@ internal fun resolveTabIndicatorTintSite(
         ) {
             throw PatchException("NewX tab indicator lambda selector field is not an instance final field: $selectorField")
         }
-        // Any second write to the selector, constant or not, would make the constructor value
-        // stale; selectorStores only sees parameter-derived writes, so count every IPUT here.
         val selectorWrite = requireExactlyOne(
             "NewX tab indicator lambda selector constructor write",
             lambdaInit.instructionList().withIndex().filter { (_, instruction) ->
@@ -207,7 +205,7 @@ internal fun resolveTabIndicatorTintSite(
         lambdaInit.requireNoSelfDelegation(lambda.type)
         val selectorValue = initializer.selectorValue(
             consumerIndex = lambda.constructorIndex,
-            consumerRegister = initializer.instructionAt(lambda.constructorIndex)
+            consumerRegister = initializer.instructionList()[lambda.constructorIndex]
                 .argumentRegister(lambda.constructor, selector.parameterIndex)
                 ?: throw PatchException("NewX tab indicator selector argument is missing: $lambda"),
             fieldType = selector.field.type,
@@ -222,8 +220,6 @@ internal fun resolveTabIndicatorTintSite(
         otherEntries = (entries.byKey.values + entries.fallthrough).toSet() - selectedEntry
     }
 
-    // Case exclusivity must hold over exception edges too: a catch handler reached from another
-    // case would otherwise enter the selected color read.
     val successors = invoke.controlFlowSuccessors()
         ?: throw PatchException("NewX tab indicator callback has unsupported control flow: $invoke")
     val selectedReach = successors.reachableIndicesFrom(selectedEntry)
@@ -243,11 +239,6 @@ internal fun resolveTabIndicatorTintSite(
 }
 
 private fun Method.instructionList(): List<Instruction> = implementation?.instructions?.toList().orEmpty()
-
-private fun Method.instructionAt(index: Int): Instruction = instructionList()[index]
-
-private fun Instruction.fieldReadDestination(): Int? =
-    (this as? OneRegisterInstruction)?.registerA ?: (this as? TwoRegisterInstruction)?.registerA
 
 private fun MethodReference.isAnimationCallbackCall(): Boolean {
     val parameters = parameterTypes.map(CharSequence::toString)
@@ -276,7 +267,7 @@ private fun Method.callbackFieldUses(): List<CallbackFieldUse> {
         code.forEachIndexed { sourceIndex, source ->
             if (source.opcode != Opcode.SGET_OBJECT) return@forEachIndexed
             val field = source.getReference<FieldReference>() ?: return@forEachIndexed
-            val sourceRegister = source.fieldReadDestination() ?: return@forEachIndexed
+            val sourceRegister = source.destinationRegisterOrNull() ?: return@forEachIndexed
             if (provesValueFromInstruction(sourceIndex, sourceRegister, callIndex, callbackRegister)) {
                 uses += CallbackFieldUse(callIndex, field)
             }
@@ -294,71 +285,33 @@ private fun Method.fieldStores(field: FieldReference): List<FieldStore> =
         FieldStore(index, (instruction as OneRegisterInstruction).registerA)
     }
 
-/** Compose runtime wrappers allocated in the initializer and proven to reach [store]. */
-private fun Method.wrapperConstructions(store: FieldStore): List<WrapperConstruction> {
+private fun Method.findAllocatedConstructors(
+    targetIndex: Int,
+    targetRegister: Int,
+    typeMatches: (String) -> Boolean,
+    constructorMatches: (MethodReference) -> Boolean = { true },
+): List<AllocatedConstructor> {
     val code = instructionList()
-    val results = mutableListOf<WrapperConstruction>()
+    val results = mutableListOf<AllocatedConstructor>()
     for (allocation in code.indices) {
         if (code[allocation].opcode != Opcode.NEW_INSTANCE) continue
         val type = code[allocation].getReference<TypeReference>()?.type ?: continue
-        if (!type.startsWith(COMPOSE_RUNTIME_SCOPE)) continue
+        if (!typeMatches(type)) continue
         val register = (code[allocation] as? OneRegisterInstruction)?.registerA ?: continue
-        if (!provesValueFromInstruction(allocation, register, store.index, store.register)) continue
-        // The wrapper must be fully built before the static store that publishes it.
-        for (constructor in allocation + 1 until store.index) {
+        if (!provesValueFromInstruction(allocation, register, targetIndex, targetRegister)) continue
+        for (constructor in allocation + 1 until targetIndex) {
             if (code[constructor].opcode !in DIRECT_INVOKE_OPCODES) continue
             val reference = code[constructor].getReference<MethodReference>() ?: continue
-            if (reference.name != CONSTRUCTOR_NAME || reference.definingClass != type) continue
-            if (reference.parameterTypes.map(CharSequence::toString) != listOf("I", "Z", OBJECT_DESCRIPTOR)) {
+            if (reference.name != CONSTRUCTOR_NAME || reference.definingClass != type || !constructorMatches(reference)) {
                 continue
             }
             val receiver = code[constructor].registersUsed.firstOrNull() ?: continue
             if (provesValueFromInstruction(allocation, register, constructor, receiver)) {
-                results += WrapperConstruction(allocation, register, constructor, reference)
+                results += AllocatedConstructor(allocation, constructor, reference, type)
             }
         }
     }
     return results
-}
-
-/** Function3 lambdas allocated and constructed into the wrapper's Object argument. */
-private fun Method.lambdaConstructions(
-    wrapper: WrapperConstruction,
-    classFor: (String) -> ClassDef?,
-): List<LambdaConstruction> {
-    val code = instructionList()
-    val objectParameter = wrapper.constructor.parameterTypes.indexOfFirst { parameter ->
-        parameter.toString() == OBJECT_DESCRIPTOR
-    }
-    val objectRegister = code[wrapper.constructorIndex].argumentRegister(wrapper.constructor, objectParameter)
-        ?: return emptyList()
-    val results = mutableListOf<LambdaConstruction>()
-    for (allocation in code.indices) {
-        if (code[allocation].opcode != Opcode.NEW_INSTANCE) continue
-        val type = code[allocation].getReference<TypeReference>()?.type ?: continue
-        val register = (code[allocation] as? OneRegisterInstruction)?.registerA ?: continue
-        if (!provesValueFromInstruction(allocation, register, wrapper.constructorIndex, objectRegister)) continue
-        if (classFor(type)?.interfaces?.any { it.toString() == FUNCTION3_DESCRIPTOR } != true) continue
-        // Lambda allocation, its constructor, then the wrapper capture: that order is the contract.
-        for (constructor in allocation + 1 until wrapper.constructorIndex) {
-            if (code[constructor].opcode !in DIRECT_INVOKE_OPCODES) continue
-            val reference = code[constructor].getReference<MethodReference>() ?: continue
-            if (reference.name != CONSTRUCTOR_NAME || reference.definingClass != type) continue
-            val receiver = code[constructor].registersUsed.firstOrNull() ?: continue
-            if (provesValueFromInstruction(allocation, register, constructor, receiver)) {
-                results += LambdaConstruction(allocation, constructor, reference, type)
-            }
-        }
-    }
-    return results
-}
-
-/** Parameter register of [index] in this method, counting wide parameters as two words. */
-private fun Method.parameterRegister(index: Int): Int {
-    val first = p0Register + if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
-    return first + parameterTypes.take(index).sumOf { parameter ->
-        if (parameter.toString() == "J" || parameter.toString() == "D") 2 else 1
-    }
 }
 
 /**
@@ -459,7 +412,7 @@ private fun Method.selectorSwitches(field: FieldReference): List<Pair<Int, Int>>
         if (instruction.getReference<FieldReference>()?.toString() != field.toString()) continue
         val receiver = (instruction as? TwoRegisterInstruction)?.registerB ?: continue
         if (!provesParameterValue(get, receiver, thisRegister)) continue
-        val destination = instruction.fieldReadDestination() ?: continue
+        val destination = instruction.destinationRegisterOrNull() ?: continue
         for (switch in code.indices) {
             if (code[switch].opcode !in SWITCH_OPCODES) continue
             val selector = (code[switch] as? OneRegisterInstruction)?.registerA ?: continue
@@ -477,19 +430,7 @@ private fun Instruction.isColorRead(horizon: String): Boolean =
                 FRAMEWORK_OWNER_PREFIXES.none(field.definingClass::startsWith)
         } == true
 
-private fun MethodReference.isFoundationBackground(): Boolean {
-    val parameters = parameterTypes.map(CharSequence::toString)
-    return definingClass.startsWith(COMPOSE_FOUNDATION_SCOPE) &&
-        parameters.firstOrNull() == COMPOSE_MODIFIER_DESCRIPTOR &&
-        "J" in parameters &&
-        returnType == COMPOSE_MODIFIER_DESCRIPTOR
-}
-
-/**
- * Wide color reads inside [reachable] whose low and high words both reach the J argument of a
- * foundation background call along every path from the read.
- */
-private fun Method.tabIndicatorColorSites(
+private fun MutableMethod.tabIndicatorColorSites(
     reachable: Set<Int>,
     horizon: String,
 ): List<TabIndicatorTintSite> {
@@ -498,7 +439,7 @@ private fun Method.tabIndicatorColorSites(
     val calls = reachable.filter { code[it].getReference<MethodReference>()?.isFoundationBackground() == true }
     val sites = mutableListOf<TabIndicatorTintSite>()
     for (load in loads) {
-        val low = code[load].fieldReadDestination() ?: continue
+        val low = code[load].destinationRegisterOrNull() ?: continue
         for (call in calls) {
             val reference = code[call].getReference<MethodReference>() ?: continue
             val colorParameter = requireExactlyOne(

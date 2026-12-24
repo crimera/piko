@@ -52,6 +52,7 @@ private const val ACTIVITY = "Landroid/app/Activity;"
 private const val BUNDLE = "Landroid/os/Bundle;"
 private const val FRAGMENT = "Landroidx/fragment/app/Fragment;"
 private const val STARTUP_TAB_EXTRA = "MainActivityAccountHelper.STARTUP_TAB"
+private const val FRAME_LAYOUT_PARAMS = "Landroid/widget/FrameLayout\$LayoutParams;"
 private const val FRAGMENT_NAME_BRIDGE = "navigationFragmentName"
 
 private object NavigationBarFingerprint : Fingerprint(
@@ -141,6 +142,44 @@ private object InitialTabPositionFingerprint : Fingerprint(
     ),
 )
 
+private object TabBarVisibilityFingerprint : Fingerprint(
+    definingClass = "Lcom/instagram/mainactivity/InstagramMainActivity;",
+    isStatic = false,
+    parameters = listOf("I", "I"),
+    returnType = "V",
+    filters = listOf(
+        // Whether the tab bar floats over the content.
+        methodCall(parameters = listOf(ACTIVITY), returnType = "Z", opcode = Opcode.INVOKE_STATIC),
+        // Applies the content layout for a visible tab bar.
+        methodCall(parameters = listOf(FRAME_LAYOUT_PARAMS), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL),
+    ),
+)
+
+private object ContentLayoutFingerprint : Fingerprint(
+    definingClass = "Lcom/instagram/mainactivity/InstagramMainActivity;",
+    isStatic = false,
+    parameters = listOf("Z"),
+    returnType = "V",
+    filters = listOf(
+        methodCall(parameters = listOf(FRAME_LAYOUT_PARAMS), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL),
+    ),
+)
+
+private fun installTabBarMargin() {
+    fun Fingerprint.syncMargin(extraRegister: String, extraParameter: String) {
+        val setLayout = instructionMatches.last()
+        val layoutRegister = setLayout.instruction.registersUsed.last()
+        method.addInstructions(
+            setLayout.index,
+            "invoke-static {p0, v$layoutRegister$extraRegister}, " +
+                "$EXTENSION->syncTabBarMargin($ACTIVITY$FRAME_LAYOUT_PARAMS$extraParameter)V",
+        )
+    }
+    TabBarVisibilityFingerprint.syncMargin("", "")
+    // The parameter is false for a full-bleed layout, which must not get a margin.
+    ContentLayoutFingerprint.syncMargin(", p1", "Z")
+}
+
 private fun installInitialTabPosition() {
     InitialTabPositionFingerprint.let {
         // FEED -> FEED skips normal tab changes, so a reordered pager must be positioned during initialization.
@@ -176,7 +215,7 @@ private fun installStartupFeeds() {
     val home = Fingerprint(
         definingClass = createHome.definingClass,
         name = createHome.name,
-        parameters = createHome.parameterTypes.map(CharSequence::toString),
+        parameters = createHome.parameterTypes,
         returnType = FRAGMENT,
         filters = listOf(
             methodCall(parameters = listOf(USER_SESSION_CLASS), returnType = "Z", opcode = Opcode.INVOKE_VIRTUAL),
@@ -228,7 +267,7 @@ private fun navigationFragmentField(enumMatch: Match): FieldReference {
     val constructor = Fingerprint(
         definingClass = constructorReference.definingClass,
         name = constructorReference.name,
-        parameters = constructorReference.parameterTypes.map(CharSequence::toString),
+        parameters = constructorReference.parameterTypes,
     ).originalMethod
     val parameterRegister = constructor.p0Register + constructorCall.instruction.registersUsed.indexOf(literalRegister)
 
@@ -355,7 +394,8 @@ val navigationBarPatch =
             installStartupFeeds()
             installTransform(navigationMatch)
             installInitialTabPosition()
+            installTabBarMargin()
             installSavedShortcut()
-            enableSettings("hideNavigationButtons")
+            enableSettings("customizeNavigationBar")
         }
     }

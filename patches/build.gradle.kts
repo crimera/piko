@@ -4,9 +4,12 @@ plugins {
 
 group = "crimera"
 
-// Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
 val smaliRevision = libs.versions.smali.get()
 configurations.configureEach {
+    // Older libraries request the GitHub Packages group, which would bundle a second Patcher in the MPP.
+    exclude(group = "app.morphe", module = "morphe-patcher")
+
+    // Gradle orders smali's commit hashes as versions, so older transitive revisions can win.
     resolutionStrategy.eachDependency {
         if (requested.group == "com.github.MorpheApp.smali") useVersion(smaliRevision)
     }
@@ -15,7 +18,7 @@ configurations.configureEach {
 patches {
     about {
         name = "Piko"
-        description = "Morphe patches focused on Twitter/X"
+        description = "Morphe patches focused on Twitter, NewX and Instagram"
         source = "git@github.com:crimera/piko.git"
         author = "crimera"
         contact = "na"
@@ -48,6 +51,11 @@ dependencies {
 
 tasks {
     processResources {
+        dependsOn(":extensions:instagram:generateRecommendedFlags")
+        from(rootProject.file("docs/mappings/recommended_flags")) {
+            include("*.json")
+            into("instagram/recommended_flags")
+        }
         from(rootProject.file("NOTICE"))
         from(rootProject.file("extensions/instagram/src/main/java/app/morphe/extension/instagram/theme/mcu/LICENSE")) {
             into("licenses/material-color-utilities")
@@ -65,24 +73,6 @@ tasks {
 
         classpath = sourceSets["main"].runtimeClasspath
         mainClass.set("app.morphe.util.resource.CheckStringKt")
-    }
-
-    register<JavaExec>("lintNewxResolvers") {
-        description = "Checks NewX resolvers for unsafe candidate selection and nullable fallthrough"
-        group = "verification"
-
-        dependsOn(classes)
-
-        classpath = sourceSets["main"].runtimeClasspath
-        mainClass.set("app.crimera.tools.lint.ResolverLinterKt")
-        args(
-            providers.gradleProperty("newxResolverSourceRoot").orElse(
-                rootProject.projectDir.resolve("patches/src/main/kotlin/app/crimera/patches/newx").absolutePath,
-            ).get(),
-        )
-        if (providers.gradleProperty("newxResolverLintReportOnly").isPresent) {
-            args("--report-only")
-        }
     }
 
     register<JavaExec>("checkExtensionDescriptors") {

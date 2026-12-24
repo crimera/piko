@@ -45,7 +45,7 @@ import app.morphe.extension.instagram.patches.navigation.NavigationBarPatch.Tab;
 import app.morphe.extension.instagram.patches.navigation.SavedShortcut;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 import app.morphe.extension.instagram.settings.preference.ScreenBuilder;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Utils;
@@ -66,8 +66,8 @@ public class NavigationBarSettingsTest {
 
     @After
     public void clearNavigationPatches() {
-        SettingsStatus.hideNavigationButtons = false;
-        SettingsStatus.FLAGS.clear();
+        SettingsStatus.customizeNavigationBar = false;
+        SettingsStatus.PATCH_STATUS_BY_TITLE.clear();
     }
 
     private static NavigationBarEditorState messagesFirst() {
@@ -87,7 +87,7 @@ public class NavigationBarSettingsTest {
 
     private static PreferenceScreen open(Host host, String fragment) {
         PreferenceScreen screen = host.getPreferenceManager().createPreferenceScreen(host);
-        new ScreenBuilder(host, screen, new Helper(host)).buildFragment(fragment);
+        new ScreenBuilder(host, screen, new PreferenceHelper(host)).buildFragment(fragment);
         return screen;
     }
 
@@ -97,7 +97,7 @@ public class NavigationBarSettingsTest {
         host.getPreferenceManager().setSharedPreferencesName(Constants.PIKO_SETTINGS);
         assertNull(open(host, Constants.PIKO_FRAGMENT_SETTINGS).findPreference(Constants.PIKO_FRAGMENT_NAV_BTNS));
 
-        SettingsStatus.hideNavigationButtons = true;
+        SettingsStatus.customizeNavigationBar = true;
         SettingsStatus.load();
 
         PreferenceScreen home = open(host, Constants.PIKO_FRAGMENT_SETTINGS);

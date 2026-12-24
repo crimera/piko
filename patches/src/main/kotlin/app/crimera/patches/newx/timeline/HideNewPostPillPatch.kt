@@ -8,10 +8,10 @@ import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.string
-import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 
 private object NewXNewPostsPillFingerprint : Fingerprint(
@@ -45,19 +45,16 @@ val hideNewPostPillPatch =
             newXToggle(
                 id = "newx.timeline.hide_new_post_pill",
                 category = Categories.TIMELINE,
-                strings = settingStrings("piko_newx_hide_new_post_pill"),
+                strings = settingStrings("piko_newx_hide_new_post_pill_title", summary = "piko_newx_hide_new_post_pill_summary"),
                 order = 200,
                 defaultValue = true,
             )
 
         execute {
-            val matches = NewXNewPostsPillFingerprint.scopedMatchAll()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX new-post pill renderer, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
-                )
-            }
-            hideNewPostPill.returnVoidIfEnabled(matches.single().method, 0)
+            val match = requireExactlyOne(
+                "NewX new-post pill renderer",
+                NewXNewPostsPillFingerprint.scopedMatchAll(),
+            ) { it.originalMethod.toString() }
+            hideNewPostPill.returnVoidIfEnabled(match.method, 0)
         }
     }

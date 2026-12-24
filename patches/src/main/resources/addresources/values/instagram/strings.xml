@@ -30,13 +30,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Ghost</string>
     <string name="piko_view_stories_anonymously">View stories anonymously</string>
+    <string name="piko_mark_story_seen_after_interaction">Mark stories as seen after interacting</string>
     <string name="piko_pause_reels_watch_history">Pause Reels watch history</string>
     <string name="piko_view_live_anonymously">View live anonymously</string>
     <string name="piko_disable_typing_status">Disable typing status</string>
     <string name="piko_disable_screenshot_detection">Disable screenshot detection</string>
     <string name="piko_view_dm_anonymously">View direct messages anonymously</string>
     <string name="piko_mark_as_read_after_reply">Mark as read after reply</string>
-    <string name="piko_mark_as_read_after_reply_desc">Mark a chat as read after you send a reply, even when viewing direct messages anonymously or using all ghost modes</string>
+    <string name="piko_mark_as_read_after_reply_desc">Mark a chat as read after you reply or react, even when viewing DMs anonymously</string>
     <string name="piko_view_dm_anonymously_desc">When enabled, others can\'t see when you\'ve read their messages. When both this setting and Turn on all ghost modes are disabled, Instagram\'s Show read receipts setting is used</string>
     <string name="piko_turn_on_all_ghost_modes">Turn on all ghost modes</string>
     <string name="piko_ghost_modes_on">Ghost mode: ON</string>
@@ -52,6 +53,7 @@
     <string name="piko_limit_following_feed_desc">Filters the home feed to display only content from profiles you follow.</string>
     <string name="piko_hide_feed_posts">Hide feed posts</string>
     <string name="piko_hide_feed_posts_desc">Hides posts from the home feed</string>
+    <string name="piko_disable_feed_auto_refresh">Disable feed auto-refresh</string>
     <string name="piko_disable_discover_people">Hide suggested accounts</string>
     <string name="piko_focus_lock">Focus Lock</string>
     <string name="piko_focus_lock_targets">Settings to lock</string>
@@ -101,6 +103,7 @@
     <string name="piko_hide_notes_tray">Hide notes tray</string>
     <string name="piko_hide_notes_tray_desc">Hides notes tray in DM section</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Hide group creation button on sharesheet</string>
+    <string name="piko_hide_follow_button">Hide follow button</string>
     <string name="piko_hide_reels_follow_button">Hide Reels follow button</string>
     <string name="piko_hide_likes">Hide like buttons</string>
     <string name="piko_hide_share_button">Hide share button</string>
@@ -169,6 +172,7 @@
     <string name="piko_friendship_status">Friendship status</string>
     <string name="piko_follow_list_non_follower_badge">Show non-followers in Following list</string>
     <string name="piko_follow_list_non_follower_badge_desc">Adds a badge to rows in your own Following list for accounts that don\'t follow you back</string>
+    <string name="piko_open_reels_on_following">Open Reels on Following</string>
     <string name="piko_resume_reels_after_scrolling">Remember playback position in Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Remembers your playback position when you scroll to another Reel</string>
     <string name="piko_hide_reels_comment_bar">Hide Reels comment bar</string>
@@ -243,8 +247,6 @@
     <string name="piko_disable_story_swipe_up_reply">Disable swipe-up quick reactions</string>
     <string name="piko_loop_story">Loop story</string>
     <string name="piko_loop_story_desc">Replay the current story when it ends</string>
-    <string name="piko_hide_story_follow_button">Hide story follow button</string>
-    <string name="piko_hide_story_follow_button_desc">Hides the follow button at the top of stories from accounts you do not follow</string>
 
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Download media</string>
@@ -329,8 +331,8 @@
     <string name="piko_copy_post_description">Copy post description</string>
     <string name="piko_copy_post_owner_username">Copy post owner username</string>
     <string name="piko_copy_post_owner_fullname">Copy post owner fullname</string>
-    <string name="piko_enable_more_options_on_post">Enable more option on post</string>
-    <string name="piko_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels, like copy description, copy username etc</string>
+    <string name="piko_enable_more_options_on_post">Enable more options</string>
+    <string name="piko_enable_more_options_on_post_desc">Adds an overflow menu button to get more options on post/reels/stories, like copy description, copy username etc</string>
     <string name="piko_more_options">More options</string>
 
     <!-- Navigation Section -->
@@ -433,6 +435,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Profile info icon</string>
     <string name="piko_action_bar_button_create_icon">Create icon</string>
     <string name="piko_action_bar_button_notifications_icon">Notifications icon</string>
+    <string name="piko_action_bar_button_saved_icon">Saved icon</string>
 
     <string name="piko_settings_search_hint">Search</string>
     <string name="piko_settings_search_clear">Clear search</string>
@@ -612,6 +615,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Click the Close Friends icon, and you'll see a button to leave."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Send Stories by pressing and holding the Stories airplane button"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Stories viewer list redesign"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Show the close button in Stories"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Disable to hide the X in the top right corner"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Replace the Instagram logo with 'For You' in the feed."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Watching Reels and videos in the feed at 2x playback speed"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Press and hold the corners to play in the feed."</string>

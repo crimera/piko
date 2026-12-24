@@ -1,3 +1,124 @@
+## [3.13.0](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0) (2026-12-24)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Download carousel photos at higher resolution ([3859a7d](https://github.com/crimera/piko/commit/3859a7d16202f7204f2b270923f708cb73258aaa))
+* **Instagram:** Hide suggested accounts between stories ([c9fc1df](https://github.com/crimera/piko/commit/c9fc1dff83cea8474f097f128467aaabedf8cbdd))
+* **Instagram:** Keep Reels above the tab bar with a custom startup tab ([#2622](https://github.com/crimera/piko/issues/2622)) ([66deb62](https://github.com/crimera/piko/commit/66deb6231a88b4ad6dd2b4c603437fe94b0e39c9))
+* **Instagram:** Keep using a cached video after Instagram signs its link again ([#2628](https://github.com/crimera/piko/issues/2628)) ([c3e6ebe](https://github.com/crimera/piko/commit/c3e6ebe45c1a91be13ca732978db610e5444b555))
+* **Instagram:** make buttons follow active Material You colors ([#2603](https://github.com/crimera/piko/issues/2603)) ([5c5c6c2](https://github.com/crimera/piko/commit/5c5c6c29553476880676f5d09cf8b425db5975da))
+* **Instagram:** Preserve custom app icon edge colors during launcher animations ([216f3ed](https://github.com/crimera/piko/commit/216f3ed555fe6bdd76b09d9479b90251deb18649))
+* **Instagram:** Prevent captions from opening comments when disabled ([0d56ba5](https://github.com/crimera/piko/commit/0d56ba54702390e0614b3fbb9cf018a28bfaa871))
+* **Instagram:** Respect the default viewer for saved Instants ([#2618](https://github.com/crimera/piko/issues/2618)) ([ba4a328](https://github.com/crimera/piko/commit/ba4a328672f378dd41391bcfa1ba28d82b8b7718)), closes [#2284](https://github.com/crimera/piko/issues/2284)
+* **Instagram:** Save Focus Lock changes before restarting ([5fe52c6](https://github.com/crimera/piko/commit/5fe52c698d537327e5928a0fd7abe513a2b8a020))
+* **Instagram:** Save media while the download folder is still loading ([9bda6e5](https://github.com/crimera/piko/commit/9bda6e5611005d11018992c710261de0cde59a2a))
+* **Instagram:** Scroll smoothly to the oldest chat message ([7df0d58](https://github.com/crimera/piko/commit/7df0d589b668944babd406e02c16c42d55951f1a))
+* **Instagram:** Show the splash screen immediately when opening from the app icon ([#2624](https://github.com/crimera/piko/issues/2624)) ([b053c5e](https://github.com/crimera/piko/commit/b053c5ebaf74fb224efea4c140989f008ad4788f))
+* **Instagram:** Skip app icon changes when launcher aliases are missing ([2280761](https://github.com/crimera/piko/commit/22807615776c8e93b4a602272e2e38b8d1ee169a))
+* **Instagram:** Skip tutorial samples when saving Instants ([8a03901](https://github.com/crimera/piko/commit/8a03901bc5f2c432f1e8a7fdd7e37d7c64a20c8c))
+* **Twitter:** Harden NewX download, refresh, reply sorting, and post options patches for 12.49.0 ([5abcf40](https://github.com/crimera/piko/commit/5abcf4098d4168df119856ea4f5928e242dd1c65))
+* **Twitter:** Harden NewX timeline tabs and unlock downloads for 12.50.0-prod.01 ([d0c16c9](https://github.com/crimera/piko/commit/d0c16c9e750d7644a4463a074e4942d29b33bb51))
+* **Twitter:** Hook NewX feature switch peek accessors ([e30aec5](https://github.com/crimera/piko/commit/e30aec5761b628ba496cc97cfab93dc28cfc04d7))
+* **Twitter:** Prefer $default repository seed over Relevance cache check in DefaultReplySortingPatch ([1830e90](https://github.com/crimera/piko/commit/1830e9023937d23d87c2f7f8ee4d7ec7dbdaeb8c))
+* **Twitter:** Support 12.49.0 in RestoreTimelinePositionPatch without native TimelineResumePosition ([e6c2260](https://github.com/crimera/piko/commit/e6c2260ebad630e99d18f2aedf172aa2a46b1394))
+
+### ✨ New Features
+
+* **Instagram:** Add a Saved button to the Home action bar ([#2611](https://github.com/crimera/piko/issues/2611)) ([9dc8fa1](https://github.com/crimera/piko/commit/9dc8fa1141c42c2179551d4e16cd6958e7a8d804))
+* **Instagram:** Add a Saved button to the Inbox action bar ([cc15e1d](https://github.com/crimera/piko/commit/cc15e1daa0c80b369d65b3ca65a09f80da3fc1c3))
+* **Instagram:** Add Copy media comment patch ([#2501](https://github.com/crimera/piko/issues/2501)) ([e0489d7](https://github.com/crimera/piko/commit/e0489d7e18b9e6542e6054b68af20afe1785a04c))
+* **Instagram:** Add Disable feed auto-refresh patch ([8a21c3c](https://github.com/crimera/piko/commit/8a21c3c6eea7a5e0c8f7eac30151379b9c5870bd))
+* **Instagram:** Add Hide follow button patch ([b959094](https://github.com/crimera/piko/commit/b95909422f1eb6d3d45b3e18483ce521efc6f170))
+* **Instagram:** Add Open Reels on Following patch ([2755d97](https://github.com/crimera/piko/commit/2755d9747546c9fc244b5ed5d9c99e3abc580585))
+* **Instagram:** Add options to copy usernames and full names from Stories ([2ac2e99](https://github.com/crimera/piko/commit/2ac2e9936773377792d9fdea13c663b3273d1db7))
+* **Instagram:** Add recommended flags ([d945e51](https://github.com/crimera/piko/commit/d945e5179f476d2743c987641c029ba9118634e4))
+* **Instagram:** Add Saved shortcut to the navigation bar ([#2524](https://github.com/crimera/piko/issues/2524)) ([ce88017](https://github.com/crimera/piko/commit/ce880176faba73b1b643e3942db7d6aa8d40aa63))
+* **Instagram:** Custom Material You seed color ([#2503](https://github.com/crimera/piko/issues/2503)) ([381d7ca](https://github.com/crimera/piko/commit/381d7ca82d5c15b0b43677ee4346912ccb3f6df7))
+* **Instagram:** Integrate DM and story receipts after interactions into anonymous viewing patches ([6b58f26](https://github.com/crimera/piko/commit/6b58f26f989d6f3e03fc959636662bec885a2697))
+* **Instagram:** make splash screen follow active appearance settings ([#2584](https://github.com/crimera/piko/issues/2584)) ([d5136e4](https://github.com/crimera/piko/commit/d5136e4e14586bc7e10c644e61a21e1df8025b9a))
+* **Twitter:** Add Hide profile Grok button patch for NewX ([#2543](https://github.com/crimera/piko/issues/2543)) ([b6977f4](https://github.com/crimera/piko/commit/b6977f4bc27a1904f39c210b85d3bf4a5ce379be))
+* **Twitter:** Add Native text selection menu patch for NewX ([#2505](https://github.com/crimera/piko/issues/2505)) ([664b3b9](https://github.com/crimera/piko/commit/664b3b94501f8f757a2ec60a487f55b9a6a5ca19))
+* **Twitter:** Add NewX support for X 12.53.0 ([#2600](https://github.com/crimera/piko/issues/2600)) ([fe53540](https://github.com/crimera/piko/commit/fe53540ee56a5f76c28baad412491d67de555042))
+* **Twitter:** Redirect NewX gallery viewer Save button downloads ([fee93e9](https://github.com/crimera/piko/commit/fee93e96cc17a1a93bcbd083e3102ca72108b1ab))
+
+### 🚀 Updated App Support
+
+* **Instagram:** Add support for 458.0.0.58.163 ([3be580e](https://github.com/crimera/piko/commit/3be580e8d1f0fa1dab3d5d4b25d80031f08e049a))
+
+### 🔧 Improvements
+
+* **Instagram:** Add icons to the Stories menu and unify the More options icon ([9fbb65f](https://github.com/crimera/piko/commit/9fbb65fef005dd8f2fe3ee7a29783135d1495c23))
+* **Instagram:** Generate recommended flag catalogs for each supported version ([7cf9037](https://github.com/crimera/piko/commit/7cf9037cf11257e39b5bea3fb21f88eb2ac04cda))
+* **Instagram:** Move media link copying and external viewing to More options ([a3b0a8b](https://github.com/crimera/piko/commit/a3b0a8bb75f6fce8472949aa4c0d065991e01b40))
+* **Instagram:** Pause Reels and Stories while download options are open ([02fa073](https://github.com/crimera/piko/commit/02fa073af8a05aa8e24182c71d144b2e909ceee6))
+* **Instagram:** Pause Reels while More options and download dialogs are open ([e4cece5](https://github.com/crimera/piko/commit/e4cece5cad679ff4d46316780677156a200ddf44))
+* **Instagram:** Prefer higher-quality photos and videos when downloading ([3210304](https://github.com/crimera/piko/commit/3210304ad9ade7b934e81254d1e57d64e4e11b5a))
+* **Instagram:** Respect Android's default image and video viewers ([293b4d4](https://github.com/crimera/piko/commit/293b4d4ea6eddd766b16016012c9bb9a71b2603f))
+* **Instagram:** Respect the default player for deleted voice messages ([64176c9](https://github.com/crimera/piko/commit/64176c988af79532d18fb32e4bc9505d8a37a6b2))
+* **Instagram:** Shorten the Copy media comment description ([2b610ab](https://github.com/crimera/piko/commit/2b610ab37fdcb58ef442c3f3206665dd97bebf10))
+* **Instagram:** Treat DM reactions as replies when marking chats as read ([9824507](https://github.com/crimera/piko/commit/98245073f88c26c46dde4e63bab45a9b9f1088ea))
+* **patches:** Speed up patch loading and matching with Morphe Patcher 2.9.1 ([0691cb8](https://github.com/crimera/piko/commit/0691cb880fea8eda7e4f23952c43620727dd0142))
+
+## [3.13.0-dev.5](https://github.com/crimera/piko/compare/v3.13.0-dev.4...v3.13.0-dev.5) (2026-12-23)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Keep Reels above the tab bar with a custom startup tab ([#2622](https://github.com/crimera/piko/issues/2622)) ([66deb62](https://github.com/crimera/piko/commit/66deb6231a88b4ad6dd2b4c603437fe94b0e39c9))
+* **Instagram:** Keep using a cached video after Instagram signs its link again ([#2628](https://github.com/crimera/piko/issues/2628)) ([c3e6ebe](https://github.com/crimera/piko/commit/c3e6ebe45c1a91be13ca732978db610e5444b555))
+* **Instagram:** Scroll smoothly to the oldest chat message ([7df0d58](https://github.com/crimera/piko/commit/7df0d589b668944babd406e02c16c42d55951f1a))
+* **Instagram:** Show the splash screen immediately when opening from the app icon ([#2624](https://github.com/crimera/piko/issues/2624)) ([b053c5e](https://github.com/crimera/piko/commit/b053c5ebaf74fb224efea4c140989f008ad4788f))
+
+### 🔧 Improvements
+
+* **Instagram:** Add icons to the Stories menu and unify the More options icon ([9fbb65f](https://github.com/crimera/piko/commit/9fbb65fef005dd8f2fe3ee7a29783135d1495c23))
+
+## [3.13.0-dev.4](https://github.com/crimera/piko/compare/v3.13.0-dev.3...v3.13.0-dev.4) (2026-12-22)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** make buttons follow active Material You colors ([#2603](https://github.com/crimera/piko/issues/2603)) ([5c5c6c2](https://github.com/crimera/piko/commit/5c5c6c29553476880676f5d09cf8b425db5975da))
+* **Instagram:** Respect the default viewer for saved Instants ([#2618](https://github.com/crimera/piko/issues/2618)) ([ba4a328](https://github.com/crimera/piko/commit/ba4a328672f378dd41391bcfa1ba28d82b8b7718)), closes [#2284](https://github.com/crimera/piko/issues/2284)
+
+### ✨ New Features
+
+* **Instagram:** Add a Saved button to the Home action bar ([#2611](https://github.com/crimera/piko/issues/2611)) ([9dc8fa1](https://github.com/crimera/piko/commit/9dc8fa1141c42c2179551d4e16cd6958e7a8d804))
+* **Instagram:** Add a Saved button to the Inbox action bar ([cc15e1d](https://github.com/crimera/piko/commit/cc15e1daa0c80b369d65b3ca65a09f80da3fc1c3))
+* **Instagram:** Add Disable feed auto-refresh patch ([8a21c3c](https://github.com/crimera/piko/commit/8a21c3c6eea7a5e0c8f7eac30151379b9c5870bd))
+* **Instagram:** Add Hide follow button patch ([b959094](https://github.com/crimera/piko/commit/b95909422f1eb6d3d45b3e18483ce521efc6f170))
+* **Instagram:** Add Open Reels on Following patch ([2755d97](https://github.com/crimera/piko/commit/2755d9747546c9fc244b5ed5d9c99e3abc580585))
+* **Instagram:** Add options to copy usernames and full names from Stories ([2ac2e99](https://github.com/crimera/piko/commit/2ac2e9936773377792d9fdea13c663b3273d1db7))
+* **Instagram:** Add recommended flags ([d945e51](https://github.com/crimera/piko/commit/d945e5179f476d2743c987641c029ba9118634e4))
+* **Instagram:** Integrate DM and story receipts after interactions into anonymous viewing patches ([6b58f26](https://github.com/crimera/piko/commit/6b58f26f989d6f3e03fc959636662bec885a2697))
+
+### 🔧 Improvements
+
+* **Instagram:** Generate recommended flag catalogs for each supported version ([7cf9037](https://github.com/crimera/piko/commit/7cf9037cf11257e39b5bea3fb21f88eb2ac04cda))
+* **Instagram:** Move media link copying and external viewing to More options ([a3b0a8b](https://github.com/crimera/piko/commit/a3b0a8bb75f6fce8472949aa4c0d065991e01b40))
+* **Instagram:** Pause Reels and Stories while download options are open ([02fa073](https://github.com/crimera/piko/commit/02fa073af8a05aa8e24182c71d144b2e909ceee6))
+* **Instagram:** Pause Reels while More options and download dialogs are open ([e4cece5](https://github.com/crimera/piko/commit/e4cece5cad679ff4d46316780677156a200ddf44))
+* **Instagram:** Respect Android's default image and video viewers ([293b4d4](https://github.com/crimera/piko/commit/293b4d4ea6eddd766b16016012c9bb9a71b2603f))
+* **Instagram:** Respect the default player for deleted voice messages ([64176c9](https://github.com/crimera/piko/commit/64176c988af79532d18fb32e4bc9505d8a37a6b2))
+* **Instagram:** Treat DM reactions as replies when marking chats as read ([9824507](https://github.com/crimera/piko/commit/98245073f88c26c46dde4e63bab45a9b9f1088ea))
+* **patches:** Speed up patch loading and matching with Morphe Patcher 2.9.1 ([0691cb8](https://github.com/crimera/piko/commit/0691cb880fea8eda7e4f23952c43620727dd0142))
+
+## [3.13.0-dev.3](https://github.com/crimera/piko/compare/v3.13.0-dev.2...v3.13.0-dev.3) (2026-12-19)
+
+### 🐛 Bug Fixes
+
+* **Instagram:** Download carousel photos at higher resolution ([3859a7d](https://github.com/crimera/piko/commit/3859a7d16202f7204f2b270923f708cb73258aaa))
+* **Instagram:** Hide suggested accounts between stories ([c9fc1df](https://github.com/crimera/piko/commit/c9fc1dff83cea8474f097f128467aaabedf8cbdd))
+* **Instagram:** Preserve custom app icon edge colors during launcher animations ([216f3ed](https://github.com/crimera/piko/commit/216f3ed555fe6bdd76b09d9479b90251deb18649))
+
+### ✨ New Features
+
+* **Instagram:** make splash screen follow active appearance settings ([#2584](https://github.com/crimera/piko/issues/2584)) ([d5136e4](https://github.com/crimera/piko/commit/d5136e4e14586bc7e10c644e61a21e1df8025b9a))
+* **Twitter:** Add NewX support for X 12.53.0 ([#2600](https://github.com/crimera/piko/issues/2600)) ([fe53540](https://github.com/crimera/piko/commit/fe53540ee56a5f76c28baad412491d67de555042))
+* **Twitter:** Redirect NewX gallery viewer Save button downloads ([fee93e9](https://github.com/crimera/piko/commit/fee93e96cc17a1a93bcbd083e3102ca72108b1ab))
+
+### 🔧 Improvements
+
+* **Instagram:** Prefer higher-quality photos and videos when downloading ([3210304](https://github.com/crimera/piko/commit/3210304ad9ade7b934e81254d1e57d64e4e11b5a))
+
 ## [3.13.0-dev.2](https://github.com/crimera/piko/compare/v3.13.0-dev.1...v3.13.0-dev.2) (2026-12-13)
 
 ### 🐛 Bug Fixes

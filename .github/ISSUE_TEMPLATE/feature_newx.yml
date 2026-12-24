@@ -1,0 +1,28 @@
+name: "⭐ NewX feature"
+description: Request a NewX feature.
+title: "feature(NewX): "
+labels: ["enhancement", "newx"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search [open and closed issues](https://github.com/crimera/piko/issues?q=is%3Aissue) before posting.
+        Feature requests are accepted only for Twitter, NewX and Instagram. Keep the title prefix unchanged.
+
+  - type: textarea
+    id: feature
+    attributes:
+      label: Feature description
+      description: Describe what the feature should do and how it should work.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: acknowledgements
+    attributes:
+      label: Checklist
+      options:
+        - label: I have checked for duplicate issues, including closed ones.
+          required: true
+        - label: This request is for NewX.
+          required: true

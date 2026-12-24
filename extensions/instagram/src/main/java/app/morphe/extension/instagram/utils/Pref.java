@@ -108,6 +108,12 @@ public class Pref {
                 && (SharedPref.getBooleanPref(Settings.VIEW_STORIES_ANONYMOUSLY) || getTurnOnAllGhostModes());
     }
 
+    public static boolean markStorySeenAfterInteraction() {
+        return SettingsStatus.markStorySeenAfterInteraction
+                && (SharedPref.getBooleanPref(Settings.MARK_STORY_SEEN_AFTER_INTERACTION) || getTurnOnAllGhostModes())
+                && viewStoriesAnonymously();
+    }
+
     public static boolean viewLiveAnonymously() {
         return SettingsStatus.viewLiveAnonymously
                 && (SharedPref.getBooleanPref(Settings.VIEW_LIVE_ANONYMOUSLY) || getTurnOnAllGhostModes());
@@ -130,7 +136,8 @@ public class Pref {
     }
 
     public static boolean markAsReadAfterReply() {
-        return SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY) && SettingsStatus.markAsReadAfterReply;
+        return SettingsStatus.markAsReadAfterReply
+                && (SharedPref.getBooleanPref(Settings.MARK_AS_READ_AFTER_REPLY) || getTurnOnAllGhostModes());
     }
 
     // Return false = call the message seen api.
@@ -152,6 +159,10 @@ public class Pref {
             return false;
         }
         return viewDmAnonymously || allGhostModes;
+    }
+
+    public static boolean openReelsOnFollowing() {
+        return SettingsStatus.openReelsOnFollowing && SharedPref.getBooleanPref(Settings.OPEN_REELS_ON_FOLLOWING);
     }
 
     public static boolean resumeReelsAfterScrolling() {
@@ -192,6 +203,10 @@ public class Pref {
 
     public static boolean hideFeedPosts() {
         return SharedPref.getBooleanPref(Settings.HIDE_FEED_POSTS) && SettingsStatus.hideFeedPosts;
+    }
+
+    public static boolean disableFeedAutoRefresh() {
+        return SettingsStatus.disableFeedAutoRefresh && SharedPref.getBooleanPref(Settings.DISABLE_FEED_AUTO_REFRESH);
     }
 
     public static boolean hideStoriesTray() {
@@ -365,9 +380,26 @@ public class Pref {
         return lockable(Settings.HIDE_GROUP_CREATION_BUTTON_ON_SHARESHEET);
     }
 
-       public static boolean showReelsFollowButton(boolean original) {
-        boolean hide = lockable(Settings.HIDE_REELS_FOLLOW_BUTTON) && SettingsStatus.hideReelsFollowButton;
-        return original && !hide;
+    private static boolean isFollowButtonHidden(String location) {
+        if (!SettingsStatus.hideFollowButton) return false;
+
+        if ("reels".equals(location) && FocusLock.isForced(Settings.HIDE_REELS_FOLLOW_BUTTON)) {
+            return true;
+        }
+
+        return Settings.HIDE_FOLLOW_BUTTON_SURFACES.selectedLocations().contains(location);
+    }
+
+    public static boolean showFeedFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("posts");
+    }
+
+    public static boolean showReelsFollowButton(boolean original) {
+        return original && !isFollowButtonHidden("reels");
+    }
+
+    public static int storyFollowButtonState(int original) {
+        return isFollowButtonHidden("stories") ? 0 : original;
     }
 
     public static boolean enableDevOptions() {
@@ -401,10 +433,6 @@ public class Pref {
 
     public static boolean loopStory() {
         return SharedPref.getBooleanPref(Settings.LOOP_STORY);
-    }
-
-    public static int storyFollowButtonState(int original) {
-        return SharedPref.getBooleanPref(Settings.HIDE_STORY_FOLLOW_BUTTON) ? 0 : original;
     }
 
     public static boolean viewStoryMentions() {
@@ -560,7 +588,28 @@ public class Pref {
     }
 
     public static Set<String> mainFeedActionBarButtons() {
-        return loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true);
+        return availableActionBarButtons(loadAndMigrateActionBarButtons(Settings.ACTION_BAR_MAIN_FEED, true));
+    }
+
+    public static Set<String> inboxActionBarButtons() {
+        return availableActionBarButtons(SharedPref.getSetPref(Settings.ACTION_BAR_INBOX));
+    }
+
+    public static boolean hasCustomActionBarButtons(Set<String> buttons) {
+        return buttons.contains(Constants.AB_SETTINGS_ICON)
+                || buttons.contains(Constants.AB_SAVED_ICON)
+                || (buttons.contains(Constants.AB_GHOST_MODE_ICON) && SettingsStatus.hasGhostModeFeatures());
+    }
+
+    private static Set<String> availableActionBarButtons(Set<String> buttons) {
+        if (SettingsStatus.customizeNavigationBar || !buttons.contains(Constants.AB_SAVED_ICON)) {
+            return buttons;
+        }
+
+        // Keep the stored choice without forcing a different header when the navigation patch is absent.
+        Set<String> available = new HashSet<>(buttons);
+        available.remove(Constants.AB_SAVED_ICON);
+        return available;
     }
 
     public static Set<String> userProfileActionBarButtons() {
@@ -623,10 +672,6 @@ public class Pref {
 
     public static boolean showChatVideoCallButton(boolean available) {
         return available && chatActionsWithCallDefaults().contains(Constants.AB_VIDEO_CALL_ICON);
-    }
-
-    public static Set<String> inboxActionBarButtons() {
-        return SharedPref.getSetPref(Settings.ACTION_BAR_INBOX);
     }
 
     public static Set<String> filterStoryByType() {

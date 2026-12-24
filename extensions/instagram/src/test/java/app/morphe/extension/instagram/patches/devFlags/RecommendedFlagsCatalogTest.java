@@ -13,6 +13,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -22,15 +23,16 @@ import org.robolectric.annotation.Config;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import app.morphe.extension.instagram.constants.Constants;
+import app.morphe.extension.instagram.settings.SettingsStatus;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 30, manifest = Config.NONE)
@@ -39,84 +41,112 @@ public class RecommendedFlagsCatalogTest {
             "patches/src/main/kotlin/app/crimera/patches/instagram/utils/Constants.kt";
 
     private String version;
-    private FeatureFlagsTest.Host host;
-    private Path catalogFile;
-    private JSONArray catalog;
-    private Set<String> mapped;
+    private JSONObject source;
+    private JSONObject catalog;
+    private Map<String, String> mapped;
 
     @Before
     public void loadCatalog() throws Exception {
         Path root = repositoryRoot();
         version = recommendedVersion(root);
-        host = FeatureFlagsTest.createHost(version);
+        FeatureFlagsTest.Host host = FeatureFlagsTest.createHost(version);
         Path directory = root.resolve("docs/mappings");
         Path mapping = directory.resolve(version + ".json");
-        mapped = mappedIds(readArray(mapping));
-        catalogFile = directory.resolve(Constants.REC_FLAGS + ".json");
-        catalog = readArray(catalogFile);
+        mapped = mappedNames(readArray(mapping));
+        source = readCatalog(directory.resolve("recommended_flags.json"));
+        Path published = directory.resolve("recommended_flags").resolve(version + ".json");
+        catalog = readCatalog(published);
+        FeatureFlagsTest.installCatalog(host, Files.readAllBytes(published));
+    }
+
+    @After
+    public void resetPatchStatus() {
+        SettingsStatus.recommendedFlags = false;
     }
 
     @Test
-    public void catalogExclusionsMatchRecommendedVersion() throws Exception {
-        Set<String> excluded = RecommendedFlags.unavailableFlags();
-        List<String> differences = new ArrayList<>();
-        for (int i = 0; i < catalog.length(); i++) {
-            JSONObject entry = catalog.getJSONObject(i);
-            checkExclusions(entry, excluded, differences);
-            JSONArray parameters = entry.optJSONArray("parameters");
-            if (parameters == null) continue;
-            for (int j = 0; j < parameters.length(); j++) {
-                checkExclusions(parameters.getJSONObject(j), excluded, differences);
+    public void buildPublishesOnlyMappedIdsForTheRecommendedVersion() throws Exception {
+        assertEquals(version, catalog.getString("version"));
+        JSONArray flags = catalog.getJSONArray("flags");
+        assertTrue(flags.length() > 0);
+        Map<String, String> active = new HashMap<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < flags.length(); i++) {
+            JSONObject flag = flags.getJSONObject(i);
+            String code = flag.getString("code");
+            String key = flag.optString("key", code);
+            assertTrue("Duplicate preference " + key, active.put(key, code) == null);
+            for (String id : code.split(",", -1)) {
+                assertTrue("Unmapped ID " + id, mapped.containsKey(id));
+                assertTrue("Duplicate ID " + id, seen.add(id));
             }
         }
-        assertTrue("Instagram " + version + "\n" + String.join("\n", differences), differences.isEmpty());
+        RecommendedFlags.Catalog bundled = RecommendedFlags.readCatalog(false);
+        assertEquals(seen, bundled.activeIds);
+
+        JSONArray originals = source.getJSONArray("flags");
+        Set<String> disabled = excludedIds(originals);
+        for (int i = 0; i < originals.length(); i++) {
+            JSONObject original = originals.getJSONObject(i);
+            String key = original.getString("code");
+            List<String> supported = new ArrayList<>();
+            for (String id : key.split(",", -1)) {
+                if (isSupported(id, disabled, bundled)) supported.add(id);
+            }
+            assertEquals(original.getString("name"), supported.isEmpty() ? null : String.join(",", supported),
+                    active.remove(key));
+        }
+        assertTrue("Unexpected preferences " + active, active.isEmpty());
     }
 
-    private void checkExclusions(JSONObject entry, Set<String> excluded, List<String> differences)
-            throws Exception {
-        String name = entry.getString("name");
-        for (String id : entry.getString("code").split(",", -1)) {
-            assertFalse("Empty flag ID in " + name, id.trim().isEmpty());
-            if (!mapped.contains(id) && !excluded.contains(id)) {
-                differences.add("Missing exclusion: " + id + " (" + name + ")");
-            } else if (mapped.contains(id) && excluded.contains(id)) {
-                differences.add("Incorrect exclusion: " + id + " (" + name + ")");
+    private boolean isSupported(String id, Set<String> disabled, RecommendedFlags.Catalog bundled) {
+        if (disabled.contains(id)) return false;
+        if (id.contains("::") || disabled.stream().noneMatch(field -> field.startsWith(id + "::"))) return true;
+
+        Set<String> fields = new HashSet<>();
+        for (String field : mapped.keySet()) {
+            if (field.startsWith(id + "::") && !disabled.contains(field)) fields.add(field);
+        }
+        Map<String, Boolean> choice = new HashMap<>(Map.of(id, true));
+        bundled.filterOverrides(choice, Set.of());
+        assertEquals("Group override " + id, fields, choice.keySet());
+        return !fields.isEmpty();
+    }
+
+    private Set<String> excludedIds(JSONArray originals) throws Exception {
+        JSONArray excluded = source.getJSONObject("exclude").optJSONArray(version);
+        Set<String> disabled = new HashSet<>();
+        if (excluded != null) {
+            for (int i = 0; i < excluded.length(); i++) disabled.add(excluded.getString(i));
+        }
+        for (int i = 0; i < originals.length(); i++) {
+            JSONObject original = originals.getJSONObject(i);
+            JSONObject names = original.getJSONObject("_comment");
+            for (String id : original.getString("code").split(",", -1)) {
+                if (!names.getString(id).equals(mapped.get(id))) disabled.add(id);
             }
         }
+        return disabled;
     }
 
     @Test
-    public void catalogShowsOnlySupportedChoices() throws Exception {
-        Files.copy(catalogFile, host.getFilesDir().toPath().resolve(catalogFile.getFileName()),
-                StandardCopyOption.REPLACE_EXISTING);
-        Set<String> visible = new HashSet<>();
-        List<String> errors = new ArrayList<>();
-        for (Flag flag : RecommendedFlags.getFlags(false)) {
-            String code = flag.getCode().key;
-            visible.add(code);
-            if (supportedCount(code) == 0) errors.add("Unsupported choice: " + code);
+    public void bundledFlagsKeepTheirOriginalKeysAndSkipSeparateFeatures() throws Exception {
+        List<String> expected = new ArrayList<>();
+        JSONArray entries = catalog.getJSONArray("flags");
+        for (int i = 0; i < entries.length(); i++) {
+            JSONObject entry = entries.getJSONObject(i);
+            String key = entry.optString("key", entry.getString("code"));
+            if (!HookFlags.ownsCatalogEntry(key)) expected.add(key);
         }
+        List<String> visible = new ArrayList<>();
+        for (Flag flag : RecommendedFlags.getFlags(false)) visible.add(flag.getCode().key);
         assertFalse("No recommended flags loaded for " + version, visible.isEmpty());
-
-        // Saved choices use the original group key even when only some IDs survive a bump.
-        for (int i = 0; i < catalog.length(); i++) {
-            JSONObject entry = catalog.getJSONObject(i);
-            String code = entry.getString("code");
-            int supported = supportedCount(code);
-            if (supported > 0 && supported < code.split(",").length
-                    && !HookFlags.ownsCatalogEntry(code) && !visible.contains(code)) {
-                errors.add("Missing group: " + code + " (" + entry.getString("name") + ")");
-            }
-        }
-        assertTrue("Instagram " + version + "\n" + String.join("\n", errors), errors.isEmpty());
+        assertEquals(expected, visible);
     }
 
-    private int supportedCount(String code) {
-        int count = 0;
-        for (String id : code.split(",")) {
-            if (mapped.contains(id)) count++;
-        }
-        return count;
+    private static JSONObject readCatalog(Path file) throws Exception {
+        assertTrue("Missing " + file, Files.isRegularFile(file));
+        return new JSONObject(new String(Files.readAllBytes(file), UTF_8));
     }
 
     private static Path repositoryRoot() {
@@ -149,18 +179,18 @@ public class RecommendedFlagsCatalogTest {
         return rows;
     }
 
-    private static Set<String> mappedIds(JSONArray rows) throws Exception {
-        Set<String> ids = new HashSet<>();
+    private static Map<String, String> mappedNames(JSONArray rows) throws Exception {
+        Map<String, String> names = new HashMap<>();
         for (int i = 0; i < rows.length(); i++) {
             // Each row holds groupId:name followed by pairs of fieldId:name.
             String[] fields = rows.getString(i).split(":", -1);
             assertFalse("Empty group ID at row " + i, fields[0].isEmpty());
-            ids.add(fields[0]);
+            names.put(fields[0], fields[1]);
             for (int j = 2; j < fields.length; j += 2) {
                 assertFalse("Empty field ID in group " + fields[0], fields[j].isEmpty());
-                ids.add(fields[0] + "::" + fields[j]);
+                names.put(fields[0] + "::" + fields[j], fields[1] + "::" + fields[j + 1]);
             }
         }
-        return ids;
+        return names;
     }
 }
