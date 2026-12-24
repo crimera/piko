@@ -90,6 +90,7 @@ private const val GROK_PACKAGE = "Lcom/x/urt/items/post/translate/grok/"
 private const val TRANSLATE_METHOD = "translate(Ljava/lang/Object;Ljava/lang/Object;)Z"
 private const val SHOULD_ENABLE_FEATURE_METHOD = "shouldEnableFeature(Z)Z"
 private const val SHOULD_ENABLE_POLL_METHOD = "shouldEnablePollTranslation(Z)Z"
+private const val SHOULD_CREATE_PRESENTER_METHOD = "shouldCreatePresenter(Z)Z"
 private const val SHOULD_SHOW_BUTTON_METHOD = "shouldShowButton(Z)Z"
 private const val USE_ORIGINAL_SETTINGS_METHOD = "useOriginalSettings(Z)Z"
 private const val POLL_CHOICES_METHOD = "pollChoicesFromBindings(Ljava/util/Map;)Ljava/util/List;"
@@ -964,10 +965,10 @@ private fun patchVisibility(path: ResolvedTranslationPath) {
         ).method
 
     patchFlagResult(factory, POST_TRANSLATION_FEATURE_FLAG, SHOULD_ENABLE_FEATURE_METHOD)
-    patchEligibilityResult(factory, path.modelEligibilityGetter)
+    patchEligibilityResult(factory, path.modelEligibilityGetter, SHOULD_CREATE_PRESENTER_METHOD)
     patchFlagResult(path.presenterComposeMethod, POLL_TRANSLATION_FEATURE_FLAG, SHOULD_ENABLE_POLL_METHOD)
     patchFlagResult(path.presenterComposeMethod, POST_AUTO_TRANSLATION_FEATURE_FLAG, USE_ORIGINAL_SETTINGS_METHOD)
-    patchEligibilityResult(path.presenterComposeMethod, path.modelEligibilityGetter)
+    patchEligibilityResult(path.presenterComposeMethod, path.modelEligibilityGetter, SHOULD_SHOW_BUTTON_METHOD)
 }
 
 private fun Match.constructsPresenter(presenterDescriptor: String): Boolean {
@@ -992,7 +993,11 @@ private fun Match.constructsPresenter(presenterDescriptor: String): Boolean {
     return related.size == 1
 }
 
-private fun patchEligibilityResult(method: MutableMethod, getter: MethodReference) {
+private fun patchEligibilityResult(
+    method: MutableMethod,
+    getter: MethodReference,
+    bridgeMethod: String,
+) {
     val call =
         requireExactlyOne(
             "NewX model translation eligibility call in $method",
@@ -1002,7 +1007,7 @@ private fun patchEligibilityResult(method: MutableMethod, getter: MethodReferenc
         )
     val result = findBooleanResult(method, call.index)
         ?: throw PatchException("NewX eligibility result is not consumed by one conditional for $getter in $method")
-    method.patchBooleanResult(result, SHOULD_SHOW_BUTTON_METHOD)
+    method.patchBooleanResult(result, bridgeMethod)
 }
 
 private fun patchFlagResult(method: MutableMethod, flag: String, bridgeMethod: String) {

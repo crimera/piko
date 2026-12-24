@@ -163,9 +163,14 @@ public final class PostTranslator {
         return true;
     }
 
+    /** Instantiates NewX's translation presenter when native eligibility, force-show, or auto-translate is active. */
+    public static boolean shouldCreatePresenter(boolean original) {
+        return original || forceButtonEnabled() || AutoTranslate.enabled();
+    }
+
     /** Keeps NewX's native eligibility result unless the force-show preference is enabled. */
     public static boolean shouldShowButton(boolean original) {
-        return original || forceButtonEnabled() || AutoTranslate.enabled();
+        return original || forceButtonEnabled();
     }
 
     /** Keeps NewX's Grok UI enabled when its original flag is set or a forced or inline translation is active. */
