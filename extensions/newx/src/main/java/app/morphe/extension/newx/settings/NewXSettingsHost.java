@@ -2,6 +2,7 @@ package app.morphe.extension.newx.settings;
 
 import app.morphe.extension.crimera.settings.SettingsHost;
 import app.morphe.extension.crimera.theme.PikoTheme;
+import app.morphe.extension.newx.adblock.AdblockFragment;
 import app.morphe.extension.newx.featureswitches.FeatureSwitchStore;
 import app.morphe.extension.newx.postfilter.PostFilterRuleStore;
 import app.morphe.extension.newx.timeline.ForYouTopicFilter;
@@ -32,6 +33,7 @@ public final class NewXSettingsHost {
 
     /** The backup exports whatever settings are loaded, so create the lazily built stores first. */
     private static void loadStoresForBackup() {
+        AdblockFragment.loadSettings();
         FeatureSwitchStore.shared();
         ForYouTopicFilter.shared().enabled.get();
         PostFilterRuleStore.shared();
