@@ -239,6 +239,13 @@ public class ScreenBuilder {
             screen.addPreference(helper.switchPreference(
                     str("piko_open_reels_on_following"), "", Settings.OPEN_REELS_ON_FOLLOWING));
         }
+        if (SettingsStatus.disableSpeedLock) {
+            screen.addPreference(helper.switchPreference(
+                    str("piko_disable_speed_lock"),
+                    str("piko_disable_speed_lock_desc"),
+                    Settings.DISABLE_SPEED_LOCK
+            ));
+        }
         if (SettingsStatus.resumeReelsAfterScrolling) {
             screen.addPreference(helper.switchPreference(
                     str("piko_resume_reels_after_scrolling"),

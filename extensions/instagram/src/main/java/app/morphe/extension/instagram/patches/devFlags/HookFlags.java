@@ -159,6 +159,13 @@ public class HookFlags {
             overrides.put("100761::11", true); // enable_reels_sticky_following_subtab_inline_switch
         }
 
+        if (Pref.disableSpeedLock()) {
+            // Holding still plays at 2x. Only the swipe that keeps it at 2x is turned off.
+            overrides.put("84259::55", false); // ig_android_fast_reels_fbidv2::enable_lockup
+            overrides.put("84259::61", false); // ig_android_fast_reels_fbidv2::enable_lockup_on_ads
+            overrides.put("127920::92", false); // ig_android_longform_video::enable_2x_lock
+        }
+
         previous.keySet().removeAll(SUGGESTED_ACCOUNT_KEYS);
         if (hideSuggestedAccounts) {
             overrides.put(PROFILE_SUGGESTIONS, false);

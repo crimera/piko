@@ -243,6 +243,8 @@ public class SettingsStatus {
     public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
     public static boolean openReelsOnFollowing = false;
     public static void openReelsOnFollowing() { openReelsOnFollowing = true; }
+    public static boolean disableSpeedLock = false;
+    public static void disableSpeedLock() { disableSpeedLock = true; }
     public static boolean resumeReelsAfterScrolling = false;
     public static void resumeReelsAfterScrolling() { resumeReelsAfterScrolling = true; }
     public static boolean hideReelsCommentBar = false;
@@ -282,7 +284,7 @@ public class SettingsStatus {
                 || copyMediaCommentButton || saveMediaCommentButton;
     }
     public static boolean reelsSection() {
-        return openReelsOnFollowing || resumeReelsAfterScrolling || hideReelsCommentBar;
+        return openReelsOnFollowing || disableSpeedLock || resumeReelsAfterScrolling || hideReelsCommentBar;
     }
 
     //Font section.
@@ -352,6 +354,7 @@ public class SettingsStatus {
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_share_button"), SettingsStatus.hideShareButton);
         PATCH_STATUS_BY_TITLE.put(str("piko_improve_image_viewing"), SettingsStatus.improveImageViewing);
         PATCH_STATUS_BY_TITLE.put(str("piko_open_reels_on_following"), SettingsStatus.openReelsOnFollowing);
+        PATCH_STATUS_BY_TITLE.put(str("piko_disable_speed_lock"), SettingsStatus.disableSpeedLock);
         PATCH_STATUS_BY_TITLE.put(str("piko_resume_reels_after_scrolling"), SettingsStatus.resumeReelsAfterScrolling);
         PATCH_STATUS_BY_TITLE.put(str("piko_hide_reels_comment_bar"), SettingsStatus.hideReelsCommentBar);
         PATCH_STATUS_BY_TITLE.put(str("piko_unlimited_replays"), SettingsStatus.unlimitedReplaysOnEphemeralMedia);

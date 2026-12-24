@@ -74,6 +74,7 @@ public class FeatureFlagsTest {
         SettingsStatus.recommendedFlags = false;
         SettingsStatus.disableDiscoverPeople = false;
         SettingsStatus.openReelsOnFollowing = false;
+        SettingsStatus.disableSpeedLock = false;
         SettingsStatus.customizeNavigationBar = false;
         SettingsStatus.viewStoriesAnonymously = false;
     }
@@ -442,6 +443,28 @@ public class FeatureFlagsTest {
         assertEquals(Map.of("100761::3", true, "100761::11", true), overrides);
 
         SettingsStatus.openReelsOnFollowing = false;
+        overrides.clear();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+    }
+
+    @Test
+    public void speedLockIsOnlyDisabledWhenThePatchIsIncludedAndTheOptionIsOn() {
+        createHost();
+        Map<String, Boolean> overrides = new HashMap<>();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+
+        // The option is off by default even when the patch is included.
+        SettingsStatus.disableSpeedLock();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertTrue(overrides.isEmpty());
+
+        settings.edit().putBoolean(Settings.DISABLE_SPEED_LOCK.key, true).apply();
+        HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
+        assertEquals(Map.of("84259::55", false, "84259::61", false, "127920::92", false), overrides);
+
+        SettingsStatus.disableSpeedLock = false;
         overrides.clear();
         HookFlags.applyFeatureFlags(settings, new HashMap<>(), overrides, false);
         assertTrue(overrides.isEmpty());

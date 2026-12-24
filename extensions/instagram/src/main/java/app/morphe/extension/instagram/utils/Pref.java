@@ -165,6 +165,10 @@ public class Pref {
         return SettingsStatus.openReelsOnFollowing && SharedPref.getBooleanPref(Settings.OPEN_REELS_ON_FOLLOWING);
     }
 
+    public static boolean disableSpeedLock() {
+        return SettingsStatus.disableSpeedLock && SharedPref.getBooleanPref(Settings.DISABLE_SPEED_LOCK);
+    }
+
     public static boolean resumeReelsAfterScrolling() {
         return SharedPref.getBooleanPref(Settings.RESUME_REELS_AFTER_SCROLLING);
     }

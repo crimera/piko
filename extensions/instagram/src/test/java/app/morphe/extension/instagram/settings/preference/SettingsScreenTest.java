@@ -91,6 +91,7 @@ public class SettingsScreenTest {
         SettingsStatus.followBackIndicator = installed;
         SettingsStatus.moreOptionsOnPost = installed;
         SettingsStatus.openReelsOnFollowing = installed;
+        SettingsStatus.disableSpeedLock = installed;
         SettingsStatus.hideReelsCommentBar = installed;
         SettingsStatus.loopStory = installed;
         SettingsStatus.instantsDownload = installed;
