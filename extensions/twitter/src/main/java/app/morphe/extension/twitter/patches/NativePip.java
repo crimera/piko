@@ -42,6 +42,7 @@ public final class NativePip {
     @RequiresApi(31)
     public static void setAutoEnter(PictureInPictureParams.Builder builder, boolean playing) {
         isPlaying = playing;
+        ScreenOffPlayback.setPlaying(playing);
         builder.setAutoEnterEnabled(playing && (AUTO_ENTER_WORKS || !Pref.enableForcePip()));
     }
 

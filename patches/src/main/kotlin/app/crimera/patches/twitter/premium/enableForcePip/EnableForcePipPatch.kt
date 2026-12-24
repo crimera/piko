@@ -11,7 +11,9 @@ import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.twitter.utils.enableSettings
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
 import app.morphe.patcher.checkCast
+import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -20,26 +22,29 @@ import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
+import app.morphe.patcher.opcode
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.util.addMethod
 import app.morphe.patcher.util.findFreeRegister
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.util.indexOfFirstInstructionOrThrow
 import app.morphe.util.indexOfFirstInstructionReversedOrThrow
-import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 
 private const val EXTENSION_CLASS = "$PATCHES_DESCRIPTOR/NativePip;"
+private const val SCREEN_OFF_CLASS = "$PATCHES_DESCRIPTOR/ScreenOffPlayback;"
 private const val NATIVE_PIP_FLAG = "android_immersive_media_player_native_pip_enabled"
 
 /** Provides either the native PiP controller or a stub that supports nothing. */
@@ -128,6 +133,108 @@ private object ChromeOrientationFingerprint : Fingerprint(
         ),
 )
 
+/** Closes the player when its PiP window is hidden. */
+private object ClosePipFingerprint : Fingerprint(
+    definingClass = "/immersive/ui/nativepip/",
+    returnType = "Ljava/lang/Object;",
+    filters =
+        listOf(
+            fieldAccess(name = "ON_HIDE"),
+            methodCall(definingClass = "Lcom/twitter/app/common/activity/", returnType = "V"),
+        ),
+)
+
+private object EnterPipFingerprint : Fingerprint(
+    definingClass = "/immersive/ui/nativepip/",
+    filters = listOf(methodCall(definingClass = "Landroid/app/Activity;", name = "enterPictureInPictureMode")),
+)
+
+/** Stores the progress of the video in the player. */
+private object ProgressFingerprint : Fingerprint(
+    definingClass = "/immersive/ui/videoplayer/",
+    returnType = "V",
+    filters = listOf(fieldAccess(opcode = Opcode.IPUT_OBJECT, type = PROGRESS_CLASS)),
+)
+
+private const val PROGRESS_CLASS = "Lcom/twitter/media/av/model/i;"
+
+private const val AUTOPLAY_CLASS = "Lcom/twitter/media/av/autoplay/"
+
+/** Starts the visible videos of a list. */
+private object StartVideosFingerprint : Fingerprint(
+    definingClass = AUTOPLAY_CLASS,
+    returnType = "V",
+    parameters = listOf(),
+    filters =
+        listOf(
+            opcode(Opcode.CONST_4),
+            fieldAccess(opcode = Opcode.IPUT_BOOLEAN, type = "Z", location = MatchAfterImmediately()),
+            fieldAccess(
+                opcode = Opcode.IGET_OBJECT,
+                type = "Landroid/view/ViewGroup;",
+                location = MatchAfterImmediately(),
+            ),
+        ),
+)
+
+/** Stops the player when the app goes to the background, unless its configuration allows playing there. */
+private object AppInBackgroundFingerprint : Fingerprint(
+    definingClass = "Lcom/twitter/media/av/player/",
+    returnType = "V",
+    parameters = listOf("Ljava/lang/Object;"),
+    filters =
+        listOf(
+            methodCall(name = "booleanValue"),
+            opcode(Opcode.MOVE_RESULT, location = MatchAfterImmediately()),
+            fieldAccess(name = "HARD"),
+        ),
+)
+
+/** Remembers whether the video was playing, then pauses it because the app is hidden. */
+private object VideoHiddenFingerprint : Fingerprint(
+    definingClass = AUTOPLAY_CLASS,
+    returnType = "V",
+    parameters = listOf(),
+    filters =
+        listOf(
+            methodCall(definingClass = "Lcom/twitter/media/av/player/", parameters = listOf(), returnType = "Z"),
+            fieldAccess(opcode = Opcode.IPUT_BOOLEAN),
+            methodCall(definingClass = "Lcom/twitter/media/av/player/", parameters = listOf()),
+        ),
+)
+
+/** Stores whether the app is in multi-window mode and informs listeners. */
+private object MultiWindowFingerprint : Fingerprint(
+    definingClass = "Lcom/twitter/util/app/",
+    returnType = "V",
+    parameters = listOf("Z"),
+    filters =
+        listOf(
+            opcode(Opcode.IF_EQ),
+            methodCall(opcode = Opcode.INVOKE_INTERFACE, parameters = listOf("Z"), returnType = "V"),
+            fieldAccess(opcode = Opcode.IPUT_BOOLEAN),
+        ),
+)
+
+private const val PLAYBACK_SERVICE_CLASS =
+    "Lcom/twitter/media/av/player/mediaplayer/mediasession/AVPlaybackService;"
+
+/** Skips the method if the hook returns true for the view. */
+private fun MutableMethod.returnEarlyIf(
+    hook: String,
+    viewField: FieldReference,
+) = addInstructionsWithLabels(
+    0,
+    """
+        iget-object v0, p0, $viewField
+        invoke-static { v0 }, $SCREEN_OFF_CLASS->$hook(Landroid/view/View;)Z
+        move-result v0
+        if-eqz v0, :original
+        return-void
+    """,
+    ExternalLabel("original", getInstruction(0)),
+)
+
 /** Makes a chrome filter return a fixed value while the app is in PiP. */
 private fun Fingerprint.returnInPip(value: Boolean) {
     val trackerField =
@@ -178,26 +285,17 @@ val enableForcePipPatch =
                 )
             }
             mutableClassDefBy(PLAYER_ACTIVITY_CLASS).apply {
-                methods.add(
-                    ImmutableMethod(
-                        type,
-                        "onUserLeaveHint",
-                        emptyList(),
-                        "V",
-                        AccessFlags.PUBLIC.value,
-                        null,
-                        null,
-                        MutableMethodImplementation(1),
-                    ).toMutable().apply {
-                        addInstructions(
-                            0,
-                            """
-                                invoke-super { p0 }, $superclass->onUserLeaveHint()V
-                                invoke-static { p0 }, $EXTENSION_CLASS->onUserLeaveHint(Landroid/app/Activity;)V
-                                return-void
-                            """,
-                        )
-                    },
+                addMethod(
+                    name = "onUserLeaveHint",
+                    smali = """
+                        invoke-super { p0 }, $superclass->onUserLeaveHint()V
+                        invoke-static { p0 }, $EXTENSION_CLASS->onUserLeaveHint(Landroid/app/Activity;)V
+                        return-void
+                    """,
+                )
+                methods.single { it.name == "onCreate" }.addInstruction(
+                    0,
+                    "invoke-static { p0 }, $SCREEN_OFF_CLASS->onPlayerCreate(Landroid/app/Activity;)V",
                 )
             }
 
@@ -241,6 +339,123 @@ val enableForcePipPatch =
                     """,
                 )
             }
+
+            // Keep playing when the screen turns off.
+            ClosePipFingerprint.method.apply {
+                val index = ClosePipFingerprint.instructionMatches.last().index
+                val register = getInstruction<FiveRegisterInstruction>(index).registerC
+                val freeRegister = findFreeRegister(index, register)
+                addInstructionsWithLabels(
+                    index,
+                    """
+                        invoke-static { }, $SCREEN_OFF_CLASS->keepPlayerOpen()Z
+                        move-result v$freeRegister
+                        if-nez v$freeRegister, :keep_open
+                    """,
+                    ExternalLabel("keep_open", getInstruction(index + 1)),
+                )
+            }
+
+            AppInBackgroundFingerprint.method.apply {
+                val index = AppInBackgroundFingerprint.instructionMatches[1].index
+                val register = getInstruction<OneRegisterInstruction>(index).registerA
+                addInstructions(
+                    index + 1,
+                    """
+                        invoke-static { v$register }, $SCREEN_OFF_CLASS->isInForeground(Z)Z
+                        move-result v$register
+                    """,
+                )
+            }
+
+            MultiWindowFingerprint.method.addInstructions(
+                0,
+                """
+                    invoke-static { p1 }, $SCREEN_OFF_CLASS->isInMultiWindow(Z)Z
+                    move-result p1
+                """,
+            )
+
+            VideoHiddenFingerprint.classDef.apply {
+                val viewField =
+                    classDefBy(superclass!!).instanceFields.single { it.type == "Landroid/view/ViewGroup;" }
+                val wasPlayingField = VideoHiddenFingerprint.instructionMatches[1].getInstruction<Instruction>()
+                    .getReference<FieldReference>()!!
+                val shownMethod =
+                    methods.single { method ->
+                        method.returnType == "V" && method.parameterTypes.isEmpty() &&
+                            method.instructionsOrNull?.any {
+                                it.opcode == Opcode.IGET_BOOLEAN && it.getReference<FieldReference>() == wasPlayingField
+                            } == true
+                    }
+
+                VideoHiddenFingerprint.method.returnEarlyIf("ignoreStop", viewField)
+                shownMethod.returnEarlyIf("ignoreStart", viewField)
+            }
+
+            StartVideosFingerprint.classDef.apply {
+                val listField = StartVideosFingerprint.instructionMatches.last().getInstruction<Instruction>()
+                    .getReference<FieldReference>()!!
+                val stoppedField = StartVideosFingerprint.instructionMatches[1].getInstruction<Instruction>()
+                    .getReference<FieldReference>()!!
+
+                // Sets the "stopped" field to true first.
+                val stopMethod =
+                    methods.single { method ->
+                        method.returnType == "V" && method.parameterTypes.isEmpty() &&
+                            method.instructionsOrNull?.elementAtOrNull(1)?.getReference<FieldReference>() == stoppedField &&
+                            method != StartVideosFingerprint.method
+                    }
+
+                stopMethod.returnEarlyIf("ignoreStop", listField)
+                StartVideosFingerprint.method.returnEarlyIf("ignoreStart", listField)
+            }
+
+            mutableClassDefBy(PROGRESS_CLASS).apply {
+                val (position, duration) = instanceFields.filter { it.type == "J" }
+
+                addMethod(
+                    name = "reportProgress",
+                    smali = """
+                        iget-wide v0, p0, $position
+                        iget-wide v2, p0, $duration
+                        invoke-static { v0, v1, v2, v3 }, $SCREEN_OFF_CLASS->onProgress(JJ)V
+                        return-void
+                    """,
+                )
+            }
+            ProgressFingerprint.method.apply {
+                val index = ProgressFingerprint.instructionMatches.first().index
+                val register = getInstruction<TwoRegisterInstruction>(index).registerA
+                addInstruction(index + 1, "invoke-virtual { v$register }, $PROGRESS_CLASS->reportProgress()V")
+            }
+
+            EnterPipFingerprint.method.apply {
+                val index = EnterPipFingerprint.instructionMatches.first().index
+                val call = getInstruction<FiveRegisterInstruction>(index)
+                replaceInstruction(
+                    index,
+                    "invoke-static { v${call.registerC}, v${call.registerD} }, $SCREEN_OFF_CLASS->" +
+                        "enterPip(Landroid/app/Activity;Landroid/app/PictureInPictureParams;)Z",
+                )
+            }
+
+            mutableClassDefBy(PLAYBACK_SERVICE_CLASS).addMethod(
+                name = "onStartCommand",
+                parameters = listOf("Landroid/content/Intent;", "I", "I"),
+                returnType = "I",
+                smali = """
+                    invoke-static { p0, p1 }, $SCREEN_OFF_CLASS->onServiceCommand(Landroid/app/Service;Landroid/content/Intent;)Z
+                    move-result v0
+                    if-eqz v0, :original
+                    const/4 v0, 0x2
+                    return v0
+                    :original
+                    invoke-super { p0, p1, p2, p3 }, Landroid/app/Service;->onStartCommand(Landroid/content/Intent;II)I
+                    move-result v0
+                    return v0
+                """,
+            )
 
             enableSettings("enableForcePip")
         }
