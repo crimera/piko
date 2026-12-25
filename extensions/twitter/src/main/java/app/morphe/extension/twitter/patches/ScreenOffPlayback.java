@@ -25,6 +25,7 @@ import android.media.session.PlaybackState;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -68,6 +69,8 @@ public final class ScreenOffPlayback {
     /** How close to the end and the start two positions have to be to count as a loop, in milliseconds. */
     private static final long LOOP_MARGIN = 2500;
     private static final long SEEK_THRESHOLD = 3000;
+    private static final long SKIP_MARGIN = 1000;
+    private static final long SKIP_TIMEOUT = 2000;
 
     private static final String ACTION_REWIND = "rewind";
     private static final String ACTION_FORWARD = "fast_forward";
@@ -79,6 +82,9 @@ public final class ScreenOffPlayback {
     /** In milliseconds. */
     private static long position;
     private static long duration;
+    /** The position X is skipping to, or -1. */
+    private static long skipTarget = -1;
+    private static long skipTime;
     private static boolean isHiddenByScreenOff;
     private static boolean isResumingPlayer;
     /** The views that weren't stopped. X's matching request to start them must be ignored too. */
@@ -101,7 +107,7 @@ public final class ScreenOffPlayback {
         }
     }
 
-    /** Injection point. Called about once per second for the video on screen, with both values in milliseconds. */
+    /** Injection point. Called about 20 times per second for the video on screen, with both values in milliseconds. */
     public static void onProgress(long newPosition, long newDuration) {
         boolean durationChanged = newDuration != duration;
         // X plays videos in a loop. That's only useful while someone is watching.
@@ -109,12 +115,28 @@ public final class ScreenOffPlayback {
                 && newPosition < position;
         boolean jumped = Math.abs(newPosition - position) > SEEK_THRESHOLD;
         position = newPosition;
+        if (Math.abs(position - skipTarget) < SKIP_MARGIN) skipTarget = -1;
         duration = newDuration;
 
         if (service == null) return;
         if (durationChanged) updateMetadata();
         if (durationChanged || jumped) updateControls();
         if (restarted && isPlaying) sendControl(service, CONTROL_PAUSE);
+    }
+
+    /**
+     * Injection point. X skips from the last known position, so it loses a skip made while the previous one is loading.
+     *
+     * @param target The last known position plus or minus 10 seconds.
+     */
+    public static long getSkipTarget(long target) {
+        long now = SystemClock.elapsedRealtime();
+        if (skipTarget >= 0 && now - skipTime < SKIP_TIMEOUT) {
+            target += skipTarget - position;
+        }
+        skipTarget = Math.max(0, Math.min(target, duration));
+        skipTime = now;
+        return skipTarget;
     }
 
     private static boolean isScreenOff(Context context) {
@@ -167,9 +189,20 @@ public final class ScreenOffPlayback {
         return false;
     }
 
-    /** Injection point. Play and pause also (re)enter PiP, which must not happen from the lock screen. */
+    /**
+     * Injection point. Play and pause also enter PiP. That's not needed if it's already active,
+     * and must not happen from the lock screen.
+     */
     public static boolean enterPip(Activity activity, PictureInPictureParams params) {
-        return !serviceWanted && activity.enterPictureInPictureMode(params);
+        return !serviceWanted && !activity.isInPictureInPictureMode() && activity.enterPictureInPictureMode(params);
+    }
+
+    /**
+     * Injection point. X saves the position when the player is hidden and returns to it when the video starts again,
+     * which is wrong if it kept playing.
+     */
+    public static Long getPositionToRestore(Long original) {
+        return keepPlayerOpen() ? null : original;
     }
 
     /** Injection point. X's base class makes the lifecycle methods final, so they can't be overridden. */

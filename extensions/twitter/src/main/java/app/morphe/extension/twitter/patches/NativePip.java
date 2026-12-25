@@ -7,7 +7,10 @@
 package app.morphe.extension.twitter.patches;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.app.PictureInPictureParams;
+import android.content.Context;
+import android.content.Intent;
 import android.os.Build;
 import android.util.Rational;
 import android.view.View;
@@ -51,6 +54,14 @@ public final class NativePip {
         if (isPlaying && !AUTO_ENTER_WORKS && Pref.enableForcePip()) {
             activity.enterPictureInPictureMode();
         }
+    }
+
+    /**
+     * Injection point. X doesn't address the broadcasts of the buttons in the PiP window to itself.
+     * Android 17 doesn't deliver those to a receiver that isn't exported, so the buttons did nothing.
+     */
+    public static PendingIntent getControlBroadcast(Context context, int requestCode, Intent intent, int flags) {
+        return PendingIntent.getBroadcast(context, requestCode, intent.setPackage(context.getPackageName()), flags);
     }
 
     /** Injection point. */

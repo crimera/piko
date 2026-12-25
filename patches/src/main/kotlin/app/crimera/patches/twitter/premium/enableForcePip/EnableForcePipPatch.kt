@@ -21,6 +21,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.literal
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.extensions.InstructionExtensions.instructionsOrNull
 import app.morphe.patcher.opcode
@@ -144,6 +145,13 @@ private object ClosePipFingerprint : Fingerprint(
         ),
 )
 
+/** Creates a button for the PiP window. */
+private object PipActionFingerprint : Fingerprint(
+    definingClass = "/immersive/ui/nativepip/",
+    returnType = "Landroid/app/RemoteAction;",
+    filters = listOf(methodCall(definingClass = "Landroid/app/PendingIntent;", name = "getBroadcast")),
+)
+
 private object EnterPipFingerprint : Fingerprint(
     definingClass = "/immersive/ui/nativepip/",
     filters = listOf(methodCall(definingClass = "Landroid/app/Activity;", name = "enterPictureInPictureMode")),
@@ -154,6 +162,28 @@ private object ProgressFingerprint : Fingerprint(
     definingClass = "/immersive/ui/videoplayer/",
     returnType = "V",
     filters = listOf(fieldAccess(opcode = Opcode.IPUT_OBJECT, type = PROGRESS_CLASS)),
+)
+
+/** Skips 10 seconds back or forward. */
+private class SkipFingerprint(
+    operation: Opcode,
+) : Fingerprint(
+        definingClass = "/immersive/ui/videoplayer/",
+        filters = listOf(literal(10000), opcode(operation, location = MatchAfterImmediately())),
+    )
+
+private val skipFingerprints = listOf(Opcode.SUB_LONG_2ADDR, Opcode.ADD_LONG_2ADDR).map(::SkipFingerprint)
+
+/** Saves the position of the video when the player is hidden. */
+private object SavePositionFingerprint : Fingerprint(
+    definingClass = "/immersive/ui/videoplayer/",
+    filters =
+        listOf(
+            fieldAccess(opcode = Opcode.IGET_OBJECT, type = PROGRESS_CLASS),
+            methodCall(definingClass = "Ljava/lang/Long;", name = "valueOf"),
+            opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
+            fieldAccess(opcode = Opcode.IPUT_OBJECT, type = "Ljava/lang/Long;"),
+        ),
 )
 
 private const val PROGRESS_CLASS = "Lcom/twitter/media/av/model/i;"
@@ -299,6 +329,18 @@ val enableForcePipPatch =
                 )
             }
 
+            // The buttons in the PiP window don't work on Android 17.
+            PipActionFingerprint.method.apply {
+                val index = PipActionFingerprint.instructionMatches.first().index
+                val call = getInstruction<FiveRegisterInstruction>(index)
+                replaceInstruction(
+                    index,
+                    "invoke-static { v${call.registerC}, v${call.registerD}, v${call.registerE}, v${call.registerF} }, " +
+                        "$EXTENSION_CLASS->getControlBroadcast(" +
+                        "Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;",
+                )
+            }
+
             // Android throws if the aspect ratio is outside the range it supports.
             PipParamsFingerprint.method.apply {
                 instructions
@@ -428,6 +470,32 @@ val enableForcePipPatch =
                 val index = ProgressFingerprint.instructionMatches.first().index
                 val register = getInstruction<TwoRegisterInstruction>(index).registerA
                 addInstruction(index + 1, "invoke-virtual { v$register }, $PROGRESS_CLASS->reportProgress()V")
+            }
+
+            skipFingerprints.forEach { fingerprint ->
+                val index = fingerprint.instructionMatches.last().index
+                fingerprint.method.apply {
+                    val register = getInstruction<TwoRegisterInstruction>(index).registerA
+                    addInstructions(
+                        index + 1,
+                        """
+                            invoke-static { v$register, v${register + 1} }, $SCREEN_OFF_CLASS->getSkipTarget(J)J
+                            move-result-wide v$register
+                        """,
+                    )
+                }
+            }
+
+            SavePositionFingerprint.method.apply {
+                val index = SavePositionFingerprint.instructionMatches[2].index
+                val register = getInstruction<OneRegisterInstruction>(index).registerA
+                addInstructions(
+                    index + 1,
+                    """
+                        invoke-static { v$register }, $SCREEN_OFF_CLASS->getPositionToRestore(Ljava/lang/Long;)Ljava/lang/Long;
+                        move-result-object v$register
+                    """,
+                )
             }
 
             EnterPipFingerprint.method.apply {
