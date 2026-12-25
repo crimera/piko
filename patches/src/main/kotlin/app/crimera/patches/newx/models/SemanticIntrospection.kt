@@ -25,9 +25,11 @@ import app.crimera.patches.common.semantic.resolveMutableMethodOwner as sharedRe
 import app.crimera.patches.newx.utils.Constants.SETTINGS_REGISTRY_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
+import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
@@ -307,6 +309,46 @@ private sealed interface ToStringVal {
 }
 
 /**
+ * Builds a package-agnostic, field-order-agnostic `toString()` fingerprint for a Kotlin data class.
+ *
+ * Anchors on `"$className("` (never `"$className(firstField="`, which breaks whenever upstream
+ * prepends a field) and verifies that every [requiredFieldNames] entry resolves in `toString()`
+ * whether it is first (`"($field="`) or subsequent (`", $field="`), including R8-outlined helpers.
+ */
+internal fun toStringModelFingerprint(
+    className: String,
+    vararg requiredFieldNames: String,
+): Fingerprint =
+    Fingerprint(
+        name = "toString",
+        returnType = STRING_DESCRIPTOR,
+        parameters = emptyList(),
+        filters = listOf(string("$className(", comparison = StringComparisonType.STARTS_WITH)),
+        custom = { method, _ ->
+            requiredFieldNames.all { fieldName ->
+                method.fieldForOutlinedToStringFieldOrNull(fieldName) != null
+            }
+        },
+    )
+
+/**
+ * Resolves the model field named [fieldName] in a straight-line `toString()`, accepting either
+ * first-field (`"ClassName($fieldName="`) or subsequent-field (`", $fieldName="`) labels and
+ * unrolling R8-outlined static `StringBuilder` helpers in call order.
+ */
+internal fun Method.fieldForOutlinedToStringField(fieldName: String): FieldReference =
+    fieldForOutlinedToStringFieldOrNull(fieldName)
+        ?: throw PatchException("NewX toString field '$fieldName' was not found in $this")
+
+internal fun Method.fieldForOutlinedToStringFieldOrNull(fieldName: String): FieldReference? =
+    resolveOutlinedToStringField(
+        targetDescription = "field '$fieldName'",
+        targetSubstring = "$fieldName=",
+    ) { value ->
+        value == ", $fieldName=" || value.endsWith("($fieldName=")
+    }
+
+/**
  * Resolves the model field immediately following [label] in a straight-line `toString()`,
  * unrolling R8-outlined static `StringBuilder` helpers in call order.
  */
@@ -314,12 +356,22 @@ internal fun Method.fieldForOutlinedToStringLabel(label: String): FieldReference
     fieldForOutlinedToStringLabelOrNull(label)
         ?: throw PatchException("NewX toString label '$label' was not found in $this")
 
-internal fun Method.fieldForOutlinedToStringLabelOrNull(label: String): FieldReference? {
+internal fun Method.fieldForOutlinedToStringLabelOrNull(label: String): FieldReference? =
+    resolveOutlinedToStringField(
+        targetDescription = "label '$label'",
+        targetSubstring = label,
+    ) { value -> value == label }
+
+private fun Method.resolveOutlinedToStringField(
+    targetDescription: String,
+    targetSubstring: String,
+    matchesLabel: (String) -> Boolean,
+): FieldReference? {
     val impl = implementation ?: throw PatchException("NewX toString has no implementation: $this")
     val startRegs = arrayOfNulls<ToStringVal>(impl.registerCount)
     startRegs[p0Register] = ToStringVal.This
     val builders = mutableListOf<ToStringVal.Builder>()
-    val result = unrollToStringMethod(this, definingClass, startRegs, builders, targetLabel = label, depth = 0)
+    val result = unrollToStringMethod(this, definingClass, startRegs, builders, targetLabel = targetSubstring, depth = 0)
     val stream = when {
         result is ToStringVal.Returned && result.events.isNotEmpty() -> result.events
         result is ToStringVal.Builder -> result.events
@@ -328,14 +380,14 @@ internal fun Method.fieldForOutlinedToStringLabelOrNull(label: String): FieldRef
     }
     val matches = stream.indices.filter { i ->
         val event = stream[i]
-        event is ToStringEvent.Str && event.value == label
+        event is ToStringEvent.Str && matchesLabel(event.value)
     }
     if (matches.isEmpty()) return null
-    val labelPos = requireExactlyOne("NewX toString label '$label' in $this", matches)
+    val labelPos = requireExactlyOne("NewX toString $targetDescription in $this", matches)
     val next = stream.getOrNull(labelPos + 1)
     return (next as? ToStringEvent.Field)?.ref
         ?: throw PatchException(
-            "NewX toString label '$label' in $this is not followed by a model field (next=$next)",
+            "NewX toString $targetDescription in $this is not followed by a model field (next=$next)",
         )
 }
 
@@ -481,7 +533,7 @@ private fun unrollToStringMethod(
                                 val calleeCode = calleeImpl.instructions.toList()
                                 val calleeHasTargetLabel = calleeCode.any {
                                     (it.opcode == Opcode.CONST_STRING || it.opcode == Opcode.CONST_STRING_JUMBO) &&
-                                        it.getReference<StringReference>()?.string == targetLabel
+                                        it.getReference<StringReference>()?.string?.contains(targetLabel) == true
                                 }
                                 val isStraightLine =
                                     calleeCode.none { it is OffsetInstruction } && calleeImpl.tryBlocks.isEmpty()
