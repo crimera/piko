@@ -62,6 +62,9 @@ public class Settings {
     public static final BooleanSetting DISABLE_STORY_SWIPE_UP_REPLY = new BooleanSetting("disable_story_swipe_up_reply", false, NOT_REQUIRED);
     public static final BooleanSetting LOOP_STORY = new BooleanSetting("loop_story", false, NOT_REQUIRED);
     public static final StringSetting CUSTOMISE_STORY_TIMESTAMP = new StringSetting("customise_story_timestamp", "default", REQUIRED);
+    public static final StringSetting STORY_TRAY_ORDER = new StringSetting("story_tray_order", "default", NOT_REQUIRED);
+    public static final StringSetting STORY_TRAY_PINNED_ACCOUNTS = new StringSetting("story_tray_pinned_accounts", "", NOT_REQUIRED);
+    public static final StringSetting STORY_TRAY_PINNED_ACCOUNT_IDS = new StringSetting("story_tray_pinned_account_ids", "", NOT_REQUIRED);
     public static final BooleanSetting UNLIMITED_REPLAYS = new BooleanSetting("unlimited_replays", false, REQUIRED);
     public static final BooleanSetting DISABLE_DISAPPEARING_MESSAGES_GESTURE = new BooleanSetting("disable_disappearing_messages_gesture", false, REQUIRED);
     public static final BooleanSetting SEND_KEYBOARD_GIFS = new BooleanSetting("send_keyboard_gifs", true, NOT_REQUIRED);

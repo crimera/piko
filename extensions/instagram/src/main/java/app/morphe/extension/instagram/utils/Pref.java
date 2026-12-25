@@ -443,6 +443,18 @@ public class Pref {
         return SharedPref.getStringPref(Settings.CUSTOMISE_STORY_TIMESTAMP);
     }
 
+    public static String storyTrayOrder() {
+        return SharedPref.getStringPref(Settings.STORY_TRAY_ORDER);
+    }
+
+    public static String storyTrayPinnedAccounts() {
+        return SharedPref.getStringPref(Settings.STORY_TRAY_PINNED_ACCOUNTS);
+    }
+
+    public static String storyTrayPinnedAccountIds() {
+        return SharedPref.getStringPref(Settings.STORY_TRAY_PINNED_ACCOUNT_IDS);
+    }
+
     // Takes the width Instagram picks an image variant for. Requests at least as wide as a
     // full-screen view get the widest variant; narrower ones, such as grid tiles, stay unchanged.
     public static int imageVariantTargetWidth(int original) {
