@@ -370,6 +370,7 @@
     <string name="piko_newx_post_filtering_add_title">Add filter rule</string>
     <string name="piko_newx_post_filtering_edit_title">Edit filter rule</string>
     <string name="piko_newx_post_filtering_phrase_hint">Word or phrase</string>
+    <string name="piko_newx_post_filtering_phrases_hint">Words or phrases, one per line</string>
     <string name="piko_newx_post_filtering_match_content">Match post content</string>
     <string name="piko_newx_post_filtering_match_usernames">Match usernames</string>
     <string name="piko_newx_post_filtering_scope_content">Post content</string>
@@ -382,6 +383,7 @@
     <string name="piko_newx_post_filtering_error_blank">Enter a word or phrase.</string>
     <string name="piko_newx_post_filtering_error_scope">Select at least one matching scope.</string>
     <string name="piko_newx_post_filtering_error_duplicate">This word or phrase already has a rule.</string>
+    <string name="piko_newx_post_filtering_error_duplicates">These already have a rule. The others were added.</string>
     <string name="piko_newx_verified_account_timeline_filter_title">Enable timeline filtering</string>
     <string name="piko_newx_verified_account_timeline_filter_summary">Hides selected verified account types from regular timelines</string>
     <string name="piko_newx_verified_account_thread_filter_title">Enable thread filtering</string>
