@@ -590,4 +590,10 @@
     <string name="piko_newx_bookmark_folders_sort_oldest">Oldest first</string>
     <string name="piko_newx_bookmark_folders_move_up">Move up</string>
     <string name="piko_newx_bookmark_folders_move_down">Move down</string>
+    <string name="piko_newx_force_glass_navigation_title">Glass bottom bar toggle</string>
+    <string name="piko_newx_force_glass_navigation_summary">On uses glass navigation. Off uses regular navigation. Restart X to switch.</string>
+    <string name="piko_newx_hide_glass_bar_on_post_title">Hide glass bottom bar in posts</string>
+    <string name="piko_newx_hide_glass_bar_on_post_summary">Hide the glass bottom bar while viewing a post. Restart X to apply.</string>
+    <string name="piko_newx_compact_navigation_bar_title">Compact glass navigation bar</string>
+    <string name="piko_newx_compact_navigation_bar_summary">Makes the glass pill shorter and scales its contents to match. No effect on regular navigation. Restart X to apply.</string>
 </resources>
