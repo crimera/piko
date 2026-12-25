@@ -590,4 +590,6 @@
     <string name="piko_newx_bookmark_folders_sort_oldest">Oldest first</string>
     <string name="piko_newx_bookmark_folders_move_up">Move up</string>
     <string name="piko_newx_bookmark_folders_move_down">Move down</string>
+    <string name="piko_newx_classic_compose_quill_title">Classic quill icon</string>
+    <string name="piko_newx_classic_compose_quill_summary">Use the classic quill icon for the new-post button.</string>
 </resources>
