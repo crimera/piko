@@ -12,7 +12,7 @@ import app.morphe.patcher.util.p0Register
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val FILTER_TIMELINE_ITEMS_DESCRIPTOR =
-    "$TIMELINE_FILTER_DESCRIPTOR->filterTimelineItems($OBJECT_DESCRIPTOR)$OBJECT_DESCRIPTOR"
+    "$TIMELINE_FILTER_DESCRIPTOR->filterTimelineItems($OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR)$OBJECT_DESCRIPTOR"
 
 /** Installs the shared single-pass timeline filter hook used by individual features. */
 internal val newXTimelineFilterPatch =
@@ -27,8 +27,9 @@ internal val newXTimelineFilterPatch =
                     NewXTimelineSuccessFingerprint.scopedMatchAll(),
                 )
             val method = successConstructor.method
-            // `p2` is the constructor's third argument, the `timelineItems` list it stores; the
-            // hook rewrites that register in place so the field keeps the filtered value.
+            // `p1` is the `timelineType` enum and `p2` the `timelineItems` list the constructor
+            // stores; the hook rewrites `p2` in place so the field keeps the filtered value.
+            val timelineTypeRegister = method.p0Register + 1
             val itemsRegister = method.p0Register + 2
             method.insertHook(
                 index = 0,
@@ -36,7 +37,7 @@ internal val newXTimelineFilterPatch =
                 // branch that reached it keeps skipping the hook, exactly as before.
                 relocateBranchTargets = false,
             ) {
-                invokeStatic(methodReference(FILTER_TIMELINE_ITEMS_DESCRIPTOR), itemsRegister)
+                invokeStatic(methodReference(FILTER_TIMELINE_ITEMS_DESCRIPTOR), timelineTypeRegister, itemsRegister)
                 moveResult(itemsRegister, OBJECT_DESCRIPTOR)
             }
         }
