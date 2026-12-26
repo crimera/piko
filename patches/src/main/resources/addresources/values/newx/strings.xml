@@ -134,6 +134,11 @@
     <string name="piko_newx_gallery_cache_clear_title">Clear media cache?</string>
     <string name="piko_newx_gallery_cache_clear_message">Removes all cached thumbnails. Images reload from the network on next visit.</string>
     <string name="piko_newx_gallery_cache_cleared">Cleared %1$d cached files.</string>
+    <string name="piko_newx_profile_default_tab_title">Default profile posts</string>
+    <string name="piko_newx_profile_default_tab_summary">Posts shown first when you open a profile</string>
+    <string name="piko_newx_profile_default_tab_all">All</string>
+    <string name="piko_newx_profile_default_tab_posts">Posts</string>
+    <string name="piko_newx_profile_default_tab_highlights">Highlights</string>
     <string name="piko_newx_profile_post_sort_default_title">Default profile post sorting</string>
     <string name="piko_newx_profile_post_sort_default_summary">Default order shown when opening profile posts (Most recent or Popular)</string>
     <string name="piko_newx_profile_post_sort_latest">Most recent</string>
