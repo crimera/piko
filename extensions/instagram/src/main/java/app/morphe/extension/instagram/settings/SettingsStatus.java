@@ -241,6 +241,8 @@ public class SettingsStatus {
     public static void followBackIndicator() { followBackIndicator = true; }
     public static boolean followListNonFollowerBadge = false;
     public static void followListNonFollowerBadge() { followListNonFollowerBadge = true; }
+    public static boolean followListDiffTabs = false;
+    public static void followListDiffTabs() { followListDiffTabs = true; }
     public static boolean openReelsOnFollowing = false;
     public static void openReelsOnFollowing() { openReelsOnFollowing = true; }
     public static boolean resumeReelsAfterScrolling = false;
@@ -275,7 +277,7 @@ public class SettingsStatus {
     public static boolean moreOptionsOnProfile = false;
     public static void moreOptionsOnProfile() { moreOptionsOnProfile = true; }
     public static boolean profileSection() {
-        return followBackIndicator || followListNonFollowerBadge;
+        return followBackIndicator || followListNonFollowerBadge || followListDiffTabs;
     }
     public static boolean postsSection() {
         return moreOptionsOnPost || improveImageViewing || copyCommentButton
@@ -364,6 +366,7 @@ public class SettingsStatus {
         PATCH_STATUS_BY_TITLE.put(str("piko_loop_story"), SettingsStatus.loopStory);
         PATCH_STATUS_BY_TITLE.put(str("piko_view_story_mentions"), SettingsStatus.viewStoryMentions);
         PATCH_STATUS_BY_TITLE.put(str("piko_follow_back_indicator"), SettingsStatus.followBackIndicator);
+        PATCH_STATUS_BY_TITLE.put(str("piko_follow_diff_tabs"), SettingsStatus.followListDiffTabs);
         PATCH_STATUS_BY_TITLE.put(str("piko_disable_discover_people"), SettingsStatus.disableDiscoverPeople);
         PATCH_STATUS_BY_TITLE.put(str("piko_customise_story_ring_size"), SettingsStatus.customiseStoryRingSize);
 
