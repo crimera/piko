@@ -13,6 +13,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -102,6 +103,7 @@ public final class FollowDiffHook {
 
         boolean autoScanning = false;
         boolean scanCompleted = false;
+        boolean detachListenerRegistered = false;
         int lastCapturedCount = 0;
         int stagnantTicks = 0;
         Runnable autoScanRunnable;
@@ -153,6 +155,7 @@ public final class FollowDiffHook {
                 return;
             }
 
+            FollowDiffStorage.init(row.getContext());
             UserEntry entry = extractUserEntry(userObj);
             row.post(() -> {
                 try {
@@ -170,22 +173,33 @@ public final class FollowDiffHook {
         if (userObj == null) return null;
         try {
             UserData userData = new UserData(userObj);
-            String userId = userData.getUserId();
-            if (userId == null || userId.trim().isEmpty()) return null;
-
+            String userId = "";
             String username = "";
             String fullName = "";
             Boolean followedBy = null;
 
             try {
+                String id = userData.getUserId();
+                if (id != null) userId = id.trim();
+            } catch (Exception e) {
+                logError("getUserId failed", e);
+            }
+
+            try {
                 String u = userData.getUsername();
-                if (u != null) username = u;
+                if (u != null) username = u.trim();
             } catch (Exception ignored) { }
 
             try {
                 String fn = userData.getFullName();
-                if (fn != null) fullName = fn;
+                if (fn != null) fullName = fn.trim();
             } catch (Exception ignored) { }
+
+            // Fallback to normalized username if getUserId() is unavailable on this model.
+            if (userId.isEmpty() && !username.isEmpty()) {
+                userId = "u:" + username.toLowerCase(java.util.Locale.ROOT);
+            }
+            if (userId.isEmpty()) return null;
 
             try {
                 UserFriendshipStatus status = userData.getUserFriendshipStatus();
@@ -238,8 +252,58 @@ public final class FollowDiffHook {
             updateTriggerTint(trigger, state);
         }
 
+        registerDetachCleanup(listView, state);
+
         if (addedNew && !state.autoScanning) {
             schedulePassiveAutoSave(state);
+        }
+    }
+
+    /**
+     * Automatically removes the Action Bar icon and stops Auto-Scan as soon as the user leaves
+     * the Followers/Following screen, preventing the icon from leaking onto Home or other tabs.
+     */
+    private static void registerDetachCleanup(View listView, SessionState state) {
+        if (state.detachListenerRegistered) return;
+        state.detachListenerRegistered = true;
+        listView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) { }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                stopAutoScan(state, false);
+                cancelPassiveAutoSave(state);
+                // Defer check slightly so switching between Followers <-> Following tabs doesn't flicker.
+                MAIN_HANDLER.post(() -> {
+                    if (!hasAnyAttachedSelfSession()) {
+                        ImageView trig = state.triggerRef.get();
+                        removeViewFromParent(trig);
+                        View root = v.getRootView();
+                        if (root != null) {
+                            removeViewFromParent(root.findViewWithTag(TRIGGER_TAG));
+                        }
+                        logDebug("Cleaned up filter icon after leaving follow list");
+                    }
+                });
+            }
+        });
+    }
+
+    private static boolean hasAnyAttachedSelfSession() {
+        for (View lv : ACTIVE_SESSIONS.keySet()) {
+            if (lv != null && lv.isAttachedToWindow() && lv.isShown()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void removeViewFromParent(View view) {
+        if (view == null) return;
+        view.setVisibility(View.GONE);
+        if (view.getParent() instanceof ViewGroup) {
+            ((ViewGroup) view.getParent()).removeView(view);
         }
     }
 
@@ -254,8 +318,8 @@ public final class FollowDiffHook {
             if (existing instanceof ImageView) {
                 existing.setVisibility(View.VISIBLE);
                 existing.setOnClickListener(v -> {
-                    SessionState active = currentVisibleSession.get();
-                    showMenuBottomSheet(v.getContext(), active != null ? active : state);
+                    SessionState active = resolveVisibleSession(state);
+                    showMenuBottomSheet(v.getContext(), active);
                 });
                 return (ImageView) existing;
             }
@@ -264,11 +328,12 @@ public final class FollowDiffHook {
         Context context = row.getContext();
         ImageView icon = createNativeFilterIcon(context);
         icon.setOnClickListener(v -> {
-            SessionState active = currentVisibleSession.get();
-            showMenuBottomSheet(v.getContext(), active != null ? active : state);
+            SessionState active = resolveVisibleSession(state);
+            showMenuBottomSheet(v.getContext(), active);
         });
 
-        // Prefer Instagram's native Action Bar so zero extra vertical space is consumed.
+        // Prefer Instagram's native Action Bar container (FrameLayout) with explicit top-right
+        // Gravity.END so the icon never lands on the top-left, and auto-cleans on detach.
         ViewGroup actionBar = findActionBarContainer(root, context);
         if (actionBar != null) {
             int size = dp(context, 44);
@@ -279,7 +344,7 @@ public final class FollowDiffHook {
                 actionBar.addView(icon, lp);
             } else {
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-                lp.gravity = Gravity.CENTER_VERTICAL;
+                lp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
                 lp.setMarginEnd(dp(context, 8));
                 actionBar.addView(icon, lp);
             }
@@ -310,11 +375,11 @@ public final class FollowDiffHook {
     private static ViewGroup findActionBarContainer(View root, Context context) {
         if (root == null) return null;
         String pkg = context.getPackageName();
+        // Prefer FrameLayout containers so Gravity.END always pins the icon to the top-right.
         String[] candidates = {
                 "action_bar_end_action_container",
-                "action_bar_right_button",
-                "action_bar",
-                "action_bar_container"
+                "action_bar_container",
+                "action_bar"
         };
         for (String name : candidates) {
             int id = context.getResources().getIdentifier(name, "id", pkg);
@@ -814,9 +879,43 @@ public final class FollowDiffHook {
         return row;
     }
 
+    /**
+     * Resolves the currently visible tab's SessionState (avoiding ViewPager offscreen-tab hijacking).
+     */
+    private static SessionState resolveVisibleSession(SessionState fallback) {
+        SessionState best = null;
+        int bestVisibleArea = 0;
+        Rect rect = new Rect();
+        for (Map.Entry<View, SessionState> entry : ACTIVE_SESSIONS.entrySet()) {
+            View lv = entry.getKey();
+            SessionState st = entry.getValue();
+            if (lv == null || st == null || !lv.isAttachedToWindow() || !lv.isShown()) continue;
+            if (lv.getGlobalVisibleRect(rect)) {
+                int area = rect.width() * rect.height();
+                if (area > bestVisibleArea) {
+                    bestVisibleArea = area;
+                    best = st;
+                }
+            }
+        }
+        if (best != null) return best;
+        SessionState current = currentVisibleSession.get();
+        return current != null ? current : fallback;
+    }
+
+    private static Map<String, UserEntry> mergedWithSaved(SessionState state, StoredSnapshot savedCurr) {
+        Map<String, UserEntry> combined = new LinkedHashMap<>();
+        if (savedCurr != null && !savedCurr.isEmpty()) {
+            combined.putAll(savedCurr.users);
+        }
+        combined.putAll(state.captured);
+        return combined;
+    }
+
     private static void showMenuBottomSheet(Context context, SessionState state) {
         try {
             StoredSnapshot savedCurr = FollowDiffStorage.loadCurrent(state.accountId, state.listType);
+            int displayCount = Math.max(state.captured.size(), savedCurr.users.size());
             String subtitle = formatCountsLine(state.captured.size(), savedCurr.users.size(), savedCurr.timestampMs);
             LinearLayout sheet = createSheetContainer(context, str("piko_follow_diff_dialog_snapshot_title"), subtitle);
 
@@ -829,7 +928,7 @@ public final class FollowDiffHook {
                     context,
                     InstagramUi.DRAWABLE_HISTORY_ICON,
                     scanLabel,
-                    String.valueOf(state.captured.size()),
+                    String.valueOf(displayCount),
                     true,
                     () -> {
                         dialog.dismiss();
@@ -868,8 +967,9 @@ public final class FollowDiffHook {
             } else {
                 StoredSnapshot followersSnapshot = FollowDiffStorage.loadCurrent(
                         state.accountId, ListType.FOLLOWERS);
+                Map<String, UserEntry> effectiveFollowing = mergedWithSaved(state, savedCurr);
                 int nonFollowerCount = FollowDiffEngine.filterNotFollowingBack(
-                        state.captured, followersSnapshot.users).size();
+                        effectiveFollowing, followersSnapshot.users).size();
                 int removedCount = FollowDiffStorage.loadHistory(
                         state.accountId, state.listType, FollowDiffStorage.EVENT_LEFT).size();
 
@@ -955,21 +1055,26 @@ public final class FollowDiffHook {
 
     private static void onShowNotFollowingBack(Context context, SessionState state) {
         try {
+            StoredSnapshot savedFollowing = FollowDiffStorage.loadCurrent(
+                    state.accountId, ListType.FOLLOWING);
             StoredSnapshot followersSnapshot = FollowDiffStorage.loadCurrent(
                     state.accountId, ListType.FOLLOWERS);
+            Map<String, UserEntry> effectiveFollowing = mergedWithSaved(state, savedFollowing);
             List<UserEntry> nonFollowers = FollowDiffEngine.filterNotFollowingBack(
-                    state.captured, followersSnapshot.users);
+                    effectiveFollowing, followersSnapshot.users);
 
             List<HistoryEvent> asEvents = new ArrayList<>(nonFollowers.size());
             for (UserEntry u : nonFollowers) {
                 asEvents.add(new HistoryEvent(u, 0L));
             }
-            String subtitle = str("piko_follow_diff_captured_count") + ": " + state.captured.size();
+            String subtitle = formatCountsLine(
+                    effectiveFollowing.size(), savedFollowing.users.size(), savedFollowing.timestampMs);
+            boolean showPartialWarning = !state.scanCompleted && savedFollowing.isEmpty();
             showHistoryBottomSheet(
                     context,
                     str("piko_follow_diff_btn_not_following_back") + " (" + nonFollowers.size() + ")",
                     subtitle,
-                    !state.scanCompleted,
+                    showPartialWarning,
                     asEvents,
                     null
             );
@@ -1167,12 +1272,11 @@ public final class FollowDiffHook {
 
     private static void logDebug(String message) {
         Logger.printDebug(() -> "[" + LOG_TAG + "] " + message);
-        if (Pref.pikoDebug()) {
-            Log.d(LOG_TAG, message);
-        }
+        Log.d(LOG_TAG, message);
     }
 
     private static void logError(String message, Exception e) {
         Logger.printException(() -> "[" + LOG_TAG + "] " + message, e);
+        Log.e(LOG_TAG, message, e);
     }
 }
