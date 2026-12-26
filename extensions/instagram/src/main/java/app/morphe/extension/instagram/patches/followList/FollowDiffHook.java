@@ -375,10 +375,10 @@ public final class FollowDiffHook {
     private static ViewGroup findActionBarContainer(View root, Context context) {
         if (root == null) return null;
         String pkg = context.getPackageName();
-        // Prefer FrameLayout containers so Gravity.END always pins the icon to the top-right.
+        // Use horizontal LinearLayout action bar containers so the icon sits side-by-side
+        // instead of overlapping existing buttons inside a FrameLayout wrapper.
         String[] candidates = {
                 "action_bar_end_action_container",
-                "action_bar_container",
                 "action_bar"
         };
         for (String name : candidates) {
