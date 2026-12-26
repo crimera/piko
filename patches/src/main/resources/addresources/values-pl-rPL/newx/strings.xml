@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">Przycisk tłumaczenia pod wpisem używa wybranego tłumacza zamiast Groka. W przypadku wyboru FxTwitter użyty zostanie Tłumacz Google.</string>
     <string name="piko_newx_translation_translator_title">Tłumacz</string>
     <string name="piko_newx_translation_translator_summary">Wybierz darmowego lub własnego tłumacza oraz język docelowy</string>
+    <string name="piko_newx_translation_automatic_title">Automatycznie tłumacz posty</string>
+    <string name="piko_newx_translation_automatic_summary">Tłumaczy wyświetlane posty i cytaty za pomocą wybranego tłumacza i języka docelowego. Wysyła treść posta do dostawcy tłumaczeń. FxTwitter używa Google jako opcji zapasowej.</string>
     <string name="piko_newx_group_bookmark_folders_title">Foldery zakładek</string>
     <string name="piko_newx_group_bookmark_folders_summary">Porządkuj posty w lokalnych folderach zakładek bez Premium</string>
     <string name="piko_newx_bookmark_folders_title">Foldery zakładek</string>

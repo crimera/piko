@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">زر الترجمة المضمّن الخاص بـ X يستخدم المترجم الذي تختاره بدلًا من Grok. أما FxTwitter فيلجأ هنا إلى Google.</string>
     <string name="piko_newx_translation_translator_title">المترجم</string>
     <string name="piko_newx_translation_translator_summary">اختر مترجم مجاني أو مخصص واللغة المستهدفة</string>
+    <string name="piko_newx_translation_automatic_title">ترجمة المنشورات تلقائيًا</string>
+    <string name="piko_newx_translation_automatic_summary">يترجم المنشورات والاقتباسات المعروضة باستخدام المترجم واللغة المستهدفة التي اخترتها. يرسل نص المشاركة إلى مزوّد الترجمة. في حالة فشل ذلك، يستخدم FxTwitter خدمة Google.</string>
     <string name="piko_newx_group_bookmark_folders_title">مجلدات العلامات المرجعية</string>
     <string name="piko_newx_group_bookmark_folders_summary">تنظيم المنشورات في مجلدات العلامات المرجعية المحلية بدون Premium</string>
     <string name="piko_newx_bookmark_folders_title">مجلدات العلامات المرجعية</string>

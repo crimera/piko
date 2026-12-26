@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">O botão de tradução embutido do X usa o tradutor selecionado em vez do Grok. O FxTwitter recorre ao Google nesse caso.</string>
     <string name="piko_newx_translation_translator_title">Tradutor</string>
     <string name="piko_newx_translation_translator_summary">Escolha um tradutor gratuito ou personalizado e o idioma de destino</string>
+    <string name="piko_newx_translation_automatic_title">Traduzir publicações automaticamente</string>
+    <string name="piko_newx_translation_automatic_summary">Traduz as publicações e citações exibidas usando o tradutor e o idioma de destino selecionados. Envia o texto da publicação para o provedor de tradução. O FxTwitter utiliza o Google como alternativa.</string>
     <string name="piko_newx_group_bookmark_folders_title">Pastas de marcadores</string>
     <string name="piko_newx_group_bookmark_folders_summary">Organize as publicações em pastas de marcadores locais sem precisar do Premium</string>
     <string name="piko_newx_bookmark_folders_title">Pastas de marcadores</string>

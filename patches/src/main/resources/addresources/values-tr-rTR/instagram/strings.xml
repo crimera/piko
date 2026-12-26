@@ -321,6 +321,8 @@
     <string name="piko_copy_post_description">Gönderi açıklamasını kopyala</string>
     <string name="piko_copy_post_owner_username">Gönderi sahibinin kullanıcı adını kopyala</string>
     <string name="piko_copy_post_owner_fullname">Gönderi sahibinin tam adını kopyala</string>
+    <string name="piko_enable_more_options_on_post">Daha fazla seçeneği etkinleştir</string>
+    <string name="piko_enable_more_options_on_post_desc">Gönderilerde/reels’lerde/hikâyelerde açıklamayı, kullanıcı adını vb. kopyalamak gibi daha fazla seçenek için bir taşma menüsü düğmesi ekler</string>
     <string name="piko_more_options">Daha fazla seçenek</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Gezinme butonlarını gizle</string>
@@ -582,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Yakın Arkadaşlar simgesine tıkladığınızda, ayrılmak için bir düğme göreceksiniz."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Hikayelerdeki uçak simgesine basılı tutarak hikayeler gönderin"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Hikaye görüntüleyicisi listesinin yeniden tasarımı"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Hikayelerde kapat düğmesini göster"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Sağ üst köşedeki X'i gizlemek için devre dışı bırak"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Akıştaki Instagram logosunu 'Senin için' ile değiştirin."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Akıştaki Reels ve videoları 2x hızda izlemek"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Akışta oynatmak için köşelere basılı tutun."</string>

@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">Вбудована кнопка перекладу X використовує вибраний вами перекладач замість Grok. FxTwitter у цьому разі використовує Google як резервний варіант.</string>
     <string name="piko_newx_translation_translator_title">Перекладач</string>
     <string name="piko_newx_translation_translator_summary">Виберіть безкоштовний або власний перекладач і цільову мову</string>
+    <string name="piko_newx_translation_automatic_title">Автоматично перекладати дописи</string>
+    <string name="piko_newx_translation_automatic_summary">Перекладає відображені дописи та цитати за допомогою вибраного перекладача й цільової мови. Надсилає текст допису постачальнику перекладу. FxTwitter за потреби перемикається на Google.</string>
     <string name="piko_newx_group_bookmark_folders_title">Папки закладок</string>
     <string name="piko_newx_group_bookmark_folders_summary">Упорядковуйте дописи в локальні папки закладок без підписки Premium</string>
     <string name="piko_newx_bookmark_folders_title">Папки закладок</string>

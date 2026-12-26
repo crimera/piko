@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">X’in satır içi çeviri düğmesi, Grok yerine seçtiğiniz çeviriciyi kullanır. FxTwitter ise bu durumda Google’a geri döner.</string>
     <string name="piko_newx_translation_translator_title">Çevirmen</string>
     <string name="piko_newx_translation_translator_summary">Ücretsiz veya özel bir çevirmen ve hedef dil seçin</string>
+    <string name="piko_newx_translation_automatic_title">Gönderileri otomatik olarak çevir</string>
+    <string name="piko_newx_translation_automatic_summary">Görüntülenen gönderileri ve alıntıları seçtiğin çeviri aracını ve hedef dili kullanarak çevirir. Gönderi metnini çeviri sağlayıcısına gönderir. FxTwitter, Google’ı yedek olarak kullanır.</string>
     <string name="piko_newx_group_bookmark_folders_title">Yer işareti klasörleri</string>
     <string name="piko_newx_group_bookmark_folders_summary">Gönderileri Premium olmadan yerel yer işareti klasörlerinde düzenleyin</string>
     <string name="piko_newx_bookmark_folders_title">Yer işareti klasörleri</string>

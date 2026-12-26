@@ -8,7 +8,7 @@
     <!-- Developer Options Section -->
     <string name="piko_category_dev_options">開發人員選項</string>
     <string name="piko_enable_dev_options">啟用開發人員選項</string>
-    <string name="piko_enable_dev_options_desc">長按主畫面圖示來開啟開發人員選項</string>
+    <string name="piko_enable_dev_options_desc">長按首頁圖示來開啟開發人員選項</string>
     <string name="piko_directly_open_metaconfig">直接開啟 MetaConfig 覆寫設定</string>
     <string name="piko_directly_open_metaconfig_desc">長按首頁圖示可直接開啟 MetaConfig 覆寫設定</string>
     <string name="piko_export_dev_overrides">匯出覆寫設定</string>
@@ -27,14 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">幽靈選項</string>
     <string name="piko_view_stories_anonymously">匿名觀看限時動態</string>
-    <string name="piko_mark_story_seen_after_interaction">互動後將限時動態標示為已看過</string>
+    <string name="piko_mark_story_seen_after_interaction">互動後將限時動態標示為已讀</string>
     <string name="piko_pause_reels_watch_history">暫停 Reels 觀看紀錄</string>
     <string name="piko_view_live_anonymously">匿名觀看直播</string>
     <string name="piko_disable_typing_status">隱藏「正在輸入…」狀態</string>
     <string name="piko_disable_screenshot_detection">停用截圖偵測</string>
-    <string name="piko_view_dm_anonymously">匿名查看私訊</string>
+    <string name="piko_view_dm_anonymously">匿名觀看私訊</string>
     <string name="piko_mark_as_read_after_reply">回覆後標示為已讀</string>
-    <string name="piko_mark_as_read_after_reply_desc">回覆或傳送表情符號後將對話標示為已讀，即使匿名查看私訊也一樣</string>
+    <string name="piko_mark_as_read_after_reply_desc">回覆或傳送表情符號後將對話標示為已讀，即使匿名觀看私訊也一樣</string>
     <string name="piko_view_dm_anonymously_desc">開啟後，其他人將無法得知你是否已讀訊息。當此設定與「開啟所有幽靈模式」皆關閉時，將使用 Instagram 原生的「顯示已讀標記」設定</string>
     <string name="piko_turn_on_all_ghost_modes">開啟所有幽靈模式</string>
     <string name="piko_ghost_modes_on">幽靈模式：開啟</string>
@@ -158,7 +158,7 @@
     <string name="piko_material_you_seed_save_failed">無法儲存色彩。請再試一次</string>
     <string name="piko_amoled_title">AMOLED 純黑模式</string>
     <string name="piko_follow_back_indicator">顯示追蹤關係</string>
-    <string name="piko_follow_back_indicator_desc">在個人檔案顯示「已回追你」標籤，點按即可查看詳細的追蹤關係</string>
+    <string name="piko_follow_back_indicator_desc">在個人檔案顯示「已回追你」標籤，點按即可觀看詳細的追蹤關係</string>
     <string name="piko_fbi_color_indicator">以顏色區分追蹤關係</string>
     <string name="piko_fbi_follows_you">追蹤你</string>
     <string name="piko_fbi_doesnt_follows_you">未追蹤你</string>
@@ -181,7 +181,7 @@
     <string name="piko_copy_full_name">複製全名</string>
     <string name="piko_copy_user_id">複製使用者 ID</string>
     <string name="piko_copy_bio">複製個人簡介</string>
-    <string name="piko_view_profile_picture">檢視個人檔案相片</string>
+    <string name="piko_view_profile_picture">檢視大頭貼照</string>
     <string name="piko_copy_links_from_bio">複製個人簡介中的連結</string>
     <string name="piko_no_links_in_bio">個人簡介中無連結</string>
     <string name="piko_download_profile_picture">下載大頭貼照</string>
@@ -200,13 +200,13 @@
     <string name="piko_hidden_chats_desc">在對話長按功能表中新增隱藏選項，將對話移至各帳號獨立的私密收件匣。</string>
     <string name="piko_hidden_chats_hidden">已隱藏訊息</string>
     <string name="piko_hidden_chats_unhidden">已取消隱藏訊息</string>
-    <string name="piko_hidden_chats_unavailable">無法開啟隱藏的對話</string>
-    <string name="piko_view_hidden_chats">檢視隱藏的對話</string>
+    <string name="piko_hidden_chats_unavailable">無法開啟隱藏的訊息</string>
+    <string name="piko_view_hidden_chats">檢視隱藏的訊息</string>
     <string name="piko_hidden_chats_mute">靜音隱藏的訊息</string>
     <string name="piko_hidden_chats_mute_desc">不顯示來自您已隱藏訊息的通知</string>
     <!-- DM Section -->
     <string name="piko_category_dm">私訊</string>
-    <string name="piko_disable_disappearing_messages_gesture">停用連續檢視模式滑動手勢</string>
+    <string name="piko_disable_disappearing_messages_gesture">停用限時訊息滑動手勢</string>
     <string name="piko_disable_disappearing_messages_gesture_desc">防止在對話中向上滑動時誤開啟連續檢視模式</string>
     <string name="piko_send_keyboard_gifs">傳送鍵盤 GIF</string>
     <string name="piko_send_keyboard_gifs_desc">將從鍵盤 GIF 選擇器選取的 GIF 以動畫圖片傳送，而不顯示「點按貼圖圖示以尋找及傳送 GIF」</string>
@@ -224,7 +224,7 @@
     <string name="piko_enable_mark_chat_as_read_desc">長按聊天室時新增「標示為已讀」選項。當你手動將聊天室標示為已讀時，即使已開啟「匿名檢視私訊」，對方仍會看到你已讀訊息</string>
     <!-- Story Section -->
     <string name="piko_category_story">限時動態</string>
-    <string name="piko_view_story_mentions">查看限時動態中提及的人</string>
+    <string name="piko_view_story_mentions">觀看限時動態中提及的人</string>
     <string name="piko_vsm_title">限時動態中提及的人</string>
     <string name="piko_vsm_no_mentions">此限時動態中未提及任何人</string>
     <string name="piko_mark_story_seen">標記為已讀</string>
@@ -259,7 +259,7 @@
     <string name="piko_download_video_number">影片 %d</string>
     <string name="piko_download_select_all">選擇全部</string>
     <string name="piko_download_deselect_all">取消全選</string>
-    <string name="piko_download_selected_count">已下載（%d）</string>
+    <string name="piko_download_selected_count">下載（%d）</string>
     <string name="piko_download_copy_link_for">複製 %s 的連結</string>
     <string name="piko_media_link_unavailable">媒體連結不可用</string>
     <string name="piko_download_username_folder">依用戶名稱分類</string>
@@ -500,7 +500,7 @@
     <string name="piko_reel_type_shopping_auto_highlight_reel">購物智慧 Reel</string>
     <string name="piko_reel_type_shopping_pdp_reel">購物 PDP Reel</string>
     <string name="piko_reel_type_shopping_smart_reel">購物智慧 Reel</string>
-    <string name="piko_reel_type_stars_welcome_reel">歡迎 Reel</string>
+    <string name="piko_reel_type_stars_welcome_reel">Stars 歡迎 Reel</string>
     <string name="piko_reel_type_story_stationary_timeline_reel">限時動態靜止時間軸 Reel</string>
     <string name="piko_reel_type_subscription_shoutout_mention">訂閱感謝提及</string>
     <string name="piko_reel_type_suggested_creator_reel">建議創作者 Reel</string>
@@ -519,7 +519,7 @@
     <string name="piko_filter_story_maximum_item_count_desc">若帳號的限時動態多於 X 則，將隱藏整組限時動態</string>
     <!-- Save Instants -->
     <string name="piko_instants_download">儲存 Instants</string>
-    <string name="piko_instants_download_desc">在檢視只能看一次的 Instants 時自動擷取，方便日後從「檢視已儲存的 Instants」重新查看或下載。</string>
+    <string name="piko_instants_download_desc">在檢視只能看一次的 Instants 時自動擷取，方便日後從「檢視已儲存的 Instants」重新觀看或下載。</string>
     <string name="piko_view_saved_instants">檢視已儲存的 Instants</string>
     <string name="piko_instants_vault_empty">尚未儲存任何 Instants。啟用儲存 Instants 功能並且開啟任何 Instants，Instants 將會在這裡出現。</string>
     <string name="piko_instants_link_unavailable">媒體連結不可用。</string>
@@ -532,26 +532,26 @@
     <string name="piko_open_share_in_instagram">在 Instagram 內開啟</string>
     <string name="piko_open_voice_with_player">使用音樂播放器開啟</string>
     <string name="piko_save_deleted_messages">儲存已刪除的訊息</string>
-    <string name="piko_save_deleted_messages_desc">伺服器傳送訊息並傳送到本機時於本機進行擷取。當對方收回訊息時會標示為已刪除，讓你在傳送者刪除後仍能檢視訊息。</string>
-    <string name="piko_view_deleted_messages">查看已刪除的訊息</string>
+    <string name="piko_save_deleted_messages_desc">訊息傳送至裝置時即於本機自動擷取。當對方收回訊息時會標示為已刪除，讓你在傳送者刪除後仍能檢視訊息。</string>
+    <string name="piko_view_deleted_messages">觀看已刪除的訊息</string>
     <string name="piko_all_deleted_messages">顯示所有已刪除的訊息</string>
     <string name="piko_no_deleted_messages">尚未擷取到任何已刪除的訊息。\n開啟此功能後，訊息將會在收到時自動儲存。</string>
     <string name="piko_all">全部</string>
     <string name="piko_selected_count">已選擇了 %d 個</string>
     <string name="piko_delete_selected_confirm">確定要刪除 %d 個訊息？</string>
     <string name="piko_unknown">未知</string>
-    <string name="piko_tap_to_view">點擊查看</string>
+    <string name="piko_tap_to_view">點擊觀看</string>
     <string name="piko_media_expired">連結已過期</string>
     <string name="piko_media_not_available">無法存取此媒體</string>
-    <string name="piko_deleted_a_message">已刪除 %s 個訊息</string>
+    <string name="piko_deleted_a_message">%s 刪除了一則訊息</string>
     <string name="piko_someone">有人</string>
     <string name="piko_deleted_messages_channel">已刪除訊息</string>
     <string name="piko_deleted_messages_channel_desc">收到的訊息遭收回時通知你</string>
     <string name="piko_media_deleted">[%s 已刪除]</string>
-    <string name="piko_media_deleted_generic">[刪除]</string>
+    <string name="piko_media_deleted_generic">[已刪除]</string>
     <string name="piko_media_unknown">媒體</string>
     <string name="piko_media_photo">照片</string>
-    <string name="piko_media_disappearing_photo">消失中的照片</string>
+    <string name="piko_media_disappearing_photo">限時照片</string>
     <string name="piko_media_video">影片</string>
     <string name="piko_media_voice">語音訊息</string>
     <string name="piko_media_gif">動態圖檔</string>
@@ -639,7 +639,7 @@
     <string name="piko_rec_flag_94528_0_name" formatted="false">"簡化私訊收件匣導覽"</string>
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"以頂端的搜尋圖示取代搜尋列"</string>
     <string name="piko_rec_flag_79665_16_name" formatted="false">"可左右滑動切換的分頁版面"</string>
-    <string name="piko_rec_flag_79665_16_desc" formatted="false">"選擇「啟用」即可在主要分頁之間左右滑動切換；選擇「停用」則使用訊息按鈕位於首頁動態右上角的經典版面"</string>
+    <string name="piko_rec_flag_79665_16_desc" formatted="false">"選擇「開啟」即可在主要分頁之間左右滑動切換；選擇「關閉」則使用訊息按鈕位於首頁動態右上角的經典版面"</string>
     <string name="piko_rec_flag_126024_12_name" formatted="false">"浮動分頁列"</string>
     <string name="piko_rec_flag_126024_12_desc" formatted="false">"當 Reels 設為首頁動態時無法使用"</string>
     <string name="piko_rec_flag_126411_0_name" formatted="false">"已選取分頁的膠囊形狀背景"</string>
