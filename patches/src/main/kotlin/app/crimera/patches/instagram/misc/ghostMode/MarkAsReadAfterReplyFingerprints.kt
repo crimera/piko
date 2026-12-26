@@ -24,6 +24,14 @@ internal object DmMutationSuccessFingerprint : Fingerprint(
     filters = listOf(string("success"), string("Mutation Successfully Sent")),
 )
 
+// Runs instead of the success callback when the sent item syncs back before the send response.
+internal object DmMutationConfirmFingerprint : Fingerprint(
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
+    returnType = "V",
+    parameters = listOf("L"),
+    filters = listOf(string("confirm_mutation")),
+)
+
 internal object DmTextSendNameFingerprint : Fingerprint(
     accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.FINAL),
     returnType = "Ljava/lang/String;",
