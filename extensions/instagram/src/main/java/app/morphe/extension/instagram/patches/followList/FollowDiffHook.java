@@ -12,6 +12,8 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,12 +24,16 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import com.instagram.common.session.UserSession;
 
+import java.lang.ref.WeakReference;
+import java.lang.reflect.Method;
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +46,7 @@ import app.morphe.extension.instagram.entity.UserFriendshipStatus;
 import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.ListType;
 import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.SnapshotDiff;
 import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.UserEntry;
+import app.morphe.extension.instagram.patches.followList.FollowDiffStorage.HistoryEvent;
 import app.morphe.extension.instagram.patches.followList.FollowDiffStorage.StoredSnapshot;
 import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.Pref;
@@ -49,15 +56,24 @@ import app.morphe.extension.shared.ResourceUtils;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 /**
- * Passive row-capture hook and top filter bar injector for the logged-in user's own
- * Followers and Following tabs. Field names are resolved at patch time via changeString.
+ * Passive row-capture hook, controlled native auto-scan, automatic snapshot persistence,
+ * and top filter bar injector for the logged-in user's own Followers and Following tabs.
+ * Field names are resolved at patch time via changeString.
  */
 public final class FollowDiffHook {
 
     private static final String LOG_TAG = "FollowDiff";
     private static final String BAR_TAG = "piko_follow_diff_bar";
-    private static final String SNAPSHOT_BTN_TAG = "piko_follow_diff_snapshot_btn";
+    private static final String SCAN_BTN_TAG = "piko_follow_diff_scan_btn";
     private static final int MAX_ANCESTOR_DEPTH = 6;
+
+    // Balanced auto-scroll timings: tolerant of slow Instagram API pagination responses.
+    private static final long AUTO_SCAN_STEP_MS = 750L;
+    private static final int STAGNANT_TICKS_TO_FINISH = 10; // ~7.5s patience after reaching bottom
+    private static final int MAX_LOADING_WAIT_TICKS = 28;   // ~21s hard cap if spinner never clears
+    private static final long PASSIVE_AUTO_SAVE_DEBOUNCE_MS = 3500L;
+
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
     /**
      * Per-list-container passive capture session. Using WeakHashMap ensures each newly created
@@ -69,10 +85,20 @@ public final class FollowDiffHook {
         final String accountId;
         final ListType listType;
         final Map<String, UserEntry> captured = new LinkedHashMap<>();
+        final WeakReference<View> listViewRef;
+        WeakReference<View> barRef = new WeakReference<>(null);
 
-        SessionState(String accountId, ListType listType) {
+        boolean autoScanning = false;
+        boolean scanCompleted = false;
+        int lastCapturedCount = 0;
+        int stagnantTicks = 0;
+        Runnable autoScanRunnable;
+        Runnable passiveSaveRunnable;
+
+        SessionState(String accountId, ListType listType, View listView) {
             this.accountId = accountId;
             this.listType = listType;
+            this.listViewRef = new WeakReference<>(listView);
         }
     }
 
@@ -177,19 +203,228 @@ public final class FollowDiffHook {
 
         SessionState state = ACTIVE_SESSIONS.get(listView);
         if (state == null || !accountId.equals(state.accountId) || state.listType != listType) {
-            state = new SessionState(accountId, listType);
+            if (state != null) {
+                stopAutoScan(state, false);
+                cancelPassiveAutoSave(state);
+            }
+            state = new SessionState(accountId, listType, listView);
             ACTIVE_SESSIONS.put(listView, state);
             logDebug("Initialized passive session for listType=" + listType);
         }
 
+        boolean addedNew = false;
         if (entry != null && !entry.userId.isEmpty()) {
-            state.captured.put(entry.userId, entry);
+            UserEntry prev = state.captured.put(entry.userId, entry);
+            addedNew = (prev == null);
         }
 
         View bar = ensureFilterBarAttached(listView, state);
         if (bar != null) {
-            updateSnapshotButtonCount(bar, state);
+            state.barRef = new WeakReference<>(bar);
+            updateScanButtonLabel(bar, state);
         }
+
+        if (addedNew && !state.autoScanning) {
+            schedulePassiveAutoSave(state);
+        }
+    }
+
+    /**
+     * Automatically persists a baseline snapshot after passive scrolling settles, without
+     * overwriting a larger existing snapshot with a partial scroll.
+     */
+    private static void schedulePassiveAutoSave(SessionState state) {
+        cancelPassiveAutoSave(state);
+        state.passiveSaveRunnable = () -> {
+            try {
+                if (state.autoScanning || state.captured.isEmpty()) return;
+                StoredSnapshot existing = FollowDiffStorage.loadCurrent(state.accountId, state.listType);
+                // Safe auto-save: save automatically when no baseline exists yet, OR when the
+                // current passive session has captured at least as many accounts as the saved snapshot.
+                if (existing.isEmpty() || state.captured.size() >= existing.users.size()) {
+                    if (!existing.users.keySet().equals(state.captured.keySet())) {
+                        FollowDiffStorage.saveSnapshot(state.accountId, state.listType, state.captured);
+                        logDebug("Auto-saved passive snapshot listType=" + state.listType
+                                + " count=" + state.captured.size());
+                    }
+                }
+            } catch (Exception e) {
+                logError("Passive auto-save failed", e);
+            }
+        };
+        MAIN_HANDLER.postDelayed(state.passiveSaveRunnable, PASSIVE_AUTO_SAVE_DEBOUNCE_MS);
+    }
+
+    private static void cancelPassiveAutoSave(SessionState state) {
+        if (state.passiveSaveRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(state.passiveSaveRunnable);
+            state.passiveSaveRunnable = null;
+        }
+    }
+
+    private static void toggleAutoScan(Context context, SessionState state) {
+        if (state.autoScanning) {
+            stopAutoScan(state, true);
+            Toast.makeText(
+                    context,
+                    str("piko_follow_diff_scan_stopped") + " (" + state.captured.size() + ")",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        View listView = state.listViewRef.get();
+        if (listView == null || !listView.isAttachedToWindow()) return;
+
+        cancelPassiveAutoSave(state);
+        state.autoScanning = true;
+        state.scanCompleted = false;
+        state.lastCapturedCount = state.captured.size();
+        state.stagnantTicks = 0;
+
+        View bar = state.barRef.get();
+        if (bar != null) updateScanButtonLabel(bar, state);
+
+        Toast.makeText(context, str("piko_follow_diff_scan_started"), Toast.LENGTH_SHORT).show();
+        logDebug("Started auto-scan listType=" + state.listType);
+
+        state.autoScanRunnable = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!state.autoScanning) return;
+                    View lv = state.listViewRef.get();
+                    if (lv == null || !lv.isAttachedToWindow()) {
+                        stopAutoScan(state, false);
+                        return;
+                    }
+
+                    int currentSize = state.captured.size();
+                    boolean canScrollDown = lv.canScrollVertically(1);
+                    boolean isLoadingMore = hasVisibleProgressBar(lv);
+
+                    if (currentSize > state.lastCapturedCount) {
+                        state.lastCapturedCount = currentSize;
+                        state.stagnantTicks = 0;
+                    } else {
+                        state.stagnantTicks++;
+                    }
+
+                    View currentBar = state.barRef.get();
+                    if (currentBar != null) updateScanButtonLabel(currentBar, state);
+
+                    // Do not finish early while Instagram's pagination spinner is still visible,
+                    // unless the hard wait cap is reached.
+                    boolean reachedQuietEnd = !canScrollDown && !isLoadingMore
+                            && state.stagnantTicks >= STAGNANT_TICKS_TO_FINISH;
+                    boolean hitHardCap = state.stagnantTicks >= MAX_LOADING_WAIT_TICKS;
+
+                    if (reachedQuietEnd || hitHardCap) {
+                        onAutoScanFinished(lv.getContext(), state);
+                        return;
+                    }
+
+                    int stepPx = Math.max(dp(lv.getContext(), 600), (int) (lv.getHeight() * 1.15f));
+                    performGentleScroll(lv, stepPx);
+                    MAIN_HANDLER.postDelayed(this, AUTO_SCAN_STEP_MS);
+                } catch (Exception e) {
+                    logError("Auto-scan tick failed", e);
+                    stopAutoScan(state, false);
+                }
+            }
+        };
+        MAIN_HANDLER.postDelayed(state.autoScanRunnable, 300L);
+    }
+
+    private static boolean hasVisibleProgressBar(View root) {
+        if (!(root instanceof ViewGroup)) return false;
+        ViewGroup group = (ViewGroup) root;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child.getVisibility() != View.VISIBLE) continue;
+            if (child instanceof ProgressBar) return true;
+            if (child instanceof ViewGroup && hasVisibleProgressBar(child)) return true;
+        }
+        return false;
+    }
+
+    private static void performGentleScroll(View listView, int dy) {
+        if (listView instanceof ListView) {
+            ((ListView) listView).smoothScrollBy(dy, 300);
+            return;
+        }
+        try {
+            Method smooth = listView.getClass().getMethod("smoothScrollBy", int.class, int.class);
+            smooth.invoke(listView, 0, dy);
+        } catch (Exception ignored) {
+            // View.scrollBy is never obfuscated and is overridden by RecyclerView.
+            listView.scrollBy(0, dy);
+        }
+    }
+
+    private static void scrollToTop(View listView) {
+        if (listView == null) return;
+        try {
+            if (listView instanceof ListView) {
+                ((ListView) listView).setSelection(0);
+                return;
+            }
+            Method scrollToPos = listView.getClass().getMethod("scrollToPosition", int.class);
+            scrollToPos.invoke(listView, 0);
+        } catch (Exception ignored) { }
+    }
+
+    private static void stopAutoScan(SessionState state, boolean updateUi) {
+        state.autoScanning = false;
+        if (state.autoScanRunnable != null) {
+            MAIN_HANDLER.removeCallbacks(state.autoScanRunnable);
+            state.autoScanRunnable = null;
+        }
+        if (updateUi) {
+            View bar = state.barRef.get();
+            if (bar != null) updateScanButtonLabel(bar, state);
+        }
+    }
+
+    private static void onAutoScanFinished(Context context, SessionState state) {
+        stopAutoScan(state, true);
+        state.scanCompleted = true;
+        scrollToTop(state.listViewRef.get());
+
+        if (state.captured.isEmpty()) {
+            Toast.makeText(context, str("piko_follow_diff_no_users_captured"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        StoredSnapshot previous = FollowDiffStorage.saveSnapshot(
+                state.accountId, state.listType, state.captured);
+        SnapshotDiff diff = FollowDiffEngine.computeDiff(previous.users, state.captured);
+        logDebug("Auto-scan completed listType=" + state.listType
+                + " prev=" + diff.previousCount + " curr=" + diff.currentCount
+                + " left=" + diff.left.size() + " added=" + diff.added.size());
+
+        StringBuilder summary = new StringBuilder();
+        summary.append(str("piko_follow_diff_scan_complete"))
+                .append("\n\n")
+                .append(formatCountsLine(diff.currentCount, diff.previousCount, previous.timestampMs));
+
+        if (!diff.hasPreviousSnapshot) {
+            summary.append("\n\n").append(str("piko_follow_diff_first_snapshot_hint"));
+        } else {
+            String leftLabel = state.listType == ListType.FOLLOWERS
+                    ? str("piko_follow_diff_btn_left")
+                    : str("piko_follow_diff_btn_removed");
+            summary.append("\n\n")
+                    .append(leftLabel).append(": ").append(diff.left.size())
+                    .append("\n")
+                    .append(str("piko_follow_diff_btn_new")).append(": ").append(diff.added.size());
+        }
+
+        new AlertDialog.Builder(context)
+                .setTitle(str("piko_follow_diff_dialog_snapshot_title"))
+                .setMessage(summary.toString())
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private static View findListContainer(View row) {
@@ -209,6 +444,14 @@ public final class FollowDiffHook {
 
     private static void detachFilterBarIfPresent(View row) {
         try {
+            View listView = findListContainer(row);
+            if (listView != null) {
+                SessionState state = ACTIVE_SESSIONS.remove(listView);
+                if (state != null) {
+                    stopAutoScan(state, false);
+                    cancelPassiveAutoSave(state);
+                }
+            }
             ViewParent parent = row.getParent();
             int depth = 0;
             while (parent instanceof ViewGroup && depth < MAX_ANCESTOR_DEPTH) {
@@ -252,7 +495,6 @@ public final class FollowDiffHook {
             int index = host.indexOfChild(targetChild);
             host.addView(bar, Math.max(0, index));
         } else {
-            // FrameLayout / RelativeLayout / CoordinatorLayout: pin at top and offset list padding.
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -297,12 +539,12 @@ public final class FollowDiffHook {
         int vPad = dp(context, 8);
         row.setPadding(hPad, vPad, hPad, vPad);
 
-        if (state.listType == ListType.FOLLOWERS) {
-            TextView snapshotBtn = createChip(context, str("piko_follow_diff_btn_snapshot"), true);
-            snapshotBtn.setTag(SNAPSHOT_BTN_TAG);
-            snapshotBtn.setOnClickListener(v -> onTakeSnapshotAndCompare(v.getContext(), state));
-            row.addView(snapshotBtn);
+        TextView scanBtn = createChip(context, str("piko_follow_diff_btn_auto_scan"), true);
+        scanBtn.setTag(SCAN_BTN_TAG);
+        scanBtn.setOnClickListener(v -> toggleAutoScan(v.getContext(), state));
+        row.addView(scanBtn);
 
+        if (state.listType == ListType.FOLLOWERS) {
             TextView leftBtn = createChip(context, str("piko_follow_diff_btn_left"), false);
             leftBtn.setOnClickListener(v -> onShowDiffCategory(v.getContext(), state, DiffCategory.LEFT_FOLLOWERS));
             row.addView(leftBtn);
@@ -318,11 +560,6 @@ public final class FollowDiffHook {
             TextView removedBtn = createChip(context, str("piko_follow_diff_btn_removed"), false);
             removedBtn.setOnClickListener(v -> onShowDiffCategory(v.getContext(), state, DiffCategory.REMOVED_FOLLOWING));
             row.addView(removedBtn);
-
-            TextView snapshotBtn = createChip(context, str("piko_follow_diff_btn_snapshot_short"), true);
-            snapshotBtn.setTag(SNAPSHOT_BTN_TAG);
-            snapshotBtn.setOnClickListener(v -> onTakeSnapshotAndCompare(v.getContext(), state));
-            row.addView(snapshotBtn);
         }
 
         scrollView.addView(row);
@@ -365,12 +602,12 @@ public final class FollowDiffHook {
         return chip;
     }
 
-    private static void updateSnapshotButtonCount(View bar, SessionState state) {
-        View v = bar.findViewWithTag(SNAPSHOT_BTN_TAG);
+    private static void updateScanButtonLabel(View bar, SessionState state) {
+        View v = bar.findViewWithTag(SCAN_BTN_TAG);
         if (!(v instanceof TextView)) return;
-        String baseLabel = state.listType == ListType.FOLLOWERS
-                ? str("piko_follow_diff_btn_snapshot")
-                : str("piko_follow_diff_btn_snapshot_short");
+        String baseLabel = state.autoScanning
+                ? str("piko_follow_diff_btn_stop_scan")
+                : str("piko_follow_diff_btn_auto_scan");
         ((TextView) v).setText(baseLabel + " (" + state.captured.size() + ")");
     }
 
@@ -380,67 +617,17 @@ public final class FollowDiffHook {
         REMOVED_FOLLOWING
     }
 
-    private static void onTakeSnapshotAndCompare(Context context, SessionState state) {
-        try {
-            if (state.captured.isEmpty()) {
-                Toast.makeText(context, str("piko_follow_diff_no_users_captured"), Toast.LENGTH_SHORT).show();
-                return;
-            }
-            StoredSnapshot previous = FollowDiffStorage.saveSnapshot(
-                    state.accountId, state.listType, state.captured);
-            SnapshotDiff diff = FollowDiffEngine.computeDiff(previous.users, state.captured);
-            logDebug("Saved snapshot listType=" + state.listType
-                    + " prev=" + diff.previousCount + " curr=" + diff.currentCount
-                    + " left=" + diff.left.size() + " added=" + diff.added.size());
-
-            StringBuilder summary = new StringBuilder();
-            summary.append(str("piko_follow_diff_snapshot_saved"))
-                    .append("\n\n")
-                    .append(formatCountsLine(diff.currentCount, diff.previousCount, previous.timestampMs));
-
-            if (!diff.hasPreviousSnapshot) {
-                summary.append("\n\n").append(str("piko_follow_diff_first_snapshot_hint"));
-            } else {
-                summary.append("\n\n")
-                        .append(str("piko_follow_diff_btn_left")).append(": ").append(diff.left.size())
-                        .append("\n")
-                        .append(str("piko_follow_diff_btn_new")).append(": ").append(diff.added.size());
-                if (diff.likelyPartialScan) {
-                    summary.append("\n\n").append(str("piko_follow_diff_partial_scan_warning"));
-                }
-            }
-
-            new AlertDialog.Builder(context)
-                    .setTitle(str("piko_follow_diff_dialog_snapshot_title"))
-                    .setMessage(summary.toString())
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show();
-        } catch (Exception e) {
-            logError("Failed to save/compare snapshot", e);
-        }
-    }
-
     private static void onShowDiffCategory(Context context, SessionState state, DiffCategory category) {
         try {
             StoredSnapshot savedCurr = FollowDiffStorage.loadCurrent(state.accountId, state.listType);
-            StoredSnapshot savedPrev = FollowDiffStorage.loadPrevious(state.accountId, state.listType);
+            String eventKind = (category == DiffCategory.NEW_FOLLOWERS)
+                    ? FollowDiffStorage.EVENT_ADDED
+                    : FollowDiffStorage.EVENT_LEFT;
 
-            // If the user already took a snapshot in this session (live set == savedCurr),
-            // compare savedPrev vs savedCurr; otherwise compare savedCurr vs live captured set.
-            StoredSnapshot baseline;
-            Map<String, UserEntry> currentMap;
-            if (!savedCurr.isEmpty()
-                    && savedCurr.users.keySet().equals(state.captured.keySet())
-                    && !savedPrev.isEmpty()) {
-                baseline = savedPrev;
-                currentMap = savedCurr.users;
-            } else {
-                baseline = savedCurr;
-                currentMap = state.captured;
-            }
+            List<HistoryEvent> history = FollowDiffStorage.loadHistory(
+                    state.accountId, state.listType, eventKind);
 
-            SnapshotDiff diff = FollowDiffEngine.computeDiff(baseline.users, currentMap);
-            if (!diff.hasPreviousSnapshot) {
+            if (savedCurr.isEmpty() && history.isEmpty()) {
                 new AlertDialog.Builder(context)
                         .setTitle(titleFor(category))
                         .setMessage(str("piko_follow_diff_no_baseline_message"))
@@ -449,13 +636,36 @@ public final class FollowDiffHook {
                 return;
             }
 
-            List<UserEntry> entries = (category == DiffCategory.NEW_FOLLOWERS) ? diff.added : diff.left;
-            showUserListDialog(
+            // Combine persistent history (never erased across scans) with any live delta from this session.
+            SnapshotDiff liveDiff = FollowDiffEngine.computeDiff(savedCurr.users, state.captured);
+            Map<String, HistoryEvent> merged = new LinkedHashMap<>();
+            List<UserEntry> liveEntries = (category == DiffCategory.NEW_FOLLOWERS)
+                    ? liveDiff.added
+                    : liveDiff.left;
+            if (state.scanCompleted || category == DiffCategory.NEW_FOLLOWERS) {
+                long now = System.currentTimeMillis();
+                for (UserEntry u : liveEntries) {
+                    merged.put(u.userId, new HistoryEvent(u, now));
+                }
+            }
+            for (HistoryEvent ev : history) {
+                if (!merged.containsKey(ev.user.userId)) {
+                    merged.put(ev.user.userId, ev);
+                }
+            }
+
+            List<HistoryEvent> combined = new ArrayList<>(merged.values());
+            boolean showPartialWarning = !state.scanCompleted && liveDiff.likelyPartialScan;
+            showHistoryListDialog(
                     context,
-                    titleFor(category) + " (" + entries.size() + ")",
-                    formatCountsLine(diff.currentCount, diff.previousCount, baseline.timestampMs),
-                    diff.likelyPartialScan,
-                    entries
+                    titleFor(category) + " (" + combined.size() + ")",
+                    formatCountsLine(state.captured.size(), savedCurr.users.size(), savedCurr.timestampMs),
+                    showPartialWarning,
+                    combined,
+                    () -> {
+                        FollowDiffStorage.clearHistory(state.accountId, state.listType, eventKind);
+                        Toast.makeText(context, str("piko_follow_diff_history_cleared"), Toast.LENGTH_SHORT).show();
+                    }
             );
         } catch (Exception e) {
             logError("Failed to show diff category " + category, e);
@@ -469,13 +679,18 @@ public final class FollowDiffHook {
             List<UserEntry> nonFollowers = FollowDiffEngine.filterNotFollowingBack(
                     state.captured, followersSnapshot.users);
 
+            List<HistoryEvent> asEvents = new ArrayList<>(nonFollowers.size());
+            for (UserEntry u : nonFollowers) {
+                asEvents.add(new HistoryEvent(u, 0L));
+            }
             String subtitle = str("piko_follow_diff_captured_count") + ": " + state.captured.size();
-            showUserListDialog(
+            showHistoryListDialog(
                     context,
                     str("piko_follow_diff_btn_not_following_back") + " (" + nonFollowers.size() + ")",
                     subtitle,
-                    true,
-                    nonFollowers
+                    !state.scanCompleted,
+                    asEvents,
+                    null
             );
         } catch (Exception e) {
             logError("Failed to show not-following-back list", e);
@@ -508,12 +723,13 @@ public final class FollowDiffHook {
         return sb.toString();
     }
 
-    private static void showUserListDialog(
+    private static void showHistoryListDialog(
             Context context,
             String title,
             String countsLine,
             boolean showPartialWarning,
-            List<UserEntry> entries
+            List<HistoryEvent> events,
+            Runnable onClearHistory
     ) {
         LinearLayout container = new LinearLayout(context);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -540,7 +756,7 @@ public final class FollowDiffHook {
             container.addView(warning);
         }
 
-        if (entries.isEmpty()) {
+        if (events.isEmpty()) {
             TextView empty = new TextView(context);
             empty.setText(str("piko_follow_diff_empty_list"));
             empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
@@ -553,20 +769,25 @@ public final class FollowDiffHook {
             empty.setLayoutParams(elp);
             container.addView(empty);
         } else {
-            String[] labels = new String[entries.size()];
-            for (int i = 0; i < entries.size(); i++) {
-                UserEntry u = entries.get(i);
-                labels[i] = (!u.fullName.isEmpty() && !u.fullName.equals(u.username))
+            DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+            String[] labels = new String[events.size()];
+            for (int i = 0; i < events.size(); i++) {
+                HistoryEvent ev = events.get(i);
+                UserEntry u = ev.user;
+                String base = (!u.fullName.isEmpty() && !u.fullName.equals(u.username))
                         ? u.displayHandle() + " (" + u.fullName + ")"
                         : u.displayHandle();
+                labels[i] = ev.detectedAtMs > 0L
+                        ? base + "\n" + df.format(new Date(ev.detectedAtMs))
+                        : base;
             }
 
             ListView listView = new ListView(context);
             listView.setAdapter(new android.widget.ArrayAdapter<>(
                     context, android.R.layout.simple_list_item_1, labels));
             listView.setOnItemClickListener((parent, view, position, id) -> {
-                if (position >= 0 && position < entries.size()) {
-                    copyToClipboard(context, entries.get(position).displayHandle());
+                if (position >= 0 && position < events.size()) {
+                    copyToClipboard(context, events.get(position).user.displayHandle());
                 }
             });
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
@@ -583,15 +804,18 @@ public final class FollowDiffHook {
                 .setView(container)
                 .setPositiveButton(android.R.string.ok, null);
 
-        if (!entries.isEmpty()) {
+        if (!events.isEmpty()) {
             builder.setNeutralButton(str("piko_follow_diff_copy_all"), (dialog, which) -> {
                 StringBuilder all = new StringBuilder();
-                for (int i = 0; i < entries.size(); i++) {
+                for (int i = 0; i < events.size(); i++) {
                     if (i > 0) all.append('\n');
-                    all.append(entries.get(i).displayHandle());
+                    all.append(events.get(i).user.displayHandle());
                 }
                 copyToClipboard(context, all.toString());
             });
+            if (onClearHistory != null) {
+                builder.setNegativeButton(str("piko_follow_diff_clear_history"), (dialog, which) -> onClearHistory.run());
+            }
         }
 
         builder.show();

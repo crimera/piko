@@ -9,24 +9,31 @@ package app.morphe.extension.instagram.patches.followList;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import app.morphe.extension.crimera.sharedPreference.BaseSharedPref;
 import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.ListType;
+import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.SnapshotDiff;
 import app.morphe.extension.instagram.patches.followList.FollowDiffEngine.UserEntry;
 import app.morphe.extension.shared.Logger;
 
 /**
- * Account-isolated local snapshot storage backed by private app SharedPreferences ("piko_follow_diff").
- * Never stores data outside the app's private ApplicationContext storage.
+ * Account-isolated local snapshot and persistent diff-history storage backed by private app
+ * SharedPreferences ("piko_follow_diff"). Never stores data outside the app's private storage.
  */
 public final class FollowDiffStorage extends BaseSharedPref {
 
     private static final String LOG_TAG = "FollowDiff";
     private static final String PREF_NAME = "piko_follow_diff";
     private static final FollowDiffStorage INSTANCE = new FollowDiffStorage();
+
+    public static final String EVENT_LEFT = "left";
+    public static final String EVENT_ADDED = "added";
 
     private FollowDiffStorage() {
         super(PREF_NAME);
@@ -46,6 +53,16 @@ public final class FollowDiffStorage extends BaseSharedPref {
         }
     }
 
+    public static final class HistoryEvent {
+        public final UserEntry user;
+        public final long detectedAtMs;
+
+        public HistoryEvent(UserEntry user, long detectedAtMs) {
+            this.user = user;
+            this.detectedAtMs = detectedAtMs;
+        }
+    }
+
     private static String listKey(ListType listType) {
         return listType == ListType.FOLLOWERS ? "followers" : "following";
     }
@@ -58,23 +75,47 @@ public final class FollowDiffStorage extends BaseSharedPref {
         return "prev_" + listKey(listType) + "_" + userId;
     }
 
+    private static String historyKey(String userId, ListType listType, String eventKind) {
+        return "hist_" + eventKind + "_" + listKey(listType) + "_" + userId;
+    }
+
     public static StoredSnapshot loadCurrent(String userId, ListType listType) {
         if (userId == null || userId.trim().isEmpty() || listType == ListType.UNKNOWN) {
             return new StoredSnapshot(0L, Collections.emptyMap());
         }
-        return deserialize(INSTANCE.getString(currentKey(userId.trim(), listType), ""));
+        return deserializeSnapshot(INSTANCE.getString(currentKey(userId.trim(), listType), ""));
     }
 
     public static StoredSnapshot loadPrevious(String userId, ListType listType) {
         if (userId == null || userId.trim().isEmpty() || listType == ListType.UNKNOWN) {
             return new StoredSnapshot(0L, Collections.emptyMap());
         }
-        return deserialize(INSTANCE.getString(previousKey(userId.trim(), listType), ""));
+        return deserializeSnapshot(INSTANCE.getString(previousKey(userId.trim(), listType), ""));
     }
 
     /**
-     * Rotates the existing current snapshot into previous (if non-empty) and persists the new
-     * snapshot as current for the given account and list type.
+     * Loads the persistent event history (newest first) for the given account, list type, and event kind.
+     */
+    public static List<HistoryEvent> loadHistory(String userId, ListType listType, String eventKind) {
+        if (userId == null || userId.trim().isEmpty() || listType == ListType.UNKNOWN) {
+            return Collections.emptyList();
+        }
+        Map<String, HistoryEvent> map = deserializeHistory(
+                INSTANCE.getString(historyKey(userId.trim(), listType, eventKind), ""));
+        List<HistoryEvent> list = new ArrayList<>(map.values());
+        list.sort(Comparator.comparingLong((HistoryEvent e) -> e.detectedAtMs).reversed());
+        return list;
+    }
+
+    public static void clearHistory(String userId, ListType listType, String eventKind) {
+        if (userId == null || userId.trim().isEmpty() || listType == ListType.UNKNOWN) return;
+        INSTANCE.setString(historyKey(userId.trim(), listType, eventKind), "");
+    }
+
+    /**
+     * Rotates the existing current snapshot into previous, persists the new snapshot as current,
+     * and appends any newly detected left/added accounts into the persistent event history so
+     * past unfollowers and new followers are never erased by subsequent scans.
      *
      * @return the previous snapshot that was rotated (or an empty snapshot if none existed)
      */
@@ -87,19 +128,54 @@ public final class FollowDiffStorage extends BaseSharedPref {
             return new StoredSnapshot(0L, Collections.emptyMap());
         }
         String uid = userId.trim();
-        StoredSnapshot existingCurrent = loadCurrent(uid, listType);
-        if (!existingCurrent.isEmpty()) {
-            INSTANCE.setString(previousKey(uid, listType), serialize(existingCurrent.timestampMs, existingCurrent.users));
-        }
         long now = System.currentTimeMillis();
+        StoredSnapshot existingCurrent = loadCurrent(uid, listType);
+
         Map<String, UserEntry> copy = capturedUsers == null
                 ? Collections.emptyMap()
                 : new LinkedHashMap<>(capturedUsers);
-        INSTANCE.setString(currentKey(uid, listType), serialize(now, copy));
+
+        if (!existingCurrent.isEmpty()) {
+            INSTANCE.setString(
+                    previousKey(uid, listType),
+                    serializeSnapshot(existingCurrent.timestampMs, existingCurrent.users)
+            );
+            SnapshotDiff diff = FollowDiffEngine.computeDiff(existingCurrent.users, copy);
+            appendHistoryDiff(uid, listType, diff, now);
+        }
+
+        INSTANCE.setString(currentKey(uid, listType), serializeSnapshot(now, copy));
         return existingCurrent;
     }
 
-    private static String serialize(long timestampMs, Map<String, UserEntry> users) {
+    private static void appendHistoryDiff(
+            String uid,
+            ListType listType,
+            SnapshotDiff diff,
+            long nowMs
+    ) {
+        if (diff.left.isEmpty() && diff.added.isEmpty()) return;
+
+        Map<String, HistoryEvent> leftHistory = deserializeHistory(
+                INSTANCE.getString(historyKey(uid, listType, EVENT_LEFT), ""));
+        Map<String, HistoryEvent> addedHistory = deserializeHistory(
+                INSTANCE.getString(historyKey(uid, listType, EVENT_ADDED), ""));
+
+        for (UserEntry u : diff.left) {
+            leftHistory.put(u.userId, new HistoryEvent(u, nowMs));
+            addedHistory.remove(u.userId);
+        }
+        for (UserEntry u : diff.added) {
+            addedHistory.put(u.userId, new HistoryEvent(u, nowMs));
+            // If an account re-followed, remove it from the "left" history.
+            leftHistory.remove(u.userId);
+        }
+
+        INSTANCE.setString(historyKey(uid, listType, EVENT_LEFT), serializeHistory(leftHistory));
+        INSTANCE.setString(historyKey(uid, listType, EVENT_ADDED), serializeHistory(addedHistory));
+    }
+
+    private static String serializeSnapshot(long timestampMs, Map<String, UserEntry> users) {
         try {
             JSONObject root = new JSONObject();
             root.put("ts", timestampMs);
@@ -107,14 +183,7 @@ public final class FollowDiffStorage extends BaseSharedPref {
             if (users != null) {
                 for (UserEntry entry : users.values()) {
                     if (entry == null || entry.userId.isEmpty()) continue;
-                    JSONObject item = new JSONObject();
-                    item.put("id", entry.userId);
-                    item.put("u", entry.username);
-                    item.put("n", entry.fullName);
-                    if (entry.followedBy != null) {
-                        item.put("fb", entry.followedBy.booleanValue());
-                    }
-                    array.put(item);
+                    array.put(userToJson(entry));
                 }
             }
             root.put("users", array);
@@ -125,7 +194,7 @@ public final class FollowDiffStorage extends BaseSharedPref {
         }
     }
 
-    private static StoredSnapshot deserialize(String raw) {
+    private static StoredSnapshot deserializeSnapshot(String raw) {
         if (raw == null || raw.isEmpty()) {
             return new StoredSnapshot(0L, Collections.emptyMap());
         }
@@ -136,14 +205,8 @@ public final class FollowDiffStorage extends BaseSharedPref {
             Map<String, UserEntry> users = new LinkedHashMap<>();
             if (array != null) {
                 for (int i = 0; i < array.length(); i++) {
-                    JSONObject item = array.optJSONObject(i);
-                    if (item == null) continue;
-                    String id = item.optString("id", "").trim();
-                    if (id.isEmpty()) continue;
-                    String username = item.optString("u", "");
-                    String fullName = item.optString("n", "");
-                    Boolean fb = item.has("fb") ? item.optBoolean("fb") : null;
-                    users.put(id, new UserEntry(id, username, fullName, fb));
+                    UserEntry entry = jsonToUser(array.optJSONObject(i));
+                    if (entry != null) users.put(entry.userId, entry);
                 }
             }
             return new StoredSnapshot(ts, users);
@@ -151,5 +214,60 @@ public final class FollowDiffStorage extends BaseSharedPref {
             Logger.printException(() -> "[" + LOG_TAG + "] Failed to deserialize snapshot", e);
             return new StoredSnapshot(0L, Collections.emptyMap());
         }
+    }
+
+    private static String serializeHistory(Map<String, HistoryEvent> events) {
+        try {
+            JSONArray array = new JSONArray();
+            for (HistoryEvent event : events.values()) {
+                if (event == null || event.user == null || event.user.userId.isEmpty()) continue;
+                JSONObject item = userToJson(event.user);
+                item.put("ts", event.detectedAtMs);
+                array.put(item);
+            }
+            return array.toString();
+        } catch (Exception e) {
+            Logger.printException(() -> "[" + LOG_TAG + "] Failed to serialize history", e);
+            return "[]";
+        }
+    }
+
+    private static Map<String, HistoryEvent> deserializeHistory(String raw) {
+        Map<String, HistoryEvent> events = new LinkedHashMap<>();
+        if (raw == null || raw.isEmpty()) return events;
+        try {
+            JSONArray array = new JSONArray(raw);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject item = array.optJSONObject(i);
+                UserEntry entry = jsonToUser(item);
+                if (entry == null) continue;
+                long ts = item.optLong("ts", 0L);
+                events.put(entry.userId, new HistoryEvent(entry, ts));
+            }
+        } catch (Exception e) {
+            Logger.printException(() -> "[" + LOG_TAG + "] Failed to deserialize history", e);
+        }
+        return events;
+    }
+
+    private static JSONObject userToJson(UserEntry entry) throws Exception {
+        JSONObject item = new JSONObject();
+        item.put("id", entry.userId);
+        item.put("u", entry.username);
+        item.put("n", entry.fullName);
+        if (entry.followedBy != null) {
+            item.put("fb", entry.followedBy.booleanValue());
+        }
+        return item;
+    }
+
+    private static UserEntry jsonToUser(JSONObject item) {
+        if (item == null) return null;
+        String id = item.optString("id", "").trim();
+        if (id.isEmpty()) return null;
+        String username = item.optString("u", "");
+        String fullName = item.optString("n", "");
+        Boolean fb = item.has("fb") ? item.optBoolean("fb") : null;
+        return new UserEntry(id, username, fullName, fb);
     }
 }
