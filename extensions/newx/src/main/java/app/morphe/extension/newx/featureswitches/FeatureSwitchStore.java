@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.morphe.extension.newx.misc.InlineActionFilter;
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.shared.settings.StringSetting;
 
@@ -167,7 +168,8 @@ public final class FeatureSwitchStore {
     }
 
     public static boolean resolveBoolean(String key, boolean currentValue) {
-        return shared().resolve(key, ValueType.BOOLEAN, currentValue, Boolean.class);
+        boolean resolved = shared().resolve(key, ValueType.BOOLEAN, currentValue, Boolean.class);
+        return resolved && !InlineActionFilter.disablesFeatureSwitch(key);
     }
 
     public static int resolveInt(String key, int currentValue) {

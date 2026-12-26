@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.inlineactions
 
+import app.crimera.patches.newx.misc.featureflags.featureFlagPatch
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.models.newXInlineActionBarModelResolutionPatch
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
@@ -44,7 +45,13 @@ val customizeNewXInlineActionsPatch =
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
         category("NewX patches")
-        dependsOn(newXInlineActionModelResolutionPatch, newXInlineActionBarModelResolutionPatch)
+        // Grok is not an inline action entry: a feature switch moves the header button into the bar,
+        // so its option is applied by InlineActionFilter through the feature-switch accessors.
+        dependsOn(
+            newXInlineActionModelResolutionPatch,
+            newXInlineActionBarModelResolutionPatch,
+            featureFlagPatch,
+        )
 
         val hiddenInlineActions =
             newXSettings {
@@ -61,6 +68,7 @@ val customizeNewXInlineActionsPatch =
                                 choice("Favorite", "piko_newx_inline_action_like"),
                                 choice("Dislike", "piko_newx_inline_action_dislike"),
                                 choice("ViewCount", "piko_newx_inline_action_view_count"),
+                                choice("Grok", "piko_newx_inline_action_grok"),
                                 choice("AddRemoveBookmarks", "piko_newx_inline_action_bookmark"),
                                 choice("TwitterShare", "piko_newx_inline_action_share"),
                             ),
