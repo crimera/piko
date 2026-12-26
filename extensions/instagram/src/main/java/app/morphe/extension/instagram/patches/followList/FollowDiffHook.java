@@ -6,25 +6,35 @@
 
 package app.morphe.extension.instagram.patches.followList;
 
-import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -56,15 +66,14 @@ import app.morphe.extension.shared.ResourceUtils;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 /**
- * Passive row-capture hook, controlled native auto-scan, automatic snapshot persistence,
- * and top filter bar injector for the logged-in user's own Followers and Following tabs.
- * Field names are resolved at patch time via changeString.
+ * Passive row-capture hook, controlled native auto-scan, automatic snapshot + persistent history,
+ * and native Instagram-styled action icon + bottom sheet UI for the logged-in user's own
+ * Followers and Following tabs. Field names are resolved at patch time via changeString.
  */
 public final class FollowDiffHook {
 
     private static final String LOG_TAG = "FollowDiff";
-    private static final String BAR_TAG = "piko_follow_diff_bar";
-    private static final String SCAN_BTN_TAG = "piko_follow_diff_scan_btn";
+    private static final String TRIGGER_TAG = "piko_follow_diff_trigger";
     private static final int MAX_ANCESTOR_DEPTH = 6;
 
     // Balanced auto-scroll timings: tolerant of slow Instagram API pagination responses.
@@ -81,12 +90,15 @@ public final class FollowDiffHook {
      */
     private static final Map<View, SessionState> ACTIVE_SESSIONS = new WeakHashMap<>();
 
+    /** Latest active self-profile session shown on screen, used by the top-right action icon. */
+    private static WeakReference<SessionState> currentVisibleSession = new WeakReference<>(null);
+
     private static final class SessionState {
         final String accountId;
         final ListType listType;
         final Map<String, UserEntry> captured = new LinkedHashMap<>();
         final WeakReference<View> listViewRef;
-        WeakReference<View> barRef = new WeakReference<>(null);
+        WeakReference<ImageView> triggerRef = new WeakReference<>(null);
 
         boolean autoScanning = false;
         boolean scanCompleted = false;
@@ -109,7 +121,7 @@ public final class FollowDiffHook {
         try {
             if (binderObj == null || row == null) return;
             if (!Pref.followListDiffTabs()) {
-                detachFilterBarIfPresent(row);
+                detachTriggerIfPresent(row);
                 return;
             }
 
@@ -120,7 +132,7 @@ public final class FollowDiffHook {
                     : null;
             ListType listType = FollowDiffEngine.classifyListType(rawListType);
             if (listType == ListType.UNKNOWN) {
-                detachFilterBarIfPresent(row);
+                detachTriggerIfPresent(row);
                 return;
             }
 
@@ -135,9 +147,9 @@ public final class FollowDiffHook {
             String currentUserId = session != null ? session.getUserId() : null;
 
             // Strict fail-safe self-only gate: if either ID is missing or they do not match,
-            // never read/write any data and ensure no filter bar is shown.
+            // never read/write any data and ensure no UI trigger is shown.
             if (!FollowDiffEngine.isSelfProfile(currentUserId, targetUserId)) {
-                detachFilterBarIfPresent(row);
+                detachTriggerIfPresent(row);
                 return;
             }
 
@@ -146,7 +158,7 @@ public final class FollowDiffHook {
                 try {
                     attachAndRecord(row, currentUserId, listType, entry);
                 } catch (Exception e) {
-                    logError("Failed to update follow diff bar", e);
+                    logError("Failed to update follow diff trigger", e);
                 }
             });
         } catch (Exception e) {
@@ -212,16 +224,18 @@ public final class FollowDiffHook {
             logDebug("Initialized passive session for listType=" + listType);
         }
 
+        currentVisibleSession = new WeakReference<>(state);
+
         boolean addedNew = false;
         if (entry != null && !entry.userId.isEmpty()) {
             UserEntry prev = state.captured.put(entry.userId, entry);
             addedNew = (prev == null);
         }
 
-        View bar = ensureFilterBarAttached(listView, state);
-        if (bar != null) {
-            state.barRef = new WeakReference<>(bar);
-            updateScanButtonLabel(bar, state);
+        ImageView trigger = ensureNativeTriggerAttached(row, listView, state);
+        if (trigger != null) {
+            state.triggerRef = new WeakReference<>(trigger);
+            updateTriggerTint(trigger, state);
         }
 
         if (addedNew && !state.autoScanning) {
@@ -230,17 +244,150 @@ public final class FollowDiffHook {
     }
 
     /**
-     * Automatically persists a baseline snapshot after passive scrolling settles, without
-     * overwriting a larger existing snapshot with a partial scroll.
+     * Attaches a single native Instagram filter icon into the screen's top-right Action Bar
+     * (falling back to top-right of the list host) so the screen keeps 100% native Instagram layout.
      */
+    private static ImageView ensureNativeTriggerAttached(View row, View listView, SessionState state) {
+        View root = row.getRootView();
+        if (root != null) {
+            View existing = root.findViewWithTag(TRIGGER_TAG);
+            if (existing instanceof ImageView) {
+                existing.setVisibility(View.VISIBLE);
+                existing.setOnClickListener(v -> {
+                    SessionState active = currentVisibleSession.get();
+                    showMenuBottomSheet(v.getContext(), active != null ? active : state);
+                });
+                return (ImageView) existing;
+            }
+        }
+
+        Context context = row.getContext();
+        ImageView icon = createNativeFilterIcon(context);
+        icon.setOnClickListener(v -> {
+            SessionState active = currentVisibleSession.get();
+            showMenuBottomSheet(v.getContext(), active != null ? active : state);
+        });
+
+        // Prefer Instagram's native Action Bar so zero extra vertical space is consumed.
+        ViewGroup actionBar = findActionBarContainer(root, context);
+        if (actionBar != null) {
+            int size = dp(context, 44);
+            if (actionBar instanceof FrameLayout) {
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                        size, size, Gravity.END | Gravity.CENTER_VERTICAL);
+                lp.setMarginEnd(dp(context, 8));
+                actionBar.addView(icon, lp);
+            } else {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+                lp.gravity = Gravity.CENTER_VERTICAL;
+                lp.setMarginEnd(dp(context, 8));
+                actionBar.addView(icon, lp);
+            }
+            logDebug("Attached native filter icon to Action Bar");
+            return icon;
+        }
+
+        // Fallback: subtle top-right overlay icon on the list host (still zero extra bar).
+        View targetChild = listView;
+        ViewParent parent = targetChild.getParent();
+        if (parent instanceof ViewGroup && parent.getClass().getName().contains("SwipeRefreshLayout")) {
+            targetChild = (View) parent;
+            parent = targetChild.getParent();
+        }
+        if (parent instanceof ViewGroup) {
+            ViewGroup host = (ViewGroup) parent;
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    dp(context, 40), dp(context, 40), Gravity.TOP | Gravity.END);
+            lp.topMargin = dp(context, 6);
+            lp.setMarginEnd(dp(context, 12));
+            host.addView(icon, lp);
+            logDebug("Attached native filter icon to list host fallback");
+            return icon;
+        }
+        return null;
+    }
+
+    private static ViewGroup findActionBarContainer(View root, Context context) {
+        if (root == null) return null;
+        String pkg = context.getPackageName();
+        String[] candidates = {
+                "action_bar_end_action_container",
+                "action_bar_right_button",
+                "action_bar",
+                "action_bar_container"
+        };
+        for (String name : candidates) {
+            int id = context.getResources().getIdentifier(name, "id", pkg);
+            if (id != 0) {
+                View found = root.findViewById(id);
+                if (found instanceof ViewGroup) {
+                    return (ViewGroup) found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static ImageView createNativeFilterIcon(Context context) {
+        ImageView icon = new ImageView(context);
+        icon.setTag(TRIGGER_TAG);
+        Drawable drawable = ResourceUtils.getDrawable(InstagramUi.DRAWABLE_FILTER_ICON);
+        if (drawable != null) {
+            icon.setImageDrawable(drawable.mutate());
+        }
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int pad = dp(context, 10);
+        icon.setPadding(pad, pad, pad, pad);
+        icon.setContentDescription(str("piko_follow_diff_tabs"));
+        icon.setClickable(true);
+        icon.setFocusable(true);
+
+        TypedValue outValue = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, outValue, true)) {
+            icon.setBackgroundResource(outValue.resourceId);
+        }
+        return icon;
+    }
+
+    private static void updateTriggerTint(ImageView icon, SessionState state) {
+        int color = state.autoScanning
+                ? themedColor(icon.getContext(), "igds_color_primary_button")
+                : themedColor(icon.getContext(), "igds_color_primary_text");
+        icon.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+    }
+
+    private static void detachTriggerIfPresent(View row) {
+        try {
+            View listView = findListContainer(row);
+            if (listView != null) {
+                SessionState state = ACTIVE_SESSIONS.remove(listView);
+                if (state != null) {
+                    stopAutoScan(state, false);
+                    cancelPassiveAutoSave(state);
+                }
+            }
+            View root = row.getRootView();
+            if (root != null) {
+                View existing = root.findViewWithTag(TRIGGER_TAG);
+                if (existing != null) {
+                    existing.setVisibility(View.GONE);
+                    if (existing.getParent() instanceof ViewGroup) {
+                        ((ViewGroup) existing.getParent()).removeView(existing);
+                    }
+                    logDebug("Removed filter icon on non-self or disabled list");
+                }
+            }
+        } catch (Exception e) {
+            logError("Failed to detach trigger", e);
+        }
+    }
+
     private static void schedulePassiveAutoSave(SessionState state) {
         cancelPassiveAutoSave(state);
         state.passiveSaveRunnable = () -> {
             try {
                 if (state.autoScanning || state.captured.isEmpty()) return;
                 StoredSnapshot existing = FollowDiffStorage.loadCurrent(state.accountId, state.listType);
-                // Safe auto-save: save automatically when no baseline exists yet, OR when the
-                // current passive session has captured at least as many accounts as the saved snapshot.
                 if (existing.isEmpty() || state.captured.size() >= existing.users.size()) {
                     if (!existing.users.keySet().equals(state.captured.keySet())) {
                         FollowDiffStorage.saveSnapshot(state.accountId, state.listType, state.captured);
@@ -282,8 +429,8 @@ public final class FollowDiffHook {
         state.lastCapturedCount = state.captured.size();
         state.stagnantTicks = 0;
 
-        View bar = state.barRef.get();
-        if (bar != null) updateScanButtonLabel(bar, state);
+        ImageView trigger = state.triggerRef.get();
+        if (trigger != null) updateTriggerTint(trigger, state);
 
         Toast.makeText(context, str("piko_follow_diff_scan_started"), Toast.LENGTH_SHORT).show();
         logDebug("Started auto-scan listType=" + state.listType);
@@ -310,11 +457,6 @@ public final class FollowDiffHook {
                         state.stagnantTicks++;
                     }
 
-                    View currentBar = state.barRef.get();
-                    if (currentBar != null) updateScanButtonLabel(currentBar, state);
-
-                    // Do not finish early while Instagram's pagination spinner is still visible,
-                    // unless the hard wait cap is reached.
                     boolean reachedQuietEnd = !canScrollDown && !isLoadingMore
                             && state.stagnantTicks >= STAGNANT_TICKS_TO_FINISH;
                     boolean hitHardCap = state.stagnantTicks >= MAX_LOADING_WAIT_TICKS;
@@ -357,7 +499,6 @@ public final class FollowDiffHook {
             Method smooth = listView.getClass().getMethod("smoothScrollBy", int.class, int.class);
             smooth.invoke(listView, 0, dy);
         } catch (Exception ignored) {
-            // View.scrollBy is never obfuscated and is overridden by RecyclerView.
             listView.scrollBy(0, dy);
         }
     }
@@ -381,8 +522,8 @@ public final class FollowDiffHook {
             state.autoScanRunnable = null;
         }
         if (updateUi) {
-            View bar = state.barRef.get();
-            if (bar != null) updateScanButtonLabel(bar, state);
+            ImageView trigger = state.triggerRef.get();
+            if (trigger != null) updateTriggerTint(trigger, state);
         }
     }
 
@@ -403,28 +544,12 @@ public final class FollowDiffHook {
                 + " prev=" + diff.previousCount + " curr=" + diff.currentCount
                 + " left=" + diff.left.size() + " added=" + diff.added.size());
 
-        StringBuilder summary = new StringBuilder();
-        summary.append(str("piko_follow_diff_scan_complete"))
-                .append("\n\n")
-                .append(formatCountsLine(diff.currentCount, diff.previousCount, previous.timestampMs));
-
-        if (!diff.hasPreviousSnapshot) {
-            summary.append("\n\n").append(str("piko_follow_diff_first_snapshot_hint"));
-        } else {
-            String leftLabel = state.listType == ListType.FOLLOWERS
-                    ? str("piko_follow_diff_btn_left")
-                    : str("piko_follow_diff_btn_removed");
-            summary.append("\n\n")
-                    .append(leftLabel).append(": ").append(diff.left.size())
-                    .append("\n")
-                    .append(str("piko_follow_diff_btn_new")).append(": ").append(diff.added.size());
-        }
-
-        new AlertDialog.Builder(context)
-                .setTitle(str("piko_follow_diff_dialog_snapshot_title"))
-                .setMessage(summary.toString())
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        Toast.makeText(
+                context,
+                str("piko_follow_diff_scan_complete") + " (" + diff.currentCount + ")",
+                Toast.LENGTH_LONG
+        ).show();
+        showMenuBottomSheet(context, state);
     }
 
     private static View findListContainer(View row) {
@@ -442,179 +567,340 @@ public final class FollowDiffHook {
         return null;
     }
 
-    private static void detachFilterBarIfPresent(View row) {
-        try {
-            View listView = findListContainer(row);
-            if (listView != null) {
-                SessionState state = ACTIVE_SESSIONS.remove(listView);
-                if (state != null) {
-                    stopAutoScan(state, false);
-                    cancelPassiveAutoSave(state);
-                }
-            }
-            ViewParent parent = row.getParent();
-            int depth = 0;
-            while (parent instanceof ViewGroup && depth < MAX_ANCESTOR_DEPTH) {
-                ViewGroup group = (ViewGroup) parent;
-                View existing = group.findViewWithTag(BAR_TAG);
-                if (existing != null) {
-                    existing.setVisibility(View.GONE);
-                    if (existing.getParent() instanceof ViewGroup) {
-                        ((ViewGroup) existing.getParent()).removeView(existing);
-                    }
-                    logDebug("Removed filter bar on non-self or disabled list");
-                }
-                parent = group.getParent();
-                depth++;
-            }
-        } catch (Exception e) {
-            logError("Failed to detach filter bar", e);
-        }
-    }
-
-    private static View ensureFilterBarAttached(View listView, SessionState state) {
-        View targetChild = listView;
-        ViewParent parent = targetChild.getParent();
-
-        // SwipeRefreshLayout only supports a single scrollable child, so step above it.
-        if (parent instanceof ViewGroup && parent.getClass().getName().contains("SwipeRefreshLayout")) {
-            targetChild = (View) parent;
-            parent = targetChild.getParent();
-        }
-        if (!(parent instanceof ViewGroup)) return null;
-
-        ViewGroup host = (ViewGroup) parent;
-        View existing = host.findViewWithTag(BAR_TAG);
-        if (existing != null) {
-            existing.setVisibility(View.VISIBLE);
-            return existing;
-        }
-
-        View bar = buildFilterBar(host.getContext(), state);
-        if (host instanceof LinearLayout && ((LinearLayout) host).getOrientation() == LinearLayout.VERTICAL) {
-            int index = host.indexOfChild(targetChild);
-            host.addView(bar, Math.max(0, index));
-        } else {
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.TOP
-            );
-            host.addView(bar, lp);
-            final View offsetTarget = listView;
-            bar.post(() -> {
-                int barHeight = bar.getHeight();
-                if (barHeight > 0 && offsetTarget.getPaddingTop() < barHeight) {
-                    offsetTarget.setPadding(
-                            offsetTarget.getPaddingLeft(),
-                            offsetTarget.getPaddingTop() + barHeight,
-                            offsetTarget.getPaddingRight(),
-                            offsetTarget.getPaddingBottom()
-                    );
-                    if (offsetTarget instanceof ViewGroup) {
-                        ((ViewGroup) offsetTarget).setClipToPadding(false);
-                    }
-                }
-            });
-        }
-        logDebug("Attached filter bar for listType=" + state.listType);
-        return bar;
-    }
-
-    private static View buildFilterBar(Context context, SessionState state) {
-        HorizontalScrollView scrollView = new HorizontalScrollView(context);
-        scrollView.setTag(BAR_TAG);
-        scrollView.setHorizontalScrollBarEnabled(false);
-        scrollView.setFillViewport(false);
-        scrollView.setBackgroundColor(themedColor(context, "igds_color_primary_background"));
-        scrollView.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int hPad = dp(context, 12);
-        int vPad = dp(context, 8);
-        row.setPadding(hPad, vPad, hPad, vPad);
-
-        TextView scanBtn = createChip(context, str("piko_follow_diff_btn_auto_scan"), true);
-        scanBtn.setTag(SCAN_BTN_TAG);
-        scanBtn.setOnClickListener(v -> toggleAutoScan(v.getContext(), state));
-        row.addView(scanBtn);
-
-        if (state.listType == ListType.FOLLOWERS) {
-            TextView leftBtn = createChip(context, str("piko_follow_diff_btn_left"), false);
-            leftBtn.setOnClickListener(v -> onShowDiffCategory(v.getContext(), state, DiffCategory.LEFT_FOLLOWERS));
-            row.addView(leftBtn);
-
-            TextView newBtn = createChip(context, str("piko_follow_diff_btn_new"), false);
-            newBtn.setOnClickListener(v -> onShowDiffCategory(v.getContext(), state, DiffCategory.NEW_FOLLOWERS));
-            row.addView(newBtn);
-        } else {
-            TextView notBackBtn = createChip(context, str("piko_follow_diff_btn_not_following_back"), false);
-            notBackBtn.setOnClickListener(v -> onShowNotFollowingBack(v.getContext(), state));
-            row.addView(notBackBtn);
-
-            TextView removedBtn = createChip(context, str("piko_follow_diff_btn_removed"), false);
-            removedBtn.setOnClickListener(v -> onShowDiffCategory(v.getContext(), state, DiffCategory.REMOVED_FOLLOWING));
-            row.addView(removedBtn);
-        }
-
-        scrollView.addView(row);
-        return scrollView;
-    }
-
-    private static TextView createChip(Context context, String label, boolean primary) {
-        TextView chip = new TextView(context);
-        chip.setText(label);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        chip.setTypeface(Typeface.DEFAULT_BOLD);
-        chip.setSingleLine(true);
-
-        int textColor = primary
-                ? themedColor(context, "igds_color_primary_button")
-                : themedColor(context, "igds_color_primary_text");
-        int bgColor = themedColor(context, "igds_color_secondary_button_background");
-        if (bgColor == 0) {
-            bgColor = InstagramUi.isDarkMode() ? 0xFF262626 : 0xFFEFEFEF;
-        }
-
-        chip.setTextColor(textColor);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(bgColor);
-        bg.setCornerRadius(dp(context, 16));
-        chip.setBackground(bg);
-
-        int padH = dp(context, 12);
-        int padV = dp(context, 6);
-        chip.setPadding(padH, padV, padH, padV);
-
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.setMarginEnd(dp(context, 8));
-        chip.setLayoutParams(lp);
-        chip.setClickable(true);
-        chip.setFocusable(true);
-        return chip;
-    }
-
-    private static void updateScanButtonLabel(View bar, SessionState state) {
-        View v = bar.findViewWithTag(SCAN_BTN_TAG);
-        if (!(v instanceof TextView)) return;
-        String baseLabel = state.autoScanning
-                ? str("piko_follow_diff_btn_stop_scan")
-                : str("piko_follow_diff_btn_auto_scan");
-        ((TextView) v).setText(baseLabel + " (" + state.captured.size() + ")");
-    }
-
     private enum DiffCategory {
         LEFT_FOLLOWERS,
         NEW_FOLLOWERS,
         REMOVED_FOLLOWING
+    }
+
+    // -------------------------------------------------------------------------
+    // Native Instagram-styled Bottom Sheet UI
+    // -------------------------------------------------------------------------
+
+    private static Dialog createBottomSheetDialog(Context context, LinearLayout sheet) {
+        // Full-screen translucent wrapper so the sheet is truly edge-to-edge (no stock dialog insets),
+        // slides up smoothly from the bottom, and supports swipe-down-to-dismiss.
+        Dialog dialog = new Dialog(context, android.R.style.Theme_Translucent_NoTitleBar);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        FrameLayout scrim = new FrameLayout(context);
+        scrim.setBackgroundColor(0x88000000);
+        scrim.setAlpha(0f);
+
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+        );
+        sheet.setClickable(true);
+        scrim.addView(sheet, slp);
+
+        final boolean[] dismissing = {false};
+        final Runnable dismissAnimated = () -> {
+            if (dismissing[0] || !dialog.isShowing()) return;
+            dismissing[0] = true;
+            float targetY = sheet.getHeight() > 0 ? sheet.getHeight() : dp(context, 400);
+            scrim.animate().alpha(0f).setDuration(180L).start();
+            sheet.animate()
+                    .translationY(targetY)
+                    .setDuration(180L)
+                    .withEndAction(() -> {
+                        try {
+                            dialog.dismiss();
+                        } catch (Exception ignored) { }
+                    })
+                    .start();
+        };
+
+        scrim.setOnClickListener(v -> dismissAnimated.run());
+
+        // Interactive swipe-down-to-dismiss gesture on the sheet.
+        final float[] downY = {0f};
+        sheet.setOnTouchListener((v, event) -> {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downY[0] = event.getRawY();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dy = event.getRawY() - downY[0];
+                    if (dy > 0f) {
+                        sheet.setTranslationY(dy);
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    float totalDy = event.getRawY() - downY[0];
+                    float threshold = Math.max(dp(context, 80), sheet.getHeight() * 0.25f);
+                    if (totalDy > threshold) {
+                        dismissAnimated.run();
+                    } else {
+                        sheet.animate().translationY(0f).setDuration(160L).start();
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        });
+
+        dialog.setContentView(scrim);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(true);
+
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            window.getDecorView().setPadding(0, 0, 0, 0);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
+            window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+
+            int navBg = sheetBackgroundColor(context);
+            window.setStatusBarColor(Color.TRANSPARENT);
+            window.setNavigationBarColor(navBg);
+
+            int sysUi = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            if (!InstagramUi.isDarkMode()) {
+                sysUi |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            window.getDecorView().setSystemUiVisibility(sysUi);
+        }
+
+        dialog.setOnShowListener(d -> {
+            sheet.post(() -> {
+                float startY = sheet.getHeight() > 0 ? sheet.getHeight() : dp(context, 400);
+                sheet.setTranslationY(startY);
+                scrim.animate().alpha(1f).setDuration(220L).start();
+                sheet.animate()
+                        .translationY(0f)
+                        .setDuration(240L)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .start();
+            });
+        });
+
+        return dialog;
+    }
+
+    private static int sheetBackgroundColor(Context context) {
+        int bgColor = themedColor(context, "igds_color_elevated_background");
+        if (bgColor == 0) bgColor = themedColor(context, "igds_color_primary_background");
+        if (bgColor == 0) bgColor = InstagramUi.isDarkMode() ? 0xFF262626 : 0xFFFFFFFF;
+        return bgColor;
+    }
+
+    private static LinearLayout createSheetContainer(Context context, String title, String subtitle) {
+        LinearLayout sheet = new LinearLayout(context);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+
+        int bgColor = sheetBackgroundColor(context);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(bgColor);
+        float r = dp(context, 20);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheet.setBackground(bg);
+        sheet.setPadding(0, dp(context, 10), 0, dp(context, 16));
+
+        // Native Instagram drag handle pill.
+        View handle = new View(context);
+        GradientDrawable handleBg = new GradientDrawable();
+        int secondary = themedColor(context, "igds_color_secondary_text");
+        handleBg.setColor((secondary & 0x00FFFFFF) | 0x66000000);
+        handleBg.setCornerRadius(dp(context, 2));
+        handle.setBackground(handleBg);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(dp(context, 36), dp(context, 4));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = dp(context, 12);
+        sheet.addView(handle, hlp);
+
+        TextView titleView = new TextView(context);
+        titleView.setText(title);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        titleView.setTextColor(themedColor(context, "igds_color_primary_text"));
+        titleView.setGravity(Gravity.CENTER_HORIZONTAL);
+        titleView.setPadding(dp(context, 20), 0, dp(context, 20), subtitle == null ? dp(context, 12) : dp(context, 4));
+        sheet.addView(titleView);
+
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView subView = new TextView(context);
+            subView.setText(subtitle);
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+            subView.setTextColor(secondary);
+            subView.setGravity(Gravity.CENTER_HORIZONTAL);
+            subView.setPadding(dp(context, 20), 0, dp(context, 20), dp(context, 12));
+            sheet.addView(subView);
+        }
+
+        sheet.addView(createDivider(context));
+        return sheet;
+    }
+
+    private static View createDivider(Context context) {
+        View divider = new View(context);
+        int sep = themedColor(context, "igds_color_separator");
+        if (sep == 0) sep = InstagramUi.isDarkMode() ? 0x26FFFFFF : 0x1F000000;
+        divider.setBackgroundColor(sep);
+        divider.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(context, 1) / 2)));
+        return divider;
+    }
+
+    private static View createSheetRow(
+            Context context,
+            String iconName,
+            String label,
+            String trailingText,
+            boolean accent,
+            Runnable onClick
+    ) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(context, 20), dp(context, 14), dp(context, 20), dp(context, 14));
+        row.setClickable(true);
+        row.setFocusable(true);
+
+        TypedValue out = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, out, true)) {
+            row.setBackgroundResource(out.resourceId);
+        }
+
+        int primaryText = themedColor(context, "igds_color_primary_text");
+        int secondaryText = themedColor(context, "igds_color_secondary_text");
+        int iconTint = accent ? themedColor(context, "igds_color_primary_button") : primaryText;
+
+        ImageView icon = new ImageView(context);
+        Drawable d = ResourceUtils.getDrawable(iconName);
+        if (d != null) {
+            icon.setImageDrawable(d.mutate());
+            icon.setColorFilter(new PorterDuffColorFilter(iconTint, PorterDuff.Mode.SRC_IN));
+        }
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(context, 22), dp(context, 22));
+        ilp.setMarginEnd(dp(context, 16));
+        row.addView(icon, ilp);
+
+        TextView labelView = new TextView(context);
+        labelView.setText(label);
+        labelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        labelView.setTextColor(accent ? iconTint : primaryText);
+        if (accent) labelView.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        row.addView(labelView, llp);
+
+        if (trailingText != null && !trailingText.isEmpty()) {
+            TextView trailing = new TextView(context);
+            trailing.setText(trailingText);
+            trailing.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            trailing.setTextColor(secondaryText);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            tlp.setMarginEnd(dp(context, 6));
+            row.addView(trailing, tlp);
+        }
+
+        ImageView chevron = new ImageView(context);
+        Drawable cd = ResourceUtils.getDrawable(InstagramUi.DRAWABLE_CHEVRON_RIGHT);
+        if (cd != null) {
+            chevron.setImageDrawable(cd.mutate());
+            chevron.setColorFilter(new PorterDuffColorFilter(secondaryText, PorterDuff.Mode.SRC_IN));
+        }
+        row.addView(chevron, new LinearLayout.LayoutParams(dp(context, 16), dp(context, 16)));
+
+        row.setOnClickListener(v -> onClick.run());
+        return row;
+    }
+
+    private static void showMenuBottomSheet(Context context, SessionState state) {
+        try {
+            StoredSnapshot savedCurr = FollowDiffStorage.loadCurrent(state.accountId, state.listType);
+            String subtitle = formatCountsLine(state.captured.size(), savedCurr.users.size(), savedCurr.timestampMs);
+            LinearLayout sheet = createSheetContainer(context, str("piko_follow_diff_dialog_snapshot_title"), subtitle);
+
+            final Dialog dialog = createBottomSheetDialog(context, sheet);
+
+            String scanLabel = state.autoScanning
+                    ? str("piko_follow_diff_btn_stop_scan")
+                    : str("piko_follow_diff_btn_auto_scan");
+            sheet.addView(createSheetRow(
+                    context,
+                    InstagramUi.DRAWABLE_HISTORY_ICON,
+                    scanLabel,
+                    String.valueOf(state.captured.size()),
+                    true,
+                    () -> {
+                        dialog.dismiss();
+                        toggleAutoScan(context, state);
+                    }
+            ));
+
+            if (state.listType == ListType.FOLLOWERS) {
+                int leftCount = FollowDiffStorage.loadHistory(
+                        state.accountId, state.listType, FollowDiffStorage.EVENT_LEFT).size();
+                int newCount = FollowDiffStorage.loadHistory(
+                        state.accountId, state.listType, FollowDiffStorage.EVENT_ADDED).size();
+
+                sheet.addView(createSheetRow(
+                        context,
+                        InstagramUi.DRAWABLE_USER_UNFOLLOW_ICON,
+                        str("piko_follow_diff_btn_left"),
+                        String.valueOf(leftCount),
+                        false,
+                        () -> {
+                            dialog.dismiss();
+                            onShowDiffCategory(context, state, DiffCategory.LEFT_FOLLOWERS);
+                        }
+                ));
+                sheet.addView(createSheetRow(
+                        context,
+                        InstagramUi.DRAWABLE_PROFILE_ICON,
+                        str("piko_follow_diff_btn_new"),
+                        String.valueOf(newCount),
+                        false,
+                        () -> {
+                            dialog.dismiss();
+                            onShowDiffCategory(context, state, DiffCategory.NEW_FOLLOWERS);
+                        }
+                ));
+            } else {
+                StoredSnapshot followersSnapshot = FollowDiffStorage.loadCurrent(
+                        state.accountId, ListType.FOLLOWERS);
+                int nonFollowerCount = FollowDiffEngine.filterNotFollowingBack(
+                        state.captured, followersSnapshot.users).size();
+                int removedCount = FollowDiffStorage.loadHistory(
+                        state.accountId, state.listType, FollowDiffStorage.EVENT_LEFT).size();
+
+                sheet.addView(createSheetRow(
+                        context,
+                        InstagramUi.DRAWABLE_USER_UNFOLLOW_ICON,
+                        str("piko_follow_diff_btn_not_following_back"),
+                        String.valueOf(nonFollowerCount),
+                        false,
+                        () -> {
+                            dialog.dismiss();
+                            onShowNotFollowingBack(context, state);
+                        }
+                ));
+                sheet.addView(createSheetRow(
+                        context,
+                        InstagramUi.DRAWABLE_CLEAR,
+                        str("piko_follow_diff_btn_removed"),
+                        String.valueOf(removedCount),
+                        false,
+                        () -> {
+                            dialog.dismiss();
+                            onShowDiffCategory(context, state, DiffCategory.REMOVED_FOLLOWING);
+                        }
+                ));
+            }
+
+            dialog.show();
+        } catch (Exception e) {
+            logError("Failed to show menu bottom sheet", e);
+        }
     }
 
     private static void onShowDiffCategory(Context context, SessionState state, DiffCategory category) {
@@ -628,15 +914,10 @@ public final class FollowDiffHook {
                     state.accountId, state.listType, eventKind);
 
             if (savedCurr.isEmpty() && history.isEmpty()) {
-                new AlertDialog.Builder(context)
-                        .setTitle(titleFor(category))
-                        .setMessage(str("piko_follow_diff_no_baseline_message"))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show();
+                Toast.makeText(context, str("piko_follow_diff_no_baseline_message"), Toast.LENGTH_LONG).show();
                 return;
             }
 
-            // Combine persistent history (never erased across scans) with any live delta from this session.
             SnapshotDiff liveDiff = FollowDiffEngine.computeDiff(savedCurr.users, state.captured);
             Map<String, HistoryEvent> merged = new LinkedHashMap<>();
             List<UserEntry> liveEntries = (category == DiffCategory.NEW_FOLLOWERS)
@@ -656,7 +937,7 @@ public final class FollowDiffHook {
 
             List<HistoryEvent> combined = new ArrayList<>(merged.values());
             boolean showPartialWarning = !state.scanCompleted && liveDiff.likelyPartialScan;
-            showHistoryListDialog(
+            showHistoryBottomSheet(
                     context,
                     titleFor(category) + " (" + combined.size() + ")",
                     formatCountsLine(state.captured.size(), savedCurr.users.size(), savedCurr.timestampMs),
@@ -684,7 +965,7 @@ public final class FollowDiffHook {
                 asEvents.add(new HistoryEvent(u, 0L));
             }
             String subtitle = str("piko_follow_diff_captured_count") + ": " + state.captured.size();
-            showHistoryListDialog(
+            showHistoryBottomSheet(
                     context,
                     str("piko_follow_diff_btn_not_following_back") + " (" + nonFollowers.size() + ")",
                     subtitle,
@@ -695,6 +976,140 @@ public final class FollowDiffHook {
         } catch (Exception e) {
             logError("Failed to show not-following-back list", e);
         }
+    }
+
+    private static void showHistoryBottomSheet(
+            Context context,
+            String title,
+            String countsLine,
+            boolean showPartialWarning,
+            List<HistoryEvent> events,
+            Runnable onClearHistory
+    ) {
+        LinearLayout sheet = createSheetContainer(context, title, countsLine);
+        final Dialog dialog = createBottomSheetDialog(context, sheet);
+
+        if (showPartialWarning) {
+            TextView warning = new TextView(context);
+            warning.setText(str("piko_follow_diff_partial_scan_warning"));
+            warning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            warning.setTextColor(0xFFD97706);
+            warning.setPadding(dp(context, 20), dp(context, 10), dp(context, 20), dp(context, 6));
+            sheet.addView(warning);
+        }
+
+        if (events.isEmpty()) {
+            TextView empty = new TextView(context);
+            empty.setText(str("piko_follow_diff_empty_list"));
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+            empty.setTextColor(themedColor(context, "igds_color_secondary_text"));
+            empty.setGravity(Gravity.CENTER_HORIZONTAL);
+            empty.setPadding(dp(context, 20), dp(context, 28), dp(context, 20), dp(context, 28));
+            sheet.addView(empty);
+        } else {
+            ScrollView scroll = new ScrollView(context);
+            LinearLayout listContainer = new LinearLayout(context);
+            listContainer.setOrientation(LinearLayout.VERTICAL);
+            DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+            int primary = themedColor(context, "igds_color_primary_text");
+            int secondary = themedColor(context, "igds_color_secondary_text");
+
+            for (HistoryEvent ev : events) {
+                UserEntry u = ev.user;
+                LinearLayout item = new LinearLayout(context);
+                item.setOrientation(LinearLayout.VERTICAL);
+                item.setPadding(dp(context, 20), dp(context, 11), dp(context, 20), dp(context, 11));
+                item.setClickable(true);
+                item.setFocusable(true);
+                TypedValue out = new TypedValue();
+                if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, out, true)) {
+                    item.setBackgroundResource(out.resourceId);
+                }
+
+                TextView handle = new TextView(context);
+                handle.setText(u.displayHandle());
+                handle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
+                handle.setTypeface(Typeface.DEFAULT_BOLD);
+                handle.setTextColor(primary);
+                item.addView(handle);
+
+                StringBuilder meta = new StringBuilder();
+                if (!u.fullName.isEmpty() && !u.fullName.equals(u.username)) {
+                    meta.append(u.fullName);
+                }
+                if (ev.detectedAtMs > 0L) {
+                    if (meta.length() > 0) meta.append("  •  ");
+                    meta.append(df.format(new Date(ev.detectedAtMs)));
+                }
+                if (meta.length() > 0) {
+                    TextView sub = new TextView(context);
+                    sub.setText(meta.toString());
+                    sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                    sub.setTextColor(secondary);
+                    item.addView(sub);
+                }
+
+                item.setOnClickListener(v -> copyToClipboard(context, u.displayHandle()));
+                listContainer.addView(item);
+            }
+            scroll.addView(listContainer);
+
+            int maxHeight = dp(context, 360);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    events.size() > 6 ? maxHeight : ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            sheet.addView(scroll, slp);
+
+            sheet.addView(createDivider(context));
+            LinearLayout actions = new LinearLayout(context);
+            actions.setOrientation(LinearLayout.HORIZONTAL);
+            actions.setGravity(Gravity.END);
+            actions.setPadding(dp(context, 16), dp(context, 10), dp(context, 16), dp(context, 2));
+
+            if (onClearHistory != null) {
+                TextView clearBtn = createActionText(context, str("piko_follow_diff_clear_history"), 0xFFEF4444);
+                clearBtn.setOnClickListener(v -> {
+                    onClearHistory.run();
+                    dialog.dismiss();
+                });
+                actions.addView(clearBtn);
+            }
+
+            TextView copyBtn = createActionText(
+                    context,
+                    str("piko_follow_diff_copy_all"),
+                    themedColor(context, "igds_color_primary_button")
+            );
+            copyBtn.setOnClickListener(v -> {
+                StringBuilder all = new StringBuilder();
+                for (int i = 0; i < events.size(); i++) {
+                    if (i > 0) all.append('\n');
+                    all.append(events.get(i).user.displayHandle());
+                }
+                copyToClipboard(context, all.toString());
+            });
+            actions.addView(copyBtn);
+            sheet.addView(actions);
+        }
+
+        dialog.show();
+    }
+
+    private static TextView createActionText(Context context, String label, int color) {
+        TextView tv = new TextView(context);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextColor(color);
+        tv.setPadding(dp(context, 14), dp(context, 8), dp(context, 14), dp(context, 8));
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        TypedValue out = new TypedValue();
+        if (context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, out, true)) {
+            tv.setBackgroundResource(out.resourceId);
+        }
+        return tv;
     }
 
     private static String titleFor(DiffCategory category) {
@@ -713,7 +1128,7 @@ public final class FollowDiffHook {
     private static String formatCountsLine(int currentCount, int previousCount, long previousTimestampMs) {
         StringBuilder sb = new StringBuilder();
         sb.append(str("piko_follow_diff_captured_count")).append(": ").append(currentCount)
-                .append("  |  ")
+                .append("  •  ")
                 .append(str("piko_follow_diff_previous_count")).append(": ").append(previousCount);
         if (previousTimestampMs > 0L) {
             String formattedDate = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
@@ -721,104 +1136,6 @@ public final class FollowDiffHook {
             sb.append("\n").append(str("piko_follow_diff_last_snapshot")).append(": ").append(formattedDate);
         }
         return sb.toString();
-    }
-
-    private static void showHistoryListDialog(
-            Context context,
-            String title,
-            String countsLine,
-            boolean showPartialWarning,
-            List<HistoryEvent> events,
-            Runnable onClearHistory
-    ) {
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(context, 16);
-        container.setPadding(pad, dp(context, 8), pad, dp(context, 8));
-
-        TextView header = new TextView(context);
-        header.setText(countsLine);
-        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        header.setTextColor(themedColor(context, "igds_color_secondary_text"));
-        container.addView(header);
-
-        if (showPartialWarning) {
-            TextView warning = new TextView(context);
-            warning.setText(str("piko_follow_diff_partial_scan_warning"));
-            warning.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            warning.setTextColor(0xFFD97706);
-            LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            wlp.topMargin = dp(context, 6);
-            warning.setLayoutParams(wlp);
-            container.addView(warning);
-        }
-
-        if (events.isEmpty()) {
-            TextView empty = new TextView(context);
-            empty.setText(str("piko_follow_diff_empty_list"));
-            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
-            empty.setTextColor(themedColor(context, "igds_color_primary_text"));
-            LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            elp.topMargin = dp(context, 12);
-            empty.setLayoutParams(elp);
-            container.addView(empty);
-        } else {
-            DateFormat df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
-            String[] labels = new String[events.size()];
-            for (int i = 0; i < events.size(); i++) {
-                HistoryEvent ev = events.get(i);
-                UserEntry u = ev.user;
-                String base = (!u.fullName.isEmpty() && !u.fullName.equals(u.username))
-                        ? u.displayHandle() + " (" + u.fullName + ")"
-                        : u.displayHandle();
-                labels[i] = ev.detectedAtMs > 0L
-                        ? base + "\n" + df.format(new Date(ev.detectedAtMs))
-                        : base;
-            }
-
-            ListView listView = new ListView(context);
-            listView.setAdapter(new android.widget.ArrayAdapter<>(
-                    context, android.R.layout.simple_list_item_1, labels));
-            listView.setOnItemClickListener((parent, view, position, id) -> {
-                if (position >= 0 && position < events.size()) {
-                    copyToClipboard(context, events.get(position).user.displayHandle());
-                }
-            });
-            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(context, 320)
-            );
-            llp.topMargin = dp(context, 10);
-            listView.setLayoutParams(llp);
-            container.addView(listView);
-        }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(context)
-                .setTitle(title)
-                .setView(container)
-                .setPositiveButton(android.R.string.ok, null);
-
-        if (!events.isEmpty()) {
-            builder.setNeutralButton(str("piko_follow_diff_copy_all"), (dialog, which) -> {
-                StringBuilder all = new StringBuilder();
-                for (int i = 0; i < events.size(); i++) {
-                    if (i > 0) all.append('\n');
-                    all.append(events.get(i).user.displayHandle());
-                }
-                copyToClipboard(context, all.toString());
-            });
-            if (onClearHistory != null) {
-                builder.setNegativeButton(str("piko_follow_diff_clear_history"), (dialog, which) -> onClearHistory.run());
-            }
-        }
-
-        builder.show();
     }
 
     private static void copyToClipboard(Context context, String text) {
