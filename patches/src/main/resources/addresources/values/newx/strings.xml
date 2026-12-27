@@ -631,4 +631,8 @@
     <string name="piko_newx_adblock_dialog_preparing">Filter lists are still being prepared.</string>
     <string name="piko_newx_adblock_dialog_done">Done</string>
     <string name="piko_newx_adblock_dialog_failed">Could not open the ad blocker controls</string>
+    <string name="piko_newx_browser_dark_mode_title">In-app browser dark mode</string>
+    <string name="piko_newx_browser_dark_mode_summary">Show links opened inside X in dark colors. You can also switch it from the in-app browser\'s menu.</string>
+    <string name="piko_newx_browser_dark_mode_menu_on">Dark mode: on</string>
+    <string name="piko_newx_browser_dark_mode_menu_off">Dark mode: off</string>
 </resources>

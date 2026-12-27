@@ -58,6 +58,7 @@ internal object Constants {
     const val FONT_UPDATE_DESCRIPTOR = "$FONT_CLASS;"
     const val IN_APP_BROWSER_ADBLOCK_DESCRIPTOR = "$EXTENSION_PACKAGE/adblock/InAppBrowserAdblock;"
     const val ADBLOCK_FRAGMENT_DESCRIPTOR = "$EXTENSION_PACKAGE/adblock/AdblockFragment;"
+    const val IN_APP_BROWSER_DARK_MODE_DESCRIPTOR = "$EXTENSION_PACKAGE/browser/InAppBrowserDarkMode;"
     const val BOOKMARK_FOLDERS_DESCRIPTOR = "$EXTENSION_PACKAGE/bookmarks/BookmarkFolders;"
     const val OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
         "$EXTENSION_PACKAGE/bookmarks/OpenBookmarkFoldersAction;"
