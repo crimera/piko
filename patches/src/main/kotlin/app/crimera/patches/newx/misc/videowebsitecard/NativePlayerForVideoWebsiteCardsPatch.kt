@@ -132,7 +132,11 @@ val nativePlayerForVideoWebsiteCardsPatch =
         newXToggle(
             id = "newx.post_actions_media.native_player_for_video_website_cards",
             category = Categories.POST_ACTIONS_MEDIA,
-            strings = settingStrings("piko_newx_native_player_for_video_website_cards"),
+            strings =
+                settingStrings(
+                    "piko_newx_native_player_for_video_website_cards_title",
+                    summary = "piko_newx_native_player_for_video_website_cards_summary",
+                ),
             order = 130,
             defaultValue = false,
         )
