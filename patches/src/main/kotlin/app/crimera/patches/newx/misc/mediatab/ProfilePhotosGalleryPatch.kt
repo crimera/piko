@@ -820,11 +820,17 @@ private fun resolveNativePhotoViewerTarget(
                         val reference = instruction.getReference<MethodReference>() ?: return@forEach
                         if (
                             reference.returnType == "V" &&
-                            reference.parameterTypes.size == 7 &&
-                            reference.definingClass.startsWith(URT_POST_SCOPE) &&
-                            reference.parameterTypes[1].toString().startsWith(MODELS_SCOPE)
+                            reference.definingClass.startsWith(URT_POST_SCOPE)
                         ) {
-                            add(method to reference)
+                            val params = reference.parameterTypes.map(CharSequence::toString)
+                            if (
+                                params.count { it.startsWith(MODELS_SCOPE) } == 1 &&
+                                params.any { it.startsWith("Lkotlinx/coroutines/") } &&
+                                params.any { it.startsWith("Lcom/x/scribing/post/") } &&
+                                params.any { it.startsWith("Lcom/x/cards/api/") }
+                            ) {
+                                add(method to reference)
+                            }
                         }
                     }
                 }
@@ -846,7 +852,10 @@ private fun resolveNativePhotoViewerTarget(
                 it.returnType == dispatch.second.returnType
         },
     )
-    val postType = dispatch.second.parameterTypes[1].toString()
+    val postType = requireExactlyOne(
+        "NewX post action dispatcher model parameter",
+        dispatch.second.parameterTypes.map(CharSequence::toString).filter { it.startsWith(MODELS_SCOPE) },
+    )
 
     val newInstanceTypes = hostMethod.implementation?.instructions?.toList().orEmpty()
         .mapNotNull { instruction ->
@@ -1195,6 +1204,15 @@ private fun resolveItemClickViewerTargets(
         if (!AccessFlags.INTERFACE.isSet(itemClass.accessFlags)) return@mapNotNull null
         val heldByMediaHolder = implementors(itemType).any { holder -> holder in mediaHolders }
         if (!heldByMediaHolder) return@mapNotNull null
+        // Disambiguate real timeline events from Compose preview states (e.g. R8 constant-folding
+        // `PreviewUrtTimelineItemState` down to 1 field in 12.54.2): an event must actually be
+        // cast in at least one non-static void dispatcher method.
+        val hasDispatcherCast = Fingerprint(
+            isStatic = false,
+            returnType = VOID_DESCRIPTOR,
+            filters = listOf(checkCast(type)),
+        ).matchAllOrNull()?.isNotEmpty() == true
+        if (!hasDispatcherCast) return@mapNotNull null
         ItemEvent(field, type, itemType)
     }
     val itemEvent = requireExactlyOne(

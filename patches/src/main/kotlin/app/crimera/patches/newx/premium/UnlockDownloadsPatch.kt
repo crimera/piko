@@ -156,8 +156,35 @@ private class DownloadFlow(
 
     fun fieldOrigin(index: Int, register: Int): Pair<Int, FieldReference>? {
         val source = origin(index, register)?.takeIf { it >= 0 } ?: return null
-        if (instructions[source].opcode !in setOf(Opcode.IGET_OBJECT, Opcode.IGET_BYTE, Opcode.IGET)) return null
-        return instructions[source].getReference<FieldReference>()?.let { source to it }
+        val instruction = instructions[source]
+        if (instruction.opcode in setOf(Opcode.IGET_OBJECT, Opcode.IGET_BYTE, Opcode.IGET)) {
+            return instruction.getReference<FieldReference>()?.let { source to it }
+        }
+        // Unwrap transparent DI/Lazy wrappers (e.g. `iget-object v, host, Lazy` -> `Lazy.getValue()` -> `check-cast`).
+        if (instruction.opcode == Opcode.MOVE_RESULT_OBJECT && source > 0) {
+            val invoke = instructions[source - 1]
+            val reference = invoke.getReference<MethodReference>()
+            if (
+                invoke.opcode in setOf(
+                    Opcode.INVOKE_INTERFACE,
+                    Opcode.INVOKE_INTERFACE_RANGE,
+                    Opcode.INVOKE_VIRTUAL,
+                    Opcode.INVOKE_VIRTUAL_RANGE,
+                ) &&
+                reference != null &&
+                reference.parameterTypes.isEmpty() &&
+                reference.returnType == "Ljava/lang/Object;" &&
+                (
+                    (reference.definingClass == "Lkotlin/Lazy;" && reference.name == "getValue") ||
+                        (reference.definingClass == "Ljavax/inject/Provider;" && reference.name == "get") ||
+                        (reference.definingClass == "Ldev/zacsweers/metro/Provider;" && reference.name == "invoke")
+                    )
+            ) {
+                val receiver = invoke.registersUsed.firstOrNull() ?: return null
+                return fieldOrigin(source - 1, receiver)
+            }
+        }
+        return null
     }
 
     fun readsReceiver(index: Int): Boolean =

@@ -40,6 +40,7 @@ import app.crimera.patches.common.scopedMatchAllOrNull
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.string
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefByOrNull
@@ -53,6 +54,7 @@ import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction22t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31t
@@ -1474,7 +1476,7 @@ private fun MutableMethod.unifiedLikeButtonRendererCalls(): List<IndexedValue<In
 private const val TAB_TINT_METHOD = "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->tabTint(J)J"
 private const val TAB_SECONDARY_TINT_METHOD =
     "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->tabSecondaryTint(J)J"
-private const val TAB_RENDERER_SCOPE = "Lcom/x/ui/common/tabs/"
+private const val NEWX_CLASS_PREFIX = "Lcom/x/"
 private const val INDICATOR_COLOR_LABEL = "indicatorColor"
 private const val COMPOSE_MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
 private const val COMPOSE_RUNTIME_COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
@@ -1512,7 +1514,7 @@ private fun wideReadsByOwner(
 
 /**
  * Tab slot colors enter through exactly two reads from one non-Horizon owner (primary first,
- * secondary second in every observed target) that flow into a String-consuming tabs-scope
+ * secondary second in every observed target) that flow into a same-class String-consuming
  * callee rendering the labels. Hooking the source tints labels and icons together while the
  * slot's alpha-driven selection emphasis flows through untouched.
  */
@@ -1524,7 +1526,7 @@ private fun isTabSlotColors(method: Method, horizon: String): Boolean {
     if (ownerReads.map { it.value.getReference<FieldReference>() }.distinct().size != 2) return false
     return method.implementation?.instructions?.toList().orEmpty().any { instruction ->
         instruction.getReference<MethodReference>()?.let { reference ->
-            reference.definingClass.startsWith(TAB_RENDERER_SCOPE) &&
+            reference.definingClass == method.definingClass &&
                 "Ljava/lang/String;" in reference.parameterTypes &&
                 "J" in reference.parameterTypes
         } == true
@@ -1548,39 +1550,65 @@ private fun isTabIndicatorRenderer(method: Method): Boolean {
     } && instructions.any { it.getReference<MethodReference>()?.isFoundationBackground() == true }
 }
 
-private fun tabSlotColorsFingerprint(horizon: String) = Fingerprint(
-    definingClass = TAB_RENDERER_SCOPE,
-    custom = { method, _ -> isTabSlotColors(method, horizon) },
-)
-
 private object NewXTabIndicatorRendererFingerprint : Fingerprint(
-    definingClass = TAB_RENDERER_SCOPE,
+    filters = listOf(string(INDICATOR_COLOR_LABEL)),
     custom = { method, _ -> isTabIndicatorRenderer(method) },
 )
 
+private fun resolveTabSlotRenderer(
+    indicatorClass: ClassDef,
+    horizon: String,
+): MutableMethod? {
+    // R8 may keep the slot renderer in the same class as the indicator renderer (12.53 `tabs/a`)
+    // or split it into a helper class directly invoked by the tab strip composable in
+    // `indicatorClass` (12.54.2 `ports/user/x;->f` -> `post/a;->b`).
+    val candidateClasses = linkedSetOf(indicatorClass.type)
+    indicatorClass.methods.forEach { method ->
+        method.implementation?.instructions?.forEach { instruction ->
+            if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
+                return@forEach
+            }
+            val reference = instruction.getReference<MethodReference>() ?: return@forEach
+            if (reference.definingClass.startsWith(NEWX_CLASS_PREFIX) && reference.returnType == "V") {
+                candidateClasses += reference.definingClass
+            }
+        }
+    }
+    val candidates = candidateClasses.flatMap { classType ->
+        classDefByOrNull(classType)?.methods?.filter { method ->
+            AccessFlags.STATIC.isSet(method.accessFlags) && isTabSlotColors(method, horizon)
+        }.orEmpty()
+    }
+    val winner = requireAtMostOne("NewX tab slot renderer", candidates) ?: return null
+    val mutableOwner = mutableClassDefBy(winner.definingClass)
+    return requireExactlyOne(
+        "NewX mutable tab slot renderer $winner",
+        mutableOwner.methods.filter { it.isSameMethodAs(winner) },
+    )
+}
+
 private fun patchTabTints(horizon: String) {
-    val slots = tabSlotColorsFingerprint(horizon).scopedMatchAllOrNull().orEmpty()
-    val indicatorMatches = NewXTabIndicatorRendererFingerprint.scopedMatchAllOrNull().orEmpty()
-    val slotMatch = requireAtMostOne("NewX tab slot renderer", slots)
+    val indicatorMatches = NewXTabIndicatorRendererFingerprint.matchAllOrNull().orEmpty()
     val indicatorMatch = requireAtMostOne("NewX tab indicator renderer", indicatorMatches)
-    if (slotMatch == null || indicatorMatch == null) {
+    val slotMethod = indicatorMatch?.let { resolveTabSlotRenderer(it.originalClassDef, horizon) }
+    if (slotMethod == null || indicatorMatch == null) {
         throw PatchException(
-            "NewX tab tint shapes are unmapped: slots=${slots.size}, " +
+            "NewX tab tint shapes are unmapped: slots=${if (slotMethod == null) 0 else 1}, " +
                 "indicator=${indicatorMatches.size} for $horizon: " +
-                (slots + indicatorMatches).joinToString(),
+                indicatorMatches.joinToString(),
         )
     }
     // Resolve every site before the first mutation: the slot tints and the indicator
     // parameter tint must not shift the callback's instruction indices.
-    val site = resolveTabIndicatorTintSite(slotMatch.method, horizon)
+    val site = resolveTabIndicatorTintSite(slotMethod, horizon)
     val callbackMethod = site.method
     if (
-        callbackMethod.isSameMethodAs(slotMatch.method) ||
+        callbackMethod.isSameMethodAs(slotMethod) ||
             callbackMethod.isSameMethodAs(indicatorMatch.method)
     ) {
         throw PatchException("NewX tab indicator callback shares a method with another tint site")
     }
-    slotMatch.method.injectTabSlotTints(horizon)
+    slotMethod.injectTabSlotTints(horizon)
     indicatorMatch.method.injectTabIndicatorTint()
     callbackMethod.injectTabIndicatorCallbackTint(site)
 }
