@@ -10,6 +10,8 @@ package app.morphe.extension.instagram.patches.story;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import java.util.ArrayList;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -39,6 +41,53 @@ public class StoryButton {
         DEBUG = Pref.pikoDebug();
     }
 
+    private static final Map<String, String> MENU_OPTIONS = new ConcurrentHashMap<>();
+    private static volatile String QR_MENU_TITLE;
+
+    public static void registerMenuTitle(String title, String option) {
+        if (title == null || option == null) return;
+        if (option.equals("remove_from_highlight_option")
+                || option.equals("edit_story_option")) {
+            MENU_OPTIONS.put(title, option);
+        }
+    }
+
+    public static void registerQrMenuTitle(String title) {
+        if (title != null) QR_MENU_TITLE = title;
+    }
+
+    public static int storyMenuIcon(String title) {
+        if (title == null) return 0;
+        if (title.equals(str("piko_debug"))) return storyIcon("piko_story_debug_icon");
+        if (title.equals(str("piko_view_story_mentions"))) return storyIcon("piko_story_mention_icon");
+        if (title.equals(str("piko_download_options"))
+                || title.equals(str("piko_download_with_external_downloader"))
+                || title.equals(str("piko_category_download_media"))) {
+            return storyIcon("piko_story_download_icon");
+        }
+        String option = MENU_OPTIONS.get(title);
+        if ("remove_from_highlight_option".equals(option)) {
+            return storyIcon("piko_story_remove_highlight_icon");
+        }
+        if ("edit_story_option".equals(option)) {
+            return storyIcon("piko_story_edit_highlight_icon");
+        }
+        String qrTitle = QR_MENU_TITLE;
+        if (qrTitle != null && qrTitle.equals(title)) {
+            return storyIcon("instagram_scan_qr_outline_24");
+        }
+        return 0;
+    }
+
+    private static int storyIcon(String name) {
+        try {
+            return ResourceUtils.getIdentifier(ResourceType.DRAWABLE, name);
+        } catch (Exception ex) {
+            Logger.printException(() -> "Failed to resolve story menu icon", ex);
+            return 0;
+        }
+    }
+
     public static ArrayList addButtons(ArrayList buttonList){
         if(DEBUG){
             buttonList.add(str("piko_debug"));
@@ -60,6 +109,8 @@ public class StoryButton {
     }
 
     public static int storyButtonIcon(String label) {
+        int customIcon = storyMenuIcon(label);
+        if (customIcon != 0) return customIcon;
         String icon;
         if (str("piko_view_story_mentions").equals(label)) {
             icon = InstagramUi.DRAWABLE_STORY_MENTION_ICON;
