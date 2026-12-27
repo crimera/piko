@@ -55,6 +55,7 @@ import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.crimera.ui.DialogView;
 import app.morphe.extension.crimera.ui.TrayView;
 import app.morphe.extension.newx.misc.UpdateFont;
+import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.PostPreviewCard;
@@ -78,6 +79,7 @@ final class BookmarkFoldersScreen {
 
     private static volatile WeakReference<Dialog> activeDialog = new WeakReference<>(null);
     private static volatile WeakReference<BookmarkFoldersScreen> hiddenScreen = new WeakReference<>(null);
+    private static volatile WeakReference<BookmarkFoldersScreen> activeScreen = new WeakReference<>(null);
 
     static final class SavedViewState {
         final int routeKind;
@@ -233,6 +235,7 @@ final class BookmarkFoldersScreen {
             }
         }
         activeDialog = new WeakReference<>(dialog);
+        activeScreen = new WeakReference<>(this);
         dialog.show();
         if (window != null) {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
@@ -253,6 +256,13 @@ final class BookmarkFoldersScreen {
     static void show(Activity activity, @Nullable SavedViewState restoredState) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         new BookmarkFoldersScreen(activity, restoredState);
+    }
+
+    static void refreshActive() {
+        BookmarkFoldersScreen screen = activeScreen.get();
+        if (screen != null && screen.dialog.isShowing()) {
+            screen.render();
+        }
     }
 
     private void handleBack() {
@@ -1099,6 +1109,21 @@ final class BookmarkFoldersScreen {
     private void showBackupPopup(View anchor) {
         PopupMenuView popup = new PopupMenuView(activity, themeSettings);
         popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_file"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_file_summary"),
+                IconView.IconType.UPLOAD,
+                null,
+                () -> BookmarkFoldersFilePicker.exportToFile(activity)
+        );
+        popup.addItem(
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_file"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_file_summary"),
+                IconView.IconType.DOWNLOAD,
+                null,
+                () -> BookmarkFoldersFilePicker.importFromFile(activity)
+        );
+        popup.addDivider();
+        popup.addItem(
                 BookmarkFolderSheet.str("piko_newx_bookmark_folders_export"),
                 BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_summary"),
                 IconView.IconType.UPLOAD,
@@ -1107,7 +1132,14 @@ final class BookmarkFoldersScreen {
                     String json = BookmarkFolderStore.shared().exportJson(activity);
                     ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
+                        try {
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
+                        } catch (RuntimeException exception) {
+                            // Large libraries exceed the binder limit for clipboard data.
+                            NewXLogger.printException(() -> "Failed to copy bookmark folders to clipboard", exception);
+                            Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_clipboard_failed"));
+                            return;
+                        }
                     }
                     Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_exported"));
                 }
