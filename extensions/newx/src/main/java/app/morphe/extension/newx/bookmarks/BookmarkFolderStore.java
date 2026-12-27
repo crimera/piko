@@ -593,11 +593,15 @@ public final class BookmarkFolderStore {
         }
     }
 
+    /**
+     * Serializes the library for backup. X's native post payload is left out: it makes up most of
+     * the data and only serves as a shortcut into X's media viewer, which has fallbacks without it.
+     */
     public String exportJson(@Nullable Context context) {
         synchronized (lock) {
             ensureLoaded(context);
             try {
-                return toJson().toString(2);
+                return toJson(false).toString();
             } catch (Exception exception) {
                 NewXLogger.printException(() -> "Failed to serialize bookmark folders JSON", exception);
                 return "{}";
@@ -804,7 +808,7 @@ public final class BookmarkFolderStore {
                 parent.mkdirs();
             }
             File tmp = new File(parent, file.getName() + ".tmp");
-            String serialized = toJson().toString();
+            String serialized = toJson(true).toString();
             writeUtf8(tmp, serialized);
             if (!tmp.renameTo(file)) {
                 writeUtf8(file, serialized);
@@ -816,7 +820,7 @@ public final class BookmarkFolderStore {
         }
     }
 
-    private JSONObject toJson() throws Exception {
+    private JSONObject toJson(boolean includeNativePosts) throws Exception {
         JSONArray foldersArray = new JSONArray();
         for (BookmarkFolder folder : folders) {
             JSONArray ids = new JSONArray();
@@ -849,7 +853,7 @@ public final class BookmarkFolderStore {
                 }
                 obj.put("media", mediaArray);
             }
-            if (post.nativePostJson != null) obj.put("nativePostJson", post.nativePostJson);
+            if (includeNativePosts && post.nativePostJson != null) obj.put("nativePostJson", post.nativePostJson);
             postsObject.put(entry.getKey(), obj);
         }
         return new JSONObject()
