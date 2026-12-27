@@ -197,15 +197,15 @@ public final class NewXTimelineFilter {
                 whitelist,
                 filterTimeline,
                 filterThread,
-                filterTimeline && !isConversationTimeline(timelineType),
+                isConversationTimeline(timelineType),
                 PRODUCTION_MODEL_ACCESS,
                 RESULT_MEMO
         );
     }
 
     /**
-     * The opened post and its parents are top-level items of a conversation timeline, so the
-     * timeline scope must not hide them there.
+     * The opened post and its parents are top-level items of a conversation timeline. X shows an
+     * opened post missing from the list as deleted, so only the ad filter may remove them there.
      */
     static boolean isConversationTimeline(Object timelineType) {
         return timelineType instanceof Enum<?> type && CONVERSATION_TIMELINE.equals(type.name());
@@ -546,7 +546,7 @@ private static Object filterTimelineItems(
                 whitelist,
                 filterTimeline,
                 filterThread,
-                filterTimeline,
+                false,
                 modelAccess,
                 null
         );
@@ -578,7 +578,7 @@ private static Object filterTimelineItems(
                 whitelist,
                 filterTimeline,
                 filterThread,
-                filterTimeline,
+                false,
                 modelAccess,
                 memo
         );
@@ -596,7 +596,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
-            boolean filterTopLevelVerified,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess,
             ResultMemo memo
     ) {
@@ -624,7 +624,7 @@ private static Object filterTimelineItems(
                     whitelist,
                     filterTimeline,
                     filterThread,
-                    filterTopLevelVerified,
+                    conversationTimeline,
                     modelAccess
             ));
         }
@@ -646,7 +646,7 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
-                        filterTopLevelVerified,
+                        conversationTimeline,
                         modelAccess
                 ));
                 boolean changed = result.remove || result.item != original;
@@ -757,7 +757,7 @@ private static Object filterTimelineItems(
         private final Set<String> whitelist;
         private final boolean filterTimeline;
         private final boolean filterThread;
-        private final boolean filterTopLevelVerified;
+        private final boolean conversationTimeline;
         private final TimelineModelAccess modelAccess;
 
         private FilterConfig(
@@ -771,7 +771,7 @@ private static Object filterTimelineItems(
                 Set<String> whitelist,
                 boolean filterTimeline,
                 boolean filterThread,
-                boolean filterTopLevelVerified,
+                boolean conversationTimeline,
                 TimelineModelAccess modelAccess
         ) {
             this.filterPromotedItems = filterPromotedItems;
@@ -784,7 +784,7 @@ private static Object filterTimelineItems(
             this.whitelist = whitelist;
             this.filterTimeline = filterTimeline;
             this.filterThread = filterThread;
-            this.filterTopLevelVerified = filterTopLevelVerified;
+            this.conversationTimeline = conversationTimeline;
             this.modelAccess = modelAccess;
         }
 
@@ -801,7 +801,7 @@ private static Object filterTimelineItems(
                     && Objects.equals(whitelist, other.whitelist)
                     && filterTimeline == other.filterTimeline
                     && filterThread == other.filterThread
-                    && filterTopLevelVerified == other.filterTopLevelVerified
+                    && conversationTimeline == other.conversationTimeline
                     && modelAccess == other.modelAccess;
         }
     }
@@ -865,7 +865,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
-            boolean filterTopLevelVerified,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
         if (original == null) return FilterResult.keep(null);
@@ -883,21 +883,22 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
-                        filterTopLevelVerified,
+                        conversationTimeline,
                         modelAccess
                 );
             }
+            boolean openedPost = conversationTimeline && modelAccess.isPost(original);
             return filterItem(
                     original,
                     filterPromotedItems,
                     hideWhoToFollow,
-                    ruleSnapshot,
-                    aiSourcesToHide,
+                    openedPost ? null : ruleSnapshot,
+                    openedPost ? Collections.emptySet() : aiSourcesToHide,
                     hideDiscoverMore,
                     hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
-                    filterTopLevelVerified,
+                    filterTimeline && !openedPost,
                     filterTimeline,
                     filterThread,
                     false,
@@ -922,21 +923,22 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
-            boolean filterTopLevelVerified,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
         Object originalItem = modelAccess.getModuleItem(wrapper);
+        boolean openedPost = conversationTimeline && modelAccess.isPost(originalItem);
         FilterResult result = filterItem(
                 originalItem,
                 filterPromotedItems,
                 hideWhoToFollow,
-                ruleSnapshot,
-                aiSourcesToHide,
+                openedPost ? null : ruleSnapshot,
+                openedPost ? Collections.emptySet() : aiSourcesToHide,
                 hideDiscoverMore,
                 hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
-                filterTopLevelVerified,
+                filterTimeline && !openedPost,
                 filterTimeline,
                 filterThread,
                 false,
