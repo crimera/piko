@@ -86,11 +86,14 @@ private object ExploreComponentFingerprint : Fingerprint(
     filters = listOf(methodCall(returnType = TABBED_PAGE_SCOPE, opcodes = STATIC_INVOKES)),
 )
 
-/** Builds the pages from the loaded tabs, starting on the tab whose id is in [initialTabField]. */
-private class InitialPagesFingerprint(initialTabField: FieldReference) : Fingerprint(
+/**
+ * Builds the pages from the loaded tabs, starting on the tab whose id is in the tabbed page. The page
+ * can have other strings, so the id is the one that is read here.
+ */
+private class InitialPagesFingerprint(tabbedPageType: String) : Fingerprint(
     filters =
         listOf(
-            fieldAccess(initialTabField, Opcode.IGET_OBJECT),
+            fieldAccess(definingClass = tabbedPageType, type = STRING_DESCRIPTOR, opcode = Opcode.IGET_OBJECT),
             opcode(Opcode.NEW_INSTANCE),
             methodCall(
                 definingClass = PAGES_SCOPE,
@@ -101,11 +104,14 @@ private class InitialPagesFingerprint(initialTabField: FieldReference) : Fingerp
         ),
 )
 
+/** The page's own tabs bar. X may move the shared bar that it draws, so match on the parameters. */
 private object TabsBarFingerprint : Fingerprint(
     definingClass = TABBED_PAGE_SCOPE,
     returnType = "V",
-    filters = listOf(methodCall(definingClass = TABS_BAR_SCOPE, returnType = "V", opcodes = STATIC_INVOKES)),
-    custom = { method, _ -> method.isStatic() && method.pagesParameterIndex() != null },
+    custom = { method, _ ->
+        method.isStatic() && method.pagesParameterIndex() != null &&
+            method.parameterTypes.any { it.startsWith(PAGER_SCOPE) }
+    },
 )
 
 /** Draws the selected page below a fixed padding that leaves room for the tabs bar. */
@@ -267,8 +273,7 @@ val newXCustomizeExplorePagePatch =
             val tabbedPage = classDefBy(createReference.returnType)
             val repositoryField =
                 tabbedPage.requireSingleInstanceField(createParameters[repositoryIndex], "Explore tab repository")
-            val initialTabField = tabbedPage.requireSingleInstanceField(STRING_DESCRIPTOR, "Explore initial tab id")
-            hookInitialTab(repositoryField, initialTabField)
+            hookInitialTab(repositoryField, tabbedPage.type)
 
             // The tab loader can run inside the factory, so the repository has to be known before it.
             // The component itself can only be passed on once its super constructor has run.
@@ -392,38 +397,76 @@ private fun hookNavigationBar(exploreComponent: ClassDef) {
     }
 }
 
+/**
+ * X can create the new pages in more than one place, and by then it may have reused the registers
+ * with the tabbed page and its current pages. So the hook looks at those first, and only corrects
+ * the selected index where the new pages are created.
+ */
 private fun hookInitialTab(
     repositoryField: FieldReference,
-    initialTabField: FieldReference,
+    tabbedPageType: String,
 ) {
-    val match = matchOne("NewX tabbed page initial pages", InitialPagesFingerprint(initialTabField))
+    val match = matchOne("NewX tabbed page initial pages", InitialPagesFingerprint(tabbedPageType))
     val method = match.method
-    val (initialTabRead, newPages, pagesConstructor) = match.instructionMatches
-    val pagesType = newPages.instruction.getReference<TypeReference>()?.type
+    val (initialTabRead, newPages) = match.instructionMatches
+    val pagesType = newPages.instruction.getReference<TypeReference>()!!.type
     val tabbedPageRegister = initialTabRead.instruction.registersUsed[1]
-    val (result, tabs, index) = pagesConstructor.instruction.registersUsed
+    val instructions = method.instructions.toList()
 
     // The update runs on the current pages, which arrive as an untyped argument.
-    val currentPages =
-        method.instructions.take(initialTabRead.index).withIndex().lastOrNull { (_, instruction) ->
-            instruction.opcode == Opcode.CHECK_CAST &&
-                instruction.getReference<TypeReference>()?.type == pagesType
-        } ?: throw PatchException("NewX current pages not found in $method")
-    val currentPagesRegister = (currentPages.value as OneRegisterInstruction).registerA
-    method.requireNotWritten(currentPagesRegister, currentPages.index + 1 until newPages.index)
-    method.requireNotWritten(tabbedPageRegister, initialTabRead.index until newPages.index)
+    fun isPagesCast(index: Int) =
+        instructions[index].opcode == Opcode.CHECK_CAST &&
+            instructions[index].getReference<TypeReference>()?.type == pagesType
+    val currentPagesIndex =
+        (0 until initialTabRead.index).lastOrNull(::isPagesCast)
+            ?: throw PatchException("NewX current pages not found in $method")
+    val currentPagesRegister = (instructions[currentPagesIndex] as OneRegisterInstruction).registerA
 
-    // The new pages object overwrites its register, so it is free right before that.
-    method.insertHook(newPages.index, relocateBranchTargets = true) {
-        iget(result, tabbedPageRegister, repositoryField)
+    // The tabbed page has to be in its register already when the current pages are.
+    val tabbedPageWrite =
+        (0 until currentPagesIndex).lastOrNull {
+            instructions[it].destinationRegisterOrNull() == tabbedPageRegister
+        }?.let(instructions::get)
+    val writtenType =
+        when (tabbedPageWrite?.opcode) {
+            Opcode.CHECK_CAST -> tabbedPageWrite.getReference<TypeReference>()?.type
+            Opcode.IGET_OBJECT -> tabbedPageWrite.getReference<FieldReference>()?.type
+            else -> null
+        }
+    if (writtenType != tabbedPageType) {
+        throw PatchException("NewX tabbed page is not in v$tabbedPageRegister at index $currentPagesIndex in $method")
+    }
+    method.requireNotWritten(tabbedPageRegister, currentPagesIndex until initialTabRead.index)
+
+    // X merges unrelated functions into one method, so stop where another one starts on its pages.
+    val end = (currentPagesIndex + 1 until instructions.size).firstOrNull(::isPagesCast) ?: instructions.size
+    val newPagesIndices =
+        (currentPagesIndex + 1 until end - 1).filter { index ->
+            instructions[index].opcode == Opcode.NEW_INSTANCE &&
+                instructions[index].getReference<TypeReference>()?.type == pagesType
+        }
+
+    newPagesIndices.asReversed().forEach { index ->
+        val constructor = instructions[index + 1]
+        val reference = constructor.getReference<MethodReference>()
+        if (reference?.name != "<init>" || reference.parameterTypes.map(CharSequence::toString) != listOf(LIST_DESCRIPTOR, "I")) {
+            throw PatchException("NewX new pages at index $index are not created from a list and an index in $method")
+        }
+        val (_, tabs, selected) = constructor.registersUsed
+        method.insertHook(index, relocateBranchTargets = true) {
+            invokeStatic(explorePageMethod("initialTab(${LIST_DESCRIPTOR}I)I"), tabs, selected)
+            moveResult(selected, "I")
+        }
+    }
+
+    method.insertHook(currentPagesIndex + 1, relocateBranchTargets = false) {
+        val repository = scratchRegister()
+        iget(repository, tabbedPageRegister, repositoryField)
         invokeStatic(
-            explorePageMethod("initialTab($OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR${LIST_DESCRIPTOR}I)I"),
-            result,
+            explorePageMethod("onTabsUpdate($OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR)V"),
+            repository,
             currentPagesRegister,
-            tabs,
-            index,
         )
-        moveResult(index, "I")
     }
 }
 
@@ -497,7 +540,9 @@ private fun hookSelectedTabClick(tabsBar: MutableMethod) {
             "NewX tabs bar call with a pager",
             tabsBar.instructions.withIndex().filter { (_, instruction) ->
                 val reference = instruction.getReference<MethodReference>()
-                reference?.definingClass?.startsWith(TABS_BAR_SCOPE) == true &&
+                // The bar's class can change, but its style parameter stays in the tabs package.
+                instruction.opcode in STATIC_INVOKES &&
+                    reference?.parameterTypes?.any { it.startsWith(TABS_BAR_SCOPE) } == true &&
                     reference.parameterTypes.any { it.startsWith(PAGER_SCOPE) }
             },
         )

@@ -43,6 +43,9 @@ public final class ExplorePage {
     private static final List<WeakReference<Object>> REPOSITORIES = new ArrayList<>();
     private static final List<WeakReference<Object>> PAGES = new ArrayList<>();
 
+    /** Whether the tabs update that runs on this thread is the first load of Explore. */
+    private static final ThreadLocal<Boolean> CHOOSE_TAB = new ThreadLocal<>();
+
     /** Compose state that turns true, and so redraws a blank page, once the user taps a tab. */
     private static volatile Object tabTapped;
 
@@ -138,14 +141,28 @@ public final class ExplorePage {
     }
 
     /**
-     * Returns the tab to select when a tabbed page receives its tabs. Only the first load of
-     * Explore is changed, so a tab that the user picked stays selected afterwards.
+     * Called when a tabbed page has received its tabs, before X picks the tab to select. Only the
+     * first load of Explore is changed, so a tab that the user picked stays selected afterwards.
      */
-    public static int initialTab(Object repository, Object currentPages, List<?> tabs, int stockIndex) {
+    public static void onTabsUpdate(Object repository, Object currentPages) {
         try {
+            CHOOSE_TAB.set(isTracked(REPOSITORIES, repository) &&
+                    String.valueOf(currentPages).startsWith(EMPTY_PAGES_PREFIX));
+        } catch (RuntimeException exception) {
+            CHOOSE_TAB.remove();
+            NewXLogger.printException(() -> "Failed to check the Explore tabs", exception);
+        }
+    }
+
+    /** Returns the tab to select. X calls this on the same thread, right after {@link #onTabsUpdate}. */
+    public static int initialTab(List<?> tabs, int stockIndex) {
+        try {
+            boolean choose = Boolean.TRUE.equals(CHOOSE_TAB.get());
+            CHOOSE_TAB.remove();
+            if (!choose) return stockIndex;
+
             String wanted = SettingsRegistry.getStringOrDefault(DEFAULT_TAB_SETTING, STOCK_TAB);
-            if (STOCK_TAB.equals(wanted) || BLANK_TAB.equals(wanted) || !isTracked(REPOSITORIES, repository)) return stockIndex;
-            if (!String.valueOf(currentPages).startsWith(EMPTY_PAGES_PREFIX)) return stockIndex;
+            if (STOCK_TAB.equals(wanted) || BLANK_TAB.equals(wanted)) return stockIndex;
 
             int index = findTab(tabs, wanted);
             return index < 0 ? stockIndex : index;
