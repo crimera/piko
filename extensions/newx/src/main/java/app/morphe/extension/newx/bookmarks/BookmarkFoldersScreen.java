@@ -1130,6 +1130,10 @@ final class BookmarkFoldersScreen {
                 null,
                 () -> {
                     String json = BookmarkFolderStore.shared().exportJson(activity);
+                    if ("{}".equals(json)) {
+                        Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_failed"));
+                        return;
+                    }
                     ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
                     if (clipboard != null) {
                         try {

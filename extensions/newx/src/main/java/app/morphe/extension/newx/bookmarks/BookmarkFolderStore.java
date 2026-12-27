@@ -1,18 +1,15 @@
 package app.morphe.extension.newx.bookmarks;
 
 import android.content.Context;
+import android.database.sqlite.SQLiteDatabase;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -29,13 +26,14 @@ import java.util.UUID;
 import app.morphe.extension.newx.settings.NewXLogger;
 
 /**
- * Local JSON store for client-side bookmark folders and lightweight post snapshots.
- * Uses the same v1 JSON schema as Reseam bookmark folders so backups remain portable.
+ * Local store for client-side bookmark folders and lightweight post snapshots. Folders and
+ * snapshots are kept in memory and written through to {@link BookmarkFolderDatabase}.
+ * Backups use the same v1 JSON schema as Reseam bookmark folders so they remain portable.
  */
 public final class BookmarkFolderStore {
-    private static final String FILE_NAME = "piko_newx_bookmark_folders.json";
     private static final int VERSION = 1;
-    private static final BookmarkFolderStore SHARED = new BookmarkFolderStore(null);
+    private static final long LOAD_RETRY_DELAY_MS = 5_000L;
+    private static final BookmarkFolderStore SHARED = new BookmarkFolderStore();
 
     public static final class BookmarkFolder {
         private final String id;
@@ -222,6 +220,13 @@ public final class BookmarkFolderStore {
             return nativePostJson;
         }
 
+        /** Native payloads stay in the database, so in-memory snapshots drop them. */
+        SavedPost withoutNativePost() {
+            if (nativePostJson == null) return this;
+            return new SavedPost(id, text, authorName, authorUsername, authorAvatarUrl,
+                    postedAtMillis, savedAtMillis, photoUrl, media);
+        }
+
         public boolean matches(String lowerQuery) {
             if (text.toLowerCase(Locale.ROOT).contains(lowerQuery)) return true;
             if (authorName != null && authorName.toLowerCase(Locale.ROOT).contains(lowerQuery)) {
@@ -286,16 +291,24 @@ public final class BookmarkFolderStore {
         }
     }
 
-    @Nullable
-    private final File explicitStoreFile;
+    static final class Library {
+        final List<BookmarkFolder> folders = new ArrayList<>();
+        final LinkedHashMap<String, SavedPost> posts = new LinkedHashMap<>();
+    }
+
+    private interface Change {
+        void apply(SQLiteDatabase db);
+    }
+
     private final Object lock = new Object();
-    private boolean loaded = false;
+    /** Non-null once the library has been loaded into memory. */
+    @Nullable private BookmarkFolderDatabase database;
+    private long retryLoadAtUptimeMs;
     private final List<BookmarkFolder> folders = new ArrayList<>();
     private final LinkedHashMap<String, SavedPost> posts = new LinkedHashMap<>();
     private final Map<String, List<BookmarkFolder>> postFoldersIndex = new LinkedHashMap<>();
 
-    BookmarkFolderStore(@Nullable File explicitStoreFile) {
-        this.explicitStoreFile = explicitStoreFile;
+    private BookmarkFolderStore() {
     }
 
     public static BookmarkFolderStore shared() {
@@ -356,8 +369,7 @@ public final class BookmarkFolderStore {
             );
             folders.add(0, folder);
             rebuildPostFoldersIndex();
-            persist(context);
-            return folder;
+            return save(db -> BookmarkFolderDatabase.addFolderFirst(db, folder)) ? folder : null;
         }
     }
 
@@ -370,8 +382,7 @@ public final class BookmarkFolderStore {
             if (index < 0) return false;
             folders.set(index, folders.get(index).withName(name));
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.renameFolder(db, folderId, name));
         }
     }
 
@@ -383,8 +394,7 @@ public final class BookmarkFolderStore {
             folders.remove(index);
             pruneOrphanedPosts();
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.deleteFolder(db, folderId));
         }
     }
 
@@ -398,8 +408,7 @@ public final class BookmarkFolderStore {
             BookmarkFolder folder = folders.remove(fromIndex);
             folders.add(target, folder);
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.saveFolderOrder(db, folders));
         }
     }
 
@@ -414,8 +423,7 @@ public final class BookmarkFolderStore {
             BookmarkFolder folder = folders.remove(fromIndex);
             folders.add(target, folder);
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.saveFolderOrder(db, folders));
         }
     }
 
@@ -441,8 +449,7 @@ public final class BookmarkFolderStore {
             folders.clear();
             folders.addAll(reordered);
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.saveFolderOrder(db, folders));
         }
     }
 
@@ -491,8 +498,7 @@ public final class BookmarkFolderStore {
             folders.clear();
             folders.addAll(sorted);
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.saveFolderOrder(db, folders));
         }
     }
 
@@ -506,8 +512,7 @@ public final class BookmarkFolderStore {
             int index = indexOfFolder(folderId);
             if (index < 0) return false;
             BookmarkFolder folder = folders.get(index);
-            SavedPost existing = posts.get(post.id);
-            posts.put(post.id, mergeSnapshot(existing, post));
+            SavedPost merged = mergeIntoMemory(post);
             boolean alreadyInFolder = folder.postIds.contains(post.id);
             if (!alreadyInFolder) {
                 List<String> updatedIds = new ArrayList<>(folder.postIds.size() + 1);
@@ -516,19 +521,20 @@ public final class BookmarkFolderStore {
                 folders.set(index, folder.withPostIds(updatedIds));
                 rebuildPostFoldersIndex();
             }
-            persist(context);
-            return !alreadyInFolder;
+            boolean saved = save(db -> {
+                BookmarkFolderDatabase.savePost(db, merged, post.nativePostJson);
+                if (!alreadyInFolder) BookmarkFolderDatabase.addPostFirst(db, folderId, post.id);
+            });
+            return saved && !alreadyInFolder;
         }
     }
 
     public boolean refreshSnapshotIfPresent(@Nullable Context context, SavedPost post) {
         synchronized (lock) {
             ensureLoaded(context);
-            SavedPost existing = posts.get(post.id);
-            if (existing == null) return false;
-            posts.put(post.id, mergeSnapshot(existing, post));
-            persist(context);
-            return true;
+            if (!posts.containsKey(post.id)) return false;
+            SavedPost merged = mergeIntoMemory(post);
+            return save(db -> BookmarkFolderDatabase.savePost(db, merged, post.nativePostJson));
         }
     }
 
@@ -546,8 +552,7 @@ public final class BookmarkFolderStore {
             folders.set(index, folder.withPostIds(updatedIds));
             pruneOrphanedPosts();
             rebuildPostFoldersIndex();
-            persist(context);
-            return true;
+            return save(db -> BookmarkFolderDatabase.removePost(db, folderId, postId));
         }
     }
 
@@ -593,15 +598,37 @@ public final class BookmarkFolderStore {
         }
     }
 
+    /** Reads X's serialized post for {@code postId}, which is not kept in memory. */
+    @Nullable
+    public String nativePostJson(@Nullable Context context, String postId) {
+        synchronized (lock) {
+            ensureLoaded(context);
+            if (database == null) return null;
+            try {
+                return BookmarkFolderDatabase.readNativePost(database.getReadableDatabase(), postId);
+            } catch (Exception exception) {
+                NewXLogger.printException(() -> "Failed to read native post " + postId, exception);
+                return null;
+            }
+        }
+    }
+
+    /** Moves a legacy JSON library into the database ahead of its first use. Blocks. */
+    void migrateIfNeeded(Context context) {
+        if (BookmarkFolderDatabase.needsMigration(context)) folders(context);
+    }
+
     /**
      * Serializes the library for backup. X's native post payload is left out: it makes up most of
      * the data and only serves as a shortcut into X's media viewer, which has fallbacks without it.
+     * Returns "{}" when the library could not be read.
      */
     public String exportJson(@Nullable Context context) {
         synchronized (lock) {
             ensureLoaded(context);
+            if (database == null) return "{}";
             try {
-                return toJson(false).toString();
+                return toJson().toString();
             } catch (Exception exception) {
                 NewXLogger.printException(() -> "Failed to serialize bookmark folders JSON", exception);
                 return "{}";
@@ -614,6 +641,7 @@ public final class BookmarkFolderStore {
         if (raw == null || raw.trim().isEmpty()) return null;
         synchronized (lock) {
             ensureLoaded(context);
+            if (database == null) return null;
             JSONObject root;
             try {
                 root = new JSONObject(raw.trim());
@@ -625,6 +653,7 @@ public final class BookmarkFolderStore {
             JSONObject incomingPosts = root.optJSONObject("posts");
 
             int postsAdded = 0;
+            Map<String, String> nativePosts = new LinkedHashMap<>();
             if (incomingPosts != null) {
                 Iterator<String> keys = incomingPosts.keys();
                 while (keys.hasNext()) {
@@ -634,7 +663,8 @@ public final class BookmarkFolderStore {
                     SavedPost parsed = parsePost(id, obj);
                     if (parsed == null) continue;
                     if (!posts.containsKey(id)) postsAdded++;
-                    posts.put(id, mergeSnapshot(posts.get(id), parsed));
+                    mergeIntoMemory(parsed);
+                    nativePosts.put(id, parsed.nativePostJson);
                 }
             }
 
@@ -670,8 +700,14 @@ public final class BookmarkFolderStore {
 
             pruneOrphanedPosts();
             rebuildPostFoldersIndex();
-            persist(context);
-            return new ImportSummary(foldersAdded, postsAdded);
+            boolean saved = save(db -> {
+                nativePosts.forEach((id, nativePostJson) -> {
+                    SavedPost post = posts.get(id);
+                    if (post != null) BookmarkFolderDatabase.savePost(db, post, nativePostJson);
+                });
+                BookmarkFolderDatabase.replaceFolders(db, folders);
+            });
+            return saved ? new ImportSummary(foldersAdded, postsAdded) : null;
         }
     }
 
@@ -688,6 +724,12 @@ public final class BookmarkFolderStore {
             if (!a.get(i).id.equals(b.get(i).id)) return false;
         }
         return true;
+    }
+
+    private SavedPost mergeIntoMemory(SavedPost incoming) {
+        SavedPost merged = mergeSnapshot(posts.get(incoming.id), incoming).withoutNativePost();
+        posts.put(incoming.id, merged);
+        return merged;
     }
 
     private static SavedPost mergeSnapshot(@Nullable SavedPost existing, SavedPost incoming) {
@@ -713,9 +755,6 @@ public final class BookmarkFolderStore {
         String photoUrl = !mergedMedia.isEmpty()
                 ? mergedMedia.get(0).url
                 : (incoming.photoUrl != null ? incoming.photoUrl : existing.photoUrl);
-        String nativePostJson = trimToNull(incoming.nativePostJson) != null
-                ? incoming.nativePostJson
-                : existing.nativePostJson;
         return new SavedPost(
                 incoming.id,
                 text,
@@ -725,8 +764,7 @@ public final class BookmarkFolderStore {
                 postedAt,
                 savedAt,
                 photoUrl,
-                mergedMedia,
-                nativePostJson
+                mergedMedia
         );
     }
 
@@ -757,70 +795,84 @@ public final class BookmarkFolderStore {
     }
 
     private void ensureLoaded(@Nullable Context context) {
-        if (loaded) return;
-        loaded = true;
-        File file = storeFile(context);
-        if (file == null || !file.exists()) return;
+        if (database != null || context == null) return;
+        if (SystemClock.uptimeMillis() < retryLoadAtUptimeMs) return;
+        Context appContext = context.getApplicationContext();
+        BookmarkFolderDatabase opened =
+                new BookmarkFolderDatabase(appContext != null ? appContext : context);
         try {
-            JSONObject root = new JSONObject(readUtf8(file));
+            Library library = BookmarkFolderDatabase.readLibrary(opened.getWritableDatabase());
+            folders.clear();
+            folders.addAll(library.folders);
+            posts.clear();
+            posts.putAll(library.posts);
+            rebuildPostFoldersIndex();
+            database = opened;
+        } catch (Exception exception) {
+            opened.close();
+            // One screen render reads the store many times; don't repeat a failing load for each.
+            retryLoadAtUptimeMs = SystemClock.uptimeMillis() + LOAD_RETRY_DELAY_MS;
+            NewXLogger.printException(() -> "Failed to open bookmark folders database", exception);
+        }
+    }
+
+    /** Commits a change already made in memory, or drops the memory copy so it is read again. */
+    private boolean save(Change change) {
+        try {
+            if (database == null) throw new IllegalStateException("Bookmark folders are not loaded");
+            SQLiteDatabase db = database.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                change.apply(db);
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
+            }
+            return true;
+        } catch (Exception exception) {
+            NewXLogger.printException(() -> "Failed to save bookmark folders", exception);
+            if (database != null) database.close();
+            database = null;
             folders.clear();
             posts.clear();
             postFoldersIndex.clear();
-
-            JSONObject postsObj = root.optJSONObject("posts");
-            if (postsObj != null) {
-                Iterator<String> keys = postsObj.keys();
-                while (keys.hasNext()) {
-                    String id = keys.next();
-                    JSONObject obj = postsObj.optJSONObject(id);
-                    if (obj == null) continue;
-                    SavedPost parsed = parsePost(id, obj);
-                    if (parsed != null) posts.put(id, parsed);
-                }
-            }
-
-            JSONArray foldersArr = root.optJSONArray("folders");
-            if (foldersArr != null) {
-                for (int i = 0; i < foldersArr.length(); i++) {
-                    JSONObject obj = foldersArr.optJSONObject(i);
-                    if (obj == null) continue;
-                    String id = trimToNull(obj.optString("id", ""));
-                    String name = trimToNull(obj.optString("name", ""));
-                    if (id == null || name == null) continue;
-                    long createdAt = obj.optLong("createdAtMillis", 0L);
-                    List<String> postIds = readDistinctStrings(obj.optJSONArray("postIds"));
-                    folders.add(new BookmarkFolder(id, name, createdAt, postIds));
-                }
-            }
-            rebuildPostFoldersIndex();
-        } catch (Exception exception) {
-            NewXLogger.printException(() -> "Failed to read bookmark folders store", exception);
+            return false;
         }
     }
 
-    private void persist(@Nullable Context context) {
-        File file = storeFile(context);
-        if (file == null) return;
-        try {
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                parent.mkdirs();
+    static Library parseLibrary(JSONObject root) {
+        Library library = new Library();
+        JSONObject postsObj = root.optJSONObject("posts");
+        if (postsObj != null) {
+            Iterator<String> keys = postsObj.keys();
+            while (keys.hasNext()) {
+                String id = keys.next();
+                JSONObject obj = postsObj.optJSONObject(id);
+                if (obj == null) continue;
+                SavedPost parsed = parsePost(id, obj);
+                if (parsed != null) library.posts.put(id, parsed);
             }
-            File tmp = new File(parent, file.getName() + ".tmp");
-            String serialized = toJson(true).toString();
-            writeUtf8(tmp, serialized);
-            if (!tmp.renameTo(file)) {
-                writeUtf8(file, serialized);
-                //noinspection ResultOfMethodCallIgnored
-                tmp.delete();
-            }
-        } catch (Exception exception) {
-            NewXLogger.printException(() -> "Failed to write bookmark folders store", exception);
         }
+
+        JSONArray foldersArr = root.optJSONArray("folders");
+        if (foldersArr != null) {
+            Set<String> folderIds = new HashSet<>();
+            for (int i = 0; i < foldersArr.length(); i++) {
+                JSONObject obj = foldersArr.optJSONObject(i);
+                if (obj == null) continue;
+                String id = trimToNull(obj.optString("id", ""));
+                String name = trimToNull(obj.optString("name", ""));
+                if (id == null || name == null) continue;
+                if (!folderIds.add(id)) id = UUID.randomUUID().toString();
+                long createdAt = obj.optLong("createdAtMillis", 0L);
+                List<String> postIds = readDistinctStrings(obj.optJSONArray("postIds"));
+                library.folders.add(new BookmarkFolder(id, name, createdAt, postIds));
+            }
+        }
+        return library;
     }
 
-    private JSONObject toJson(boolean includeNativePosts) throws Exception {
+    private JSONObject toJson() throws Exception {
         JSONArray foldersArray = new JSONArray();
         for (BookmarkFolder folder : folders) {
             JSONArray ids = new JSONArray();
@@ -845,15 +897,8 @@ public final class BookmarkFolderStore {
             if (post.postedAtMillis != null) obj.put("postedAtMillis", post.postedAtMillis);
             if (post.photoUrl != null) obj.put("photoUrl", post.photoUrl);
             if (!post.media.isEmpty()) {
-                JSONArray mediaArray = new JSONArray();
-                for (MediaItem item : post.media) {
-                    mediaArray.put(new JSONObject()
-                            .put("url", item.url)
-                            .put("kind", item.kind));
-                }
-                obj.put("media", mediaArray);
+                obj.put("media", writeMediaItems(post.media));
             }
-            if (includeNativePosts && post.nativePostJson != null) obj.put("nativePostJson", post.nativePostJson);
             postsObject.put(entry.getKey(), obj);
         }
         return new JSONObject()
@@ -889,7 +934,17 @@ public final class BookmarkFolderStore {
         );
     }
 
-    private static List<MediaItem> readMediaItems(@Nullable JSONArray array) {
+    static JSONArray writeMediaItems(List<MediaItem> media) throws JSONException {
+        JSONArray array = new JSONArray();
+        for (MediaItem item : media) {
+            array.put(new JSONObject()
+                    .put("url", item.url)
+                    .put("kind", item.kind));
+        }
+        return array;
+    }
+
+    static List<MediaItem> readMediaItems(@Nullable JSONArray array) {
         if (array == null || array.length() == 0) return Collections.emptyList();
         List<MediaItem> result = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -913,33 +968,6 @@ public final class BookmarkFolderStore {
             if (!isBlank(value)) unique.add(value);
         }
         return new ArrayList<>(unique);
-    }
-
-    @Nullable
-    private File storeFile(@Nullable Context context) {
-        if (explicitStoreFile != null) return explicitStoreFile;
-        if (context == null) return null;
-        Context appContext = context.getApplicationContext();
-        return new File((appContext != null ? appContext : context).getFilesDir(), FILE_NAME);
-    }
-
-    private static String readUtf8(File file) throws IOException {
-        try (FileInputStream input = new FileInputStream(file);
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[4096];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
-            }
-            return new String(output.toByteArray(), StandardCharsets.UTF_8);
-        }
-    }
-
-    private static void writeUtf8(File file, String text) throws IOException {
-        try (FileOutputStream output = new FileOutputStream(file)) {
-            output.write(text.getBytes(StandardCharsets.UTF_8));
-            output.flush();
-        }
     }
 
     @Nullable

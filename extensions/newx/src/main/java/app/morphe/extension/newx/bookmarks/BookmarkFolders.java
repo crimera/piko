@@ -74,6 +74,9 @@ public final class BookmarkFolders {
     /** Injection point: registers activity lifecycle tracking if not already initialized. */
     public static void init(@Nullable Context context) {
         NewXUtils.initialize(context);
+        if (context != null) {
+            Utils.runOnBackgroundThread(() -> BookmarkFolderStore.shared().migrateIfNeeded(context));
+        }
     }
 
     /** Injection point: captures X's live root navigator from the inline action presenter. */
@@ -227,7 +230,7 @@ public final class BookmarkFolders {
         }
         Object navigator = activeNavigator.get();
         if (navigator != null) {
-            Object contextualPost = resolveContextualPost(post);
+            Object contextualPost = resolveContextualPost(activity, post);
             if (contextualPost != null) {
                 List<Object> nativeMedia = collectNativeMedia(contextualPost);
                 if (!nativeMedia.isEmpty()) {
@@ -443,10 +446,10 @@ public final class BookmarkFolders {
     }
 
     @Nullable
-    private static Object resolveContextualPost(BookmarkFolderStore.SavedPost post) {
+    private static Object resolveContextualPost(Activity activity, BookmarkFolderStore.SavedPost post) {
         Object cached = getCachedLivePost(post.getId());
         if (cached != null) return cached;
-        String json = post.getNativePostJson();
+        String json = BookmarkFolderStore.shared().nativePostJson(activity, post.getId());
         if (json == null || json.trim().isEmpty()) return null;
         try {
             Object decoded = deserializePost(json);
