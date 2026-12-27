@@ -24,7 +24,7 @@ val postFilterPatch =
             category(Categories.CONTENT) {
                 customScreen(
                     id = "newx.content.post_filtering",
-                    strings = settingStrings("piko_newx_post_filtering"),
+                    strings = settingStrings("piko_newx_post_filtering_title", summary = "piko_newx_post_filtering_summary"),
                     order = 400,
                     fragmentClassDescriptor =
                         "Lapp/morphe/extension/newx/postfilter/PostFilterFragment;",

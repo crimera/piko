@@ -11,6 +11,10 @@ import java.util.Map;
 
 /** Quality information supplied by Instagram; absent values do not imply lower quality. */
 public interface VideoVariant extends MediaInterface {
+    default double getFrameRate() {
+        return 0;
+    }
+
     default String getVideoCodec() {
         return "";
     }

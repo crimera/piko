@@ -41,7 +41,7 @@ val newXHideNewPostButtonPatch =
             newXToggle(
                 id = "newx.timeline.hide_new_post_button",
                 category = Categories.TIMELINE,
-                strings = settingStrings("piko_newx_hide_new_post_button"),
+                strings = settingStrings("piko_newx_hide_new_post_button_title", summary = "piko_newx_hide_new_post_button_summary"),
                 order = 300,
                 defaultValue = false,
             )

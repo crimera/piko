@@ -29,37 +29,43 @@ private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val POST_OPTIONS_FILTER_METHOD =
     "$POST_OPTIONS_FILTER_DESCRIPTOR->filter(Ljava/util/List;Ljava/util/Set;)Ljava/util/List;"
 
+private data class PostOptionSpec(
+    val id: String,
+    val titleResource: String,
+    val enumNames: List<String>,
+)
+
 // Every hidden ID must resolve to a real PostActionType entry. Aliased entries are
 // listed so renames fail closed at patch time instead of silently keeping the row.
-private val HIDDEN_ID_TO_ENUM_NAMES =
-    mapOf(
-        "CopyLinkToTweet" to listOf("CopyLinkToTweet"),
-        "ShareViaDM" to listOf("ShareViaDM"),
-        "Share" to listOf("Share", "TwitterShare", "PromotedShareVia"),
-        "AddToBookmarks" to listOf("AddToBookmarks", "RemoveFromBookmarks"),
-        "Follow" to listOf("Follow", "Unfollow"),
-        "Mute" to listOf("Mute", "Unmute"),
-        "Block" to listOf("Block", "Unblock"),
-        "Report" to listOf("Report", "ReportDsa"),
-        "IDontLikeThisTweet" to
-            listOf("IDontLikeThisTweet", "SeeFewer", "NotRelevant", "NotCredible", "NotAboutTopic"),
-        "MuteConversation" to listOf("MuteConversation", "UnmuteConversation"),
-        "Pin" to listOf("Pin", "Unpin", "PinReply", "UnpinReply"),
-        "Delete" to listOf("Delete"),
-        "Edit" to listOf("Edit", "EditUnavailable", "EditWithTwitterBlue"),
-        "Quote" to listOf("Quote"),
-        "Retweet" to listOf("Retweet", "UndoRetweet"),
-        "Favorite" to listOf("Favorite", "Unfavorite"),
-        "Dislike" to listOf("Dislike", "UndoDislike"),
-        "ViewPostInteractions" to listOf("ViewPostInteractions"),
-        "ViewModeratedTweets" to listOf("ViewModeratedTweets"),
-        "ViewTweetAnalytics" to listOf("ViewTweetAnalytics"),
-        "ChangeConversationControl" to listOf("ChangeConversationControl"),
-        "AddRemoveFromList" to listOf("AddRemoveFromList"),
-        "RequestCommunityNote" to listOf("RequestCommunityNote", "ContributeToBirdwatch"),
-        "BoostPost" to listOf("BoostPost", "BoostPostAgain"),
-        "ToggleHighlight" to listOf("ToggleHighlight", "AddHighlight", "RemoveHighlight"),
-    )
+private val POST_OPTION_SPECS = listOf(
+    PostOptionSpec("CopyLinkToTweet", "piko_newx_post_option_copy_link", listOf("CopyLinkToTweet")),
+    PostOptionSpec("ShareViaDM", "piko_newx_post_option_share_via_dm", listOf("ShareViaDM")),
+    PostOptionSpec("Share", "piko_newx_post_option_share", listOf("Share", "TwitterShare", "PromotedShareVia")),
+    PostOptionSpec("AddToBookmarks", "piko_newx_post_option_bookmark", listOf("AddToBookmarks", "RemoveFromBookmarks")),
+    PostOptionSpec("Follow", "piko_newx_post_option_follow", listOf("Follow", "Unfollow")),
+    PostOptionSpec("Mute", "piko_newx_post_option_mute", listOf("Mute", "Unmute")),
+    PostOptionSpec("Block", "piko_newx_post_option_block", listOf("Block", "Unblock")),
+    PostOptionSpec("Report", "piko_newx_post_option_report", listOf("Report", "ReportDsa")),
+    PostOptionSpec("IDontLikeThisTweet", "piko_newx_post_option_not_interested", listOf("IDontLikeThisTweet", "SeeFewer", "NotRelevant", "NotCredible", "NotAboutTopic")),
+    PostOptionSpec("MuteConversation", "piko_newx_post_option_mute_conversation", listOf("MuteConversation", "UnmuteConversation")),
+    PostOptionSpec("Pin", "piko_newx_post_option_pin", listOf("Pin", "Unpin", "PinReply", "UnpinReply")),
+    PostOptionSpec("Delete", "piko_newx_post_option_delete", listOf("Delete")),
+    PostOptionSpec("Edit", "piko_newx_post_option_edit", listOf("Edit", "EditUnavailable", "EditWithTwitterBlue")),
+    PostOptionSpec("Quote", "piko_newx_post_option_quote", listOf("Quote")),
+    PostOptionSpec("Retweet", "piko_newx_post_option_repost", listOf("Retweet", "UndoRetweet")),
+    PostOptionSpec("Favorite", "piko_newx_post_option_like", listOf("Favorite", "Unfavorite")),
+    PostOptionSpec("Dislike", "piko_newx_post_option_dislike", listOf("Dislike", "UndoDislike")),
+    PostOptionSpec("ViewPostInteractions", "piko_newx_post_option_view_interactions", listOf("ViewPostInteractions")),
+    PostOptionSpec("ViewModeratedTweets", "piko_newx_post_option_view_hidden_replies", listOf("ViewModeratedTweets")),
+    PostOptionSpec("ViewTweetAnalytics", "piko_newx_post_option_view_analytics", listOf("ViewTweetAnalytics")),
+    PostOptionSpec("ChangeConversationControl", "piko_newx_post_option_change_reply_permission", listOf("ChangeConversationControl")),
+    PostOptionSpec("AddRemoveFromList", "piko_newx_post_option_add_to_list", listOf("AddRemoveFromList")),
+    PostOptionSpec("RequestCommunityNote", "piko_newx_post_option_community_note", listOf("RequestCommunityNote", "ContributeToBirdwatch")),
+    PostOptionSpec("BoostPost", "piko_newx_post_option_boost", listOf("BoostPost", "BoostPostAgain")),
+    PostOptionSpec("ToggleHighlight", "piko_newx_post_option_highlight", listOf("ToggleHighlight", "AddHighlight", "RemoveHighlight")),
+)
+
+private val HIDDEN_ID_TO_ENUM_NAMES = POST_OPTION_SPECS.associate { it.id to it.enumNames }
 
 @Suppress("unused")
 val customizeNewXPostOptionsPatch =
@@ -76,37 +82,10 @@ val customizeNewXPostOptionsPatch =
             newXMultiChoice(
                 id = "newx.content.hidden_post_options",
                 category = Categories.POST_ACTIONS_MEDIA,
-                strings = settingStrings("piko_newx_post_options"),
+                strings = settingStrings("piko_newx_post_options_title", summary = "piko_newx_post_options_summary"),
                 order = 150,
                 defaultValue = emptySet(),
-                options =
-                    listOf(
-                        choice("CopyLinkToTweet", "piko_newx_post_option_copy_link"),
-                        choice("ShareViaDM", "piko_newx_post_option_share_via_dm"),
-                        choice("Share", "piko_newx_post_option_share"),
-                        choice("AddToBookmarks", "piko_newx_post_option_bookmark"),
-                        choice("Follow", "piko_newx_post_option_follow"),
-                        choice("Mute", "piko_newx_post_option_mute"),
-                        choice("Block", "piko_newx_post_option_block"),
-                        choice("Report", "piko_newx_post_option_report"),
-                        choice("IDontLikeThisTweet", "piko_newx_post_option_not_interested"),
-                        choice("MuteConversation", "piko_newx_post_option_mute_conversation"),
-                        choice("Pin", "piko_newx_post_option_pin"),
-                        choice("Delete", "piko_newx_post_option_delete"),
-                        choice("Edit", "piko_newx_post_option_edit"),
-                        choice("Quote", "piko_newx_post_option_quote"),
-                        choice("Retweet", "piko_newx_post_option_repost"),
-                        choice("Favorite", "piko_newx_post_option_like"),
-                        choice("Dislike", "piko_newx_post_option_dislike"),
-                        choice("ViewPostInteractions", "piko_newx_post_option_view_interactions"),
-                        choice("ViewModeratedTweets", "piko_newx_post_option_view_hidden_replies"),
-                        choice("ViewTweetAnalytics", "piko_newx_post_option_view_analytics"),
-                        choice("ChangeConversationControl", "piko_newx_post_option_change_reply_permission"),
-                        choice("AddRemoveFromList", "piko_newx_post_option_add_to_list"),
-                        choice("RequestCommunityNote", "piko_newx_post_option_community_note"),
-                        choice("BoostPost", "piko_newx_post_option_boost"),
-                        choice("ToggleHighlight", "piko_newx_post_option_highlight"),
-                    ),
+                options = POST_OPTION_SPECS.map { choice(it.id, it.titleResource) },
             )
 
         execute {

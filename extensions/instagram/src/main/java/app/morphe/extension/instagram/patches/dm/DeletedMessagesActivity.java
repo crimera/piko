@@ -53,12 +53,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.db.PikoMessageDb;
 import app.morphe.extension.instagram.db.PikoMessageDb.DeletedMessage;
 import app.morphe.extension.instagram.patches.download.DownloadUtils;
 import app.morphe.extension.instagram.settings.ActivityHook;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -110,6 +111,17 @@ public final class DeletedMessagesActivity {
     private static boolean isVideo(String url, String type) {
         if ("video".equals(type) || "clip".equals(type) || "xma_clip".equals(type)) return true;
         return MediaUrls.isVideo(url);
+    }
+
+    private static boolean isInstagramShare(Uri uri) {
+        String host = uri.getHost();
+        if (host == null) return false;
+        host = host.toLowerCase(Locale.ROOT);
+        if (!host.equals("instagram.com") && !host.endsWith(".instagram.com")) return false;
+
+        String path = uri.getPath();
+        return path != null && (path.contains("/reel/") || path.contains("/reels/")
+                || path.contains("/p/") || path.contains("/tv/"));
     }
 
     private static boolean isExpiredMediaUrl(String url) {
@@ -264,7 +276,7 @@ public final class DeletedMessagesActivity {
             toolbar.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
 
             ImageView back = new ImageView(activity);
-            UI.setThemedIcon(back, UI.DRAWABLE_ARROW_BACK);
+            InstagramUi.setThemedIcon(back, InstagramUi.DRAWABLE_ARROW_BACK);
             back.setOnClickListener(v -> handleBack());
             backAction = back;
 
@@ -330,7 +342,7 @@ public final class DeletedMessagesActivity {
             adapter = new MessageAdapter();
             messageList.setAdapter(adapter);
             messageList.setBackgroundColor(InstagramPreferenceStyle.backgroundColor());
-            messageList.setDivider(new ColorDrawable(UI.getThemedColour("igds_color_separator")));
+            messageList.setDivider(new ColorDrawable(InstagramUi.getThemedColor("igds_color_separator")));
             messageList.setDividerHeight(1);
             messageList.setChoiceMode(ListView.CHOICE_MODE_NONE);
             messageList.setOnItemClickListener((parent, view, position, id) -> {
@@ -372,7 +384,7 @@ public final class DeletedMessagesActivity {
             deleteAction = new Button(activity);
             deleteAction.setText(str("piko_delete"));
             deleteAction.setAllCaps(false);
-            deleteAction.setTextColor(UI.getThemedColour("igds_color_error_or_destructive"));
+            deleteAction.setTextColor(InstagramUi.getThemedColor("igds_color_error_or_destructive"));
             deleteAction.setBackgroundTintList(null);
             GradientDrawable deleteBackground = new GradientDrawable();
             deleteBackground.setColor(InstagramPreferenceStyle.pressedBackgroundColor());
@@ -536,11 +548,11 @@ public final class DeletedMessagesActivity {
 
         private void showMediaOptions(String messageId, String url, String type) {
             try {
+                Uri uri = Uri.parse(url);
                 final boolean isAudio = "voice_media".equals(type) || "audio".equals(type)
                         || url.matches("(?i).*\\.(m4a|aac|mp3|ogg)(\\?.*)?$");
                 final boolean isVideo = isVideo(url, type);
-                final boolean isShare = url.contains("instagram.com/reel/")
-                        || url.contains("instagram.com/p/") || url.contains("instagram.com/tv/");
+                final boolean isShare = isInstagramShare(uri);
 
                 final CharSequence[] options = new CharSequence[] {
                     str("piko_download_current_media"),
@@ -560,39 +572,34 @@ public final class DeletedMessagesActivity {
                                 String fileName = "piko_" + messageId + guessExtension(url, type);
                                 DownloadUtils.downloadMediaUrl(activity, url, Constants.DEFAULT_DM_FOLDER, fileName);
                             } else if (which == 2) {
-                                Utils.setClipboard(MediaUrls.forViewing(url));
+                                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                                 Utils.showToastShort(str("piko_copied_media_link"));
                             } else {
-                                Uri uri = Uri.parse(url);
                                 // Captured message text can also start with "http" without using a web scheme.
                                 String scheme = uri.getScheme();
                                 if (scheme == null
                                         || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
                                     return;
                                 }
-                                boolean igLink = url.contains("instagram.com/reel/")
-                                        || url.contains("instagram.com/p/")
-                                        || url.contains("instagram.com/tv/");
-                                boolean opened = false;
-                                if (igLink) {
+                                if (isShare) {
                                     try {
                                         activity.startActivity(new Intent(Intent.ACTION_VIEW, uri)
                                                 .setPackage("com.instagram.android"));
-                                        opened = true;
+                                        return;
                                     } catch (Exception ignored) {}
                                 }
-                                if (!opened) {
-                                    String path = uri.getPath();
-                                    boolean isImage = "image".equals(type) || (path != null
-                                            && path.matches("(?i).*\\.(jpg|jpeg|png|webp|heic|heif|avif|gif)$"));
-                                    if (!igLink && !isAudio && !isVideo && isImage) {
-                                        ActivityHook.handleUrlIntent(false, url);
-                                    } else {
-                                        Intent i = new Intent(Intent.ACTION_VIEW, uri);
-                                        if (isAudio) i.setDataAndType(uri, "audio/*");
-                                        else if (isVideo && !igLink) i.setDataAndType(uri, "video/*");
-                                        activity.startActivity(Intent.createChooser(i, null));
-                                    }
+
+                                String path = uri.getPath();
+                                boolean isImage = "image".equals(type) || (path != null
+                                        && path.matches("(?i).*\\.(jpg|jpeg|png|webp|heic|heif|avif|gif)$"));
+                                if (!isShare && isAudio) {
+                                    ActivityHook.openAudioExternally(activity, url);
+                                } else if (!isShare && (isVideo || isImage)) {
+                                    ActivityHook.openMediaExternally(activity, url, isVideo);
+                                } else {
+                                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                                    if (isAudio) intent.setDataAndType(uri, "audio/*");
+                                    activity.startActivity(Intent.createChooser(intent, null));
                                 }
                             }
                         } catch (Exception e) {

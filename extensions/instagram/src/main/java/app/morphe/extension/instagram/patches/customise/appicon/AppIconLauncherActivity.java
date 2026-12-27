@@ -7,13 +7,18 @@
 package app.morphe.extension.instagram.patches.customise.appicon;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 
 public final class AppIconLauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        startActivity(AppIcons.mainActivityIntent(this, getIntent()));
+        Intent intent = AppIcons.mainActivityIntent(this, getIntent());
+        // This activity only forwards to Instagram's main activity. Without this, Android plays
+        // the default slide transition between the two, so the splash screen swipes away sideways.
+        intent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION);
+        startActivity(intent);
         finish();
     }
 }

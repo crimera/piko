@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Tryb ducha</string>
     <string name="piko_view_stories_anonymously">Oglądaj relacje anonimowo</string>
+    <string name="piko_mark_story_seen_after_interaction">Oznacz relacje jako wyświetlone po interakcji</string>
     <string name="piko_pause_reels_watch_history">Wstrzymaj historię oglądania rolek</string>
     <string name="piko_view_live_anonymously">Oglądaj transmisje na żywo anonimowo</string>
     <string name="piko_disable_typing_status">Wyłącz status pisania</string>
     <string name="piko_disable_screenshot_detection">Wyłącz wykrywanie zrzutów ekranu</string>
     <string name="piko_view_dm_anonymously">Czytaj wiadomości anonimowo</string>
     <string name="piko_mark_as_read_after_reply">Oznaczaj jako przeczytane po odpowiedzi</string>
-    <string name="piko_mark_as_read_after_reply_desc">Oznacza czat jako przeczytany po wysłaniu odpowiedzi, nawet podczas anonimowego przeglądania wiadomości prywatnych lub korzystania ze wszystkich trybów ducha</string>
+    <string name="piko_mark_as_read_after_reply_desc">Oznacza czat jako przeczytany po odpowiedzi lub reakcji, nawet podczas anonimowego przeglądania wiadomości prywatnych</string>
     <string name="piko_view_dm_anonymously_desc">Gdy ta opcja jest włączona, inni nie widzą, kiedy odczytasz ich wiadomości. Jeśli zarówno to ustawienie, jak i \"Włącz wszystkie tryby ducha\" są wyłączone, zastosowane zostanie ustawienie Instagrama \"Pokaż potwierdzenia odczytu\"</string>
     <string name="piko_turn_on_all_ghost_modes">Włącz wszystkie tryby ducha</string>
     <string name="piko_ghost_modes_on">Tryb ducha: WŁĄCZONY</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">Filtruje stronę główną, wyświetlając tylko treści od profili, które obserwujesz</string>
     <string name="piko_hide_feed_posts">Ukryj posty na stronie głównej</string>
     <string name="piko_hide_feed_posts_desc">Ukrywa posty w zakładce strony głównej</string>
+    <string name="piko_disable_feed_auto_refresh">Wyłącz automatyczne odświeżanie strony głównej</string>
     <string name="piko_disable_discover_people">Ukryj sugerowane konta</string>
     <string name="piko_focus_lock">Blokada skupienia</string>
     <string name="piko_focus_lock_targets">Ustawienia do zablokowania</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">Ukryj pasek notatek</string>
     <string name="piko_hide_notes_tray_desc">Ukrywa pasek notatek w sekcji wiadomości</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Ukryj przycisk tworzenia grupy w menu udostępniania</string>
+    <string name="piko_hide_follow_button">Ukryj przycisk Obserwuj</string>
     <string name="piko_hide_reels_follow_button">Ukryj przycisk Obserwuj w Rolkach</string>
     <string name="piko_hide_likes">Ukryj przyciski polubienia</string>
     <string name="piko_hide_share_button">Ukryj przycisk udostępniania</string>
@@ -129,6 +132,30 @@
     <string name="piko_app_icon_throwback">Retro</string>
     <string name="piko_category_posts">Posty</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Kolor Material You</string>
+    <string name="piko_material_you_seed_summary_system">Systemowy</string>
+    <string name="piko_material_you_seed_red">Czerwony</string>
+    <string name="piko_material_you_seed_orange">Pomarańczowy</string>
+    <string name="piko_material_you_seed_yellow">Żółty</string>
+    <string name="piko_material_you_seed_green">Zielony</string>
+    <string name="piko_material_you_seed_cyan">Cyjanowy</string>
+    <string name="piko_material_you_seed_blue">Niebieski</string>
+    <string name="piko_material_you_seed_purple">Fioletowy</string>
+    <string name="piko_material_you_seed_pink">Różowy</string>
+    <string name="piko_material_you_seed_brown">Brązowy</string>
+    <string name="piko_material_you_seed_gray">Szary</string>
+    <string name="piko_material_you_seed_custom">Własny</string>
+    <string name="piko_material_you_seed_hue">Odcień</string>
+    <string name="piko_material_you_seed_sv">Nasycenie i jasność</string>
+    <string name="piko_material_you_seed_levels">Nasycenie %1$d%%, jasność %2$d%%</string>
+    <string name="piko_material_you_seed_common">Użyj wspólnego koloru</string>
+    <string name="piko_material_you_seed_modes">Kolory trybu jasnego i ciemnego</string>
+    <string name="piko_material_you_seed_light">Tryb jasny</string>
+    <string name="piko_material_you_seed_dark">Tryb ciemny</string>
+    <string name="piko_material_you_seed_white">Białe tło w trybie jasnym</string>
+    <string name="piko_material_you_seed_reset">Resetuj kolory</string>
+    <string name="piko_material_you_seed_reset_confirm">Wyczyścić zapisane kolory, użyć kolorów systemowych dla obu trybów i wyłączyć białe tło?</string>
+    <string name="piko_material_you_seed_save_failed">Nie udało się zapisać koloru. Spróbuj ponownie</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Włącz wskaźnik statusu relacji</string>
     <string name="piko_follow_back_indicator_desc">Dodaje etykietę ze statusem \"Obserwuje Cię\" na stronie profilu, a po dotknięciu wyświetla szczegółowe zestawienie statusu relacji</string>
@@ -139,6 +166,7 @@
     <string name="piko_friendship_status">Status znajomości</string>
     <string name="piko_follow_list_non_follower_badge">Pokaż nieobserwujących na liście Obserwowani</string>
     <string name="piko_follow_list_non_follower_badge_desc">Dodaje plakietkę do wierszy na twojej liście Obserwowani dla kont, które nie obserwują cię zwrotnie</string>
+    <string name="piko_open_reels_on_following">Otwieraj Rolki w Obserwowane</string>
     <string name="piko_resume_reels_after_scrolling">Zapamiętaj moment odtwarzania w rolkach</string>
     <string name="piko_resume_reels_after_scrolling_desc">Zapamiętuje moment odtwarzania po przewinięciu do innej rolki</string>
     <string name="piko_hide_reels_comment_bar">Ukryj pasek komentarzy w rolkach</string>
@@ -211,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">Wyłącz szybkie reakcje po przesunięciu w górę</string>
     <string name="piko_loop_story">Zapętl relację</string>
     <string name="piko_loop_story_desc">Odtwarzaj ponownie bieżącą relację po jej zakończeniu</string>
-    <string name="piko_hide_story_follow_button">Ukryj przycisk Obserwuj w relacjach</string>
-    <string name="piko_hide_story_follow_button_desc">Ukrywa przycisk \"Obserwuj\" na górze relacji z kont, których nie obserwujesz</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Pobieranie multimediów</string>
     <string name="piko_category_downloads">Pobrane</string>
@@ -222,6 +248,10 @@
     <string name="piko_download_buttons_stories">Relacje</string>
     <string name="piko_save_media_comment">Zapisz multimedia z komentarzy</string>
     <string name="piko_save_media_comment_desc">Dodaje przycisk do zapisywania multimediów z komentarzy pod postami i rolkami</string>
+    <string name="piko_copy_media_comment">Skopiuj multimedia z komentarzy</string>
+    <string name="piko_copy_media_comment_desc">Dodaje przycisk do kopiowania obrazów i GIF-ów z komentarzy pod postami i rolkami</string>
+    <string name="piko_copy_media">Skopiuj multimedia</string>
+    <string name="piko_media_copy_failed">Nie udało się skopiować multimediów</string>
     <string name="piko_enable_direct_download">Włącz bezpośrednie pobieranie</string>
     <string name="piko_enable_direct_download_desc">Dotknij przycisku pobierania przy postach, rolkach lub relacjach, aby zapisać bieżące multimedia. Jeśli multimediów jest więcej, przytrzymaj przycisk, aby zapisać je wszystkie</string>
     <string name="piko_select_media_download">Wybierz multimedia do pobrania</string>
@@ -291,8 +321,8 @@
     <string name="piko_copy_post_description">Kopiuj opis posta</string>
     <string name="piko_copy_post_owner_username">Kopiuj nazwę twórcy</string>
     <string name="piko_copy_post_owner_fullname">Kopiuj wyświetlaną nazwę twórcy</string>
-    <string name="piko_enable_more_options_on_post">Włącz więcej opcji dla postów</string>
-    <string name="piko_enable_more_options_on_post_desc">Dodaje przycisk menu z dodatkowymi opcjami pod postami i rolkami (np. kopiowanie opisu, nazwy użytkownika itp.)</string>
+    <string name="piko_enable_more_options_on_post">Włącz więcej opcji</string>
+    <string name="piko_enable_more_options_on_post_desc">Dodaje przycisk menu z dodatkowymi opcjami pod postami, rolkami i relacjami (np. kopiowanie opisu, nazwy użytkownika itp.)</string>
     <string name="piko_more_options">Więcej opcji</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ukrywanie przycisków nawigacji</string>
@@ -310,6 +340,7 @@
     <string name="piko_navigation_tab_profile">Profil</string>
     <string name="piko_navigation_tab_notifications">Powiadomienia</string>
     <string name="piko_navigation_tab_create">Utwórz</string>
+    <string name="piko_navigation_saved_shortcut_label">Zapisane</string>
     <string name="piko_navigation_settings_lockout_title">Brak przycisku ustawień Piko</string>
     <string name="piko_navigation_settings_lockout_message">Ta konfiguracja usuwa wszystkie odnośniki do ustawień Piko z widocznych kart. Ustawienia Piko nadal możesz otworzyć, przytrzymując ikonę aplikacji i wybierając ustawienia Piko.</string>
     <!-- Information Section -->
@@ -335,7 +366,10 @@
     <string name="piko_file_picker_unavailable">Systemowa przeglądarka plików jest niedostępna</string>
     <string name="piko_restart_app">Wymagany restart aplikacji, aby zastosować zmiany</string>
     <string name="piko_close">Zamknij</string>
+    <string name="piko_back">Wstecz</string>
     <string name="piko_ok">OK</string>
+    <string name="piko_select">Wybierz</string>
+    <string name="piko_apply">Zastosuj</string>
     <string name="piko_reset">Zresetuj</string>
     <string name="piko_cancel">Anuluj</string>
     <string name="piko_debug">Debugowanie Piko</string>
@@ -381,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Ikona informacji o profilu</string>
     <string name="piko_action_bar_button_create_icon">Ikona tworzenia</string>
     <string name="piko_action_bar_button_notifications_icon">Ikona powiadomień</string>
+    <string name="piko_action_bar_button_saved_icon">Ikona Zapisane</string>
     <string name="piko_settings_search_hint">Szukaj</string>
     <string name="piko_settings_search_clear">Wyczyść wyszukiwanie</string>
     <string name="piko_settings_search_no_results">Brak wyników</string>
@@ -549,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Kliknij ikonę bliskich znajomych, aby zobaczyć przycisk opuszczenia listy."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Wysyłaj relacje przez przytrzymanie przycisku samolotu w relacjach"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Nowy wygląd listy oglądających relacje"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Pokaż przycisk zamykania w Relacjach"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Wyłącz, aby ukryć X w prawym górnym rogu"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Zastąp logo Instagrama napisem \"Dla Ciebie\" na stronie głównej."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Oglądanie rolek i filmów na stronie głównej z prędkością 2x"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Przytrzymaj krawędzie ekranu, aby przyspieszyć odtwarzanie na stronie głównej."</string>

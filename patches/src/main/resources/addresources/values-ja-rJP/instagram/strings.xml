@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">匿名</string>
     <string name="piko_view_stories_anonymously">ストーリーを匿名で閲覧</string>
+    <string name="piko_mark_story_seen_after_interaction">反応後にストーリーを閲覧済みにする</string>
     <string name="piko_pause_reels_watch_history">リールの視聴履歴を保存しない</string>
     <string name="piko_view_live_anonymously">ライブを匿名で視聴</string>
     <string name="piko_disable_typing_status">入力状態を非表示</string>
     <string name="piko_disable_screenshot_detection">スクリーンショットの検出を無効化</string>
     <string name="piko_view_dm_anonymously">DMを匿名で閲覧</string>
     <string name="piko_mark_as_read_after_reply">返信後に既読</string>
-    <string name="piko_mark_as_read_after_reply_desc">匿名でDMを閲覧している場合でも、返信を送信した後にチャットを既読にします</string>
+    <string name="piko_mark_as_read_after_reply_desc">匿名でDMを閲覧している場合でも、返信やリアクションをした後にチャットを既読にします</string>
     <string name="piko_view_dm_anonymously_desc">有効にすると、メッセージを読んだことが相手に表示されません。この設定と「すべての匿名モードを有効化」の両方が無効の場合は、Instagramの「開封証明を表示」設定に従います</string>
     <string name="piko_turn_on_all_ghost_modes">すべての匿名モードを有効化</string>
     <string name="piko_ghost_modes_on">匿名モード：有効</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">ホームフィードにフォローしているアカウントの投稿のみ表示します。</string>
     <string name="piko_hide_feed_posts">フィード投稿を非表示</string>
     <string name="piko_hide_feed_posts_desc">ホームフィードから投稿を非表示にします</string>
+    <string name="piko_disable_feed_auto_refresh">フィードの自動更新を無効化</string>
     <string name="piko_disable_discover_people">おすすめのアカウントを非表示</string>
     <string name="piko_focus_lock">フォーカスロック</string>
     <string name="piko_focus_lock_targets">ロックする設定</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">ノート欄を非表示</string>
     <string name="piko_hide_notes_tray_desc">DMのノート欄を非表示にします</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">シェアシートのグループ作成ボタンを非表示</string>
+    <string name="piko_hide_follow_button">フォローボタンを非表示</string>
     <string name="piko_hide_reels_follow_button">フォローボタンを非表示</string>
     <string name="piko_hide_likes">「いいね！」ボタンを非表示</string>
     <string name="piko_hide_share_button">共有ボタンを非表示</string>
@@ -129,6 +132,30 @@
     <string name="piko_app_icon_throwback">	レトロ</string>
     <string name="piko_category_posts">投稿</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Material Youカラー</string>
+    <string name="piko_material_you_seed_summary_system">システム</string>
+    <string name="piko_material_you_seed_red">赤色</string>
+    <string name="piko_material_you_seed_orange">オレンジ</string>
+    <string name="piko_material_you_seed_yellow">黄色</string>
+    <string name="piko_material_you_seed_green">緑色</string>
+    <string name="piko_material_you_seed_cyan">水色</string>
+    <string name="piko_material_you_seed_blue">青色</string>
+    <string name="piko_material_you_seed_purple">紫色</string>
+    <string name="piko_material_you_seed_pink">ピンク</string>
+    <string name="piko_material_you_seed_brown">茶色</string>
+    <string name="piko_material_you_seed_gray">グレー</string>
+    <string name="piko_material_you_seed_custom">カスタム</string>
+    <string name="piko_material_you_seed_hue">色相</string>
+    <string name="piko_material_you_seed_sv">彩度と明度</string>
+    <string name="piko_material_you_seed_levels">彩度%1$d%%、明るさ%2$d%%</string>
+    <string name="piko_material_you_seed_common">共通の色を使用</string>
+    <string name="piko_material_you_seed_modes">ライトモードとダークモードの色</string>
+    <string name="piko_material_you_seed_light">ライトモード</string>
+    <string name="piko_material_you_seed_dark">ダークモード</string>
+    <string name="piko_material_you_seed_white">ライトモードで白色の背景を使用</string>
+    <string name="piko_material_you_seed_reset">色をリセット</string>
+    <string name="piko_material_you_seed_reset_confirm">保存した色を削除して両方のモードでシステムカラーを使用し、白い背景をオフにしますか？</string>
+    <string name="piko_material_you_seed_save_failed">色を保存できませんでした。もう一度やり直してください</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">フレンド状態の表示を有効化</string>
     <string name="piko_follow_back_indicator_desc">プロフィールページに「フォローされています」ステータスを追加し、タップすると詳細なフォロー関係を表示します</string>
@@ -139,6 +166,7 @@
     <string name="piko_friendship_status">フレンド状態</string>
     <string name="piko_follow_list_non_follower_badge">「フォロー中」にバッジを表示</string>
     <string name="piko_follow_list_non_follower_badge_desc">自分の「フォロー中」一覧で、フォローされていないアカウントにステータスバッジを表示します</string>
+    <string name="piko_open_reels_on_following">リールを「フォロー中」で開く</string>
     <string name="piko_resume_reels_after_scrolling">リールの再生位置を記憶</string>
     <string name="piko_resume_reels_after_scrolling_desc">別のリールにスクロールしたときに再生位置を記憶します</string>
     <string name="piko_hide_reels_comment_bar">リールのコメントバーを非表示</string>
@@ -211,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">上にスワイプしてクイックリアクションを無効化</string>
     <string name="piko_loop_story">ストーリーをループ再生</string>
     <string name="piko_loop_story_desc">終了時に現在のストーリーを再生します</string>
-    <string name="piko_hide_story_follow_button">ストーリーのフォローボタンを非表示</string>
-    <string name="piko_hide_story_follow_button_desc">フォローしていないアカウントのストーリーの上部にある「フォロー」ボタンを非表示にします</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">メディアのダウンロード</string>
     <string name="piko_category_downloads">ダウンロード</string>
@@ -220,8 +246,12 @@
     <string name="piko_download_buttons">ダウンロードボタンを表示</string>
     <string name="piko_download_buttons_feed">フィード投稿</string>
     <string name="piko_download_buttons_stories">ストーリー</string>
-    <string name="piko_save_media_comment">GIFコメントを保存</string>
-    <string name="piko_save_media_comment_desc">投稿やリールのGIFコメントを保存するボタンを追加します</string>
+    <string name="piko_save_media_comment">メディアコメントを保存</string>
+    <string name="piko_save_media_comment_desc">コメント欄の画像とGIFを保存するボタンを追加します</string>
+    <string name="piko_copy_media_comment">メディアコメントをコピー</string>
+    <string name="piko_copy_media_comment_desc">投稿やリールのコメントに含まれる画像やGIFをコピーするボタンを追加します</string>
+    <string name="piko_copy_media">メディアをコピー</string>
+    <string name="piko_media_copy_failed">メディアをコピーできませんでした</string>
     <string name="piko_enable_direct_download">直接ダウンロードを有効化</string>
     <string name="piko_enable_direct_download_desc">投稿、リール、ストーリーのダウンロードボタンをタップすると現在のメディアを保存します。複数のメディアがある場合は、ボタンを長押しするとすべて保存します</string>
     <string name="piko_select_media_download">ダウンロードするメディアを選択</string>
@@ -291,8 +321,8 @@
     <string name="piko_copy_post_description">投稿の説明をコピー</string>
     <string name="piko_copy_post_owner_username">投稿者のユーザーネームをコピー</string>
     <string name="piko_copy_post_owner_fullname">投稿者の名前をコピー</string>
-    <string name="piko_enable_more_options_on_post">投稿の追加のオプションを有効化</string>
-    <string name="piko_enable_more_options_on_post_desc">投稿やリールのメニューに説明文やユーザー名のコピーなどができるボタンを追加します</string>
+    <string name="piko_enable_more_options_on_post">追加のオプションを有効化</string>
+    <string name="piko_enable_more_options_on_post_desc">投稿、リール、ストーリーズのメニューに説明文やユーザー名のコピーなどができるボタンを追加します</string>
     <string name="piko_more_options">追加のオプション</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">ナビゲーションボタンを非表示</string>
@@ -310,6 +340,7 @@
     <string name="piko_navigation_tab_profile">プロフィール</string>
     <string name="piko_navigation_tab_notifications">通知</string>
     <string name="piko_navigation_tab_create">作成</string>
+    <string name="piko_navigation_saved_shortcut_label">保存済み</string>
     <string name="piko_navigation_settings_lockout_title">Piko設定ボタンがありません</string>
     <string name="piko_navigation_settings_lockout_message">この設定では、表示されているタブからPiko設定を開けません。アプリのアイコンを長押ししてPiko設定を選択することでPiko設定を開けます。</string>
     <!-- Information Section -->
@@ -335,7 +366,10 @@
     <string name="piko_file_picker_unavailable">システムファイルピッカーが利用できません</string>
     <string name="piko_restart_app">変更を適用するにはアプリの再起動が必要です</string>
     <string name="piko_close">閉じる</string>
+    <string name="piko_back">戻る</string>
     <string name="piko_ok">OK</string>
+    <string name="piko_select">選択</string>
+    <string name="piko_apply">適用</string>
     <string name="piko_reset">リセット</string>
     <string name="piko_cancel">キャンセル</string>
     <string name="piko_debug">Pikoデバッグ</string>
@@ -381,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">プロフィール情報</string>
     <string name="piko_action_bar_button_create_icon">作成</string>
     <string name="piko_action_bar_button_notifications_icon">通知</string>
+    <string name="piko_action_bar_button_saved_icon">保存済み</string>
     <string name="piko_settings_search_hint">検索</string>
     <string name="piko_settings_search_clear">入力を削除</string>
     <string name="piko_settings_search_no_results">一致する結果はありませんでした</string>
@@ -549,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"ストーリーズの「親しい友達」アイコンをタップすると、リストから抜けるボタンが表示されます。"</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"紙飛行機ボタンを長押ししてストーリーズを送信"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"ストーリーズの閲覧者一覧を新しいデザインに変更"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"ストーリーに閉じるボタンを表示"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"無効にすると右上隅のXを非表示にします"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"フィードのInstagramロゴを「おすすめ」に変更"</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"フィードのリールと動画を2倍速で再生"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"フィード内の動画の隅を長押しすると、2倍速で再生します。"</string>

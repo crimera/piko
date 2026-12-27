@@ -1,7 +1,9 @@
 package app.crimera.patches.newx.misc.profiletabs
 
+import app.crimera.patches.newx.models.replaceBridge
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.classDefByOrNull
-import app.morphe.patcher.patch.classDefByStrings
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
@@ -22,25 +24,19 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
-import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
@@ -109,7 +105,7 @@ val customizeNewXProfileTabsPatch =
         newXCustomScreen(
             id = "newx.profile.tabs.editor",
             category = Categories.POST_ACTIONS_MEDIA,
-            strings = settingStrings("piko_newx_profile_tabs_editor"),
+            strings = settingStrings("piko_newx_profile_tabs_editor_title", summary = "piko_newx_profile_tabs_editor_summary"),
             order = 160,
             fragmentClassDescriptor = PROFILE_TABS_EDITOR_DESCRIPTOR,
             iconResourceName = "ic_vector_bulleted_list",
@@ -139,7 +135,7 @@ val customizeNewXProfileTabsPatch =
  * to the hook head (`relocateBranchTargets = true`). Reusing the list register instead of taking a
  * scratch one avoids the 4-bit/8-bit scratch limits in the 234-register builder frame.
  */
-internal fun injectProfileTabFilterHook(
+private fun injectProfileTabFilterHook(
     method: MutableMethod,
     insertionIndex: Int,
     listRegister: Int,
@@ -155,63 +151,21 @@ internal fun injectProfileTabFilterHook(
 /**
  * Replaces the extension-side `ProfileTabsCatalog.tabIdOf` placeholder with the resolved
  * page-config field read, so the runtime never reflects on a release-specific type.
+ * The cast is required because the parameter is an `Object`.
  */
 private fun injectProfileTabIdBridge(tabField: FieldReference) {
-    val catalogClass = mutableClassDefBy(PROFILE_TABS_CATALOG_DESCRIPTOR)
-    val placeholder =
-        requireExactlyOne(
-            "NewX profile tab id bridge placeholder",
-            catalogClass.methods.filter { method ->
-                method.name == PROFILE_TAB_ID_BRIDGE_NAME &&
-                    method.parameterTypes.map(CharSequence::toString) == listOf(OBJECT_DESCRIPTOR) &&
-                    method.returnType == STRING_DESCRIPTOR
-            },
-        )
-
-    val implementation =
-        MethodImplementationBuilder(2).apply {
-            addInstruction("return-void".toInstruction())
-        }.methodImplementation
-    val bridgeMethod =
-        MutableMethod(
-            ImmutableMethod(
-                catalogClass.type,
-                PROFILE_TAB_ID_BRIDGE_NAME,
-                listOf(ImmutableMethodParameter(OBJECT_DESCRIPTOR, emptySet(), null)),
-                STRING_DESCRIPTOR,
-                AccessFlags.PUBLIC.value or AccessFlags.STATIC.value,
-                emptySet(),
-                emptySet(),
-                implementation,
-            ),
-        )
-    val bridgeImplementation =
-        bridgeMethod.implementation
-            ?: throw PatchException("NewX profile tab id bridge has no implementation")
-    bridgeImplementation.removeInstruction(bridgeImplementation.instructions.lastIndex)
-    bridgeMethod.injectProfileTabIdBridgeBody(tabField)
-
-    catalogClass.methods.remove(placeholder)
-    catalogClass.methods.add(bridgeMethod)
-}
-
-/**
- * Emits the `tabIdOf` body. The cast is required because the parameter is an `Object`: Dalvik's
- * verifier requires the receiver to be assignable to the field's declaring class before the
- * `iget-object`, and the filter only ever passes page-config objects from the resolved list.
- */
-internal fun MutableMethod.injectProfileTabIdBridgeBody(tabField: FieldReference) {
-    if (parameterTypes.size != 1 || returnType != STRING_DESCRIPTOR) {
-        throw PatchException("NewX profile tab id bridge has an unexpected signature: $this")
-    }
-    insertHook(index = 0, relocateBranchTargets = false) {
-        checkCast(p0Register, tabField.definingClass)
-        iget(p0Register, p0Register, tabField)
+    mutableClassDefBy(PROFILE_TABS_CATALOG_DESCRIPTOR).replaceBridge(
+        name = PROFILE_TAB_ID_BRIDGE_NAME,
+        parameters = OBJECT_DESCRIPTOR,
+        returnType = STRING_DESCRIPTOR,
+    ) { bridge ->
+        checkCast(bridge.p0Register, tabField.definingClass)
+        iget(bridge.p0Register, bridge.p0Register, tabField)
         // `Enum.name()` is a stable framework contract; the field descriptor is the
         // release-specific part resolved above.
-        invokeVirtual(methodReference(ENUM_NAME_DESCRIPTOR), p0Register)
-        moveResult(p0Register, STRING_DESCRIPTOR)
-        returnObject(p0Register)
+        invokeVirtual(methodReference(ENUM_NAME_DESCRIPTOR), bridge.p0Register)
+        moveResult(bridge.p0Register, STRING_DESCRIPTOR)
+        returnObject(bridge.p0Register)
     }
 }
 
@@ -232,18 +186,10 @@ private fun injectProfileTabsRegistration(tabs: List<ProfileTabSpec>) {
 }
 
 private fun resolveProfileTabListTarget(): ProfileTabListTarget {
-    val candidateClasses =
-        PROFILE_TAB_STABLE_STRINGS
-            .flatMap { literal -> classDefByStrings(literal) }
-            .distinctBy { classDef -> classDef.type }
-    val candidateMethods =
-        candidateClasses.flatMap { classDef ->
-            classDef.methods.filter { method ->
-                method.implementation != null &&
-                    PROFILE_TAB_STABLE_STRINGS.all { literal -> methodContainsString(method, literal) }
-            }
-        }
-    val method = requireExactlyOne("NewX profile tab page builder", candidateMethods)
+    val method = requireExactlyOne(
+        "NewX profile tab page builder",
+        Fingerprint(strings = PROFILE_TAB_STABLE_STRINGS).matchAllOrNull().orEmpty(),
+    ) { it.originalMethod.toString() }.originalMethod
 
     val instructions =
         method.implementation?.instructions?.toList()
@@ -325,17 +271,7 @@ private fun resolveProfileTabListTarget(): ProfileTabListTarget {
         )
     }
 
-    val mutableClass = mutableClassDefBy(method.definingClass)
-    val mutableMethod =
-        requireExactlyOne(
-            "NewX profile tab page builder mutable method",
-            mutableClass.methods.filter { candidate ->
-                candidate.name == method.name &&
-                    candidate.returnType == method.returnType &&
-                    candidate.parameterTypes.map(CharSequence::toString) ==
-                    method.parameterTypes.map(CharSequence::toString)
-            },
-        )
+    val (_, mutableMethod) = method.resolveMutableMethodOwner("NewX profile tab page builder mutable method")
 
     return ProfileTabListTarget(
         method = mutableMethod,
@@ -467,17 +403,4 @@ private fun Instruction.isStaticCallTo(
     val reference = getReference<MethodReference>() ?: return false
     if (reference.definingClass != owner || reference.name != name) return false
     return reference.parameterTypes.map(CharSequence::toString) == parameterTypes
-}
-
-private fun methodContainsString(
-    method: Method,
-    literal: String,
-): Boolean {
-    val instructions = method.implementation?.instructions ?: return false
-    for (instruction in instructions) {
-        if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) continue
-        val reference = (instruction as? ReferenceInstruction)?.reference as? StringReference ?: continue
-        if (reference.string == literal) return true
-    }
-    return false
 }

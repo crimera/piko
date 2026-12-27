@@ -1,15 +1,16 @@
 package app.crimera.patches.newx.misc.inlineactions
 
 import app.crimera.patches.newx.utils.unsupportedOnMount
+import app.crimera.patches.newx.models.newXInlineActionBarModelResolutionPatch
+import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
+import app.crimera.patches.newx.models.patchBridge
+import app.crimera.patches.newx.models.requireBridge
 import app.crimera.patches.newx.models.requirePublicFields
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.models.resolvedNewXInlineActionBarModels
 import app.crimera.patches.newx.models.resolvedNewXInlineActionModels
-import app.crimera.patches.newx.models.newXInlineActionBarModelResolutionPatch
-import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.choice
-import app.crimera.patches.settings.group
 import app.crimera.patches.settings.injectReadWithRegister
 import app.crimera.patches.settings.multiChoice
 import app.crimera.patches.settings.settingStrings
@@ -19,6 +20,7 @@ import app.crimera.patches.newx.utils.Constants.INLINE_ACTION_FILTER_DESCRIPTOR
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
+import app.crimera.patches.common.requireExactlyOne
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
@@ -49,7 +51,7 @@ val customizeNewXInlineActionsPatch =
                 category(Categories.POST_ACTIONS_MEDIA) {
                     multiChoice(
                         id = "newx.content.hidden_inline_actions",
-                        strings = settingStrings("piko_newx_inline_actions"),
+                        strings = settingStrings("piko_newx_inline_actions_title", summary = "piko_newx_inline_actions_summary"),
                         order = 100,
                         defaultValue = emptySet(),
                         options =
@@ -93,17 +95,19 @@ val customizeNewXInlineActionsPatch =
 
             val inlineActionListType = barModels.canonicalPostInlineActionEntryField.type
             val conversionInstruction =
-                method.instructions
-                    .mapIndexedNotNull { index, instruction ->
-                        val reference = instruction.getReference<MethodReference>()
-                            ?: return@mapIndexedNotNull null
-                        if (instruction.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) {
-                            return@mapIndexedNotNull null
-                        }
-                        if (reference.returnType != inlineActionListType) return@mapIndexedNotNull null
-                        index to reference
-                    }.singleOrNull()
-                    ?: throw PatchException("Expected one NewX inline action list conversion in $method")
+                requireExactlyOne(
+                    "NewX inline action list conversion in $method",
+                    method.instructions
+                        .mapIndexedNotNull { index, instruction ->
+                            val reference = instruction.getReference<MethodReference>()
+                                ?: return@mapIndexedNotNull null
+                            if (instruction.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) {
+                                return@mapIndexedNotNull null
+                            }
+                            if (reference.returnType != inlineActionListType) return@mapIndexedNotNull null
+                            index to reference
+                        },
+                )
             val conversionIndex = conversionInstruction.first
             val conversionReference = conversionInstruction.second
             val resultIndex = conversionIndex + 1
@@ -139,8 +143,7 @@ val customizeNewXInlineActionsPatch =
             // rendered invisible still reserves its slot and one gap: that leaves a hole at the
             // action's position and pushes the trailing icon-only group to the right edge. Removal
             // is what the app itself does for an action a post does not offer, so the surviving
-            // slots redistribute exactly like a native bar. Evidence and measurements:
-            // docs/newx-resolver-linter/incidents/2026-09-25-inline-action-hidden-slot.md.
+            // slots redistribute exactly like a native bar.
             method.insertHook(read.nextIndex, relocateBranchTargets = false) {
                 move(presenterRegister, method.p0Register, "Ljava/lang/Object;")
                 move(listRegister, resultRegister, inlineActionListType)
@@ -180,22 +183,15 @@ private fun patchActionNameBridge(models: app.crimera.patches.newx.models.Resolv
             }
         }
     val extensionClass = mutableClassDefBy(INLINE_ACTION_FILTER_DESCRIPTOR)
-    val helpers = extensionClass.methods.filter { method ->
-        method.name == "getActionName" &&
-            method.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") &&
-            method.returnType == "Ljava/lang/String;"
-    }
-    if (helpers.size != 1) {
-        throw PatchException(
-            "Expected one NewX inline-action name bridge, found ${helpers.size}: " +
-                helpers.joinToString(),
-        )
-    }
-    val helper = helpers.single()
+    val helper = extensionClass.requireBridge(
+        "getActionName",
+        "Ljava/lang/Object;",
+        "Ljava/lang/String;",
+    )
     // `p0` is the entry passed to the bridge: cast it, read its action type and return the enum
     // name of that type.
     val entryRegister = helper.p0Register
-    helper.insertHook(0, relocateBranchTargets = false) {
+    helper.patchBridge {
         checkCast(entryRegister, models.inlineActionEntryDescriptor)
         if (actionTypeGetter != null) {
             invokeVirtual(actionTypeGetter, entryRegister)

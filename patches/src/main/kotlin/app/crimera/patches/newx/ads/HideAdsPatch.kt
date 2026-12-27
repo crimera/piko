@@ -24,7 +24,7 @@ val newXHideAdsPatch =
             category(Categories.CONTENT) {
                 toggle(
                     id = "newx.content.filter_promoted_posts",
-                    strings = settingStrings("piko_newx_filter_promoted_posts"),
+                    strings = settingStrings("piko_newx_filter_promoted_posts_title", summary = "piko_newx_filter_promoted_posts_summary"),
                     order = 100,
                     defaultValue = true,
                 )

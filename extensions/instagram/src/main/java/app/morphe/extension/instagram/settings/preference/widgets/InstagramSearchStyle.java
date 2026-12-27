@@ -24,7 +24,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 
 public final class InstagramSearchStyle {
     private static final int NO_RESULTS_PORTRAIT_TOP_MARGIN_DP = 132;
@@ -65,7 +65,7 @@ public final class InstagramSearchStyle {
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         int iconPadding = InstagramPreferenceStyle.dp(context, 12);
         icon.setPadding(iconPadding, iconPadding, iconPadding, iconPadding);
-        UI.setThemedIcon(icon, UI.DRAWABLE_SEARCH, "igds_color_secondary_text");
+        InstagramUi.setThemedIcon(icon, InstagramUi.DRAWABLE_SEARCH, "igds_color_secondary_text");
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         message.addView(icon, new LinearLayout.LayoutParams(
                 InstagramPreferenceStyle.dp(context, 96),

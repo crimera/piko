@@ -18,7 +18,7 @@ import android.widget.EditText;
 import java.util.Arrays;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.settings.Settings;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 
 public class EditTextPref extends EditTextPreference {
     private static final InputFilter SINGLE_LINE_FILTER = (source, start, end, dest, dstart, dend) -> {
@@ -26,7 +26,7 @@ public class EditTextPref extends EditTextPreference {
         String sanitized = removeLineBreaks(input.toString());
         return sanitized.contentEquals(input) ? null : sanitized;
     };
-    private static Helper helper;
+    private static PreferenceHelper helper;
 
     private static String removeLineBreaks(String value) {
         return value.replace("\r", "").replace("\n", "");
@@ -34,18 +34,18 @@ public class EditTextPref extends EditTextPreference {
 
     public EditTextPref(Context context) {
         super(InstagramPreferenceStyle.dialogContext(context));
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
     public EditTextPref(Context context, AttributeSet attrs) {
         super(context, attrs);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public EditTextPref(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
     public void setNumericOnly(boolean numericOnly) {

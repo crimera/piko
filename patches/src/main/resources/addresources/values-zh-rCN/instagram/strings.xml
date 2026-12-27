@@ -33,7 +33,6 @@
     <string name="piko_disable_screenshot_detection">禁用截屏检测</string>
     <string name="piko_view_dm_anonymously">匿名查看私信</string>
     <string name="piko_mark_as_read_after_reply">回复后标记为已读</string>
-    <string name="piko_mark_as_read_after_reply_desc">即使启用了“匿名查看私信”或“开启所有幽灵模式”，回复后也会将聊天标记为已读</string>
     <string name="piko_view_dm_anonymously_desc">启用后，对方看不到你何时读过消息。若此项和“开启所有幽灵模式”均已关闭，则使用 Instagram 的“显示已读回执”设置</string>
     <string name="piko_turn_on_all_ghost_modes">开启所有幽灵模式</string>
     <string name="piko_ghost_modes_on">幽灵模式：开启</string>
@@ -211,8 +210,6 @@
     <string name="piko_disable_story_swipe_up_reply">禁用上滑快速回应</string>
     <string name="piko_loop_story">循环播放快拍</string>
     <string name="piko_loop_story_desc">当前快拍播放结束后自动重播</string>
-    <string name="piko_hide_story_follow_button">隐藏快拍中的关注按钮</string>
-    <string name="piko_hide_story_follow_button_desc">查看未关注账号的快拍时，隐藏顶部的关注按钮</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">下载媒体</string>
     <string name="piko_category_downloads">下载</string>
@@ -291,8 +288,6 @@
     <string name="piko_copy_post_description">复制帖子说明</string>
     <string name="piko_copy_post_owner_username">复制作者的用户名</string>
     <string name="piko_copy_post_owner_fullname">复制作者的全名</string>
-    <string name="piko_enable_more_options_on_post">为帖子添加更多选项</string>
-    <string name="piko_enable_more_options_on_post_desc">在帖子和 Reels 上添加“更多选项”按钮，可复制帖子说明、作者的用户名等</string>
     <string name="piko_more_options">更多选项</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">隐藏导航按钮</string>

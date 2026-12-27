@@ -28,31 +28,10 @@ import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
-import com.android.tools.smali.dexlib2.iface.reference.FieldReference
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private fun isProfileTimelineComponent(classDef: ClassDef) =
     classDef.interfaces.any { it.startsWith("Lcom/x/profile/timeline/") }
-
-private fun isBooleanFalse(instruction: Instruction): Boolean {
-    if (instruction.opcode != Opcode.SGET_OBJECT) return false
-    val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference ?: return false
-    return field.definingClass == "Ljava/lang/Boolean;" &&
-        field.name == "FALSE" &&
-        field.type == "Ljava/lang/Boolean;"
-}
-
-private fun isFlowSeed(instruction: Instruction): Boolean {
-    if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
-        return false
-    }
-    val reference = (instruction as? ReferenceInstruction)?.reference as? MethodReference ?: return false
-    return reference.definingClass.startsWith("Lkotlinx/coroutines/flow/") &&
-        reference.parameterTypes == listOf("Ljava/lang/Object;")
-}
 
 /** Targets the profile timeline component's Boolean state that selects latest versus popular posts. */
 private object NewXProfilePostSortingStateFingerprint : Fingerprint(
@@ -88,7 +67,7 @@ val newXDefaultProfilePostSortingPatch =
         newXSingleChoice(
             id = "newx.post_actions_media.profile_post_sort_default",
             category = Categories.POST_ACTIONS_MEDIA,
-            strings = settingStrings("piko_newx_profile_post_sort_default"),
+            strings = settingStrings("piko_newx_profile_post_sort_default_title", summary = "piko_newx_profile_post_sort_default_summary"),
             order = 150,
             defaultValue = "Latest",
             options =
@@ -102,26 +81,17 @@ val newXDefaultProfilePostSortingPatch =
             setNewXFeatureFlag("x_lite_profile_timeline_sorting_enabled", enabled = true)
             setNewXFeatureFlag("x_lite_profile_all_posts_tab_enabled", enabled = true)
 
-            val matches = NewXProfilePostSortingStateFingerprint.scopedMatchAllOrNull().orEmpty()
-            val match = requireExactlyOne("profile post sorting state initializer", matches)
+            val match = requireExactlyOne(
+                "profile post sorting state initializer",
+                NewXProfilePostSortingStateFingerprint.scopedMatchAllOrNull().orEmpty(),
+            )
             val method = match.method
-            val methodInstructions = method.instructions
-            val falseSget =
-                requireExactlyOne(
-                    label = "profile post sorting Boolean.FALSE seed",
-                    candidates = methodInstructions.withIndex().filter { (_, instruction) ->
-                        isBooleanFalse(instruction)
-                    },
-                )
-            val falseSgetInstruction = falseSget.value as? OneRegisterInstruction
+            val (falseAnchor, flowAnchor) = match.instructionMatches
+            val falseSgetInstruction = falseAnchor.instruction as? OneRegisterInstruction
                 ?: throw PatchException("Profile post sorting Boolean.FALSE seed has no destination register")
-            val seedIndex = falseSget.index
-            if (seedIndex + 1 >= methodInstructions.size || !isFlowSeed(methodInstructions[seedIndex + 1])) {
-                throw PatchException("Profile post sorting Boolean.FALSE seed is not consumed by a flow factory")
-            }
 
             method.insertHook(
-                index = seedIndex + 1,
+                index = flowAnchor.index,
                 // The old plain insertion left any incoming label on the flow seed behind the
                 // rewrite, so a branch targeting it kept skipping the replacement. Keep that
                 // policy instead of making those paths run the hook.

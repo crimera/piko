@@ -6,30 +6,33 @@
 
 package app.crimera.patches.newx.translation
 
-import app.morphe.patcher.patch.classDefByOrNull
-import app.morphe.patcher.patch.mutableClassDefBy
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.isAssignableTo
-import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.canonicalurls.resolveUrlEntityFields
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.postoptions.TRANSLATE_ACTION
 import app.crimera.patches.newx.misc.postoptions.newXPostOption
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
 import app.crimera.patches.newx.models.ResolvedNewXTimelineModels
+import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelResolutionPatch
 import app.crimera.patches.newx.models.patchBridge
+import app.crimera.patches.newx.models.readModelAccessor
+import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.models.requireBridge
 import app.crimera.patches.newx.models.requirePublicFields
+import app.crimera.patches.newx.models.requireSingle
 import app.crimera.patches.newx.models.resolveFieldAccessor
 import app.crimera.patches.newx.models.resolvedNewXPostModels
 import app.crimera.patches.newx.models.resolvedNewXTimelineModels
@@ -47,15 +50,17 @@ import app.morphe.patcher.Match
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.registersUsed
 import app.morphe.util.cloneMutable
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -85,6 +90,7 @@ private const val GROK_PACKAGE = "Lcom/x/urt/items/post/translate/grok/"
 private const val TRANSLATE_METHOD = "translate(Ljava/lang/Object;Ljava/lang/Object;)Z"
 private const val SHOULD_ENABLE_FEATURE_METHOD = "shouldEnableFeature(Z)Z"
 private const val SHOULD_ENABLE_POLL_METHOD = "shouldEnablePollTranslation(Z)Z"
+private const val SHOULD_CREATE_PRESENTER_METHOD = "shouldCreatePresenter(Z)Z"
 private const val SHOULD_SHOW_BUTTON_METHOD = "shouldShowButton(Z)Z"
 private const val USE_ORIGINAL_SETTINGS_METHOD = "useOriginalSettings(Z)Z"
 private const val POLL_CHOICES_METHOD = "pollChoicesFromBindings(Ljava/util/Map;)Ljava/util/List;"
@@ -187,7 +193,7 @@ private object StringValueFingerprint : Fingerprint(
     filters = listOf(string("StringValue(value=")),
 )
 
-private object GrokPostStateFingerprint : Fingerprint(
+internal object GrokPostStateFingerprint : Fingerprint(
     definingClass = GROK_PACKAGE,
     name = "toString",
     returnType = STRING_DESCRIPTOR,
@@ -195,7 +201,7 @@ private object GrokPostStateFingerprint : Fingerprint(
     filters = listOf(string("GrokTranslatePostState(shouldShowTranslation=")),
 )
 
-private data class ResolvedGetter(
+internal data class ResolvedGetter(
     val reference: MethodReference,
     val isInterface: Boolean,
 )
@@ -205,7 +211,7 @@ private data class BooleanResult(
     val resultRegister: Int,
 )
 
-private data class ResolvedTranslationPath(
+internal data class ResolvedTranslationPath(
     val fetchMethod: MutableMethod,
     val presenterDescriptor: String,
     val presenterParameterRegister: Int,
@@ -244,25 +250,31 @@ val newXTranslatorPatch =
                 group(Groups.TRANSLATION) {
                     toggle(
                         id = "newx.translation.menu_option",
-                        strings = settingStrings("piko_newx_translation_menu_option"),
+                        strings = settingStrings("piko_newx_translation_menu_option_title", summary = "piko_newx_translation_menu_option_summary"),
                         order = 100,
                         defaultValue = true,
                     )
                     toggle(
                         id = "newx.translation.force_button",
-                        strings = settingStrings("piko_newx_translation_force_button"),
+                        strings = settingStrings("piko_newx_translation_force_button_title", summary = "piko_newx_translation_force_button_summary"),
                         order = 200,
                         defaultValue = false,
                     )
                     toggle(
                         id = "newx.translation.inline",
-                        strings = settingStrings("piko_newx_translation_inline"),
+                        strings = settingStrings("piko_newx_translation_inline_title", summary = "piko_newx_translation_inline_summary"),
                         order = 300,
+                        defaultValue = false,
+                    )
+                    toggle(
+                        id = "newx.translation.automatic",
+                        strings = settingStrings("piko_newx_translation_automatic_title", summary = "piko_newx_translation_automatic_summary"),
+                        order = 350,
                         defaultValue = false,
                     )
                     customScreen(
                         id = "newx.translation.translator",
-                        strings = settingStrings("piko_newx_translation_translator"),
+                        strings = settingStrings("piko_newx_translation_translator_title", summary = "piko_newx_translation_translator_summary"),
                         order = 400,
                         fragmentClassDescriptor = TRANSLATOR_FRAGMENT_DESCRIPTOR,
                     )
@@ -281,7 +293,9 @@ val newXTranslatorPatch =
             patchPostMenuBridges(timelineModels)
             patchDisplayTextBridges(timelineModels, resolvedNewXPostModels())
             val path = resolveTranslationPath()
-            patchTranslationBridges(path)
+            val automaticPath = resolveAutomaticTranslationPath(path)
+            patchTranslationBridges(path, automaticPath)
+            patchAutomaticTranslation(path, automaticPath)
             patchInlineRequest(path)
             patchVisibility(path)
         }
@@ -320,18 +334,12 @@ private fun patchDisplayTextBridges(
 ) {
     val extensionClass = mutableClassDefBy(POST_TRANSLATOR_DESCRIPTOR)
 
-    val rangeMatch = DisplayTextRangeFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-        requireExactlyOne("NewX display text range model", matches)
-    }
+    val rangeMatch = DisplayTextRangeFingerprint.requireSingle("display text range model")
     val rangeStartField = rangeMatch.toStringField("DisplayTextRange(startIdx=")
     val rangeEndField = rangeMatch.toStringField(", endIdx=")
-    val entityListMatch = PostEntityListFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-        requireExactlyOne("NewX post entity-list model", matches)
-    }
+    val entityListMatch = PostEntityListFingerprint.requireSingle("post entity-list model")
     val urlsField = entityListMatch.toStringField(", urls=")
-    val urlEntityMatch = UrlEntityFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-        requireExactlyOne("NewX URL entity model", matches)
-    }
+    val urlEntityMatch = UrlEntityFingerprint.requireSingle("URL entity model")
     val urlEntityFields = resolveUrlEntityFields(urlEntityMatch)
     val urlField = urlEntityFields.url
     val displayUrlField = urlEntityFields.displayUrl
@@ -351,10 +359,7 @@ private fun patchDisplayTextBridges(
     val rangeGetter = interfaceGetter("NewX post display-range getter", rangeMatch.originalClassDef.type)
     val entityListGetter = interfaceGetter("NewX post entity-list getter", entityListMatch.originalClassDef.type)
 
-    val notePostMatch =
-        NotePostFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX note post model", matches)
-        }
+    val notePostMatch = NotePostFingerprint.requireSingle("note post model")
     val notePostDescriptor = notePostMatch.originalClassDef.type
     val noteResultField = notePostMatch.toStringField(", noteTweetResult=")
     exposeField(noteResultField)
@@ -373,7 +378,7 @@ private fun patchDisplayTextBridges(
             requireExactlyOne("NewX note translation body model", matches)
         }
     val notePostBodyDescriptor = notePostBodyMatch.originalClassDef.type
-    val noteTextField = notePostBodyMatch.method.resolveNotePostBodyTextField()
+    val noteTextField = notePostBodyMatch.originalMethod.resolveNotePostBodyTextField()
     val noteEntityListField = notePostBodyMatch.toStringField("NotePost(postEntityList=")
     if (noteTextField.type != STRING_DESCRIPTOR) {
         throw PatchException("NewX note translation body text is not a String: $noteTextField")
@@ -395,19 +400,11 @@ private fun patchDisplayTextBridges(
             .resolveFieldAccessor(timelineModels.postResultField, "timeline post result")
     mutableClassDefBy(postModels.contextualPostDescriptor)
         .requirePublicFields(listOf(postModels.contextualCanonicalPostField))
-    val readCanonicalPost = extensionClass.requireBridge("readCanonicalPost", OBJECT_DESCRIPTOR, OBJECT_DESCRIPTOR)
-        .withLocals(extensionClass, 1)
-    readCanonicalPost.patchBridge {
-        val post = readCanonicalPost.p0Register
+    extensionClass.replaceBridge("readCanonicalPost", OBJECT_DESCRIPTOR, OBJECT_DESCRIPTOR, minLocals = 1, clearBody = false) { method ->
+        val post = method.p0Register
         val isContextual = 0
         checkCast(post, timelineModels.postDescriptor)
-        val getter = resultAccessor.getter
-        if (getter == null) {
-            iget(post, post, resultAccessor.field)
-        } else {
-            invokeVirtual(getter, post)
-            moveResult(post, resultAccessor.field.type)
-        }
+        readModelAccessor(resultAccessor, post)
         instanceOf(isContextual, post, postModels.contextualPostDescriptor)
         ifEqz(isContextual, Target.Local(NO_CANONICAL_POST_LABEL))
         iget(post, post, postModels.contextualCanonicalPostField)
@@ -431,10 +428,8 @@ private fun patchDisplayTextBridges(
     getterBridge("readEntityList", entityListGetter)
 
     fun noteFieldBridge(name: String, returnType: String, field: FieldReference, nullLabel: String) {
-        val bridge = extensionClass.requireBridge(name, OBJECT_DESCRIPTOR, returnType)
-            .withLocals(extensionClass, 1)
-        bridge.patchBridge {
-            val post = bridge.p0Register
+        extensionClass.replaceBridge(name, OBJECT_DESCRIPTOR, returnType, minLocals = 1, clearBody = false) { method ->
+            val post = method.p0Register
             val isNoteBody = 0
             checkCast(post, notePostGetter.reference.definingClass)
             invokeGetter(notePostGetter, post)
@@ -489,149 +484,52 @@ private fun patchDisplayTextBridges(
  * pairs labels with reads by instruction order and picked `endIdx` for `startIdx` on 12.38.
  */
 private fun Match.toStringField(label: String): FieldReference =
-    method.outlinedToStringField(label) ?: fieldForToStringLabel(label)
+    originalMethod.fieldForOutlinedToStringLabel(label)
 
 /**
  * The concrete note body reads its text field after the `, inlineMedia=` label, then passes both
  * values to an outlined formatter. Since the text label is not adjacent to the field read, use the
  * model invariant that text is the only String-typed instance field read in this `toString`.
  */
-internal fun Method.resolveNotePostBodyTextField(): FieldReference {
-    val candidates =
-        instructions.mapNotNull { instruction ->
-            if (instruction.opcode !in FIELD_READ_OPCODES) return@mapNotNull null
-            instruction.getReference<FieldReference>()
-        }.filter { field ->
-            field.definingClass == definingClass && field.type == STRING_DESCRIPTOR
-        }.distinctBy { field -> field.toString() }
+private fun Method.resolveNotePostBodyTextField(): FieldReference {
+    val candidates = implementation?.instructions?.toList().orEmpty().mapNotNull { instruction ->
+        if (instruction.opcode !in FIELD_READ_OPCODES) return@mapNotNull null
+        instruction.getReference<FieldReference>()
+    }.filter { field ->
+        field.definingClass == definingClass && field.type == STRING_DESCRIPTOR
+    }.distinctBy { field -> field.toString() }
     return requireExactlyOne("NewX note post body text field in $this", candidates)
 }
 
-private fun Method.outlinedToStringField(label: String): FieldReference? {
-    val instructions = instructions.toList()
-    fun definedAt(register: Int, callIndex: Int, matches: (Int) -> Boolean): List<Int> =
-        instructions.indices.filter { index ->
-            index < callIndex && matches(index) &&
-                instructions.valueReachesRegister(
-                    index,
-                    (instructions[index] as OneRegisterInstruction).registerA,
-                    callIndex,
-                    register,
-                )
-        }
-    val candidates = instructions.withIndex().flatMap { (callIndex, call) ->
-        if (call.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) return@flatMap emptyList()
-        val helper = call.getReference<MethodReference>() ?: return@flatMap emptyList()
-        val appendOrder = classDefByOrNull(helper.definingClass)?.methods
-            ?.singleOrNull { it.toReference().toString() == helper.toString() }
-            ?.stringBuilderParameterOrder() ?: return@flatMap emptyList()
-        val arguments = call.registersUsed
-        val labelSlots = arguments.indices.filter { slot ->
-            definedAt(arguments[slot], callIndex) { index ->
-                instructions[index].getReference<StringReference>()?.string == label
-            }.isNotEmpty()
-        }
-        labelSlots.flatMap { labelSlot ->
-            val fieldSlot = appendOrder.getOrNull(appendOrder.indexOf(labelSlot) + 1) ?: return@flatMap emptyList()
-            val register = arguments.getOrNull(fieldSlot) ?: return@flatMap emptyList()
-            definedAt(register, callIndex) { index ->
-                instructions[index].opcode in FIELD_READ_OPCODES &&
-                    instructions[index].getReference<FieldReference>()?.definingClass == definingClass
-            }.mapNotNull { index -> instructions[index].getReference<FieldReference>() }
-        }
-    }.distinctBy { it.toString() }
-    return requireAtMostOne("NewX outlined toString field for '$label' in $this", candidates)
-}
-
-/**
- * Parameter slots of a static `StringBuilder` helper in the order they are written: the
- * `StringBuilder(String)` seed, then each `append`. Null unless every write reads a parameter.
- */
-private fun Method.stringBuilderParameterOrder(): List<Int>? {
-    if (!AccessFlags.STATIC.isSet(accessFlags)) return null
-    val implementation = implementation ?: return null
-    val parameterStart = implementation.registerCount - parameterTypes.sumOf { type ->
-        if (type.toString() == "J" || type.toString() == "D") 2 else 1
-    }
-    val order = mutableListOf<Int>()
-    for (instruction in implementation.instructions) {
-        val reference = instruction.getReference<MethodReference>() ?: continue
-        if (reference.definingClass != "Ljava/lang/StringBuilder;") continue
-        val isWrite = (reference.name == "<init>" && reference.parameterTypes.size == 1) || reference.name == "append"
-        if (!isWrite) continue
-        val slot = instruction.registersUsed.getOrNull(1)?.minus(parameterStart) ?: return null
-        if (slot < 0) return null
-        order += slot
-    }
-    return order.takeIf { it.isNotEmpty() }
-}
-
 private fun resolveTranslationPath(): ResolvedTranslationPath {
-    val requestClass =
-        GrokTranslateRequestFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX Grok translation request model", matches).originalClassDef
-        }
-    val requestConstructor =
-        requireExactlyOne(
-            "NewX Grok translation request constructor",
-            requestClass.methods.filter { method ->
-                method.name == "<init>" &&
-                    method.parameterTypes.map(CharSequence::toString) ==
-                    listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR, STRING_DESCRIPTOR)
-            },
-        )
-    val directFetchMatches =
+    val requestClass = GrokTranslateRequestFingerprint.requireSingle("Grok translation request model").originalClassDef
+    val requestConstructor = requireExactlyOne(
+        "NewX Grok translation request constructor",
+        requestClass.methods.filter { method ->
+            method.name == "<init>" &&
+                method.parameterTypes.map(CharSequence::toString) ==
+                listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR, STRING_DESCRIPTOR)
+        },
+    )
+    val fetchMatches = Fingerprint(
+        definingClass = "Lcom/x/repositories/",
+        filters = listOf(string("POST"), methodCall(smali = requestConstructor.toString())),
+    ).scopedMatchAllOrNull().orEmpty().flatMap { repoMatch ->
         Fingerprint(
             definingClass = GROK_PACKAGE,
             returnType = OBJECT_DESCRIPTOR,
-            filters = listOf(string("POST"), methodCall(smali = requestConstructor.toString())),
+            filters = listOf(methodCall(smali = repoMatch.originalMethod.toString())),
         ).scopedMatchAllOrNull().orEmpty()
-    val delegatedFetchMatches =
-        Fingerprint(
-            definingClass = "Lcom/x/repositories/",
-            filters = listOf(string("POST"), methodCall(smali = requestConstructor.toString())),
-        ).scopedMatchAllOrNull().orEmpty().flatMap { repoMatch ->
-            Fingerprint(
-                definingClass = GROK_PACKAGE,
-                returnType = OBJECT_DESCRIPTOR,
-                filters = listOf(methodCall(smali = repoMatch.originalMethod.toString())),
-            ).scopedMatchAllOrNull().orEmpty()
-        }
-    val fetchMatches =
-        (directFetchMatches + delegatedFetchMatches).distinctBy { it.originalMethod.toString() }
+    }.distinctBy { it.originalMethod.toString() }
     val fetchMethod = requireExactlyOne("NewX post-specific Grok translation request handler", fetchMatches).method
-    val isStatic = AccessFlags.STATIC.isSet(fetchMethod.accessFlags)
-    val presenterDescriptor =
-        if (isStatic) {
-            requireExactlyOne(
-                "NewX static post-translation presenter parameter",
-                fetchMethod.parameterTypes.withIndex().filter { (_, type) ->
-                    type.toString() == fetchMethod.definingClass &&
-                        mutableClassDefByOrNull(type.toString())?.methods?.any { candidate ->
-                            candidate.parameterTypes.any { it.toString() == COMPOSER_DESCRIPTOR }
-                        } == true
-                },
-            ).value.toString()
-        } else {
-            fetchMethod.definingClass
-        }
+    if (AccessFlags.STATIC.isSet(fetchMethod.accessFlags)) {
+        throw PatchException("NewX Grok translation request handler must be an instance method: $fetchMethod")
+    }
+    val presenterDescriptor = fetchMethod.definingClass
     val presenterClass = mutableClassDefBy(presenterDescriptor)
-    val presenterParameterRegister =
-        if (isStatic) {
-            val index =
-                requireExactlyOne(
-                    "NewX static Grok handler presenter parameter index",
-                    fetchMethod.parameterTypes.withIndex().filter { (_, type) -> type.toString() == presenterDescriptor },
-                ).index
-            fetchMethod.parameterRegister(index)
-        } else {
-            fetchMethod.p0Register
-        }
+    val presenterParameterRegister = fetchMethod.p0Register
 
-    val legacyCardClass =
-        LegacyCardFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX legacy card model", matches).originalClassDef
-        }
+    val legacyCardClass = LegacyCardFingerprint.requireSingle("legacy card model").originalClassDef
     val presenterModelField =
         requireExactlyOne(
             "NewX Grok post presenter model field",
@@ -689,22 +587,13 @@ private fun resolveTranslationPath(): ResolvedTranslationPath {
     exposeField(presenterModelField)
     listOf(modelTextGetter, modelSourceGetter, modelCardGetter, cardBindingsGetter).forEach { exposeGetter(it) }
 
-    val stringValue =
-        StringValueFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX poll binding StringValue model", matches)
-        }
+    val stringValue = StringValueFingerprint.requireSingle("poll binding StringValue model")
     val stringValueField = stringValue.fieldForToStringLabel("StringValue(value=")
     exposeField(stringValueField)
     requirePublicClass(stringValue.originalClassDef.type)
 
-    val translatedPost =
-        TranslatedPostFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX translated post model", matches).originalClassDef
-        }
-    val entityList =
-        PostEntityListFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX translated post entity-list model", matches).originalClassDef
-        }
+    val translatedPost = TranslatedPostFingerprint.requireSingle("translated post model").originalClassDef
+    val entityList = PostEntityListFingerprint.requireSingle("translated post entity-list model").originalClassDef
     requirePublicClass(translatedPost.type)
     requirePublicClass(entityList.type)
     val translatedPostConstructor =
@@ -778,10 +667,10 @@ private fun resolveTranslationPath(): ResolvedTranslationPath {
     )
 }
 
-private fun Method.hasString(value: String): Boolean =
+internal fun Method.hasString(value: String): Boolean =
     instructions.any { instruction -> instruction.getReference<StringReference>()?.string == value }
 
-private fun methodsForModel(modelDescriptor: String): List<Method> {
+internal fun methodsForModel(modelDescriptor: String): List<Method> {
     val classes = mutableListOf<ClassDef>()
     val visited = mutableSetOf<String>()
     fun visit(descriptor: String) {
@@ -798,7 +687,7 @@ private fun methodsForModel(modelDescriptor: String): List<Method> {
 private fun Method.toResolvedGetter(): ResolvedGetter =
     toReference().toResolvedGetter()
 
-private fun MethodReference.toResolvedGetter(): ResolvedGetter {
+internal fun MethodReference.toResolvedGetter(): ResolvedGetter {
     val owner = mutableClassDefByOrNull(definingClass)
         ?: throw PatchException("NewX model getter owner was not found: $this")
     return ResolvedGetter(this, AccessFlags.INTERFACE.isSet(owner.accessFlags))
@@ -809,7 +698,7 @@ private fun MethodReference.toResolvedGetter(): ResolvedGetter {
  * `Locale.forLanguageTag`, on a receiver read from the presenter's model field. Coroutine resume arms
  * may overwrite the presenter register, so only the local field-read → getter → Locale flow is traced.
  */
-internal fun resolveGoogleSourceLanguageGetter(
+private fun resolveGoogleSourceLanguageGetter(
     method: Method,
     modelField: FieldReference,
     isModelOwner: (String) -> Boolean,
@@ -862,7 +751,7 @@ private fun resolveModelEligibilityGetter(method: MutableMethod, modelMethodOwne
     return requireExactlyOne("NewX post-model translation eligibility getter", candidates)
 }
 
-private fun invokeOpcodes(): Set<Opcode> =
+internal fun invokeOpcodes(): Set<Opcode> =
     setOf(
         Opcode.INVOKE_INTERFACE,
         Opcode.INVOKE_INTERFACE_RANGE,
@@ -889,10 +778,7 @@ private fun findBooleanResult(method: MutableMethod, invokeIndex: Int): BooleanR
 }
 
 private fun resolveTranslationStateInterface(): String {
-    val grokStateMatch =
-        GrokPostStateFingerprint.scopedMatchAllOrNull().orEmpty().let { matches ->
-            requireExactlyOne("NewX Grok post translation state model", matches)
-        }
+    val grokStateMatch = GrokPostStateFingerprint.requireSingle("Grok post translation state model")
     val stateInterface = grokStateMatch.fieldForToStringLabel(", translationState=").type
     val stateClass = mutableClassDefByOrNull(stateInterface)
         ?: throw PatchException("NewX Grok translation-state interface type is unavailable: $stateInterface")
@@ -915,7 +801,7 @@ private fun resolveStateClass(stateLabel: String, stateInterface: String): Class
     return requireExactlyOne("NewX Grok $stateLabel state model", matches).originalClassDef
 }
 
-private fun resolveStateSingleton(stateLabel: String, stateInterface: String): FieldReference {
+internal fun resolveStateSingleton(stateLabel: String, stateInterface: String): FieldReference {
     val stateClass = resolveStateClass(stateLabel, stateInterface)
     requirePublicClass(stateClass.type)
     val singleton =
@@ -951,15 +837,14 @@ private fun patchInlineRequest(path: ResolvedTranslationPath) {
     }
 }
 
-private fun patchTranslationBridges(path: ResolvedTranslationPath) {
+private fun patchTranslationBridges(path: ResolvedTranslationPath, automatic: ResolvedAutomaticTranslationPath) {
     val extensionClass = mutableClassDefBy(POST_TRANSLATOR_DESCRIPTOR)
 
     fun modelStringBridge(name: String, getter: ResolvedGetter) {
-        val bridge = extensionClass.requireBridge(name, OBJECT_DESCRIPTOR, STRING_DESCRIPTOR)
+        val bridge = extensionClass.requireBridge(name, OBJECT_DESCRIPTOR, STRING_DESCRIPTOR).withLocals(extensionClass, 1)
         bridge.patchBridge {
             val value = bridge.p0Register
-            checkCast(value, path.presenterDescriptor)
-            iget(value, value, path.presenterModelField)
+            readAutomaticModel(path, automatic, value, 0)
             invokeGetter(getter, value)
             moveResult(value, STRING_DESCRIPTOR)
             returnObject(value)
@@ -967,29 +852,24 @@ private fun patchTranslationBridges(path: ResolvedTranslationPath) {
     }
     modelStringBridge("readText", path.modelTextGetter)
     val readPostModel = extensionClass.requireBridge("readPostModel", OBJECT_DESCRIPTOR, OBJECT_DESCRIPTOR)
+        .withLocals(extensionClass, 1)
     readPostModel.patchBridge {
         val value = readPostModel.p0Register
-        checkCast(value, path.presenterDescriptor)
-        iget(value, value, path.presenterModelField)
+        readAutomaticModel(path, automatic, value, 0)
         returnObject(value)
     }
     modelStringBridge("readSourceLanguage", path.modelSourceGetter)
 
-    val readPollChoices = extensionClass.requireBridge("readPollChoices", OBJECT_DESCRIPTOR, LIST_DESCRIPTOR)
+    val readPollChoices = extensionClass.requireBridge("readPollChoices", OBJECT_DESCRIPTOR, LIST_DESCRIPTOR).withLocals(extensionClass, 1)
     readPollChoices.patchBridge {
         val card = readPollChoices.p0Register
-        checkCast(card, path.presenterDescriptor)
-        iget(card, card, path.presenterModelField)
+        readAutomaticModel(path, automatic, card, 0)
         invokeGetter(path.modelCardGetter, card)
         moveResult(card, path.modelCardGetter.reference.returnType)
         ifEqz(card, Target.Local(NO_POLL_LABEL))
         invokeGetter(path.cardBindingsGetter, card)
         moveResult(card, MAP_DESCRIPTOR)
-        invokeStatic(methodReference("$POST_TRANSLATOR_DESCRIPTOR->$POLL_CHOICES_METHOD"), card)
-        moveResult(card, LIST_DESCRIPTOR)
-        returnObject(card)
         label(NO_POLL_LABEL)
-        constInt(card, 0)
         invokeStatic(methodReference("$POST_TRANSLATOR_DESCRIPTOR->$POLL_CHOICES_METHOD"), card)
         moveResult(card, LIST_DESCRIPTOR)
         returnObject(card)
@@ -1003,30 +883,42 @@ private fun patchTranslationBridges(path: ResolvedTranslationPath) {
         returnObject(value)
     }
 
-    extensionClass.injectStateBridge(
-        extensionClass.requireBridge("publishLoading", OBJECT_DESCRIPTOR, "V"),
-        path.loadingSingleton,
-    )
-    extensionClass.injectStateBridge(
-        extensionClass.requireBridge("publishError", OBJECT_DESCRIPTOR, "V"),
-        path.errorSingleton,
-    )
+    extensionClass.injectStateBridge("publishLoading", path.loadingSingleton)
+    extensionClass.injectStateBridge("publishError", path.errorSingleton)
 
-    val completedBridge =
-        extensionClass.requireBridge(
-            "publishCompleted",
-            "$OBJECT_DESCRIPTOR$STRING_DESCRIPTOR$LIST_DESCRIPTOR$STRING_DESCRIPTOR",
-            "V",
+    extensionClass.replaceBridge(
+        name = "publishCompleted",
+        parameters = "$OBJECT_DESCRIPTOR$STRING_DESCRIPTOR$LIST_DESCRIPTOR$STRING_DESCRIPTOR",
+        returnType = "V",
+        minLocals = 7,
+        clearBody = false,
+    ) { method ->
+        val callback = method.p0Register
+        val translatedText = callback + 1
+        val translatedPolls = callback + 2
+        val sourceLanguage = callback + 3
+        val emptyListGetter = methodReference("Ljava/util/Collections;->emptyList()Ljava/util/List;")
+        newInstance(0, path.postEntityListConstructor.definingClass)
+        invokeStatic(emptyListGetter)
+        moveResult(1, LIST_DESCRIPTOR)
+        // The six-list constructor needs a contiguous v0..v6 range.
+        (2..6).forEach { register -> move(register, 1, LIST_DESCRIPTOR) }
+        invokeDirect(path.postEntityListConstructor, 0, 1, 2, 3, 4, 5, 6)
+        newInstance(1, path.translatedPostConstructor.definingClass)
+        invokeDirect(path.translatedPostConstructor, 1, translatedText, 0, translatedPolls)
+        newInstance(2, path.completedConstructor.definingClass)
+        invokeDirect(path.completedConstructor, 2, 1, sourceLanguage)
+        checkCast(callback, FUNCTION1_DESCRIPTOR)
+        invokeInterface(
+            methodReference("$FUNCTION1_DESCRIPTOR->invoke($OBJECT_DESCRIPTOR)$OBJECT_DESCRIPTOR"),
+            callback,
+            2,
         )
-    completedBridge.withLocals(extensionClass, 7).injectCompletedBridge(
-        path.postEntityListConstructor,
-        path.translatedPostConstructor,
-        path.completedConstructor,
-        methodReference("Ljava/util/Collections;->emptyList()Ljava/util/List;"),
-    )
+        returnVoid()
+    }
 }
 
-private fun Block.invokeGetter(getter: ResolvedGetter, receiver: Int) {
+internal fun Block.invokeGetter(getter: ResolvedGetter, receiver: Int) {
     if (getter.isInterface) {
         invokeInterface(getter.reference, receiver)
     } else {
@@ -1035,7 +927,7 @@ private fun Block.invokeGetter(getter: ResolvedGetter, receiver: Int) {
 }
 
 /** Returns the bridge with at least [locals] low local registers, replacing it with a widened clone if needed. */
-private fun MutableMethod.withLocals(owner: MutableClass, locals: Int): MutableMethod {
+internal fun MutableMethod.withLocals(owner: MutableClass, locals: Int): MutableMethod {
     val implementation = implementation
         ?: throw PatchException("NewX translation bridge has no implementation: $this")
     val currentLocals = implementation.registerCount - numberOfParameterRegisters
@@ -1049,21 +941,15 @@ private fun MutableMethod.withLocals(owner: MutableClass, locals: Int): MutableM
     }
 }
 
-private fun MutableClass.injectStateBridge(bridge: MutableMethod, singleton: FieldReference) {
-    if (!AccessFlags.STATIC.isSet(bridge.accessFlags)) {
-        throw PatchException("NewX translation state bridge must be static: $bridge")
-    }
-    val expanded = bridge.withLocals(this, 2)
-    expanded.patchBridge {
-        val callbackLocal = 0
-        val stateLocal = 1
-        move(callbackLocal, expanded.p0Register, OBJECT_DESCRIPTOR)
-        sget(stateLocal, singleton)
-        checkCast(callbackLocal, FUNCTION1_DESCRIPTOR)
+private fun MutableClass.injectStateBridge(name: String, singleton: FieldReference) {
+    replaceBridge(name, OBJECT_DESCRIPTOR, "V", minLocals = 2, clearBody = false) { method ->
+        move(0, method.p0Register, OBJECT_DESCRIPTOR)
+        sget(1, singleton)
+        checkCast(0, FUNCTION1_DESCRIPTOR)
         invokeInterface(
             methodReference("$FUNCTION1_DESCRIPTOR->invoke(Ljava/lang/Object;)Ljava/lang/Object;"),
-            callbackLocal,
-            stateLocal,
+            0,
+            1,
         )
         returnVoid()
     }
@@ -1079,10 +965,10 @@ private fun patchVisibility(path: ResolvedTranslationPath) {
         ).method
 
     patchFlagResult(factory, POST_TRANSLATION_FEATURE_FLAG, SHOULD_ENABLE_FEATURE_METHOD)
-    patchEligibilityResult(factory, path.modelEligibilityGetter)
+    patchEligibilityResult(factory, path.modelEligibilityGetter, SHOULD_CREATE_PRESENTER_METHOD)
     patchFlagResult(path.presenterComposeMethod, POLL_TRANSLATION_FEATURE_FLAG, SHOULD_ENABLE_POLL_METHOD)
     patchFlagResult(path.presenterComposeMethod, POST_AUTO_TRANSLATION_FEATURE_FLAG, USE_ORIGINAL_SETTINGS_METHOD)
-    patchEligibilityResult(path.presenterComposeMethod, path.modelEligibilityGetter)
+    patchEligibilityResult(path.presenterComposeMethod, path.modelEligibilityGetter, SHOULD_SHOW_BUTTON_METHOD)
 }
 
 private fun Match.constructsPresenter(presenterDescriptor: String): Boolean {
@@ -1107,7 +993,11 @@ private fun Match.constructsPresenter(presenterDescriptor: String): Boolean {
     return related.size == 1
 }
 
-private fun patchEligibilityResult(method: MutableMethod, getter: MethodReference) {
+private fun patchEligibilityResult(
+    method: MutableMethod,
+    getter: MethodReference,
+    bridgeMethod: String,
+) {
     val call =
         requireExactlyOne(
             "NewX model translation eligibility call in $method",
@@ -1117,7 +1007,7 @@ private fun patchEligibilityResult(method: MutableMethod, getter: MethodReferenc
         )
     val result = findBooleanResult(method, call.index)
         ?: throw PatchException("NewX eligibility result is not consumed by one conditional for $getter in $method")
-    method.patchBooleanResult(result, SHOULD_SHOW_BUTTON_METHOD)
+    method.patchBooleanResult(result, bridgeMethod)
 }
 
 private fun patchFlagResult(method: MutableMethod, flag: String, bridgeMethod: String) {
@@ -1134,8 +1024,8 @@ private fun patchFlagResult(method: MutableMethod, flag: String, bridgeMethod: S
                     Opcode.INVOKE_INTERFACE, Opcode.INVOKE_INTERFACE_RANGE,
                 )
             ) return@mapNotNull null
-            val keyRegister = invoke.registersUsed.getOrNull(reference.stringParameterRegisterIndex(invoke.opcode))
-                ?: return@mapNotNull null
+            val keyParamIndex = reference.parameterTypes.indexOfFirst { it.toString() == STRING_DESCRIPTOR }
+            val keyRegister = invoke.argumentRegister(reference, keyParamIndex) ?: return@mapNotNull null
             if (invokeIndex <= stringIndex ||
                 !instructions.valueReachesRegister(stringIndex, literal, invokeIndex, keyRegister)
             ) return@mapNotNull null
@@ -1148,16 +1038,6 @@ private fun patchFlagResult(method: MutableMethod, flag: String, bridgeMethod: S
     method.patchBooleanResult(result, bridgeMethod)
 }
 
-private fun MethodReference.stringParameterRegisterIndex(opcode: Opcode): Int {
-    val parameters = parameterTypes.map(CharSequence::toString)
-    val parameterIndex = parameters.indexOf(STRING_DESCRIPTOR)
-    if (parameterIndex < 0) return -1
-    val receiverRegisters = if (opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)) 0 else 1
-    return receiverRegisters + parameters.take(parameterIndex).sumOf { descriptor ->
-        if (descriptor == "J" || descriptor == "D") 2 else 1
-    }
-}
-
 private fun MutableMethod.patchBooleanResult(result: BooleanResult, bridgeMethod: String) {
     insertHook(index = result.resultIndex + 1, relocateBranchTargets = true) {
         invokeStatic(methodReference("$POST_TRANSLATOR_DESCRIPTOR->$bridgeMethod"), result.resultRegister)
@@ -1165,7 +1045,7 @@ private fun MutableMethod.patchBooleanResult(result: BooleanResult, bridgeMethod
     }
 }
 
-private fun exposeField(reference: FieldReference) {
+internal fun exposeField(reference: FieldReference) {
     val owner = mutableClassDefBy(reference.definingClass)
     val field =
         requireExactlyOne(
@@ -1178,12 +1058,12 @@ private fun exposeField(reference: FieldReference) {
     owner.requirePublicFields(listOf(reference))
 }
 
-private fun exposeGetter(getter: ResolvedGetter) {
+internal fun exposeGetter(getter: ResolvedGetter) {
     exposeMethod(getter.reference)
     requirePublicClass(getter.reference.definingClass)
 }
 
-private fun exposeMethod(reference: MethodReference) {
+internal fun exposeMethod(reference: MethodReference) {
     val owner = mutableClassDefBy(reference.definingClass)
     val method =
         requireExactlyOne(
@@ -1206,17 +1086,10 @@ private fun requirePublicClass(descriptor: String) {
     }
 }
 
-private fun Method.toReference(): MethodReference =
+internal fun Method.toReference(): MethodReference =
     ImmutableMethodReference(
         definingClass,
         name,
         parameterTypes.map(CharSequence::toString),
         returnType,
     )
-
-private fun MutableMethod.parameterRegister(parameterIndex: Int): Int {
-    val parameterStart = p0Register + if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
-    return parameterStart + parameterTypes.take(parameterIndex).sumOf { type ->
-        if (type.toString() == "J" || type.toString() == "D") 2 else 1
-    }
-}

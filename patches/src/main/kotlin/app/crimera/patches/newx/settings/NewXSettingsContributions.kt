@@ -2,7 +2,6 @@ package app.crimera.patches.newx.settings
 
 import app.crimera.patches.settings.ChoiceOption
 import app.crimera.patches.settings.CustomScreenSettingDefinition
-import app.crimera.patches.settings.ActionSettingDefinition
 import app.crimera.patches.settings.InputKind
 import app.crimera.patches.settings.MultiChoiceSettingDefinition
 import app.crimera.patches.settings.SettingStrings
@@ -13,7 +12,6 @@ import app.crimera.patches.settings.SingleChoiceSettingDefinition
 import app.crimera.patches.settings.TextInputSettingDefinition
 import app.crimera.patches.settings.ToggleSettingDefinition
 import app.crimera.patches.settings.contributeSettings
-import app.crimera.patches.settings.settingsAction
 import app.crimera.patches.settings.settingsCustomScreen
 import app.crimera.patches.settings.settingsMultiChoice
 import app.crimera.patches.settings.settingsSingleChoice
@@ -26,7 +24,7 @@ import app.morphe.patcher.patch.PatchBuilder
  * naming rules, and error label. The `newX*` functions keep the call sites of every NewX patch
  * unchanged.
  */
-internal val NEWX_SETTINGS_CONFIG: SettingsPatchConfig by lazy {
+private val NEWX_SETTINGS_CONFIG: SettingsPatchConfig by lazy {
     SettingsPatchConfig(
         basePatch = newXSettingsPatch,
         idPattern = Regex("newx\\.[a-z0-9._-]+"),
@@ -107,13 +105,3 @@ internal fun PatchBuilder<*>.newXCustomScreen(
     iconResourceName: String? = null,
 ): CustomScreenSettingDefinition =
     settingsCustomScreen(NEWX_SETTINGS_CONFIG, id, category, strings, order, fragmentClassDescriptor, iconResourceName)
-
-internal fun PatchBuilder<*>.newXAction(
-    id: String,
-    category: SettingsCategory,
-    strings: SettingStrings,
-    order: Int = 0,
-    handlerClassDescriptor: String,
-    visible: Boolean = true,
-): ActionSettingDefinition =
-    settingsAction(NEWX_SETTINGS_CONFIG, id, category, strings, order, handlerClassDescriptor, visible)

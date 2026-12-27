@@ -44,7 +44,7 @@ public final class StorySeenButton {
         final Object reel;
         final Object source;
 
-        private CapturedStory(Object session, Object item, Object reel, Object source) {
+        CapturedStory(Object session, Object item, Object reel, Object source) {
             this.session = session;
             this.item = item;
             this.reel = reel;
@@ -157,6 +157,7 @@ public final class StorySeenButton {
             queuedRoot = new WeakReference<>(root);
             generation = CAPTURE_GENERATION.incrementAndGet();
         }
+        MarkStorySeenAfterInteraction.capture(story);
         Runnable binding = () -> bindCapturedStory(
                 generation,
                 story,
@@ -392,6 +393,9 @@ public final class StorySeenButton {
                         view -> markCurrentStory(bindingState));
             } else {
                 button.setOnClickListener(null);
+                if (seenState == StorySeenBridge.SeenState.PENDING) {
+                    refreshAfterTimeout(button, bindingState);
+                }
             }
             return toolbar;
         } catch (Throwable throwable) {
@@ -453,15 +457,17 @@ public final class StorySeenButton {
             StorySeenBridge.SeenState state = StorySeenBridge.state(story.session, story.item);
             StorySeenButtonView.showState(button, state);
             if (state == StorySeenBridge.SeenState.PENDING) {
-                button.postDelayed(
-                        () -> refreshExpiredPendingBinding(bindingState),
-                        StorySeenRequestScope.PERMIT_TTL_MILLIS + 1L
-                );
+                refreshAfterTimeout(button, bindingState);
             }
             return;
         }
 
         StorySeenButtonView.showState(button, StorySeenBridge.SeenState.UNMARKED);
+    }
+
+    static void markAfterInteraction(CapturedStory story, StorySeenKey key) {
+        StorySeenBridge.markSeen(story.session, story.item, story.reel, story.source,
+                resultListener(() -> {}, () -> BINDING_UPDATES.fail(key)));
     }
 
     static void updateMarkedBindings(StorySeenKey storyKey) {
@@ -518,6 +524,13 @@ public final class StorySeenButton {
                 button.setOnClickListener(null);
             }
         });
+    }
+
+    private static void refreshAfterTimeout(ImageView button, BindingState bindingState) {
+        button.postDelayed(
+                () -> refreshExpiredPendingBinding(bindingState),
+                StorySeenRequestScope.PERMIT_TTL_MILLIS + 1L
+        );
     }
 
     private static void refreshExpiredPendingBinding(BindingState bindingState) {

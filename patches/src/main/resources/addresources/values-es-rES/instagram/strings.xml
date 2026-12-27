@@ -27,13 +27,14 @@
     <!-- Ghost Section -->
     <string name="piko_category_ghost">Modo Fantasma</string>
     <string name="piko_view_stories_anonymously">Ver historias de forma anónima</string>
+    <string name="piko_mark_story_seen_after_interaction">Marca las historias tal como se ven tras interactuar</string>
     <string name="piko_pause_reels_watch_history">Pausar el historial de Reels vistos</string>
     <string name="piko_view_live_anonymously">Ver directos de forma anónima</string>
     <string name="piko_disable_typing_status">Desactivar el estado de escribiendo</string>
     <string name="piko_disable_screenshot_detection">Desactivar la detección de capturas de pantalla</string>
     <string name="piko_view_dm_anonymously">Ver mensajes directos de forma anónima</string>
     <string name="piko_mark_as_read_after_reply">Marcar como leído después de responder</string>
-    <string name="piko_mark_as_read_after_reply_desc">Marca un chat como leído después de enviar una respuesta, incluso cuando ves mensajes directos de forma anónima o usas todos los modos fantasma</string>
+    <string name="piko_mark_as_read_after_reply_desc">Marca un chat como leído después de responder o reaccionar, incluso cuando veas mensajes directos de forma anónima</string>
     <string name="piko_view_dm_anonymously_desc">Cuando está habilitado, otros no pueden ver cuándo has leído sus mensajes. Cuando tanto esta configuración como Activar todos los modos fantasma están deshabilitados, se utiliza la configuración Mostrar recibos leídos de Instagram</string>
     <string name="piko_turn_on_all_ghost_modes">Activa todos los recursos del Modo Fantasma</string>
     <string name="piko_ghost_modes_on">Modo Fantasma: Activado</string>
@@ -48,6 +49,7 @@
     <string name="piko_limit_following_feed_desc">Filtra el feed de inicio para mostrar solo contenido de los perfiles que sigues.</string>
     <string name="piko_hide_feed_posts">Ocultar publicaciones del feed</string>
     <string name="piko_hide_feed_posts_desc">Oculta las publicaciones del feed de inicio</string>
+    <string name="piko_disable_feed_auto_refresh">Desactivar la actualización automática del feed</string>
     <string name="piko_disable_discover_people">Ocultar cuentas sugeridas</string>
     <string name="piko_focus_lock">Bloqueo de Enfoque</string>
     <string name="piko_focus_lock_targets">Configuraciones para bloquear</string>
@@ -97,6 +99,7 @@
     <string name="piko_hide_notes_tray">Ocultar barra de notas</string>
     <string name="piko_hide_notes_tray_desc">Oculta la bandeja de notas en la sección de mensajes directos</string>
     <string name="piko_hide_group_creation_button_on_sharesheet">Ocultar el botón de creación de grupos en la hoja para compartir</string>
+    <string name="piko_hide_follow_button">Ocultar botón de seguimiento</string>
     <string name="piko_hide_reels_follow_button">Ocultar el botón de seguimiento de Reels</string>
     <string name="piko_hide_likes">Ocultar los botones de Me gusta</string>
     <string name="piko_hide_share_button">Ocultar botón para compartir</string>
@@ -129,6 +132,30 @@
     <string name="piko_app_icon_throwback">Retro</string>
     <string name="piko_category_posts">Publicaciones</string>
     <string name="piko_material_you_title">Material You</string>
+    <string name="piko_material_you_seed_title">Color de Material You</string>
+    <string name="piko_material_you_seed_summary_system">Sistema</string>
+    <string name="piko_material_you_seed_red">Rojo</string>
+    <string name="piko_material_you_seed_orange">Naranja</string>
+    <string name="piko_material_you_seed_yellow">Amarillo</string>
+    <string name="piko_material_you_seed_green">Verde</string>
+    <string name="piko_material_you_seed_cyan">Cian</string>
+    <string name="piko_material_you_seed_blue">Azul</string>
+    <string name="piko_material_you_seed_purple">Morado</string>
+    <string name="piko_material_you_seed_pink">Rosa</string>
+    <string name="piko_material_you_seed_brown">Marrón</string>
+    <string name="piko_material_you_seed_gray">Gris</string>
+    <string name="piko_material_you_seed_custom">Personalizado</string>
+    <string name="piko_material_you_seed_hue">Matiz</string>
+    <string name="piko_material_you_seed_sv">Saturación y brillo</string>
+    <string name="piko_material_you_seed_levels">Saturación %1$d%%, brillo %2$d%%</string>
+    <string name="piko_material_you_seed_common">Usar un color común</string>
+    <string name="piko_material_you_seed_modes">Colores de los modos claro y oscuro</string>
+    <string name="piko_material_you_seed_light">Modo claro</string>
+    <string name="piko_material_you_seed_dark">Modo oscuro</string>
+    <string name="piko_material_you_seed_white">Fondo blanco en modo claro</string>
+    <string name="piko_material_you_seed_reset">Restablecer colores</string>
+    <string name="piko_material_you_seed_reset_confirm">¿Limpiar los colores guardados, usar los colores del sistema en ambos modos y desactivar el fondo blanco?</string>
+    <string name="piko_material_you_seed_save_failed">No se pudo guardar el color. Inténtalo de nuevo</string>
     <string name="piko_amoled_title">AMOLED</string>
     <string name="piko_follow_back_indicator">Habilitar el indicador de estado de amistad</string>
     <string name="piko_follow_back_indicator_desc">Agrega una etiqueta de estado \"Te sigue de vuelta\" en la página de perfil y muestra un desglose detallado del estado de amistad al hacer clic</string>
@@ -139,6 +166,7 @@
     <string name="piko_friendship_status">Estado de amistad</string>
     <string name="piko_follow_list_non_follower_badge">Mostrar quienes te dejaron de seguir en la siguiente lista</string>
     <string name="piko_follow_list_non_follower_badge_desc">Agrega una insignia a las filas de tu propia lista de seguimiento para las cuentas que no te siguen</string>
+    <string name="piko_open_reels_on_following">Abrir Reels al seguir</string>
     <string name="piko_resume_reels_after_scrolling">Recordar la posición de reproducción en los Reels</string>
     <string name="piko_resume_reels_after_scrolling_desc">Recuerda tu posición de reproducción cuando te desplazas a otro Reel</string>
     <string name="piko_hide_reels_comment_bar">Ocultar barra de comentarios de Reels</string>
@@ -211,8 +239,6 @@
     <string name="piko_disable_story_swipe_up_reply">Desactivar las reacciones rápidas deslizando hacia arriba</string>
     <string name="piko_loop_story">Historia en bucle</string>
     <string name="piko_loop_story_desc">Repite la historia actual cuando termine</string>
-    <string name="piko_hide_story_follow_button">Ocultar el botón de seguir en las historias</string>
-    <string name="piko_hide_story_follow_button_desc">Oculta el botón de seguir en la parte superior de las historias de cuentas que no sigues</string>
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Descargar medios</string>
     <string name="piko_category_downloads">Descargas</string>
@@ -222,6 +248,10 @@
     <string name="piko_download_buttons_stories">Historias</string>
     <string name="piko_save_media_comment">Guardar comentario del medio</string>
     <string name="piko_save_media_comment_desc">Agrega un botón para copiar comentarios en publicaciones y reels</string>
+    <string name="piko_copy_media_comment">Copiar contenido de comentarios</string>
+    <string name="piko_copy_media_comment_desc">Añade un botón para copiar imágenes y GIF de los comentarios en publicaciones y reels</string>
+    <string name="piko_copy_media">Copiar contenido</string>
+    <string name="piko_media_copy_failed">No se pudo copiar el contenido</string>
     <string name="piko_enable_direct_download">Activar descarga directa</string>
     <string name="piko_enable_direct_download_desc">Toca el botón de descarga en publicaciones, reels o historias para guardar el contenido actual. Si hay varios, mantén pulsado el botón para guardarlos todos</string>
     <string name="piko_select_media_download">Selecciona el contenido que quieres descargar</string>
@@ -291,8 +321,8 @@
     <string name="piko_copy_post_description">Copiar descripción de la publicación</string>
     <string name="piko_copy_post_owner_username">Copiar usuario del autor de la publicación</string>
     <string name="piko_copy_post_owner_fullname">Copiar nombre completo del autor de la publicación</string>
-    <string name="piko_enable_more_options_on_post">Habilitar más opciones en la publicación</string>
-    <string name="piko_enable_more_options_on_post_desc">Agrega un botón con más opciones en publicaciones/reels, como la descripción de copia, copiar usuario del autor, etc</string>
+    <string name="piko_enable_more_options_on_post">Habilitar más opciones</string>
+    <string name="piko_enable_more_options_on_post_desc">Añade un botón de menú de desbordamiento para obtener más opciones en post/reels/historias, como copiar descripción, copiar nombre de usuario, etc</string>
     <string name="piko_more_options">Más opciones</string>
     <!-- Navigation Section -->
     <string name="piko_category_hide_navigation_buttons">Ocultar botones de navegación</string>
@@ -310,6 +340,7 @@
     <string name="piko_navigation_tab_profile">Perfil</string>
     <string name="piko_navigation_tab_notifications">Notificaciones</string>
     <string name="piko_navigation_tab_create">Crear</string>
+    <string name="piko_navigation_saved_shortcut_label">Guardado</string>
     <string name="piko_navigation_settings_lockout_title">No hay botón de configuración de Piko</string>
     <string name="piko_navigation_settings_lockout_message">Esta configuración elimina todas las entradas de configuración de Piko de las pestañas visibles. Aún puedes abrir la configuración de Piko presionando prolongadamente el ícono de la aplicación y seleccionando la configuración de Piko.</string>
     <!-- Information Section -->
@@ -335,7 +366,10 @@
     <string name="piko_file_picker_unavailable">Selector de archivos del sistema no disponible</string>
     <string name="piko_restart_app">La app necesita ser reiniciada para que los cambios se reflejen</string>
     <string name="piko_close">Cerrar</string>
+    <string name="piko_back">Atrás</string>
     <string name="piko_ok">Aceptar</string>
+    <string name="piko_select">Seleccionar</string>
+    <string name="piko_apply">Aplicar</string>
     <string name="piko_reset">Restablecer</string>
     <string name="piko_cancel">Cancelar</string>
     <string name="piko_debug">Depuración de Piko</string>
@@ -381,6 +415,7 @@
     <string name="piko_action_bar_button_profile_info_icon">Icono de información de perfil</string>
     <string name="piko_action_bar_button_create_icon">Crear icono</string>
     <string name="piko_action_bar_button_notifications_icon">Icono de notificaciones</string>
+    <string name="piko_action_bar_button_saved_icon">Icono de «Guardado»</string>
     <string name="piko_settings_search_hint">Buscar</string>
     <string name="piko_settings_search_clear">Borrar búsqueda</string>
     <string name="piko_settings_search_no_results">No se encontraron resultados</string>
@@ -549,6 +584,8 @@
     <string name="piko_rec_flag_105130_desc" formatted="false">"Haz clic en el icono Cerrar amigos y verás un botón para salir."</string>
     <string name="piko_rec_flag_119043_name" formatted="false">"Enviar historias manteniendo pulsado el botón de avión Historias"</string>
     <string name="piko_rec_flag_119728_name" formatted="false">"Rediseño de la lista del visor de historias"</string>
+    <string name="piko_rec_flag_68327_1_name" formatted="false">"Mostrar el botón de cerrar en las Historias"</string>
+    <string name="piko_rec_flag_68327_1_desc" formatted="false">"Desactiva esta opción para ocultar la X en la esquina superior derecha"</string>
     <string name="piko_rec_flag_58803_name" formatted="false">"Sustituye el logo de Instagram por 'Para ti' en el feed."</string>
     <string name="piko_rec_flag_103957_name" formatted="false">"Ver Reels y vídeos en la transmisión a la velocidad de reproducción 2x"</string>
     <string name="piko_rec_flag_103957_desc" formatted="false">"Pulsa y mantén pulsadas las esquinas para reproducir la señal."</string>

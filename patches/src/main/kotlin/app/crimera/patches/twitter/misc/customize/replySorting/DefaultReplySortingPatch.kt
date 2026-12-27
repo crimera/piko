@@ -14,6 +14,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
@@ -23,9 +24,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
-private object ReplySortingInvokeClassFinderFingerprint : Fingerprint(
-    definingClass = "Lcom/twitter/tweetview/focal/ui/replysorting/ReplySortingViewDelegateBinder;",
-)
+private const val REPLY_SORTING_BINDER = "Lcom/twitter/tweetview/focal/ui/replysorting/ReplySortingViewDelegateBinder;"
 
 private object replySortingLastSelectedFinderFingerprint : Fingerprint(
     strings =
@@ -46,10 +45,7 @@ val defaultReplySortingPatch =
         dependsOn(settingsPatch)
 
         execute {
-            val replySortingInvokeClass =
-                ReplySortingInvokeClassFinderFingerprint.classDef.fields
-                    .first()
-                    .type
+            val replySortingInvokeClass = classDefBy(REPLY_SORTING_BINDER).fields.first().type
             val method = mutableClassDefBy(replySortingInvokeClass).methods.first()
             val instructions = method.instructions
             val loc = instructions.first { it.opcode == Opcode.SGET_OBJECT }.location.index

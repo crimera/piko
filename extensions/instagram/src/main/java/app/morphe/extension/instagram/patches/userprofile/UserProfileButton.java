@@ -13,9 +13,8 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.instagram.entity.ProfileInfo;
 import app.morphe.extension.instagram.utils.Pref;
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.settings.SettingsEntryPoints;
 import app.morphe.extension.instagram.constants.Constants;
-import app.morphe.extension.instagram.patches.userprofile.ProfileMoreOption;
 
 public class UserProfileButton {
     private static boolean isSettingsInActionBar;
@@ -46,7 +45,7 @@ public class UserProfileButton {
                     && Pref.isMoreOptionsOnProfilePatched();
 
             if (showSettings){
-                UI.pikoSettingsButton(viewGroup, showProfileOptions ? 0 : Dim.dp8);
+                SettingsEntryPoints.addSettingsButton(viewGroup, showProfileOptions ? 0 : Dim.dp8);
             }
             if(showProfileOptions){
                 ProfileMoreOption.addProfileMoreOptionsButton(viewGroup, profileInfo);

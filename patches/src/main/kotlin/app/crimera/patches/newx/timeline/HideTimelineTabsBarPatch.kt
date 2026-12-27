@@ -10,7 +10,6 @@ import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.toggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.Match
 import app.morphe.patcher.literal
@@ -25,12 +24,11 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
+private const val NEWX_PACKAGE_SCOPE = "Lcom/x/"
 private const val FUNCTION_ZERO_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val FUNCTION_ONE_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
-private const val COMMON_TABS_SCOPE = "Lcom/x/ui/common/tabs/"
 private const val INTEGER_DESCRIPTOR = "I"
 private const val BOOLEAN_DESCRIPTOR = "Z"
 
@@ -47,7 +45,7 @@ private const val TIMELINE_TABS_MIN_PAGE_CALLBACKS = 2
 private const val TIMELINE_TABS_MIN_FLAGS = 1
 
 /** The two renderer variants: a static strip, and the one driven by the home pager state. */
-internal enum class TimelineTabsVariant { STATIC, PAGER }
+private enum class TimelineTabsVariant { STATIC, PAGER }
 
 private val TIMELINE_ADD_TAB_PARAMETERS =
     listOf(
@@ -57,24 +55,17 @@ private val TIMELINE_ADD_TAB_PARAMETERS =
     )
 
 private object NewXTimelineTabsBarFingerprint : Fingerprint(
-    definingClass = HOME_TABBED_SCOPE,
     returnType = "V",
-    custom = { method, classDef ->
-        val packageRelativeName = classDef.type.removePrefix(HOME_TABBED_SCOPE)
-        !packageRelativeName.contains('/') && method.isTimelineTabsRenderer()
-    },
+    custom = { method, _ -> method.isTimelineTabsRenderer() },
 )
 
 private object NewXTimelineAddTabButtonFingerprint : Fingerprint(
-    definingClass = HOME_TABBED_SCOPE,
     returnType = "V",
     // Resource ids shift whenever the app adds a string (12.32 moved `add_tab` by one), so the id is
-    // resolved by name at match time.
+    // resolved by name at match time. Package-agnostic because R8 repackages the home-tabbed
+    // composables across unrelated packages (e.g. `com/x/subscriptions/` in 12.54.2).
     filters = listOf(literal({ resourceId(ResourceType.STRING, ADD_TAB_STRING_RESOURCE_NAME) })),
-    custom = { method, classDef ->
-        val packageRelativeName = classDef.type.removePrefix(HOME_TABBED_SCOPE)
-        !packageRelativeName.contains('/') && method.isTimelineAddTabButton()
-    },
+    custom = { method, _ -> method.isTimelineAddTabButton() },
 )
 
 @Suppress("unused")
@@ -94,7 +85,7 @@ val newXHideTimelineTabsBarPatch =
                         val hideTabsBar =
                             toggle(
                                 id = "newx.timeline.hide_tabs_bar",
-                                strings = settingStrings("piko_newx_hide_timeline_tabs"),
+                                strings = settingStrings("piko_newx_hide_timeline_tabs_title", summary = "piko_newx_hide_timeline_tabs_summary"),
                                 order = 200,
                                 defaultValue = false,
                                 rebootApp = true,
@@ -102,7 +93,7 @@ val newXHideTimelineTabsBarPatch =
                         val hideAddTab =
                             toggle(
                                 id = "newx.timeline.hide_add_tab_button",
-                                strings = settingStrings("piko_newx_hide_timeline_add_tab"),
+                                strings = settingStrings("piko_newx_hide_timeline_add_tab_title", summary = "piko_newx_hide_timeline_add_tab_summary"),
                                 order = 300,
                                 defaultValue = false,
                                 rebootApp = true,
@@ -113,17 +104,17 @@ val newXHideTimelineTabsBarPatch =
             }
 
         execute {
-            val matches = NewXTimelineTabsBarFingerprint.scopedMatchAll()
+            val addTabButton =
+                requireExactlyOne(
+                    label = "NewX timeline add-tab button",
+                    candidates = NewXTimelineAddTabButtonFingerprint.matchAllOrNull().orEmpty(),
+                )
+            val matches = NewXTimelineTabsBarFingerprint.matchAll(addTabButton.originalClassDef)
             matches.requireTimelineTabsRenderers()
             matches.forEach { match ->
                 hideTimelineTabsBar.returnVoidIfEnabled(match.method, 0)
             }
 
-            val addTabButton =
-                requireExactlyOne(
-                    label = "NewX timeline add-tab button",
-                    candidates = NewXTimelineAddTabButtonFingerprint.scopedMatchAll(),
-                )
             hideTimelineAddTab.returnVoidIfEnabled(addTabButton.method, 0)
         }
 }
@@ -133,7 +124,7 @@ private fun Method.isTimelineAddTabButton(): Boolean {
     return parameterTypes.map(CharSequence::toString) == TIMELINE_ADD_TAB_PARAMETERS
 }
 
-internal fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
+private fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
 
 /**
  * Returns the renderer variant when this method is a timeline tabs renderer, or null.
@@ -143,7 +134,7 @@ internal fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() !=
  * draws exactly one `com/x/ui/common/tabs/` composable. The pager variant is the one taking a
  * Compose pager state that it forwards to that composable.
  */
-internal fun Method.timelineTabsVariant(): TimelineTabsVariant? {
+private fun Method.timelineTabsVariant(): TimelineTabsVariant? {
     if (!AccessFlags.STATIC.isSet(accessFlags)) return null
 
     val parameters = parameterTypes.map(CharSequence::toString)
@@ -186,13 +177,14 @@ private fun Instruction.timelineTabsComposeCall(): MethodReference? {
     if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return null
 
     val reference = getReference<MethodReference>() ?: return null
-    if (!reference.definingClass.startsWith(COMMON_TABS_SCOPE)) return null
+    if (!reference.definingClass.startsWith(NEWX_PACKAGE_SCOPE)) return null
     if (reference.returnType != "V") return null
 
     val parameters = reference.parameterTypes.map(CharSequence::toString)
     val composerIndex = parameters.indexOfLast { it == COMPOSER_DESCRIPTOR }
     if (composerIndex < 0) return null
     if (parameters.count { it == COMPOSER_DESCRIPTOR } != 1) return null
+    if (MODIFIER_DESCRIPTOR !in parameters || FUNCTION_ONE_DESCRIPTOR !in parameters) return null
 
     val flags = parameters.drop(composerIndex + 1)
     return reference.takeIf { flags.size >= 2 && flags.all { it == INTEGER_DESCRIPTOR } }

@@ -12,7 +12,7 @@ import app.crimera.patches.instagram.entity.mediadata.mediaDataEntity
 import app.crimera.patches.instagram.entity.originalSoundDataIntf.originalSoundDataIntfEntity
 import app.crimera.patches.instagram.entity.trackDataIntf.trackDataIntfEntity
 import app.crimera.patches.instagram.entity.videoData.videoDataEntity
-import app.crimera.patches.instagram.misc.directMessage.saveAllMessages.saveAllMessagesPatch
+import app.crimera.patches.instagram.misc.dm.enableSaveOptionPatch
 import app.crimera.patches.instagram.misc.hookFlags.hookFlagsPatch
 import app.crimera.patches.instagram.misc.overflowMenuButton.posts.addOverflowMenuButtonAttributes
 import app.crimera.patches.instagram.misc.overflowMenuButton.posts.debugOverflowButton.debugOverflowMenuButtonPatch
@@ -37,7 +37,7 @@ internal val downloadCachePatch = patch {
 }
 
 internal val directMessageDownloadPatch = patch {
-    dependsOn(settingsPatch, saveAllMessagesPatch, downloadCachePatch)
+    dependsOn(settingsPatch, enableSaveOptionPatch, downloadCachePatch)
 
     execute {
         val saverClass = GetDirectThreadMediaSaverModuleNameFingerprint.originalClassDef
@@ -77,6 +77,7 @@ val downloadMediaPatch =
             settingsPatch,
             instagramDialogBoxEntity,
             mediaDataEntity,
+            carouselImageDownloadPatch,
             videoDataEntity,
             originalSoundDataIntfEntity,
             trackDataIntfEntity,

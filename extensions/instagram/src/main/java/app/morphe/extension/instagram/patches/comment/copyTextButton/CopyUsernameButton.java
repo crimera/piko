@@ -6,10 +6,6 @@
 
 package app.morphe.extension.instagram.patches.comment.copyTextButton;
 
-import static app.morphe.extension.instagram.utils.IgStr.str;
-
-import android.content.Context;
-
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 
@@ -19,13 +15,5 @@ public final class CopyUsernameButton {
 
     public static int getLabelResourceId() {
         return ResourceUtils.getIdentifier(ResourceType.STRING, "piko_copy_username");
-    }
-
-    public static String getLabel(Context context, int resourceId) {
-        // Instagram's downloaded translations can reuse IDs assigned to added Piko strings.
-        if (resourceId == getLabelResourceId()) {
-            return str("piko_copy_username");
-        }
-        return context.getString(resourceId);
     }
 }

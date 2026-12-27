@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -46,6 +47,10 @@ public class MediaData extends Entity {
         super(obj);
         this.obj = obj;
         this.userSession = userSession;
+    }
+
+    public UserSession getUserSession() {
+        return userSession;
     }
 
     private Class<?> getHelperClass() throws Exception {
@@ -83,28 +88,30 @@ public class MediaData extends Entity {
     }
 
     public PostType getPostType() {
-        try{
-            String postType = this.getPostTypeKey().toLowerCase();
-            if(postType.equals("clips")){
-                return PostType.REEL;
-            }
-            if(postType.equals("story")){
-                return PostType.STORY;
-            }
-            if(postType.contains("carousel")){
-                return PostType.CAROUSEL;
-            }
-        } catch (Exception e) {
+        PostType type = getKnownPostType();
+        return type == null ? PostType.POST : type;
+    }
 
+    /** Links and filenames default to a post, but a download must not request an unknown media type. */
+    public PostType getKnownPostType() {
+        try {
+            String postType = getPostTypeKey();
+            if (postType == null) return null;
+            postType = postType.toLowerCase(Locale.ROOT);
+            if (postType.equals("feed")) return PostType.POST;
+            if (postType.equals("clips")) return PostType.REEL;
+            if (postType.equals("story")) return PostType.STORY;
+            if (postType.contains("carousel")) return PostType.CAROUSEL;
+        } catch (Exception | LinkageError ignored) {
         }
-        return PostType.POST;
+        return null;
     }
 
     private String getPostTypeKey() throws Exception {
         return (String) modelValue("product_type");
     }
 
-    private List<MediaData> getCarouselMediaData() throws Exception {
+    public List<MediaData> getCarouselMediaData() throws Exception {
         List<MediaData> carouselMediaData = new ArrayList<>();
         List<Object> mediaList = this.getMediaList();
         if (mediaList.isEmpty()){

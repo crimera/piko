@@ -52,29 +52,59 @@ public final class VideoResolution implements MediaInterface {
         return result;
     }
 
-    /** Missing metadata makes this a partial comparison, unsuitable for a sorting comparator. */
-    static <T extends VideoVariant> List<T> rank(List<T> variants) {
-        List<T> remaining = new ArrayList<>(variants);
-        List<T> result = new ArrayList<>(variants.size());
+    private static long highFrameRate(VideoVariant video) {
+        double fps = video.getFrameRate();
+        long rounded = Double.isFinite(fps) ? Math.round(fps) : 0;
+        // 59.94 and 60 are peers. Don't favour 30 over 24 or an unlabelled file.
+        return rounded >= 48 ? rounded : 0;
+    }
+
+    private static boolean hasBetterAlternative(VideoVariant video, List<VideoVariant> alternatives) {
+        for (VideoVariant other : alternatives) {
+            if (other != video && better(other, video)) return true;
+        }
+        return false;
+    }
+
+    private List<VideoVariant> rankByQuality(List<VideoVariant> variants) {
+        List<VideoVariant> remaining = new ArrayList<>(variants);
+        List<VideoVariant> ranked = new ArrayList<>(variants.size());
         while (!remaining.isEmpty()) {
-            // Prefer the first candidate with no known better alternative. A single winner scan
-            // can overlook an earlier candidate when some pairs have incomparable metadata.
+            // Re-evaluate after each removal to keep the chooser's order when some scores are missing.
             int best = 0;
             for (int i = 0; i < remaining.size(); i++) {
-                boolean beaten = false;
-                for (int j = 0; j < remaining.size(); j++) {
-                    if (j != i && better(remaining.get(j), remaining.get(i))) {
-                        beaten = true;
-                        break;
-                    }
-                }
-                if (!beaten) {
+                if (!hasBetterAlternative(remaining.get(i), remaining)) {
                     best = i;
                     break;
                 }
             }
-            // Conflicting evidence can form a cycle; preserve source order in that case too.
-            result.add(remaining.remove(best));
+            ranked.add(remaining.remove(best));
+        }
+        ranked.sort(Comparator.comparingLong((VideoVariant video) -> pixels.get(video)).reversed());
+        return ranked;
+    }
+
+    /** Includes track formats read from cached progressive videos on the download worker. */
+    public List<List<VideoVariant>> qualityTiers(boolean preferQuality) {
+        if (!preferQuality) return Collections.singletonList(rankByQuality(candidates));
+        Comparator<VideoVariant> picture = Comparator.<VideoVariant>comparingLong(pixels::get)
+                .thenComparingLong(VideoResolution::highFrameRate);
+        List<VideoVariant> remaining = new ArrayList<>(candidates);
+        remaining.sort(picture.reversed());
+        List<List<VideoVariant>> result = new ArrayList<>();
+        while (!remaining.isEmpty()) {
+            int end = 1;
+            while (end < remaining.size() && picture.compare(remaining.get(0), remaining.get(end)) == 0) end++;
+            List<VideoVariant> peers = remaining.subList(0, end);
+            // Missing scores make this a partial comparison. Only known differences outrank a cache hit.
+            List<VideoVariant> tier = new ArrayList<>();
+            for (VideoVariant video : peers) {
+                if (!hasBetterAlternative(video, peers)) tier.add(video);
+            }
+            // Contradictory metadata can form a cycle. Keep the original order within the tie.
+            if (tier.isEmpty()) tier.addAll(peers);
+            result.add(tier);
+            peers.removeAll(tier);
         }
         return result;
     }
@@ -101,17 +131,6 @@ public final class VideoResolution implements MediaInterface {
         return !audioCodec.isEmpty() && audioCodec.equals(current.getAudioCodec())
                 && candidate.getAudioBitrate() > 0 && current.getAudioBitrate() > 0
                 && candidate.getAudioBitrate() > current.getAudioBitrate();
-    }
-
-    private List<VideoVariant> rankByQuality(List<VideoVariant> variants) {
-        List<VideoVariant> ranked = rank(variants);
-        ranked.sort(Comparator.comparingLong((VideoVariant video) -> pixels.get(video)).reversed());
-        return ranked;
-    }
-
-    /** Includes track formats read from cached progressive videos on the download worker. */
-    public List<VideoVariant> rankedCandidates() {
-        return rankByQuality(candidates);
     }
 
     public List<VideoVariant> getCandidates() {

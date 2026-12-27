@@ -12,46 +12,50 @@ import android.graphics.Rect;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.view.ViewTreeObserver;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import java.util.ArrayList;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.utils.IgStr;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 
 /** Scrolls the open chat to its oldest message; Instagram loads older pages whenever the list reaches the top. */
-public final class JumpToOldestMessage implements Runnable, ViewTreeObserver.OnPreDrawListener, View.OnAttachStateChangeListener {
-    private static final long SCROLL_STEP_MS = 100;
+public final class JumpToOldestMessage implements Choreographer.FrameCallback, View.OnAttachStateChangeListener {
+    private static final long NANOS_PER_SCREEN = 100_000_000L;
     private static final long TOP_POLL_MS = 250;
     private static final long TOP_IDLE_LIMIT_MS = 30000;
 
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static JumpToOldestMessage active;
 
+    private final Choreographer choreographer = Choreographer.getInstance();
     private final View list;
+    private final Object composeRows;
     private final Object thread;
     private final InputGuard inputGuard;
+    private long lastFrameNanos;
     private long waitingSince;
-    private ViewTreeObserver layoutObserver;
+    private boolean confirmingEnd;
 
-    private JumpToOldestMessage(View list, Object thread, InputGuard inputGuard) {
+    private JumpToOldestMessage(View list, Object composeRows, Object thread, InputGuard inputGuard) {
         this.list = list;
+        this.composeRows = composeRows;
         this.thread = thread;
         this.inputGuard = inputGuard;
     }
 
     public static void addButton(ViewGroup header, View threadRoot, Object thread) {
-        ImageView arrow = UI.addImageViewToViewGroup(header, "instagram_chevron_up_outline_24", null);
+        ImageView arrow = InstagramUi.addImageViewToViewGroup(header, "instagram_chevron_up_outline_24", null);
         if (arrow == null) return;
         arrow.setContentDescription(IgStr.str("piko_action_bar_button_jump_oldest_icon"));
         arrow.setOnClickListener(v -> {
@@ -67,15 +71,22 @@ public final class JumpToOldestMessage implements Runnable, ViewTreeObserver.OnP
     private static void start(View threadRoot, Object thread, View arrow, View back) {
         try {
             View list = threadRoot.findViewById(ResourceUtils.getIdentifier(ResourceType.ID, "message_list"));
-            View host = threadRoot.getRootView().findViewById(android.R.id.content);
-            if (list == null || !list.isShown() || !list.isAttachedToWindow() || !(host instanceof FrameLayout)) {
-                return;
+            Object composeRows = null;
+            // Compose chats keep the old RecyclerView in the hierarchy with visibility GONE.
+            if (list == null || !list.isShown()) {
+                list = threadRoot.findViewById(ResourceUtils.getIdentifier(ResourceType.ID, "direct_thread_lazy_column_host"));
+                if (list == null || !list.isShown()) return;
+                composeRows = list.getTag(ResourceUtils.getIdentifier(ResourceType.ID, "direct_thread_row_anchor_lookup"));
+                if (composeRows == null) return;
             }
+            View host = threadRoot.getRootView().findViewById(android.R.id.content);
+            if (!list.isAttachedToWindow() || !(host instanceof FrameLayout)) return;
+
             InputGuard guard = new InputGuard(threadRoot, arrow, back);
-            active = new JumpToOldestMessage(list, thread, guard);
+            active = new JumpToOldestMessage(list, composeRows, thread, guard);
             list.addOnAttachStateChangeListener(active);
             guard.install((FrameLayout) host);
-            if (active != null) active.run();
+            if (active != null) active.choreographer.postFrameCallback(active);
         } catch (Throwable t) {
             if (active != null) active.stop();
             Logger.printException(() -> "JumpToOldestMessage.start failed", t);
@@ -90,11 +101,7 @@ public final class JumpToOldestMessage implements Runnable, ViewTreeObserver.OnP
     private void finishScroll() {
         active = null;
         list.removeOnAttachStateChangeListener(this);
-        HANDLER.removeCallbacks(this);
-        if (layoutObserver != null && layoutObserver.isAlive()) {
-            layoutObserver.removeOnPreDrawListener(this);
-        }
-        layoutObserver = null;
+        choreographer.removeFrameCallback(this);
         inputGuard.releaseControls();
     }
 
@@ -204,54 +211,74 @@ public final class JumpToOldestMessage implements Runnable, ViewTreeObserver.OnP
         }
     }
 
-    // The patch supplies Instagram's history and page-loading checks for this chat.
+    // The patch supplies Instagram's history checks and the current LazyListState from the row lookup.
     private static boolean historyComplete(Object thread) {
         return false;
     }
 
-    @Override
-    public boolean onPreDraw() {
-        try {
-            if (active == this && !list.isLayoutRequested() && !list.canScrollVertically(-1) && historyComplete(thread)) {
-                stop();
-            }
-        } catch (Throwable t) {
-            stop();
-            Logger.printException(() -> "JumpToOldestMessage.onPreDraw failed", t);
+    private static float scrollCompose(Object rowLookup, float distance) {
+        return Float.NaN;
+    }
+
+    // Zero means the current top. A missing layout or Compose state cannot establish that yet.
+    private float scrollUp(long elapsedNanos) {
+        int height = list.getHeight();
+        if (height == 0 || list.isLayoutRequested()) return Float.NaN;
+
+        // A slow frame must not turn into a full-screen jump to catch up.
+        float fraction = Math.min(0.25f, (float) elapsedNanos / NANOS_PER_SCREEN);
+        int step = Math.max(1, Math.round(height * fraction));
+        if (composeRows != null) {
+            // The Compose list is reversed: positive deltas move toward older messages.
+            return scrollCompose(composeRows, step);
         }
-        return true;
+        if (!list.canScrollVertically(-1)) return 0;
+        list.scrollBy(0, -step);
+        return step;
     }
 
     @Override
-    public void run() {
+    public void doFrame(long frameTimeNanos) {
         if (active != this) return;
         try {
             if (!list.isAttachedToWindow() || !list.isShown()) {
                 stop();
                 return;
             }
-            if (layoutObserver == null) {
-                // The last page can update the list between the load callback and the next layout.
-                layoutObserver = list.getViewTreeObserver();
-                layoutObserver.addOnPreDrawListener(this);
-            }
-            if (list.canScrollVertically(-1)) {
-                waitingSince = 0;
-                list.scrollBy(0, -list.getHeight());
-                HANDLER.postDelayed(this, SCROLL_STEP_MS);
+            long previousFrame = lastFrameNanos;
+            lastFrameNanos = frameTimeNanos;
+            if (previousFrame == 0) {
+                choreographer.postFrameCallback(this);
                 return;
             }
-            list.invalidate();
+
+            float distance = scrollUp(frameTimeNanos - previousFrame);
+            if (distance > 0) {
+                waitingSince = 0;
+                confirmingEnd = false;
+                choreographer.postFrameCallback(this);
+                return;
+            }
+
+            // A load can finish before the new rows reach the screen. Check the top again on the next poll.
+            boolean atEnd = distance == 0 && historyComplete(thread);
             long now = SystemClock.uptimeMillis();
             if (waitingSince == 0) waitingSince = now;
-            if (now - waitingSince >= TOP_IDLE_LIMIT_MS) {
+            if ((atEnd && confirmingEnd) || now - waitingSince >= TOP_IDLE_LIMIT_MS) {
                 stop();
+                return;
+            }
+            confirmingEnd = atEnd;
+            if (Float.isNaN(distance)) {
+                choreographer.postFrameCallback(this);
             } else {
-                HANDLER.postDelayed(this, TOP_POLL_MS);
+                // Exclude the time spent waiting for another page from the next scroll step.
+                lastFrameNanos = 0;
+                choreographer.postFrameCallbackDelayed(this, TOP_POLL_MS);
             }
         } catch (Throwable t) {
             stop();
-            Logger.printException(() -> "JumpToOldestMessage.run failed", t);
+            Logger.printException(() -> "JumpToOldestMessage.doFrame failed", t);
         }
     }
 }

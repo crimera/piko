@@ -12,16 +12,12 @@ import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.enableSettings
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.patch.patch
 
 @Suppress("unused")
 val themePatch =
     patch(
         name = "Theme",
-        description =
-            "Adds Material You and AMOLED controls to Piko settings " +
-                "on Android 12 and later. On Android 8–11, it applies a fixed " +
-                "Material You-style theme or an optional AMOLED theme.",
+        description = "On Android 12 and later, use Piko settings to customize Material You colors and toggle AMOLED",
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
@@ -29,11 +25,8 @@ val themePatch =
         val amoled by booleanOption(
             key = "amoled",
             default = false,
-            title = "Pure-black AMOLED theme for Android 8–11",
-            description =
-                "Use a fixed pure-black AMOLED theme instead of the fixed Material " +
-                    "You-style theme on Android 8–11. On Android 12 and later, use " +
-                    "the AMOLED control in Piko settings.",
+            title = "AMOLED (Android 9–11)",
+            description = "Use a pure black background instead of the fixed Material You theme",
         )
 
         dependsOn(
@@ -45,19 +38,18 @@ val themePatch =
             val originalApi31Base = captureApi31Base()
 
             remapSurfaceAndMediaColors()
+            val buttonColors = installButtonColors(legacyAmoled = amoled == true)
             preserveCreationButtonContrast()
             preserveLightClipsComposerContrast()
             preserveLightStoryBackground()
             preserveLightOverflowStampBackgrounds()
             applyLegacyTheme(amoled == true)
+            writeSplashThemes()
 
             restoreApi31Base(
                 snapshot = originalApi31Base,
             )
-            writeMaterialYouOverlay(night = false)
-            writeMaterialYouOverlay(night = true)
-            writeAmoledOverlay(originalApi31Base)
-            writeAmoledMaterialYouOverlay()
+            writeThemeOverlays(originalApi31Base, buttonColors)
 
             enableSettings("theme")
             installComposePrismBlackRuntime(legacyAmoled = amoled == true)

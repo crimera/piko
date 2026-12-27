@@ -9,6 +9,7 @@ package app.morphe.extension.instagram.settings;
 import static app.morphe.extension.instagram.utils.IgStr.str;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
@@ -17,16 +18,19 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.app.Fragment;
 import android.app.FragmentManager;
+import android.webkit.URLUtil;
 
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.crimera.legacydownloader.FolderPickerFragment;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
+import app.morphe.extension.crimera.sheet.SheetUtils;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.dm.DeletedMessagesActivity;
 import app.morphe.extension.instagram.patches.instants.InstantsVaultActivity;
 import app.morphe.extension.instagram.settings.preference.fragments.BackupPrefFragment;
 import app.morphe.extension.instagram.settings.preference.fragments.RestorePrefFragment;
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.Utils;
 
 public class ActivityHook {
 
@@ -63,7 +67,7 @@ public class ActivityHook {
 
     private static void launchActivity(Context context, Intent intent) {
         try {
-            Activity currentActivity = app.morphe.extension.shared.Utils.getActivity();
+            Activity currentActivity = Utils.getActivity();
             if (currentActivity != null && !currentActivity.isFinishing() && !currentActivity.isDestroyed()) {
                 currentActivity.startActivity(intent);
                 return;
@@ -260,18 +264,32 @@ public class ActivityHook {
         launchActivity(ctx, intent);
     }
 
-    public static void handleUrlIntent(Boolean isVideo, String mediaUrl) {
-        String dataType = "image/*";
-        String exportHeaderString = str("piko_open_image_with");
-        if (isVideo) {
-            dataType = "video/*";
-            exportHeaderString = str("piko_open_video_with");
+    public static void openMediaExternally(Context context, String mediaUrl, boolean isVideo) {
+        openMediaExternally(context, mediaUrl,
+                isVideo ? "video/*" : "image/*",
+                isVideo ? "piko_open_video_with" : "piko_open_image_with");
+    }
+
+    public static void openAudioExternally(Context context, String mediaUrl) {
+        openMediaExternally(context, mediaUrl, "audio/*", "piko_open_voice_with_player");
+    }
+
+    private static void openMediaExternally(Context context, String mediaUrl,
+                                            String mimeType, String chooserTitleKey) {
+        if (!URLUtil.isNetworkUrl(mediaUrl)) {
+            Utils.showToastShort(str("piko_media_link_unavailable"));
+            return;
         }
 
-        Uri uri = Uri.parse(mediaUrl);
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(uri, dataType);
-        Intent chooserIntent = Intent.createChooser(intent, exportHeaderString);
-        PikoUtils.launchIntent(chooserIntent);
+        Intent intent = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(mediaUrl), mimeType);
+        if (SheetUtils.findActivity(context) == null) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+
+        try {
+            context.startActivity(intent);
+        } catch (ActivityNotFoundException e) {
+            launchActivity(context, Intent.createChooser(intent, str(chooserTitleKey)));
+        }
     }
 }

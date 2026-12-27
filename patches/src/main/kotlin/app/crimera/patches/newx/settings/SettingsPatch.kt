@@ -32,8 +32,7 @@ internal val newXSettingsPatch =
             addAppResources("newx")
             prepareSettingsRegistryLoad()
 
-            val target = resolveSettingsRowModelTarget()
-            patchSettingsRowModel(target) { iconType -> pikoSettingsIconGetter(iconType) }
+            hookSettingsRowModel()
 
             // sharedExtensionPatch finalizes after this patch and inserts Utils.setContext at
             // index zero, so registry loading always follows shared context initialization. The
@@ -49,7 +48,7 @@ internal fun resolveSettingsIconField(iconType: String): FieldReference =
     resolveNewXIconField(iconType, "ic_vector_settings_stroke", "settings")
 
 internal fun resolveNewXIconField(
-    iconType: String,
+    iconType: String? = null,
     drawableName: String,
     label: String,
 ): FieldReference {
@@ -65,12 +64,12 @@ internal fun resolveNewXIconField(
     val fields =
         fingerprint.scopedMatchAll().mapNotNull { match ->
             val literalIndex = match.instructionMatches.single().index
-            match.method.instructions
-                .drop(literalIndex + 1)
-                .take(4)
-                .firstOrNull {
+            match.originalMethod.implementation?.instructions
+                ?.drop(literalIndex + 1)
+                ?.take(4)
+                ?.firstOrNull {
                     it.opcode == Opcode.SPUT_OBJECT &&
-                        it.getReference<FieldReference>()?.type == iconType
+                        (iconType == null || it.getReference<FieldReference>()?.type == iconType)
                 }?.getReference<FieldReference>()
         }.distinctBy(FieldReference::toString)
 

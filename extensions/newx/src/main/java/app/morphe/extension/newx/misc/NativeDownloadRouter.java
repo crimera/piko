@@ -44,16 +44,34 @@ public final class NativeDownloadRouter {
     /**
      * Attempts to take over a native download.
      *
-     * @param post the NewX post model the media belongs to, or null when the caller has none
+     * @param post the NewX timeline post item the media belongs to, or null when the caller has none
      * @param url the resolved media URL
      * @param mimeType the content type the app resolved for the URL
      * @return true when the SAF pipeline accepted the download; false to keep the native flow
      */
     public static boolean route(Object post, String url, String mimeType) {
         try {
-            return routeOrFallback(post, url, mimeType);
+            return routeOrFallback(post, url, mimeType, false);
         } catch (RuntimeException exception) {
             NewXLogger.printException(() -> "Failed to route the NewX native download", exception);
+            return false;
+        }
+    }
+
+    /**
+     * Attempts to take over a native download whose caller holds the contextual post itself
+     * rather than a timeline post item, such as the gallery viewer's Save button.
+     *
+     * @param contextualPost the contextual post the media belongs to, or null when unavailable
+     * @param url the resolved media URL
+     * @param mimeType the content type the app resolved for the URL
+     * @return true when the SAF pipeline accepted the download; false to keep the native flow
+     */
+    public static boolean routeContextualPost(Object contextualPost, String url, String mimeType) {
+        try {
+            return routeOrFallback(contextualPost, url, mimeType, true);
+        } catch (RuntimeException exception) {
+            NewXLogger.printException(() -> "Failed to route the NewX gallery download", exception);
             return false;
         }
     }
@@ -61,7 +79,8 @@ public final class NativeDownloadRouter {
     private static boolean routeOrFallback(
             Object post,
             String url,
-            String mimeType
+            String mimeType,
+            boolean contextualPost
     ) {
         if (!DownloadSettings.redirectNativeDownloads()) return false;
         if (!NewXUtils.isHttpUrl(url)) return false;
@@ -87,7 +106,9 @@ public final class NativeDownloadRouter {
         int index = 0;
         int mediaCount = 1;
         try {
-            int[] position = InlineDownloadButton.mediaPosition(post, url);
+            int[] position = contextualPost
+                    ? InlineDownloadButton.contextualMediaPosition(post, url)
+                    : InlineDownloadButton.mediaPosition(post, url);
             if (position != null) {
                 index = position[0];
                 mediaCount = position[1];

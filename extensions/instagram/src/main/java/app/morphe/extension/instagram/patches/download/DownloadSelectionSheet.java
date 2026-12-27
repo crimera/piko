@@ -39,10 +39,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.instagram.entity.ImageData;
 import app.morphe.extension.instagram.entity.MediaData;
 import app.morphe.extension.instagram.settings.preference.widgets.InstagramPreferenceStyle;
+import app.morphe.extension.instagram.utils.InstaUtils;
 import app.morphe.extension.instagram.utils.MediaUrls;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -114,7 +115,7 @@ final class DownloadSelectionSheet {
         header.setPadding(dp(20), dp(12), dp(8), 0);
         TextView title = text(str("piko_select_media_download"), 22, true);
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        ImageButton close = iconButton(UI.DRAWABLE_CLEAR, str("piko_close"));
+        ImageButton close = iconButton(InstagramUi.DRAWABLE_CLEAR, str("piko_close"));
         close.setOnClickListener(v -> dialog.cancel());
         header.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
         panel.addView(header);
@@ -227,7 +228,7 @@ final class DownloadSelectionSheet {
         background.setCornerRadius(dp(12));
         image.setBackground(background);
         image.setClipToOutline(true);
-        UI.setThemedIcon(image, video ? "tab_clips_drawable" : "instagram_photo_outline_24");
+        InstagramUi.setThemedIcon(image, video ? "tab_clips_drawable" : "instagram_photo_outline_24");
         int previewSize = dp(48);
         row.addView(image, new LinearLayout.LayoutParams(previewSize, previewSize));
         List<String> urls = thumbnailUrls(item, previewSize);
@@ -242,7 +243,7 @@ final class DownloadSelectionSheet {
             try {
                 String url = item.getMediaLink();
                 if (url == null || url.isEmpty()) throw new IllegalStateException("Missing media link");
-                Utils.setClipboard(MediaUrls.forViewing(url));
+                InstaUtils.setClipboard(MediaUrls.forViewing(url));
                 Utils.showToastShort(str("piko_copied_media_link"));
             } catch (Exception e) {
                 Logger.printException(() -> "Could not copy selected media link", e);
@@ -294,7 +295,7 @@ final class DownloadSelectionSheet {
             if (Build.VERSION.SDK_INT < 30) {
                 flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
             }
-            decor.setSystemUiVisibility(UI.isDarkMode()
+            decor.setSystemUiVisibility(InstagramUi.isDarkMode()
                     ? flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
                     : flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
@@ -306,7 +307,7 @@ final class DownloadSelectionSheet {
         applyPressedBackground(button);
         button.setPadding(dp(12), dp(12), dp(12), dp(12));
         button.setContentDescription(description);
-        UI.setThemedIcon(button, drawable);
+        InstagramUi.setThemedIcon(button, drawable);
         return button;
     }
 

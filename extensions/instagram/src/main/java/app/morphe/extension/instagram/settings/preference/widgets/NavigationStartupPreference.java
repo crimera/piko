@@ -45,7 +45,7 @@ public class NavigationStartupPreference extends ListPreference {
         config = NavigationBarPatch.loadConfig();
         List<StartupChoice> choices = new ArrayList<>();
         for (Tab tab : config.order()) {
-            if (tab == Tab.CREATE || !config.visible().contains(tab)) continue;
+            if (!tab.canStart() || !config.visible().contains(tab)) continue;
             choices.add(tab);
             if (tab == Tab.HOME) Collections.addAll(choices, HomeFeed.values());
         }
@@ -64,7 +64,7 @@ public class NavigationStartupPreference extends ListPreference {
     private boolean saveStartup(Preference preference, Object value) {
         if (!(value instanceof String)) return false;
         StartupChoice choice = StartupChoice.fromKey((String) value);
-        if (choice == null || choice == Tab.CREATE || !config.visible().contains(choice.navigationTab())) return false;
+        if (choice == null || !config.visible().contains(choice.navigationTab())) return false;
         if (!NavigationBarPatch.saveConfig(config.order(), config.visible(), choice)) return false;
         config = NavigationBarPatch.loadConfig();
         return true;

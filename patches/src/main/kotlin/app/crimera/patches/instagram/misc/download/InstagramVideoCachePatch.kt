@@ -72,7 +72,7 @@ internal val instagramVideoCachePatch = patch {
         if (spanLongs.size != 3 || spanLongs.distinct().size != 3 ||
             spanLongs.any { it.definingClass != spanClass.type || it.type != "J" }
         ) throw PatchException("Unexpected video cache span description")
-        val lookup = Fingerprint(definingClass = VIDEO_CACHE, name = "openTrack")
+        val lookup = Fingerprint(definingClass = VIDEO_CACHE, name = "openCompleteCopy")
         lookup.changeString("videoCacheField", cache.name)
         lookup.changeString("videoSpansMethod", spans.name)
         lookup.changeString("videoContentLengthMethod", length.name)
@@ -92,19 +92,12 @@ internal val instagramVideoCachePatch = patch {
         val key = result.registersUsed.single()
         val index = keyCall.index + 2
         if (key == url) throw PatchException("Video cache key overwrote its URI")
-        val inputs = listOf(url, key)
-        val high = inputs.filter { it > 15 }
-        val scratch = open.reserveFreeRegisters(index, 1 + high.size, 15, open.parameterBlock() + inputs)
-        val managerReg = scratch.first()
-        val staging = high.zip(scratch.drop(1)).toMap()
-        val urlReg = staging[url] ?: url
-        val keyReg = staging[key] ?: key
-        val moves = staging.entries.joinToString("\n") { (from, to) -> moveObject(to, from) }
-        open.addInstructions(index, """
-            move-object/from16 v$managerReg, p0
-            iget-object v$managerReg, v$managerReg, $manager
-            $moves
-            invoke-static {v$managerReg, v$urlReg, v$keyReg}, $VIDEO_CACHE->remember(Ljava/lang/Object;$URI$STRING)V
-        """.trimIndent())
+        open.addInstructions(
+            index,
+            """
+            iget-object t0, p0, $manager
+            invoke-static {t0, v$url, v$key}, $VIDEO_CACHE->remember(Ljava/lang/Object;$URI$STRING)V
+            """.trimIndent(),
+        )
     }
 }

@@ -20,7 +20,7 @@ val newXPermanentShareLinksPatch =
         newXToggle(
             id = "newx.links.permanent_share_links",
             category = Categories.LINKS,
-            strings = settingStrings("piko_newx_permanent_share_links"),
+            strings = settingStrings("piko_newx_permanent_share_links_title", summary = "piko_newx_permanent_share_links_summary"),
             order = 510,
             defaultValue = false,
         )

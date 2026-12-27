@@ -21,6 +21,22 @@ public class VideoData extends Entity implements VideoVariant {
     }
 
     @Override
+    public double getFrameRate() {
+        MediaFormat video = cachedFormat == null ? null : cachedFormat.video;
+        if (video == null || !video.containsKey(MediaFormat.KEY_FRAME_RATE)) return 0;
+        try {
+            return video.getInteger(MediaFormat.KEY_FRAME_RATE);
+        } catch (ClassCastException ignored) {
+            // Some extractors store a fractional frame rate as a float.
+        }
+        try {
+            return video.getFloat(MediaFormat.KEY_FRAME_RATE);
+        } catch (ClassCastException ignored) {
+            return 0;
+        }
+    }
+
+    @Override
     public String getVideoCodec() {
         if (cachedFormat == null || cachedFormat.video == null) return "";
         String mime = cachedFormat.video.getString(MediaFormat.KEY_MIME);

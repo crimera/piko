@@ -10,18 +10,9 @@ import app.crimera.patches.twitter.misc.settings.settingsPatch
 import app.crimera.patches.twitter.utils.Constants
 import app.crimera.patches.twitter.utils.Constants.COMPATIBILITY_X
 import app.crimera.patches.twitter.utils.enableSettings
-import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
+import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod.Companion.toMutable
-import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
-
-private object MainActivityFingerprint : Fingerprint(
-    definingClass = "Lcom/twitter/app/main/MainActivity;",
-)
+import app.morphe.patcher.util.addMethod
 
 @Suppress("unused")
 val changelogsPatch =
@@ -34,32 +25,21 @@ val changelogsPatch =
         dependsOn(settingsPatch)
 
         execute {
-            MainActivityFingerprint.classDef.apply {
+            mutableClassDefBy("Lcom/twitter/app/main/MainActivity;").apply {
                 require(methods.none { it.name == "onCreate" }) {
                     "Main activity already has an onCreate method"
                 }
 
-                // Add missing method. Could override superclass onCreate but
-                // then extension hook is called multiple times by unrealted activities.
-                methods += ImmutableMethod(
-                    type,
-                    "onCreate",
-                    listOf(ImmutableMethodParameter("Landroid/os/Bundle;", null, null)),
-                    "V",
-                    AccessFlags.PUBLIC.value,
-                    null,
-                    null,
-                    MutableMethodImplementation(3)
-                ).toMutable().apply {
-                    addInstructions(
-                        0,
-                        """
-                            invoke-super {p0, p1}, ${superclass}->onCreate(Landroid/os/Bundle;)V
-                            invoke-static {p0}, ${Constants.PATCHES_DESCRIPTOR}/Changelogs;->showChangelog(Landroid/app/Activity;)V
-                            return-void
-                        """
-                    )
-                }
+                // Hooking the superclass would show the changelog in unrelated activities.
+                addMethod(
+                    name = "onCreate",
+                    parameters = listOf("Landroid/os/Bundle;"),
+                    smali = """
+                        invoke-super {p0, p1}, $superclass->onCreate(Landroid/os/Bundle;)V
+                        invoke-static {p0}, ${Constants.PATCHES_DESCRIPTOR}/Changelogs;->showChangelog(Landroid/app/Activity;)V
+                        return-void
+                    """.trimIndent(),
+                )
             }
 
             enableSettings("showChangelogsPatchEnabled")

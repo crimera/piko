@@ -36,13 +36,11 @@ val tweetEntityPatch =
 
             val tweetObjectMethods = TweetObjectFingerprint.classDef.methods
 
-            val getTextObjectFromTweetObjectMethodName =
-                tweetObjectMethods
-                    .first {
-                        it.returnType ==
-                            GetTextFromTextObjectFingerprint.classDef.type
-                    }.name
-            TweetShortTextFingerprint.changeFirstString(getTextObjectFromTweetObjectMethodName)
+            val textObjectType = GetTextFromTextObjectFingerprint.originalClassDef.type
+            val textGetter = tweetObjectMethods.singleOrNull {
+                it.parameterTypes.isEmpty() && it.returnType == textObjectType
+            } ?: throw PatchException("Expected one no-argument tweet text getter")
+            TweetShortTextFingerprint.changeFirstString(textGetter.name)
 
             val getTweetUserIdMethod =
                 tweetObjectMethods

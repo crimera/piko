@@ -10,26 +10,18 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         google()
-        maven {
-            name = "GitHubPackages"
-            url = uri("https://maven.pkg.github.com/MorpheApp/registry")
-            credentials {
-                username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR"))
-                password = providers.gradleProperty("gpr.key").getOrElse(System.getenv("GITHUB_TOKEN"))
-            }
-        }
     }
 }
 
 plugins {
-    id("app.morphe.patches") version "1.3.4"
+    id("software.morphe.patches") version "2.3.1"
 }
 
 dependencyResolutionManagement {
     repositories {
         maven {
             name = "PikoGitHubPackages"
-            url = uri("https://maven.pkg.github.com/crimera/piko-patches-library")
+            url = uri("https://maven.pkg.github.com/piko-org/piko-patches-library")
             credentials {
                 username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR") ?: "")
                 password = providers.gradleProperty("gpr.key").getOrElse(System.getenv("GITHUB_TOKEN") ?: "")
@@ -37,7 +29,7 @@ dependencyResolutionManagement {
         }
         maven {
             name = "BytecodeGitHubPackages"
-            url = uri("https://maven.pkg.github.com/crimera/morphe-bytecode")
+            url = uri("https://maven.pkg.github.com/piko-org/morphe-bytecode")
             credentials {
                 username = providers.gradleProperty("gpr.user").getOrElse(System.getenv("GITHUB_ACTOR") ?: "")
                 password = providers.gradleProperty("gpr.key").getOrElse(System.getenv("GITHUB_TOKEN") ?: "")

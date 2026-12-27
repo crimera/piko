@@ -292,6 +292,7 @@ public final class BookmarkFolderStore {
     private boolean loaded = false;
     private final List<BookmarkFolder> folders = new ArrayList<>();
     private final LinkedHashMap<String, SavedPost> posts = new LinkedHashMap<>();
+    private final Map<String, List<BookmarkFolder>> postFoldersIndex = new LinkedHashMap<>();
 
     BookmarkFolderStore(@Nullable File explicitStoreFile) {
         this.explicitStoreFile = explicitStoreFile;
@@ -322,11 +323,11 @@ public final class BookmarkFolderStore {
     public Set<String> folderIdsForPost(@Nullable Context context, String postId) {
         synchronized (lock) {
             ensureLoaded(context);
-            Set<String> result = new HashSet<>();
-            for (BookmarkFolder folder : folders) {
-                if (folder.postIds.contains(postId)) {
-                    result.add(folder.id);
-                }
+            List<BookmarkFolder> indexed = postFoldersIndex.get(postId);
+            if (indexed == null || indexed.isEmpty()) return Collections.emptySet();
+            Set<String> result = new HashSet<>(indexed.size());
+            for (BookmarkFolder folder : indexed) {
+                result.add(folder.id);
             }
             return result;
         }
@@ -335,13 +336,9 @@ public final class BookmarkFolderStore {
     public List<BookmarkFolder> foldersForPost(@Nullable Context context, String postId) {
         synchronized (lock) {
             ensureLoaded(context);
-            List<BookmarkFolder> result = new ArrayList<>();
-            for (BookmarkFolder folder : folders) {
-                if (folder.postIds.contains(postId)) {
-                    result.add(folder);
-                }
-            }
-            return result;
+            List<BookmarkFolder> indexed = postFoldersIndex.get(postId);
+            if (indexed == null || indexed.isEmpty()) return Collections.emptyList();
+            return new ArrayList<>(indexed);
         }
     }
 
@@ -358,6 +355,7 @@ public final class BookmarkFolderStore {
                     Collections.emptyList()
             );
             folders.add(0, folder);
+            rebuildPostFoldersIndex();
             persist(context);
             return folder;
         }
@@ -371,6 +369,7 @@ public final class BookmarkFolderStore {
             int index = indexOfFolder(folderId);
             if (index < 0) return false;
             folders.set(index, folders.get(index).withName(name));
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -383,6 +382,7 @@ public final class BookmarkFolderStore {
             if (index < 0) return false;
             folders.remove(index);
             pruneOrphanedPosts();
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -397,6 +397,7 @@ public final class BookmarkFolderStore {
             if (fromIndex == target) return false;
             BookmarkFolder folder = folders.remove(fromIndex);
             folders.add(target, folder);
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -412,6 +413,7 @@ public final class BookmarkFolderStore {
             if (fromIndex == target) return false;
             BookmarkFolder folder = folders.remove(fromIndex);
             folders.add(target, folder);
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -438,6 +440,7 @@ public final class BookmarkFolderStore {
             if (sameFolderOrder(folders, reordered)) return false;
             folders.clear();
             folders.addAll(reordered);
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -487,6 +490,7 @@ public final class BookmarkFolderStore {
             if (sameFolderOrder(folders, sorted)) return false;
             folders.clear();
             folders.addAll(sorted);
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -510,6 +514,7 @@ public final class BookmarkFolderStore {
                 updatedIds.add(post.id);
                 updatedIds.addAll(folder.postIds);
                 folders.set(index, folder.withPostIds(updatedIds));
+                rebuildPostFoldersIndex();
             }
             persist(context);
             return !alreadyInFolder;
@@ -540,6 +545,7 @@ public final class BookmarkFolderStore {
             }
             folders.set(index, folder.withPostIds(updatedIds));
             pruneOrphanedPosts();
+            rebuildPostFoldersIndex();
             persist(context);
             return true;
         }
@@ -659,6 +665,7 @@ public final class BookmarkFolderStore {
             }
 
             pruneOrphanedPosts();
+            rebuildPostFoldersIndex();
             persist(context);
             return new ImportSummary(foldersAdded, postsAdded);
         }
@@ -731,6 +738,20 @@ public final class BookmarkFolderStore {
         posts.keySet().retainAll(referenced);
     }
 
+    private void rebuildPostFoldersIndex() {
+        postFoldersIndex.clear();
+        for (BookmarkFolder folder : folders) {
+            for (String postId : folder.postIds) {
+                List<BookmarkFolder> list = postFoldersIndex.get(postId);
+                if (list == null) {
+                    list = new ArrayList<>(2);
+                    postFoldersIndex.put(postId, list);
+                }
+                list.add(folder);
+            }
+        }
+    }
+
     private void ensureLoaded(@Nullable Context context) {
         if (loaded) return;
         loaded = true;
@@ -740,6 +761,7 @@ public final class BookmarkFolderStore {
             JSONObject root = new JSONObject(readUtf8(file));
             folders.clear();
             posts.clear();
+            postFoldersIndex.clear();
 
             JSONObject postsObj = root.optJSONObject("posts");
             if (postsObj != null) {
@@ -766,6 +788,7 @@ public final class BookmarkFolderStore {
                     folders.add(new BookmarkFolder(id, name, createdAt, postIds));
                 }
             }
+            rebuildPostFoldersIndex();
         } catch (Exception exception) {
             NewXLogger.printException(() -> "Failed to read bookmark folders store", exception);
         }

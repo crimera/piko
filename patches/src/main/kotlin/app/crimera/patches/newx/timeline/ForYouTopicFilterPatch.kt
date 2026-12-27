@@ -3,9 +3,14 @@ package app.crimera.patches.newx.timeline
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
+import app.crimera.patches.newx.misc.inlineactions.valueReachesOnSomePath
+import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
 import app.crimera.patches.settings.SettingReadRegisterConstraint
@@ -27,7 +32,6 @@ import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.Match
 import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.instanceOf
@@ -76,7 +80,6 @@ private const val HOME_MODELS_PACKAGE = "Lcom/x/models/"
 private const val HOME_FILTER_GROUP_FILTER_TYPE_LABEL = "HomeFilterGroup(filterType="
 private const val HOME_FILTER_GROUP_OPTIONS_LABEL = ", options="
 private const val INTRINSICS_DESCRIPTOR = "Lkotlin/jvm/internal/Intrinsics;"
-private const val OBJECT_LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val INTEGER_DESCRIPTOR = "I"
 private const val CLEAR_AND_REFRESH_TIMELINE = "ClearAndRefreshTimeline"
 private const val REQUEST_SCROLL_TO_TOP = "RequestScrollToTop"
@@ -140,7 +143,7 @@ private data class ResolvedTimelineEvent(
 
 // The native page lookup is not kept: List.get and getOrNull read the same page, and the bridge
 // emits its own bounds-checked List.get.
-internal data class ResolvedForYouCurrentPageRefreshBridge(
+private data class ResolvedForYouCurrentPageRefreshBridge(
     val stateField: FieldReference,
     val stateGetter: MethodReference,
     val pagesType: String,
@@ -182,13 +185,13 @@ val newXForYouTopicFilterPatch =
                         val setting =
                             toggle(
                                 id = "newx.timeline.for_you_filtering.tab_hook",
-                                strings = settingStrings("piko_newx_for_you_tab_hook"),
+                                strings = settingStrings("piko_newx_for_you_tab_hook_title", summary = "piko_newx_for_you_tab_hook_summary"),
                                 order = 100,
                                 defaultValue = true,
                             )
                         customScreen(
                             id = "newx.content.topic_filtering.manage",
-                            strings = settingStrings("piko_newx_topic_filtering"),
+                            strings = settingStrings("piko_newx_topic_filtering_title", summary = "piko_newx_topic_filtering_summary"),
                             order = 200,
                             iconResourceName = "ic_vector_filter",
                             fragmentClassDescriptor = FOR_YOU_TOPIC_FILTER_FRAGMENT_DESCRIPTOR,
@@ -241,17 +244,10 @@ val newXForYouTopicFilterPatch =
                     "NewX For You page register is outside the identity guard's range: v$pageRegister",
                 )
             }
-            val additionalRegisters = scratchRegisters
-            val forYouPageComparisonRegister = additionalRegisters[0]
-            val forYouSingletonRegister = additionalRegisters[1]
+            val forYouPageComparisonRegister = reservedRegisterBase
+            val forYouSingletonRegister = reservedRegisterBase + 1
             val sheetResultRegister = forYouPageComparisonRegister
             val singletonField = tabHook.forYouSingletonField
-            if (forYouSingletonRegister != forYouPageComparisonRegister + 1) {
-                throw PatchException(
-                    "NewX For You identity registers must be contiguous for invoke-range: " +
-                        "page=v$forYouPageComparisonRegister, singleton=v$forYouSingletonRegister",
-                )
-            }
             // The old external label pointed at the original instruction at the insertion index, so
             // `Original` is the fall-through target: a path that reached the tab handler without the
             // sheet keeps skipping it, and branches into the handler stay on the original code.
@@ -279,15 +275,10 @@ val newXForYouTopicFilterPatch =
                 returnVoid()
             }
 
-            val matches = requestTarget.requestFingerprint.scopedMatchAll()
-            if (matches.size != 1) {
-                throw PatchException(
-                    "Expected one NewX For You topic request builder, found ${matches.size}: " +
-                        matches.joinToString { it.originalMethod.toString() },
-                )
-            }
-
-            val match = matches.single()
+            val match = requireExactlyOne(
+                "NewX For You topic request builder",
+                requestTarget.requestFingerprint.scopedMatchAll(),
+            ) { it.originalMethod.toString() }
             val method = match.method
             val constructorIndex = match.instructionMatches.last().index
             val constructorInstruction = method.instructions[constructorIndex]
@@ -302,9 +293,11 @@ val newXForYouTopicFilterPatch =
                 )
             }
 
-            val topicRegister = constructorInstruction.topicArgumentRegister(
+            val topicRegister = constructorInstruction.argumentRegister(
                 requestTarget.queryConstructor,
                 requestTarget.topicParameterIndex,
+            ) ?: throw PatchException(
+                "Unexpected NewX HomeTimeline constructor register span in $method: $constructorInstruction",
             )
             // The old insertion left incoming labels on the constructor call.
             method.insertHook(
@@ -334,31 +327,22 @@ private fun toStringClasses(
 private fun resolveForYouTabHook(
     currentPageRefreshEvent: ResolvedTimelineEvent,
     forYouPageTarget: ResolvedForYouPageTarget,
-    reselectedEventType: String?,
+    reselectedEventType: String,
 ): ResolvedForYouTabHook {
     val candidates = mutableListOf<ResolvedForYouTabHook>()
     // The hook branches on an instance-of check of the reselected event.
-    val eventCheckMethods = reselectedEventType?.let { eventType ->
-        Fingerprint(
-            returnType = "V",
-            filters = listOf(instanceOf(eventType)),
-        ).matchAllOrNull()
-    }.orEmpty()
+    val eventCheckMethods = Fingerprint(
+        returnType = "V",
+        filters = listOf(instanceOf(reselectedEventType)),
+    ).matchAllOrNull().orEmpty()
     eventCheckMethods.forEach { match ->
         val originalMethod = match.originalMethod
         if (originalMethod.parameterTypes.size == 1) {
-            val modernHookCandidate = reselectedEventType?.let { eventType ->
-                originalMethod.resolveModernForYouTabHook(forYouPageTarget, eventType)
-            }
+            val modernHookCandidate =
+                originalMethod.resolveModernForYouTabHook(forYouPageTarget, reselectedEventType)
             if (modernHookCandidate != null) {
-                val mutableClass = mutableClassDefBy(match.originalClassDef.type)
-                val mutableMethod = mutableClass.methods.singleOrNull { method ->
-                    method.name == originalMethod.name &&
-                        method.returnType == originalMethod.returnType &&
-                        method.parameterTypes == originalMethod.parameterTypes
-                } ?: throw PatchException(
-                    "NewX modern For You tab event hook is not mutable: $originalMethod",
-                )
+                val (mutableClass, mutableMethod) =
+                    originalMethod.resolveMutableMethodOwner("NewX modern For You tab event hook is not mutable")
                 val refreshBridge = requireExactlyOne(
                     "NewX For You refresh controller for $originalMethod",
                     mutableClass.methods.flatMap { method ->
@@ -393,42 +377,27 @@ private fun resolveForYouTabHook(
             }
         }
     }
-    if (candidates.size != 1) {
-        throw PatchException(
-            "Expected one NewX For You tab event hook, found ${candidates.size}: " +
-                candidates.joinToString { "${it.method.definingClass}->${it.method.name}${it.method.parameterTypes}" },
-        )
+    return requireExactlyOne("NewX For You tab event hook", candidates) {
+        "${it.method.definingClass}->${it.method.name}${it.method.parameterTypes}"
     }
-    return candidates.single()
 }
 
-private fun resolveForYouReselectedEventType(): String? {
-    val candidates =
-        toStringClasses("OnTabReselected(tabIndex=", StringComparisonType.CONTAINS).map { it.type }
-    if (candidates.size > 1) {
-        throw PatchException(
-            "Expected one NewX OnTabReselected event class, found ${candidates.size}: " +
-                candidates.joinToString(),
-        )
-    }
-    return candidates.singleOrNull()
-}
+private fun resolveForYouReselectedEventType(): String =
+    requireExactlyOne(
+        "NewX OnTabReselected event class",
+        toStringClasses("OnTabReselected(tabIndex=", StringComparisonType.CONTAINS).map { it.type },
+    )
 
 private fun resolveForYouPageTarget(): ResolvedForYouPageTarget {
-    val candidates = toStringClasses("ForYou", StringComparisonType.EQUALS).flatMap { classDef ->
-        classDef.fields.filter { field ->
-            AccessFlags.STATIC.isSet(field.accessFlags) &&
-                field.type == classDef.type
-        }.map { field -> classDef to field }
-    }
-    if (candidates.size != 1) {
-        throw PatchException(
-            "Expected one NewX For You page singleton, found ${candidates.size}: " +
-                candidates.joinToString { (classDef, field) -> "${classDef.type}->$field" },
-        )
-    }
-
-    val (forYouClass, singletonField) = candidates.single()
+    val (forYouClass, singletonField) = requireExactlyOne(
+        "NewX For You page singleton",
+        toStringClasses("ForYou", StringComparisonType.EQUALS).flatMap { classDef ->
+            classDef.fields.filter { field ->
+                AccessFlags.STATIC.isSet(field.accessFlags) &&
+                    field.type == classDef.type
+            }.map { field -> classDef to field }
+        },
+    ) { (classDef, field) -> "${classDef.type}->$field" }
     val modelTypes = linkedSetOf<String>()
     fun addType(type: String?) {
         if (type == null || type == OBJECT_DESCRIPTOR || !modelTypes.add(type)) return
@@ -477,13 +446,7 @@ private fun Method.resolveModernForYouTabHook(
             Triple(instanceOfIndex, branchIndex, eventCastIndex)
         }
     if (eventBranches.isEmpty()) return null
-    if (eventBranches.size != 1) {
-        throw PatchException(
-            "Expected one NewX modern For You reselection event branch, found " +
-                "${eventBranches.size}: ${eventBranches.joinToString()}",
-        )
-    }
-    val eventBranch = eventBranches.single()
+    val eventBranch = requireExactlyOne("NewX modern For You reselection event branch", eventBranches)
     val hookCandidates = mutableListOf<ResolvedModernForYouTabHook>()
     for ((pageLookupIndex, pageLookupInstruction) in instructions.withIndex()
         .drop(eventBranch.third + 1)) {
@@ -493,7 +456,7 @@ private fun Method.resolveModernForYouTabHook(
             pageLookup.name != "getOrNull" ||
             pageLookup.returnType != OBJECT_DESCRIPTOR ||
             pageLookup.parameterTypes.map(CharSequence::toString) !=
-                listOf(OBJECT_LIST_DESCRIPTOR, INTEGER_DESCRIPTOR)
+                listOf(LIST_DESCRIPTOR, INTEGER_DESCRIPTOR)
         ) {
             continue
         }
@@ -563,13 +526,10 @@ private fun Method.resolveModernForYouTabHook(
             )
         }
     }
-    if (hookCandidates.size != 1) {
-        throw PatchException(
-            "Expected one NewX modern For You tab hook after the reselection event, found " +
-                "${hookCandidates.size}: ${hookCandidates.joinToString()}",
-        )
-    }
-    return hookCandidates.single()
+    return requireExactlyOne(
+        "NewX modern For You tab hook after the reselection event",
+        hookCandidates,
+    )
 }
 
 private fun installForYouRefreshBridge(
@@ -621,32 +581,24 @@ private fun installForYouRefreshBridge(
 private fun resolveSingletonTimelineEvent(
     eventLabel: String,
 ): ResolvedTimelineEvent {
-    val eventClasses = toStringClasses(eventLabel, StringComparisonType.CONTAINS)
-    if (eventClasses.size != 1) {
-        throw PatchException(
-            "Expected one NewX $eventLabel event class, found " +
-                "${eventClasses.size}: ${eventClasses.joinToString { it.type }}",
-        )
-    }
-
-    val eventClass = eventClasses.single()
-    val fields = eventClass.fields.filter { field ->
-        AccessFlags.STATIC.isSet(field.accessFlags) &&
-            field.type == eventClass.type
-    }
-    if (fields.size != 1) {
-        throw PatchException(
-            "Expected one NewX $eventLabel singleton field in ${eventClass.type}, " +
-                "found ${fields.size}: ${fields.joinToString()}",
-        )
-    }
+    val eventClass = requireExactlyOne(
+        "NewX $eventLabel event class",
+        toStringClasses(eventLabel, StringComparisonType.CONTAINS),
+    ) { it.type }
+    val singletonField = requireExactlyOne(
+        "NewX $eventLabel singleton field in ${eventClass.type}",
+        eventClass.fields.filter { field ->
+            AccessFlags.STATIC.isSet(field.accessFlags) &&
+                field.type == eventClass.type
+        },
+    )
     val dispatchParameterTypes = eventClass.interfaces.map(CharSequence::toString).toSet()
     if (dispatchParameterTypes.isEmpty()) {
         throw PatchException(
             "NewX $eventLabel event class ${eventClass.type} has no dispatch interface",
         )
     }
-    return ResolvedTimelineEvent(fields.single(), dispatchParameterTypes)
+    return ResolvedTimelineEvent(singletonField, dispatchParameterTypes)
 }
 
 /** One read of the tab handler's pages state: `this.F` → `F.getter()` → `check-cast Pages` → `Pages.field`. */
@@ -743,7 +695,7 @@ private fun Method.pagesStateReadAt(
  * The `as?` joins merge the cast value with null, so the instance, controller and dispatch links are
  * proven on the paths leaving their source.
  */
-internal fun Method.resolveProvenForYouCurrentPageRefreshBridges(
+private fun Method.resolveProvenForYouCurrentPageRefreshBridges(
     dispatchParameterTypes: Set<String>,
 ): List<ResolvedForYouCurrentPageRefreshBridge> {
     if (AccessFlags.STATIC.isSet(accessFlags)) return emptyList()
@@ -772,7 +724,7 @@ internal fun Method.resolveProvenForYouCurrentPageRefreshBridges(
                 .distinct()
                 .singleOrNull()
 
-        val listRead = pagesReadFor(Opcode.IGET_OBJECT, OBJECT_LIST_DESCRIPTOR, lookupCall.registerC) ?: continue
+        val listRead = pagesReadFor(Opcode.IGET_OBJECT, LIST_DESCRIPTOR, lookupCall.registerC) ?: continue
         val indexRead = pagesReadFor(Opcode.IGET, INTEGER_DESCRIPTOR, lookupCall.registerD) ?: continue
         if (listRead.stateField.toString() != indexRead.stateField.toString() ||
             listRead.stateGetter.toString() != indexRead.stateGetter.toString() ||
@@ -952,36 +904,25 @@ private fun Block.emitForYouCurrentPageRefresh(
 }
 
 private fun patchHomeFilterGroupConstructor() {
-    val matches = HomeFilterGroupFingerprint.scopedMatchAll()
-    if (matches.size != 1) {
-        throw PatchException(
-            "Expected one NewX HomeTimelineFilters group model, found ${matches.size}: " +
-                matches.joinToString { it.originalMethod.toString() },
-        )
-    }
-
-    val match = matches.single()
+    val match = requireExactlyOne(
+        "NewX HomeTimelineFilters group model",
+        HomeFilterGroupFingerprint.scopedMatchAll(),
+    ) { it.originalMethod.toString() }
     val filterTypeField = match.fieldForToStringLabel(HOME_FILTER_GROUP_FILTER_TYPE_LABEL)
     val optionsField = match.fieldForToStringLabel(HOME_FILTER_GROUP_OPTIONS_LABEL)
-    val parameterTypes = { method: Method -> method.parameterTypes.map(CharSequence::toString) }
-    val constructors = match.classDef.methods.filter { method ->
-        val parameters = parameterTypes(method)
-        method.name == "<init>" &&
-            method.returnType == "V" &&
-            parameters.size == 4 &&
-            parameters[0].startsWith(HOME_MODELS_PACKAGE) &&
-            parameters[1] == STRING_DESCRIPTOR &&
-            parameters[2] == "Z" &&
-            parameters[3] in listOf(LIST_DESCRIPTOR, ARRAY_LIST_DESCRIPTOR)
-    }
-    if (constructors.size != 1) {
-        throw PatchException(
-            "Expected one NewX HomeTimelineFilters group constructor, found " +
-                "${constructors.size}: ${constructors.joinToString()}",
-        )
-    }
-
-    val constructor = constructors.single()
+    val constructor = requireExactlyOne(
+        "NewX HomeTimelineFilters group constructor",
+        match.classDef.methods.filter { method ->
+            val parameters = method.parameterTypes.map(CharSequence::toString)
+            method.name == "<init>" &&
+                method.returnType == "V" &&
+                parameters.size == 4 &&
+                parameters[0].startsWith(HOME_MODELS_PACKAGE) &&
+                parameters[1] == STRING_DESCRIPTOR &&
+                parameters[2] == "Z" &&
+                parameters[3] in listOf(LIST_DESCRIPTOR, ARRAY_LIST_DESCRIPTOR)
+        },
+    )
     val filterTypeParameterIndex = constructor.parameterIndexForField(filterTypeField)
     val optionsParameterIndex = constructor.parameterIndexForField(
         optionsField,
@@ -994,18 +935,14 @@ private fun patchHomeFilterGroupConstructor() {
         )
     }
 
-    val superCandidates = constructor.instructions.withIndex().filter { (_, instruction) ->
-        if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
-        val reference = instruction.getReference<MethodReference>() ?: return@filter false
-        reference.name == "<init>" && reference.definingClass != constructor.definingClass
-    }
-    if (superCandidates.size != 1) {
-        throw PatchException(
-            "Expected one NewX HomeTimelineFilters group super call, found " +
-                "${superCandidates.size}: ${superCandidates.joinToString()}",
-        )
-    }
-    val superIndex = superCandidates.single().index
+    val superIndex = requireExactlyOne(
+        "NewX HomeTimelineFilters group super call",
+        constructor.instructions.withIndex().filter { (_, instruction) ->
+            if (instruction.opcode != Opcode.INVOKE_DIRECT) return@filter false
+            val reference = instruction.getReference<MethodReference>() ?: return@filter false
+            reference.name == "<init>" && reference.definingClass != constructor.definingClass
+        },
+    ).index
 
     // `p1` is the filter type and `p4` the options list; both parameters are single-word on this
     // constructor, so the slots are plain receiver offsets. The old insertion left incoming labels
@@ -1024,37 +961,36 @@ private fun patchHomeFilterGroupConstructor() {
 }
 
 private fun resolveForYouRequestTarget(): ResolvedForYouRequestTarget {
-    val queryMatches = HomeTimelineQueryFingerprint.scopedMatchAll()
-    if (queryMatches.size != 1) {
+    val queryClass = requireExactlyOne(
+        "NewX HomeTimeline query class",
+        HomeTimelineQueryFingerprint.scopedMatchAll(),
+    ) { it.originalClassDef.type }.originalClassDef
+    val queryDocument = requireExactlyOne(
+        "NewX HomeTimeline query document",
+        queryClass.methods.filter { method ->
+            method.returnType == STRING_DESCRIPTOR && method.containsStringFragment("query HomeTimeline(")
+        },
+    )
+    val topicWriter = requireExactlyOne(
+        "NewX HomeTimeline topic_ids writer",
+        queryClass.methods.filter { method ->
+            method.returnType == "V" && method.containsStringFragment("topic_ids")
+        },
+    )
+    if (!queryDocument.containsStringFragment("home_timeline_urt") ||
+        !queryDocument.containsStringFragment("topic_ids:")
+    ) {
         throw PatchException(
-            "Expected one NewX HomeTimeline query class, found ${queryMatches.size}: " +
-                queryMatches.joinToString { it.originalClassDef.type },
+            "NewX HomeTimeline query does not serialize the expected topic_ids argument: $queryDocument",
         )
     }
-
-    val queryClass = queryMatches.single().originalClassDef
-    val queryDocuments = queryClass.methods.filter { method ->
-        method.returnType == STRING_DESCRIPTOR && method.containsStringFragment("query HomeTimeline(")
-    }
-    val topicWriters = queryClass.methods.filter { method ->
-        method.returnType == "V" && method.containsStringFragment("topic_ids")
-    }
-    if (queryDocuments.size != 1 ||
-        !queryDocuments.single().containsStringFragment("home_timeline_urt") ||
-        !queryDocuments.single().containsStringFragment("topic_ids:") ||
-        topicWriters.size != 1) {
-        throw PatchException(
-            "NewX HomeTimeline query does not serialize the expected topic_ids argument: " +
-                "documents=${queryDocuments.joinToString { it.toString() }}, " +
-                "writers=${topicWriters.joinToString { it.toString() }}",
-        )
-    }
-    val topicField = topicWriters.single().fieldForSerializedArgument(
+    val topicField = topicWriter.fieldForSerializedArgument(
         argumentName = "topic_ids",
         ownerDescriptor = queryClass.type,
         expectedFieldType = LIST_DESCRIPTOR,
     )
-    val constructorCandidates =
+    val (constructor, topicParameterIndex) = requireExactlyOne(
+        "NewX HomeTimeline constructor carrying topic_ids",
         queryClass.methods.mapNotNull { constructor ->
             if (constructor.name != "<init>" || constructor.returnType != "V") return@mapNotNull null
             val topicParameterIndex = constructor.parameterIndexForField(
@@ -1062,16 +998,8 @@ private fun resolveForYouRequestTarget(): ResolvedForYouRequestTarget {
                 setOf(LIST_DESCRIPTOR),
             ) ?: return@mapNotNull null
             constructor to topicParameterIndex
-        }
-
-    if (constructorCandidates.size != 1) {
-        throw PatchException(
-            "Expected one NewX HomeTimeline constructor carrying topic_ids, found " +
-                "${constructorCandidates.size}: ${constructorCandidates.joinToString { it.first.toString() }}",
-        )
-    }
-
-    val (constructor, topicParameterIndex) = constructorCandidates.single()
+        },
+    ) { it.first.toString() }
     val constructorParameters = constructor.parameterTypes.map(CharSequence::toString)
     // 12.27/12.28 build the For You request in a (Object,Object)→Object lambda; 12.29 R8-moved
     // the body into a typed repository method returning the query class. In later builds R8
@@ -1104,109 +1032,43 @@ private fun Method.parameterIndexForField(
     field: FieldReference,
     expectedParameterTypes: Set<String> = emptySet(),
 ): Int? {
-    val implementation = implementation ?: return null
-    val instructions = implementation.instructions.toList()
-    val thisRegister = implementation.registerCount -
-        parameterTypes.sumOf { type -> type.toString().registerWidth() } - 1
-    val writes =
-        instructions.withIndex().filter { (_, instruction) ->
-            instruction.opcode == Opcode.IPUT_OBJECT &&
-                instruction.getReference<FieldReference>()?.toString() == field.toString()
-        }
+    val instructions = implementation?.instructions?.toList() ?: return null
+    val thisRegister = p0Register
     val write = requireAtMostOne(
         label = "NewX parameter field write for $field in $this",
-        candidates = writes,
+        candidates = instructions.withIndex().filter { (_, instruction) ->
+            instruction.opcode == Opcode.IPUT_OBJECT &&
+                instruction.getReference<FieldReference>()?.toString() == field.toString()
+        },
     ) ?: return null
     val writeInstruction = write.value as? TwoRegisterInstruction ?: return null
-    val sourceRegisters = if (writeInstruction.registerB == thisRegister) {
-        listOf(
-            writeInstruction.registerA,
-            instructions.resolveObjectOriginRegister(write.index, writeInstruction.registerA),
-        )
-    } else {
-        listOf(instructions.resolveObjectOriginRegister(write.index, writeInstruction.registerA))
+    if (writeInstruction.registerB != thisRegister &&
+        !provesParameterValue(write.index, writeInstruction.registerB, thisRegister)
+    ) {
+        return null
     }
-    val parameterCandidates = sourceRegisters.asSequence()
-        .mapNotNull { sourceRegister ->
-            parameterTypes.indexOfRegister(sourceRegister, thisRegister)
+    val parameterCandidates = parameterTypes.indices.filter { parameterIndex ->
+        if (expectedParameterTypes.isNotEmpty() && parameterTypes[parameterIndex].toString() !in expectedParameterTypes) {
+            return@filter false
         }
-        .distinct()
-        .filter { parameterIndex ->
-            expectedParameterTypes.isEmpty() ||
-                parameterTypes[parameterIndex].toString() in expectedParameterTypes
-        }
-        .toList()
+        val paramReg = parameterRegister(parameterIndex)
+        provesParameterValue(write.index, writeInstruction.registerA, paramReg) ||
+            instructions.take(write.index).withIndex().any { (moveIndex, instruction) ->
+                instruction.opcode in OBJECT_MOVE_OPCODES &&
+                    instruction is TwoRegisterInstruction &&
+                    provesParameterValue(moveIndex, instruction.registerB, paramReg) &&
+                    valueReachesOnSomePath(moveIndex, instruction.registerA, write.index, writeInstruction.registerA)
+            }
+    }
     return requireAtMostOne(
         label = "NewX parameter index candidates for field $field",
         candidates = parameterCandidates,
     )
 }
 
-private fun List<CharSequence>.indexOfRegister(
-    register: Int,
-    receiverRegister: Int,
-): Int? {
-    var parameterRegister = receiverRegister + 1
-    val parameterIndex = indexOfFirst { parameterType ->
-        val matches = parameterRegister == register
-        parameterRegister += parameterType.toString().registerWidth()
-        matches
-    }
-    return parameterIndex.takeIf { it >= 0 }
-}
-
-private val MOVE_OBJECT_OPCODES =
-    setOf(Opcode.MOVE_OBJECT, Opcode.MOVE_OBJECT_FROM16, Opcode.MOVE_OBJECT_16)
-
-private fun List<Instruction>.resolveObjectOriginRegister(
-    writeIndex: Int,
-    destinationRegister: Int,
-): Int {
-    var register = destinationRegister
-    var searchEnd = writeIndex
-    val visitedRegisters = mutableSetOf<Int>()
-    while (visitedRegisters.add(register)) {
-        val move =
-            (searchEnd - 1 downTo 0).firstOrNull { index ->
-                val instruction = this[index]
-                if (instruction.opcode !in MOVE_OBJECT_OPCODES) return@firstOrNull false
-                val moveInstruction = instruction as? TwoRegisterInstruction ?: return@firstOrNull false
-                moveInstruction.registerA == register
-            } ?: return register
-        val moveInstruction = this[move] as TwoRegisterInstruction
-        register = moveInstruction.registerB
-        searchEnd = move
-    }
-    return register
-}
-
-private fun Instruction.topicArgumentRegister(
-    constructor: Method,
-    topicParameterIndex: Int,
-): Int {
-    val argumentRegisters = registersUsed
-    val parameterTypes = constructor.parameterTypes.map(CharSequence::toString)
-    val expectedRegisterCount = 1 + parameterTypes.sumOf { type -> type.registerWidth() }
-    if (argumentRegisters.size != expectedRegisterCount) {
-        throw PatchException(
-            "Unexpected NewX HomeTimeline constructor register span: " +
-                "expected $expectedRegisterCount, found ${argumentRegisters.size}",
-        )
-    }
-    val argumentOffset =
-        1 + parameterTypes
-            .take(topicParameterIndex)
-            .sumOf { type -> type.registerWidth() }
-    return argumentRegisters[argumentOffset]
-}
-
-private fun String.registerWidth(): Int = if (this == "J" || this == "D") 2 else 1
-
 private fun Method.containsStringFragment(fragment: String): Boolean =
     implementation?.instructions?.any { instruction ->
-        instruction.getReference<com.android.tools.smali.dexlib2.iface.reference.StringReference>()
-            ?.string
-            ?.contains(fragment) == true
+        instruction.getReference<StringReference>()?.string?.contains(fragment) == true
     } == true
 
 private fun Method.fieldForSerializedArgument(
@@ -1215,17 +1077,12 @@ private fun Method.fieldForSerializedArgument(
     expectedFieldType: String,
 ): FieldReference {
     val instructions = implementation?.instructions?.toList().orEmpty()
-    val argumentIndices = instructions.withIndex().filter { (_, instruction) ->
-        instruction.getReference<StringReference>()?.string == argumentName
-    }
-    if (argumentIndices.size != 1) {
-        throw PatchException(
-            "Expected one NewX serialized argument '$argumentName' in $this, found " +
-                "${argumentIndices.size}",
-        )
-    }
-
-    val argumentIndex = argumentIndices.single().index
+    val argumentIndex = requireExactlyOne(
+        "NewX serialized argument '$argumentName' in $this",
+        instructions.withIndex().filter { (_, instruction) ->
+            instruction.getReference<StringReference>()?.string == argumentName
+        },
+    ).index
     val nextArgumentIndex = instructions.withIndex()
         .drop(argumentIndex + 1)
         .firstOrNull { (_, instruction) ->

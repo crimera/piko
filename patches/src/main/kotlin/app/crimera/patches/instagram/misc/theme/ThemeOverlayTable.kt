@@ -8,6 +8,7 @@ package app.crimera.patches.instagram.misc.theme
 
 import com.reandroid.apk.xmlencoder.XMLTableBlockEncoder
 import com.reandroid.arsc.base.Block
+import org.w3c.dom.Element
 import java.io.File
 import java.nio.file.Files
 import javax.xml.parsers.DocumentBuilderFactory
@@ -34,13 +35,12 @@ internal data class OverlayValues(
 
 internal fun buildThemeOverlayTable(
     sourceManifest: File,
-    sourcePublic: File,
+    publicResources: OverlayPublicResources,
     packageName: String,
     outputFile: File,
     values: OverlayValues,
 ): File {
     require(sourceManifest.isFile)
-    require(sourcePublic.isFile)
     require(packageName.isNotBlank())
     require(values.day.keys == values.night.keys)
 
@@ -52,11 +52,7 @@ internal fun buildThemeOverlayTable(
         val targetPackage = workRoot.resolve("resources/$packageName")
         val targetValues = targetPackage.resolve("res/values")
         targetValues.mkdirs()
-        writePublicSubset(
-            source = sourcePublic,
-            output = targetValues.resolve("public.xml"),
-            values = values,
-        )
+        publicResources.writeSubset(targetValues.resolve("public.xml"), values)
 
         writeValuesXml(
             targetPackage.resolve("res/values-v31/colors.xml"),
@@ -155,7 +151,7 @@ private fun writeValuesXml(
     }
 }
 
-private data class PublicName(
+internal data class PublicName(
     val type: String,
     val name: String,
 )
@@ -163,62 +159,55 @@ private data class PublicName(
 private val localReference =
     Regex("""[@?](?:(com\.instagram\.android):)?([A-Za-z_][\w]*)/([A-Za-z0-9_.]+)""")
 
-private fun writePublicSubset(
-    source: File,
-    output: File,
-    values: OverlayValues,
-) {
-    val factory = DocumentBuilderFactory.newInstance()
-    val sourceDocument = factory.newDocumentBuilder().parse(source)
-    val sourceRoot = sourceDocument.documentElement
-    val required = mutableSetOf<PublicName>()
-
-    values.day.keys.forEach { required += PublicName("color", it) }
-    values.dayDrawables.keys.forEach { required += PublicName("drawable", it) }
+private fun OverlayValues.requiredResources() = buildSet {
+    day.keys.forEach { add(PublicName("color", it)) }
+    dayDrawables.keys.forEach { add(PublicName("drawable", it)) }
     (
-        values.day.values +
-            values.night.values +
-            values.dayApi34.orEmpty().values +
-            values.nightApi34.orEmpty().values +
-            values.dayDrawables.values +
-            values.nightDrawables.values
+        day.values +
+            night.values +
+            dayApi34.orEmpty().values +
+            nightApi34.orEmpty().values +
+            dayDrawables.values +
+            nightDrawables.values
     ).forEach { value ->
-        collectLocalReferences(value, required)
+        collectLocalReferences(value, this)
     }
+}
 
-    val publicNodes = sourceDocument.getElementsByTagName("public")
-    val publicByName = buildMap {
-        for (index in 0 until publicNodes.length) {
-            val element = publicNodes.item(index) as org.w3c.dom.Element
-            put(
-                PublicName(
-                    type = element.getAttribute("type"),
-                    name = element.getAttribute("name"),
-                ),
-                element,
-            )
+internal class OverlayPublicResources(source: File) {
+    private val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+    private val sourceRoot = builder.parse(source).documentElement
+    private val publicByName = buildMap {
+        val nodes = sourceRoot.getElementsByTagName("public")
+        for (index in 0 until nodes.length) {
+            val element = nodes.item(index) as Element
+            put(PublicName(element.getAttribute("type"), element.getAttribute("name")), element)
         }
     }
-    val missing = required - publicByName.keys
-    require(missing.isEmpty()) {
-        "Missing public resource ids: ${missing.sortedBy { "${it.type}/${it.name}" }}"
-    }
 
-    val outputDocument = factory.newDocumentBuilder().newDocument()
-    val outputRoot = outputDocument.createElement("resources").apply {
-        setAttribute("package", sourceRoot.getAttribute("package"))
-        setAttribute("id", sourceRoot.getAttribute("id"))
-    }
-    outputDocument.appendChild(outputRoot)
-    required
-        .map { requireNotNull(publicByName[it]) }
-        .sortedBy { it.getAttribute("id").removePrefix("0x").toLong(16) }
-        .forEach { outputRoot.appendChild(outputDocument.importNode(it, true)) }
+    fun writeSubset(output: File, values: OverlayValues) {
+        val required = values.requiredResources()
+        val missing = required - publicByName.keys
+        require(missing.isEmpty()) {
+            "Missing public resource ids: ${missing.sortedBy { "${it.type}/${it.name}" }}"
+        }
 
-    output.parentFile.mkdirs()
-    TransformerFactory.newInstance().newTransformer().apply {
-        setOutputProperty(OutputKeys.INDENT, "yes")
-        transform(DOMSource(outputDocument), StreamResult(output))
+        val outputDocument = builder.newDocument()
+        val outputRoot = outputDocument.createElement("resources").apply {
+            setAttribute("package", sourceRoot.getAttribute("package"))
+            setAttribute("id", sourceRoot.getAttribute("id"))
+        }
+        outputDocument.appendChild(outputRoot)
+        required
+            .map { publicByName.getValue(it) }
+            .sortedBy { it.getAttribute("id").removePrefix("0x").toLong(16) }
+            .forEach { outputRoot.appendChild(outputDocument.importNode(it, true)) }
+
+        output.parentFile.mkdirs()
+        TransformerFactory.newInstance().newTransformer().apply {
+            setOutputProperty(OutputKeys.INDENT, "yes")
+            transform(DOMSource(outputDocument), StreamResult(output))
+        }
     }
 }
 

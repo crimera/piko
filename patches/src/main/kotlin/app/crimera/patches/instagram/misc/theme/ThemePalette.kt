@@ -26,6 +26,7 @@ internal val materialYouLightFallbackAliases =
         "piko_dynamic_primary" to "#ff4557a5",
         "piko_dynamic_primary_pressed" to "#ff36468c",
         "piko_dynamic_primary_container" to "#ffdde1ff",
+        "piko_dynamic_primary_container_pressed" to "#ffc0c7ff",
         "piko_dynamic_on_primary" to "#ffffffff",
         "piko_dynamic_on_primary_container" to "#ff001456",
         "piko_dynamic_background" to "#ffeef1f8",
@@ -44,6 +45,7 @@ internal val materialYouDarkFallbackAliases =
         "piko_dynamic_primary" to "#ff8ea0ff",
         "piko_dynamic_primary_pressed" to "#ffc0c7ff",
         "piko_dynamic_primary_container" to "#ff31448f",
+        "piko_dynamic_primary_container_pressed" to "#ff3f55a8",
         "piko_dynamic_on_primary" to "#ff101a3f",
         "piko_dynamic_on_primary_container" to "#ffe0e0ff",
         "piko_dynamic_background" to "#ff121316",
@@ -62,6 +64,7 @@ private val materialYouLightDynamicAliases =
         "piko_dynamic_primary" to "@android:color/system_accent1_600",
         "piko_dynamic_primary_pressed" to "@android:color/system_accent1_700",
         "piko_dynamic_primary_container" to "@android:color/system_accent1_100",
+        "piko_dynamic_primary_container_pressed" to "@android:color/system_accent1_200",
         "piko_dynamic_on_primary" to "@android:color/system_neutral1_10",
         "piko_dynamic_on_primary_container" to "@android:color/system_accent1_900",
         "piko_dynamic_background" to "@android:color/system_accent1_50",
@@ -80,6 +83,7 @@ private val materialYouDarkDynamicAliases =
         "piko_dynamic_primary" to "@android:color/system_accent1_200",
         "piko_dynamic_primary_pressed" to "@android:color/system_accent1_100",
         "piko_dynamic_primary_container" to "@android:color/system_accent1_800",
+        "piko_dynamic_primary_container_pressed" to "@android:color/system_accent1_700",
         "piko_dynamic_on_primary" to "@android:color/system_neutral1_900",
         "piko_dynamic_on_primary_container" to "@android:color/system_accent1_100",
         "piko_dynamic_background" to "@android:color/system_neutral1_900",
@@ -100,6 +104,7 @@ internal val materialYouNeutralConstantsHex =
         "piko_dynamic_neutral_mid" to "#ff8b929b",
         "piko_dynamic_neutral_dark" to "#ff3f4750",
         "piko_dynamic_neutral_deep" to "#ff2b3036",
+        "piko_dynamic_prism_gray_09" to "#ff25292e",
     )
 
 private val materialYouNeutralConstantsDynamic =
@@ -108,6 +113,7 @@ private val materialYouNeutralConstantsDynamic =
         "piko_dynamic_neutral_mid" to "@android:color/system_neutral2_400",
         "piko_dynamic_neutral_dark" to "@android:color/system_neutral2_700",
         "piko_dynamic_neutral_deep" to "@android:color/system_neutral2_800",
+        "piko_dynamic_prism_gray_09" to "@android:color/system_neutral1_800",
     )
 
 // Instagram 458 shares the Prism grey scale with camera settings.
@@ -117,7 +123,7 @@ internal const val PRISM_GRAY_09 = "camera_settings_secondary_background"
 private val materialYouBaseMappings =
     mapOf(
         "bds_black" to "@color/piko_dynamic_prism_black",
-        "bds_white" to "@color/piko_dynamic_prism_white",
+        // Direct reads bds_white for outgoing text and the camera glyph. Only tint the greys.
         "bds_grey_0" to "@color/piko_dynamic_prism_white",
         "bds_grey_1" to "@color/piko_dynamic_prism_white",
         "bds_grey_2" to "@color/piko_dynamic_neutral_light",
@@ -145,6 +151,16 @@ private val materialYouBaseMappings =
         // Prism and legacy styles use both aliases of Indigo 1000.
         "gallerykit_selection_circle_selected" to "@color/piko_dynamic_primary_container",
         "ai_command_from_others_end_color" to "@color/piko_dynamic_primary_container",
+        // Dark primary buttons use the container fill; keep their pressed shade in the same family.
+        "igds_prism_indigo_06" to "@color/piko_dynamic_primary_container_pressed",
+        "bds_blue_1_70_transparent" to "@color/piko_dynamic_primary_container",
+        "baseline_primary_40" to "@color/piko_dynamic_primary",
+        "baseline_primary_80" to "@color/piko_dynamic_primary",
+        "default_control_color_active_light" to "@color/piko_dynamic_primary",
+        "default_control_color_active_dark" to "@color/piko_dynamic_primary",
+        "ripple_color_blue" to "@color/piko_dynamic_primary",
+        "default_text_color_link_baseline" to "@color/piko_dynamic_primary",
+        "default_text_color_link_disabled_baseline" to "@color/piko_dynamic_on_surface_variant",
     )
 
 private val materialYouAccentMappings =
@@ -153,6 +169,13 @@ private val materialYouAccentMappings =
         "igds_link" to "@color/piko_dynamic_primary",
         PRISM_BLACK to "@color/piko_dynamic_prism_black",
         "fds_blue_60" to "@color/piko_dynamic_primary",
+        "igds_prism_bright_text_link_light" to "@color/piko_dynamic_primary",
+        "igds_prism_bright_text_link_dark" to "@color/piko_dynamic_primary",
+        "igds_prism_blue_05" to "@color/piko_dynamic_primary",
+        "igds_prism_blue_01" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_0100" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_00" to "@color/piko_dynamic_primary_container",
+        "igds_prism_blue_0000" to "@color/piko_dynamic_primary_container",
     )
 
 private val materialYouThemeMappings =
@@ -191,7 +214,8 @@ private val materialYouSurfaceBaselineMappings =
         "material_grey_850" to "@color/piko_dynamic_background",
         "material_grey_900" to "@color/piko_dynamic_background",
         "igds_prism_gray_07" to "@color/piko_dynamic_prism_black",
-        PRISM_GRAY_09 to "@color/piko_dynamic_pressed_background",
+        // Reels reads this color directly for its dark tab bar, even in light mode.
+        PRISM_GRAY_09 to "@color/piko_dynamic_prism_gray_09",
         "igds_prism_gray_13" to "@color/piko_dynamic_prism_black",
         "igds_prism_gray_14" to "@color/piko_dynamic_prism_black",
         "igds_prism_gray_1500" to "@color/piko_dynamic_prism_black",
@@ -219,11 +243,19 @@ internal val amoledSurfaceBaselineMappings =
         }
         .mapValues { "@color/bds_black" }
 
+private val materialYouSplashMappings =
+    mapOf(
+        "ig_splash_screen_background" to "@color/piko_dynamic_background",
+        "main_activity_splash_background" to "@color/piko_dynamic_background",
+        "basel_splash_screen_background" to "@color/piko_dynamic_background",
+    )
+
 internal val materialYouNamedMappings =
     materialYouBaseMappings +
         materialYouAccentMappings +
         materialYouThemeMappings +
-        materialYouSurfaceBaselineMappings
+        materialYouSurfaceBaselineMappings +
+        materialYouSplashMappings
 
 private val amoledMaterialYouAliases =
     materialYouDarkDynamicAliases +
@@ -244,9 +276,13 @@ internal fun amoledMaterialYouOverlayMappings(): Map<String, String> =
     }
 
 internal val amoledSplashMappings =
-    mapOf("ig_splash_screen_background" to "@color/bds_black")
+    mapOf(
+        "ig_splash_screen_background" to "@color/bds_black",
+        "main_activity_splash_background" to "@color/bds_black",
+        "basel_splash_screen_background" to "@color/bds_black",
+    )
 
-internal fun dynamicOverlayMappings(night: Boolean): Map<String, String> {
+internal fun dynamicOverlayMappings(night: Boolean, whiteBackground: Boolean = false): Map<String, String> {
     val aliases =
         if (night) {
             materialYouDarkDynamicAliases + materialYouNeutralConstantsDynamic
@@ -256,6 +292,6 @@ internal fun dynamicOverlayMappings(night: Boolean): Map<String, String> {
 
     return materialYouNamedMappings.mapValues { (_, value) ->
         val alias = value.removePrefix("@color/")
-        aliases[alias] ?: value
+        if (!night && whiteBackground && alias == "piko_dynamic_background") "#ffffffff" else aliases[alias] ?: value
     }
 }

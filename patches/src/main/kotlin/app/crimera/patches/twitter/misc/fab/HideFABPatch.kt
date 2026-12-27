@@ -19,6 +19,7 @@ import app.morphe.patcher.util.smali.ExternalLabel
 import com.android.tools.smali.dexlib2.Opcode
 
 private object HideFABFingerprint : Fingerprint(
+    returnType = "L",
     filters =
         listOf(
             string("android_compose_fab_menu_enabled"),

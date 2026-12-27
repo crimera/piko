@@ -127,16 +127,23 @@ public final class InstagramImageCache {
                 int count;
                 while ((count = source.read(buffer)) != -1) output.write(buffer, 0, count);
             }
-            if (Build.VERSION.SDK_INT < 28 || !hasImageEnd(snapshot)) return null;
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(snapshot), (decoder, info, sourceInfo) -> {
-                decoder.setTargetSize(1, 1);
-                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-            }).recycle();
+            if (validatedMimeType(snapshot) == null) return null;
             return new FileInputStream(snapshot);
         } finally {
             // Android keeps a successfully opened descriptor readable after unlink.
             if (snapshot != null) snapshot.delete();
         }
+    }
+
+    public static String validatedMimeType(File file) throws IOException {
+        if (Build.VERSION.SDK_INT < 28 || !hasImageEnd(file)) return null;
+        String[] mimeType = new String[1];
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file), (decoder, info, sourceInfo) -> {
+            mimeType[0] = info.getMimeType();
+            decoder.setTargetSize(1, 1);
+            decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        }).recycle();
+        return mimeType[0];
     }
 
     private static boolean hasImageEnd(File file) throws IOException {

@@ -112,6 +112,7 @@
         <item>@string/piko_action_bar_button_ghost_mode_icon</item>
         <item>@string/piko_action_bar_button_create_icon</item>
         <item>@string/piko_action_bar_button_notifications_icon</item>
+        <item>@string/piko_action_bar_button_saved_icon</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_main_feed_val">
@@ -119,6 +120,7 @@
         <item>GHOST_MODE_ICON</item>
         <item>CREATE</item>
         <item>NOTIFICATIONS</item>
+        <item>SAVED_ICON</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_user_profile">
@@ -160,11 +162,13 @@
     <string-array name="piko_array_action_bar_inbox">
         <item>@string/piko_action_bar_button_settings_icon</item>
         <item>@string/piko_action_bar_button_ghost_mode_icon</item>
+        <item>@string/piko_action_bar_button_saved_icon</item>
     </string-array>
 
     <string-array name="piko_array_action_bar_inbox_val">
         <item>SETTINGS_ICON</item>
         <item>GHOST_MODE_ICON</item>
+        <item>SAVED_ICON</item>
     </string-array>
 
     <string-array name="piko_array_reel_type">

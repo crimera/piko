@@ -16,7 +16,7 @@ import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import java.lang.reflect.Constructor;
 
-import app.morphe.extension.instagram.constants.UI;
+import app.morphe.extension.instagram.ui.InstagramUi;
 import app.morphe.extension.shared.ResourceType;
 import app.morphe.extension.shared.ResourceUtils;
 
@@ -107,7 +107,7 @@ final class StorySeenButtonView {
         button.setAlpha(presentation.alpha);
         button.setContentDescription(str(presentation.contentDescriptionName));
         if (button.getDrawable() == null) {
-            UI.setThemedIcon(button, UI.DRAWABLE_EYE_ICON);
+            InstagramUi.setThemedIcon(button, InstagramUi.DRAWABLE_EYE_ICON);
         }
         button.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP);
         return presentation.enabled;

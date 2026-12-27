@@ -98,7 +98,14 @@ public class DownloadRequest {
     public LocalSource localSource;
     /** Same-content candidates in preferred quality order. Only eligible formats may use the network. */
     public final List<Source> qualitySources = new ArrayList<>();
+    private final Map<Source, Integer> qualityRanks = new HashMap<>();
     public Runnable prepareQualitySources;
+
+    public void addQualitySource(Source source, int rank) {
+        qualitySources.add(source);
+        // The same track pair can also occur as the original URL or a cache-only alias.
+        qualityRanks.merge(source, rank, Math::min);
+    }
 
     public List<Source> sourcesByNetworkCost() {
         return sourcesByNetworkCost(null, Collections.emptySet());
@@ -126,8 +133,8 @@ public class DownloadRequest {
             eligible.add(source);
             costs.put(source, cost);
         }
-        // Stable sorting retains quality order within each request count.
-        eligible.sort(Comparator.comparingInt(costs::get));
+        eligible.sort(Comparator.comparingInt((Source source) -> qualityRanks.getOrDefault(source, Integer.MAX_VALUE))
+                .thenComparingInt(costs::get));
         return eligible;
     }
 

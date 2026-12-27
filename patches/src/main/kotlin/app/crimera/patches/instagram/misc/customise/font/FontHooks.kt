@@ -16,9 +16,9 @@ import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.util.addMethod
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
-import app.morphe.patcher.util.smali.toInstruction
 import app.morphe.util.findInstructionIndicesReversedOrThrow
 import app.morphe.patcher.util.getReference
 import app.morphe.util.indexOfFirstInstruction
@@ -26,14 +26,11 @@ import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.builder.MethodImplementationBuilder
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.OffsetInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
-import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 
 internal const val TYPEFACE_CLASS = "Landroid/graphics/Typeface;"
 
@@ -179,20 +176,15 @@ internal fun MutableClass.overrideTypefaceAssignment() {
         return
     }
 
-    // Registers: v0 is this, v1 the typeface.
-    val implementation = MethodImplementationBuilder(2).apply {
-        addInstruction("invoke-static {v1}, $ASSIGN_CUSTOM_FONT".toInstruction())
-        addInstruction("move-result-object v1".toInstruction())
-        addInstruction("invoke-super {v0, v1}, $superclass->setTypeface($TYPEFACE_CLASS)V".toInstruction())
-        addInstruction("return-void".toInstruction())
-    }.methodImplementation
-    methods.add(
-        MutableMethod(
-            ImmutableMethod(
-                type, "setTypeface", listOf(ImmutableMethodParameter(TYPEFACE_CLASS, null, null)),
-                "V", AccessFlags.PUBLIC.value, emptySet(), emptySet(), implementation,
-            ),
-        ),
+    addMethod(
+        name = "setTypeface",
+        parameters = listOf(TYPEFACE_CLASS),
+        smali = """
+            invoke-static {p1}, $ASSIGN_CUSTOM_FONT
+            move-result-object p1
+            invoke-super {p0, p1}, $superclass->setTypeface($TYPEFACE_CLASS)V
+            return-void
+        """.trimIndent(),
     )
 }
 

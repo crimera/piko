@@ -8,7 +8,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.timeline",
             titleResourceName = "piko_newx_category_timeline_title",
-            summaryResourceName = "piko_newx_category_timeline_summary",
             iconResourceName = "ic_vector_home_stroke",
             order = 100,
         )
@@ -17,7 +16,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.content",
             titleResourceName = "piko_newx_category_content_title",
-            summaryResourceName = "piko_newx_category_content_summary",
             iconResourceName = "ic_vector_bulleted_list",
             order = 200,
         )
@@ -26,7 +24,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.appearance",
             titleResourceName = "piko_newx_category_appearance_title",
-            summaryResourceName = "piko_newx_category_appearance_summary",
             iconResourceName = "ic_vector_paintbrush_box",
             order = 300,
         )
@@ -35,7 +32,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.post_actions_media",
             titleResourceName = "piko_newx_category_post_actions_media_title",
-            summaryResourceName = "piko_newx_category_post_actions_media_summary",
             iconResourceName = "ic_vector_post_with_media",
             order = 400,
         )
@@ -44,7 +40,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.links",
             titleResourceName = "piko_newx_category_links_title",
-            summaryResourceName = "piko_newx_category_links_summary",
             iconResourceName = "ic_vector_globe_stroke",
             order = 450,
         )
@@ -53,7 +48,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.navigation",
             titleResourceName = "piko_newx_category_navigation_title",
-            summaryResourceName = "piko_newx_category_navigation_summary",
             iconResourceName = "ic_vector_menu",
             order = 500,
         )
@@ -62,7 +56,6 @@ internal object Categories {
         SettingsCategory(
             id = "newx.advanced",
             titleResourceName = "piko_newx_category_advanced_title",
-            summaryResourceName = "piko_newx_category_advanced_summary",
             iconResourceName = "ic_vector_wrench",
             order = 600,
         )

@@ -7,18 +7,17 @@ import app.crimera.patches.settings.injectRead
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
+import app.crimera.patches.common.declaredParameterRegister
 import app.crimera.patches.common.hasComposeShape
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.common.scopedMatchAll
 import app.morphe.patcher.Fingerprint
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
-import app.morphe.patcher.util.p0Register
 
 private const val HOME_STATE_SCOPE = "Lcom/x/home/"
 private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
@@ -45,26 +44,17 @@ private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
     )
 }
 
-private object NewXHomeTabbedScaffoldClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/home/tabbed/",
-    returnType = "V",
-    filters =
-        listOf(
-            string("scaffold_home_tabbed"),
-        ),
-)
-
 /**
  * Top bar header composable in Compose home tabbed scaffold.
  *
- * The scaffold and tab bar siblings in the same class also satisfy the generic Compose shape, and
- * the first dex-order match was silently the scaffold. The header's nullable home-nav state
- * parameter is the discriminator, and nulling that parameter is the mutation contract: the
- * header's only branch on it renders the upsell chip.
+ * Anchors directly on `"home_navigation_bar_title"` rather than a package prefix or the
+ * `scaffold_home_tabbed` owner (R8 split those composables across `com/x/promoted/` and
+ * `com/x/subscriptions/` in 12.54.2). The header's nullable home-nav state parameter is the
+ * mutation contract: the header's only branch on it renders the upsell chip.
  */
 private object NewXHomeNavUpsellComposableFingerprint : Fingerprint(
-    classFingerprint = NewXHomeTabbedScaffoldClassFingerprint,
     returnType = "V",
+    filters = listOf(string("home_navigation_bar_title")),
     custom = { method, _ ->
         val parameters = method.parameterDescriptors()
         parameters.hasComposeShape(
@@ -94,7 +84,7 @@ val hidePremiumUpsellPatch =
             newXToggle(
                 id = "newx.content.hide_premium_upsell",
                 category = Categories.CONTENT,
-                strings = settingStrings("piko_newx_hide_premium_upsell"),
+                strings = settingStrings("piko_newx_hide_premium_upsell_title", summary = "piko_newx_hide_premium_upsell_summary"),
                 order = 200,
                 defaultValue = true,
                 rebootApp = true,
@@ -104,18 +94,14 @@ val hidePremiumUpsellPatch =
             val composeMatch =
                 requireExactlyOne(
                     label = "NewX home-nav upsell composable",
-                    candidates = NewXHomeNavUpsellComposableFingerprint.scopedMatchAll(),
+                    candidates = NewXHomeNavUpsellComposableFingerprint.matchAllOrNull().orEmpty(),
                 )
             composeMatch.method.apply {
                 // The fingerprint guarantees this register holds the nullable home-nav state.
                 val stateIndex =
                     homeNavStateParameterIndex(parameterDescriptors())
                         ?: throw PatchException("NewX home-nav upsell composable lost its state parameter")
-                val stateRegister =
-                    p0Register +
-                        parameterDescriptors().take(stateIndex).fold(0) { width, descriptor ->
-                            width + if (descriptor == "J" || descriptor == "D") 2 else 1
-                        }
+                val stateRegister = declaredParameterRegister(this, stateIndex)
                 val read =
                     hidePremiumUpsell.injectRead(
                         method = this,

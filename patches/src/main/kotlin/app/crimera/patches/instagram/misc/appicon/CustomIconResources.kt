@@ -26,28 +26,72 @@ internal fun writeCustomIcon(image: File, resource: (String) -> File): String {
     DigestInputStream(image.inputStream(), digest).use { input -> bitmap.outputStream().use { input.copyTo(it) } }
 
     // Adaptive icon layers are 108dp around a 72dp viewport. Center-crop without stretching the artwork.
-    val shortSide = minOf(size.width, size.height).toDouble()
-    fun inset(side: Int) = String.format(Locale.ROOT, "%.7f%%", (0.5 - side / (3 * shortSide)) * 100)
-    val x = inset(size.width)
-    val y = inset(size.height)
-    // Extend the top-center edge color into transparent corners without duplicating a transparent logo.
-    val edgeX = -50 * (size.width.coerceAtMost(512) - 1)
-    val edgeBottom = -100 * (size.height.coerceAtMost(512) - 1)
+    val shortSide = minOf(size.width, size.height)
+    val x = IconAxis(size.width, shortSide)
+    val y = IconAxis(size.height, shortSide)
+    // Keep the top-center color behind transparent corners of pre-rounded icons.
+    val edgeX = x.stretch / 2
     val icon = resource("res/mipmap-anydpi-v26/piko_custom_app_icon.xml")
     icon.parentFile.mkdirs()
     icon.writeText("""
         <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
             <background>
-                <inset android:drawable="@drawable/piko_custom_icon_image"
-                    android:insetLeft="$edgeX%" android:insetRight="$edgeX%" android:insetBottom="$edgeBottom%" />
+                <layer-list android:paddingMode="stack">
+                    <item>
+                        <inset android:drawable="@drawable/piko_custom_icon_image"
+                            android:insetLeft="$edgeX%" android:insetRight="$edgeX%" android:insetBottom="${y.stretch}%" />
+                    </item>${edgeLayers(x, y)}
+                </layer-list>
             </background>
             <foreground>
                 <inset android:drawable="@drawable/piko_custom_icon_image"
-                    android:insetLeft="$x" android:insetRight="$x" android:insetTop="$y" android:insetBottom="$y" />
+                    android:insetLeft="${x.inset}" android:insetRight="${x.inset}"
+                    android:insetTop="${y.inset}" android:insetBottom="${y.inset}" />
             </foreground>
         </adaptive-icon>
     """.trimIndent())
     return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private class IconAxis(side: Int, shortSide: Int) {
+    private val margin = 0.5 - side / (3.0 * shortSide)
+    val inset = String.format(Locale.ROOT, "%.7f%%", margin * 100)
+    val center = Slice(inset, inset)
+
+    // Stretch a narrow strip of the bitmap across half the layer so the background
+    // still covers the viewport when a launcher moves the foreground independently.
+    val stretch = -100 * (side.coerceAtMost(512) - 1)
+    val edges = if (margin <= 0) emptyList() else listOf(
+        Slice("0%", "50%", stretchEnd = stretch),
+        Slice("50%", "0%", stretchStart = stretch),
+    )
+}
+
+private class Slice(val start: String, val end: String, val stretchStart: Int = 0, val stretchEnd: Int = 0)
+
+private fun edgeLayers(horizontal: IconAxis, vertical: IconAxis) = buildString {
+    fun layer(x: Slice, y: Slice) {
+        // A bounded transparent ripple clips its content to the slice even at level zero.
+        append("""
+                    <item>
+                        <inset android:insetLeft="${x.start}" android:insetRight="${x.end}"
+                            android:insetTop="${y.start}" android:insetBottom="${y.end}">
+                            <ripple android:color="@android:color/transparent">
+                                <item>
+                                    <inset android:drawable="@drawable/piko_custom_icon_image"
+                                        android:insetLeft="${x.stretchStart}%" android:insetRight="${x.stretchEnd}%"
+                                        android:insetTop="${y.stretchStart}%" android:insetBottom="${y.stretchEnd}%" />
+                                </item>
+                            </ripple>
+                        </inset>
+                    </item>""")
+    }
+
+    // Paint corners first. The sides then follow the same crop as the foreground
+    // along their length, without repeating a transparent logo behind itself.
+    for (x in horizontal.edges) for (y in vertical.edges) layer(x, y)
+    for (x in horizontal.edges) layer(x, vertical.center)
+    for (y in vertical.edges) layer(horizontal.center, y)
 }
 
 // Read image headers without decoding an entire photo on the Manager or depending on desktop graphics APIs.

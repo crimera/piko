@@ -24,13 +24,12 @@ import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
+import app.morphe.patcher.util.getReference
+import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
-import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
-import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -70,7 +69,7 @@ private fun hasTabTypesAndInitialSubTab(parameterTypes: List<CharSequence>) =
 /** True when [instruction] is the `MutableStateFlow(seedValue)` factory call. */
 private fun isFlowSeed(instruction: Instruction) =
     (instruction.opcode == Opcode.INVOKE_STATIC || instruction.opcode == Opcode.INVOKE_STATIC_RANGE) &&
-        ((instruction as? ReferenceInstruction)?.reference as? MethodReference)?.let { reference ->
+        instruction.getReference<MethodReference>()?.let { reference ->
             reference.definingClass.startsWith("Lkotlinx/coroutines/flow/") &&
                 reference.parameterTypes == listOf("Ljava/lang/Object;")
         } == true
@@ -78,7 +77,7 @@ private fun isFlowSeed(instruction: Instruction) =
 /** True when [instruction] reads the `Boolean.FALSE` post-sorting default. */
 private fun isBooleanFalse(instruction: Instruction) =
     instruction.opcode == Opcode.SGET_OBJECT &&
-        ((instruction as? ReferenceInstruction)?.reference as? FieldReference)?.let { field ->
+        instruction.getReference<FieldReference>()?.let { field ->
             field.definingClass == "Ljava/lang/Boolean;" && field.name == "FALSE"
         } == true
 
@@ -86,7 +85,7 @@ private fun isBooleanFalse(instruction: Instruction) =
  * True when the flow seed at [index] is the selected sub-tab state. The post-sorting state is also
  * a `MutableStateFlow`, but it is seeded with `Boolean.FALSE`; the sub-tab seed never is.
  */
-internal fun isInitialSubTabSeed(
+private fun isInitialSubTabSeed(
     instructions: List<Instruction>,
     index: Int,
 ): Boolean {
@@ -100,22 +99,12 @@ internal fun isInitialSubTabSeed(
  * field written when the requested initial sub-tab is not yet in the loaded tab list. The
  * tab-types collector applies that field once the tab becomes available.
  */
-internal fun isPendingSubTabStore(
+private fun isPendingSubTabStore(
     instruction: Instruction,
     tabTypeDescriptor: String,
-): Boolean {
-    if (instruction.opcode != Opcode.IPUT_OBJECT) return false
-    val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference ?: return false
-    return field.type == tabTypeDescriptor
-}
-
-/** Returns the one argument register for a one-argument flow factory call. */
-private fun singleArgumentRegister(instruction: Instruction): Int? =
-    when (instruction) {
-        is FiveRegisterInstruction -> instruction.takeIf { it.registerCount == 1 }?.registerC
-        is RegisterRangeInstruction -> instruction.takeIf { it.registerCount == 1 }?.startRegister
-        else -> null
-    }
+): Boolean =
+    instruction.opcode == Opcode.IPUT_OBJECT &&
+        instruction.getReference<FieldReference>()?.type == tabTypeDescriptor
 
 /** Uses `/range` when the selected register cannot be encoded by the 35c invoke form. */
 private fun resolverInvoke(register: Int) =
@@ -153,7 +142,7 @@ val newXDefaultMediaTabPatch =
         newXSingleChoice(
             id = "newx.post_actions_media.media_tab_default",
             category = Categories.POST_ACTIONS_MEDIA,
-            strings = settingStrings("piko_newx_media_tab_default"),
+            strings = settingStrings("piko_newx_media_tab_default_title", summary = "piko_newx_media_tab_default_summary"),
             order = 100,
             defaultValue = "Photos",
             options =
@@ -188,7 +177,7 @@ val newXDefaultMediaTabPatch =
                 ).index
 
             val seedValueRegister =
-                singleArgumentRegister(methodInstructions[seedInvokeIndex])
+                methodInstructions[seedInvokeIndex].registersUsed.singleOrNull()
                     ?: throw PatchException(
                         "Combined profile timeline seed is not a one-register invoke: " +
                             methodInstructions[seedInvokeIndex],
@@ -218,7 +207,7 @@ val newXDefaultMediaTabPatch =
                             "two-register iput: ${pendingStore.value}",
                     )
             val pendingField =
-                (pendingStore.value as? ReferenceInstruction)?.reference as? FieldReference
+                pendingStore.value.getReference<FieldReference>()
                     ?: throw PatchException(
                         "Combined profile timeline pending sub-tab store has no field " +
                             "reference: ${pendingStore.value}",

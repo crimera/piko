@@ -8,8 +8,12 @@ package app.crimera.patches.instagram.misc.ghostMode
 
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.fieldAccess
+import app.morphe.patcher.opcode
 import app.morphe.patcher.string
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.Opcode
 
 internal const val REPLY_READ_EXTENSION = "$PATCHES_DESCRIPTOR/dm/MarkAsReadAfterReply;"
 
@@ -25,6 +29,22 @@ internal object DmTextSendNameFingerprint : Fingerprint(
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),
     filters = listOf(string("send_text_message")),
+)
+
+internal object DmReactionSendFingerprint : Fingerprint(
+    isStatic = false,
+    returnType = "V",
+    parameters = listOf("L", "L", "L"),
+    filters = listOf(
+        opcode(Opcode.CHECK_CAST),
+        // Collection reactions also send reaction_status, but use collection_item_id.
+        string("reaction_type"),
+        string("reaction_status"),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, type = "Ljava/lang/String;", location = MatchAfterImmediately()),
+        string("node_type"),
+        string("item_id"),
+        string("emoji"),
+    ),
 )
 
 internal object ReplyReadThreadIdFingerprint : Fingerprint(

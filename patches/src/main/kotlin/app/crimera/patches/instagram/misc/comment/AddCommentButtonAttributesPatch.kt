@@ -31,10 +31,10 @@ fun addButtonAttribute(
     button2CheckFingerprint: Fingerprint,
     buttonInstanceFingerprint: Fingerprint,
     stringIdMethod: String? = null,
-): String {
+) {
     // Previously added buttons changed the method.
     CommentActionButtonFingerprint.clearMatch()
-    return CommentActionButtonFingerprint.method.run {
+    CommentActionButtonFingerprint.method.run {
         val matches = CommentActionButtonFingerprint.instructionMatches
         val existingButtonIndex = matches[0].index
         val existingButtonClass = matches[0].fieldReference.definingClass
@@ -108,7 +108,6 @@ fun addButtonAttribute(
 
         // Dynamically inject super class to  our extension class
         buttonInstanceFingerprint.classDef.setSuperClass(bundleClass)
-        stringInitClass.toString()
     }
 }
 

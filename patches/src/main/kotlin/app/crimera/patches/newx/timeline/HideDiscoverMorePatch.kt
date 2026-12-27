@@ -24,7 +24,7 @@ val newXHideDiscoverMorePatch =
             category(Categories.CONTENT) {
                 toggle(
                     id = "newx.content.hide_discover_more",
-                    strings = settingStrings("piko_newx_hide_discover_more"),
+                    strings = settingStrings("piko_newx_hide_discover_more_title", summary = "piko_newx_hide_discover_more_summary"),
                     order = 250,
                     defaultValue = false,
                 )

@@ -15,26 +15,26 @@ import android.view.ViewGroup;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.shared.ResourceUtils;
 import android.preference.Preference;
-import app.morphe.extension.instagram.settings.preference.Helper;
+import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 
 public class ListPref extends ListPreference {
-    private static Helper helper;
+    private static PreferenceHelper helper;
 
     public ListPref(Context context) {
         super(InstagramPreferenceStyle.dialogContext(context));
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public ListPref(Context context, AttributeSet attrs) {
         super(context, attrs);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 
     public ListPref(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        helper = new Helper(context);
+        helper = new PreferenceHelper(context);
         init();
     }
 

@@ -1,5 +1,7 @@
 package app.crimera.patches.newx.misc.inlineactions
 
+import app.crimera.patches.common.OBJECT_MOVE_OPCODES
+import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
@@ -46,120 +48,69 @@ internal data class ResolvedCapturedInlineActionRenderer(
 )
 
 /** Recognizes the captured FunctionN implementation by its entry-field reads and renderer call. */
-internal fun Method.isCapturedInlineActionEntryRenderer(
+private fun Method.isCapturedInlineActionEntryRenderer(
     owner: ClassDef,
     models: ResolvedNewXInlineActionModels,
 ): Boolean {
-    val parameters = parameterTypes.map(CharSequence::toString)
+    val parameters = parameterDescriptors()
     if (AccessFlags.STATIC.isSet(accessFlags) || returnType != OBJECT_DESCRIPTOR ||
         parameters.isEmpty() || parameters.any { it != OBJECT_DESCRIPTOR }
     ) return false
-
     val functionArity = owner.interfaces.mapNotNull { type ->
         Regex("Lkotlin/jvm/functions/Function(\\d+);").matchEntire(type.toString())
             ?.groupValues?.get(1)?.toIntOrNull()
     }
     if (functionArity != listOf(parameters.size)) return false
+    return matchCapturedRendererCore(owner, models) != null
+}
 
-    val code = implementation?.instructions?.toList() ?: return false
+private data class CapturedRendererCore(
+    val captureIndex: Int,
+    val entryRegister: Int,
+    val tintCall: Pair<Int, MethodReference>,
+)
+
+private fun Method.matchCapturedRendererCore(
+    owner: ClassDef,
+    models: ResolvedNewXInlineActionModels,
+    failClosed: Boolean = false,
+): CapturedRendererCore? {
+    val code = implementation?.instructions?.toList() ?: return null
     val captureReads = code.mapIndexedNotNull { index, instruction ->
         val field = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
-        if (instruction.opcode != Opcode.IGET_OBJECT || field.type != models.inlineActionEntryDescriptor ||
-            field.definingClass != owner.type
+        if (instruction.opcode != Opcode.IGET_OBJECT ||
+            field.definingClass != owner.type || field.type != models.inlineActionEntryDescriptor
         ) return@mapIndexedNotNull null
         val registers = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-        index to registers
-    }.filter { (index, registers) ->
-        this.provesParameterValue(index, registers.registerB, p0Register)
+        (index to registers).takeIf { (_, read) -> provesParameterValue(index, read.registerB, p0Register) }
     }
-    if (captureReads.size != 1) return false
-
-    val (captureIndex, capture) = captureReads.single()
+    val captureRead = if (failClosed) {
+        requireExactlyOne("NewX captured inline-action entry field read in $this", captureReads)
+    } else {
+        captureReads.singleOrNull() ?: return null
+    }
+    val entryRegister = captureRead.second.registerA
     val actionTypeReads = code.mapIndexedNotNull { index, instruction ->
         if (instruction.opcode != Opcode.IGET_OBJECT ||
             instruction.getReference<FieldReference>()?.toString() != models.inlineActionTypeField.toString()
         ) return@mapIndexedNotNull null
         val read = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-        index to read
-    }.filter { (index, read) ->
-        this.provesValueFromInstruction(captureIndex, capture.registerA, index, read.registerB)
+        (index to read).takeIf { (readIndex, registers) ->
+            provesValueFromInstruction(captureRead.first, entryRegister, readIndex, registers.registerB)
+        }
     }
     val enabledReads = code.mapIndexedNotNull { index, instruction ->
         if (instruction.opcode != Opcode.IGET_BOOLEAN ||
             instruction.getReference<FieldReference>()?.toString() != models.inlineActionEnabledField.toString()
         ) return@mapIndexedNotNull null
         val read = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-        index to read
-    }.filter { (index, read) ->
-        this.provesValueFromInstruction(captureIndex, capture.registerA, index, read.registerB)
+        index.takeIf { provesValueFromInstruction(captureRead.first, entryRegister, index, read.registerB) }
     }
-    if (enabledReads.size != 1) return false
-
-    val actionTypeTintTuples = actionTypeReads.flatMap { actionTypeRead ->
-        code.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
-                return@mapIndexedNotNull null
-            }
-            val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-            if (reference.returnType != "V" ||
-                reference.parameterTypes.firstOrNull()?.toString() != models.postActionTypeDescriptor
-            ) return@mapIndexedNotNull null
-            val actionTypeRegister = instruction.argumentRegister(reference, 0) ?: return@mapIndexedNotNull null
-            (actionTypeRead to (index to reference)).takeIf {
-                this.provesValueFromInstruction(
-                    actionTypeRead.first,
-                    actionTypeRead.second.registerA,
-                    index,
-                    actionTypeRegister,
-                )
-            }
-        }
+    if (failClosed) {
+        requireExactlyOne("NewX captured inline-action enabled read in $this", enabledReads)
+    } else if (enabledReads.size != 1) {
+        return null
     }
-    return actionTypeTintTuples.size == 1
-}
-
-internal fun resolveCapturedInlineActionEntryRenderer(
-    method: MutableMethod,
-    owner: ClassDef,
-    models: ResolvedNewXInlineActionModels,
-    resolveIconSize: Boolean = true,
-): ResolvedCapturedInlineActionRenderer {
-    val code = method.instructions.toList()
-    val captureRead = requireExactlyOne(
-        "NewX captured inline-action entry field read in $method",
-        code.mapIndexedNotNull { index, instruction ->
-            val field = instruction.getReference<FieldReference>() ?: return@mapIndexedNotNull null
-            if (instruction.opcode != Opcode.IGET_OBJECT ||
-                field.definingClass != owner.type || field.type != models.inlineActionEntryDescriptor
-            ) return@mapIndexedNotNull null
-            val registers = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-            (index to registers).takeIf { (_, read) ->
-                method.provesParameterValue(index, read.registerB, method.p0Register)
-            }
-        },
-    )
-    val entryRegister = captureRead.second.registerA
-    val actionTypeReads =
-        code.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.IGET_OBJECT ||
-                instruction.getReference<FieldReference>()?.toString() != models.inlineActionTypeField.toString()
-            ) return@mapIndexedNotNull null
-            val read = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-            (index to read).takeIf { (readIndex, registers) ->
-                method.provesValueFromInstruction(captureRead.first, entryRegister, readIndex, registers.registerB)
-            }
-        }
-    requireExactlyOne(
-        "NewX captured inline-action enabled read in $method",
-        code.mapIndexedNotNull { index, instruction ->
-            if (instruction.opcode != Opcode.IGET_BOOLEAN ||
-                instruction.getReference<FieldReference>()?.toString() != models.inlineActionEnabledField.toString()
-            ) return@mapIndexedNotNull null
-            val read = instruction as? TwoRegisterInstruction ?: return@mapIndexedNotNull null
-            index.takeIf { method.provesValueFromInstruction(captureRead.first, entryRegister, index, read.registerB) }
-        },
-    )
-
     val actionTypeTintTuples = actionTypeReads.flatMap { actionTypeRead ->
         code.mapIndexedNotNull { index, instruction ->
             if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
@@ -170,21 +121,40 @@ internal fun resolveCapturedInlineActionEntryRenderer(
                 reference.parameterTypes.firstOrNull()?.toString() != models.postActionTypeDescriptor
             ) return@mapIndexedNotNull null
             val actionTypeRegister = instruction.argumentRegister(reference, 0)
-                ?: throw PatchException("NewX captured inline-action renderer has no action-type argument: $instruction")
-            (actionTypeRead to (index to reference)).takeIf { (_, tintCall) ->
-                method.provesValueFromInstruction(
+                ?: if (failClosed) {
+                    throw PatchException("NewX captured inline-action renderer has no action-type argument: $instruction")
+                } else {
+                    return@mapIndexedNotNull null
+                }
+            (actionTypeRead to (index to reference)).takeIf {
+                provesValueFromInstruction(
                     actionTypeRead.first,
                     actionTypeRead.second.registerA,
-                    tintCall.first,
+                    index,
                     actionTypeRegister,
                 )
             }
         }
     }
-    val (_, tintCall) = requireExactlyOne(
-        "NewX captured inline-action type-to-tint renderer tuple in $method",
-        actionTypeTintTuples,
-    )
+    val (_, tintCall) = if (failClosed) {
+        requireExactlyOne("NewX captured inline-action type-to-tint renderer tuple in $this", actionTypeTintTuples)
+    } else {
+        actionTypeTintTuples.singleOrNull() ?: return null
+    }
+    return CapturedRendererCore(captureRead.first, entryRegister, tintCall)
+}
+
+internal fun resolveCapturedInlineActionEntryRenderer(
+    method: MutableMethod,
+    owner: ClassDef,
+    models: ResolvedNewXInlineActionModels,
+    resolveIconSize: Boolean = true,
+): ResolvedCapturedInlineActionRenderer {
+    val code = method.instructions.toList()
+    val core = method.matchCapturedRendererCore(owner, models, failClosed = true)!!
+    val entryRegister = core.entryRegister
+    val tintCall = core.tintCall
+    val tintParams = tintCall.second.parameterTypes.map(CharSequence::toString)
 
     val sizingClass = requireExactlyOne(
         "NewX captured inline-action sizing model in ${owner.type}",
@@ -228,8 +198,8 @@ internal fun resolveCapturedInlineActionEntryRenderer(
                             read.registerB,
                         )
                     ) return@mapIndexedNotNull null
-                    tintCall.second.parameterTypes.map(CharSequence::toString).indices
-                        .filter { parameterIndex -> tintCall.second.parameterTypes[parameterIndex].toString() == "F" }
+                    tintParams.indices
+                        .filter { parameterIndex -> tintParams[parameterIndex] == "F" }
                         .mapNotNull { parameterIndex ->
                             val argument = code[tintCall.first].argumentRegister(tintCall.second, parameterIndex)
                                 ?: return@mapNotNull null
@@ -241,7 +211,7 @@ internal fun resolveCapturedInlineActionEntryRenderer(
             },
         )
         (iconSizeFlow.first to iconSizeFlow.second).also { resolvedSizeRead ->
-            if (!method.provesValueFromInstruction(captureRead.first, entryRegister, resolvedSizeRead.first, entryRegister)) {
+            if (!method.provesValueFromInstruction(core.captureIndex, entryRegister, resolvedSizeRead.first, entryRegister)) {
                 throw PatchException("NewX captured inline-action entry does not reach the size hook in $method")
             }
         }
@@ -249,10 +219,10 @@ internal fun resolveCapturedInlineActionEntryRenderer(
 
     val constructorCapture = resolveCapturedConstructor(owner, sizingCaptureField, models.inlineActionEntryDescriptor)
     val tintRead = resolveCapturedWideFieldRead(method, owner, constructorCapture.tintField)
-    val tintArgument = requireExactlyOne(
+    requireExactlyOne(
         "NewX captured inline-action tint argument in $method",
-        tintCall.second.parameterTypes.map(CharSequence::toString).indices
-            .filter { index -> tintCall.second.parameterTypes[index].toString() == "J" }
+        tintParams.indices
+            .filter { index -> tintParams[index] == "J" }
             .mapNotNull { parameterIndex ->
                 val register = code[tintCall.first].argumentRegister(tintCall.second, parameterIndex)
                     ?: return@mapNotNull null
@@ -262,12 +232,10 @@ internal fun resolveCapturedInlineActionEntryRenderer(
             },
     )
     val contentTint = constructorCapture.contentTintField?.let { contentField ->
-        val wideArguments = tintCall.second.parameterTypes.map(CharSequence::toString).indices
-            .filter { index -> tintCall.second.parameterTypes[index].toString() == "J" }
+        val wideArguments = tintParams.indices.filter { index -> tintParams[index] == "J" }
         if (wideArguments.size < 3) return@let null
         val contentRead = resolveCapturedWideFieldRead(method, owner, contentField)
-        val thirdWideParameter = wideArguments[2]
-        val thirdWideRegister = code[tintCall.first].argumentRegister(tintCall.second, thirdWideParameter)
+        val thirdWideRegister = code[tintCall.first].argumentRegister(tintCall.second, wideArguments[2])
             ?: throw PatchException("NewX captured inline-action count-tint argument is missing: $method")
         if (!method.provesValueFromInstruction(contentRead.first, contentRead.second, tintCall.first, thirdWideRegister)) {
             throw PatchException("NewX captured inline-action count tint does not reach the renderer: $method")
@@ -275,9 +243,6 @@ internal fun resolveCapturedInlineActionEntryRenderer(
         contentRead
     }
 
-    if (tintArgument.first >= tintCall.second.parameterTypes.size) {
-        throw PatchException("NewX captured inline-action renderer argument resolution is invalid: $method")
-    }
     return ResolvedCapturedInlineActionRenderer(
         method = method,
         entryRegister = entryRegister,
@@ -407,9 +372,9 @@ private fun ClassDef.isInlineActionSizingModel(): Boolean =
             } == true
     }
 
-private fun Method.parameterRegister(parameterIndex: Int): Int {
+internal fun Method.parameterRegister(parameterIndex: Int): Int {
     if (parameterIndex !in parameterTypes.indices) {
-        throw PatchException("NewX captured inline-action parameter index is out of range: $parameterIndex in $this")
+        throw PatchException("NewX parameter index is out of range: $parameterIndex in $this")
     }
     val firstParameterRegister = p0Register + if (AccessFlags.STATIC.isSet(accessFlags)) 0 else 1
     return firstParameterRegister + parameterTypes.take(parameterIndex).sumOf { parameter ->
@@ -548,7 +513,7 @@ private fun Instruction.sourceWordOffset(register: Int): Int? {
 
 private val WIDE_MOVE_OPCODES = setOf(Opcode.MOVE_WIDE, Opcode.MOVE_WIDE_FROM16, Opcode.MOVE_WIDE_16)
 
-private fun Instruction.destinationRegisterOrNull(): Int? {
+internal fun Instruction.destinationRegisterOrNull(): Int? {
     if (!opcode.setsRegister()) return null
     return when (this) {
         is ThreeRegisterInstruction -> registerA
@@ -713,4 +678,65 @@ internal fun Instruction.argumentRegister(reference: MethodReference, parameterI
         word += if (parameter.toString() == "J" || parameter.toString() == "D") 2 else 1
     }
     return registers.getOrNull(word)
+}
+
+/**
+ * Forward BFS over normal control-flow edges proving whether the object value written into
+ * [sourceRegister] at [sourceIndex] can reach [targetRegister] at [targetIndex] through moves.
+ */
+internal fun Method.valueReachesOnSomePath(
+    sourceIndex: Int,
+    sourceRegister: Int,
+    targetIndex: Int,
+    targetRegister: Int,
+    allowCheckCast: Boolean = false,
+): Boolean {
+    val instructions = implementation?.instructions?.toList() ?: return false
+    if (sourceIndex !in instructions.indices || targetIndex !in instructions.indices) return false
+    val successors = normalControlFlowSuccessors() ?: return false
+    val initial = sourceIndex + 1
+    val visited = mutableSetOf<Pair<Int, Int>>()
+    val work = ArrayDeque<Pair<Int, Int>>()
+    successors[sourceIndex].forEach { next -> work += next to sourceRegister }
+    if (initial == targetIndex && sourceRegister == targetRegister && targetIndex in successors[sourceIndex]) {
+        return true
+    }
+    while (work.isNotEmpty()) {
+        val state = work.removeFirst()
+        if (!visited.add(state)) continue
+        val (index, register) = state
+        if (index == targetIndex && register == targetRegister) return true
+        val instruction = instructions[index]
+        val nextRegister = when {
+            instruction.opcode in OBJECT_MOVE_OPCODES -> {
+                val move = instruction as? TwoRegisterInstruction ?: continue
+                when {
+                    move.registerB == register -> move.registerA
+                    move.registerA == register -> continue
+                    else -> register
+                }
+            }
+            allowCheckCast && instruction.opcode == Opcode.CHECK_CAST &&
+                (instruction as? OneRegisterInstruction)?.registerA == register -> register
+            else -> {
+                val destination = instruction.destinationRegisterOrNull()
+                if (destination == register ||
+                    (destination != null && instruction.opcode.setsWideRegister() && destination + 1 == register)
+                ) continue
+                register
+            }
+        }
+        successors[index].forEach { next ->
+            if (instruction.opcode in OBJECT_MOVE_OPCODES) {
+                val move = instruction as TwoRegisterInstruction
+                if (move.registerB == register) {
+                    if (move.registerA != register) work += next to register
+                    work += next to move.registerA
+                    return@forEach
+                }
+            }
+            work += next to nextRegister
+        }
+    }
+    return false
 }

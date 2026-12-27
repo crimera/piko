@@ -6,6 +6,7 @@
 
 package app.morphe.extension.instagram.patches.dm;
 
+import java.util.Collections;
 import java.util.List;
 
 import app.morphe.extension.instagram.utils.Pref;
@@ -34,6 +35,12 @@ public final class MarkAsReadAfterReply {
         // Keep the receipt Instagram tried to send, including its original message cursor.
         PENDING.remember(session, threadId,
                 () -> sendReceipt(session, context, threadId, messageId, senderId));
+    }
+
+    public static void onReactionSent(UserSession session, DirectThreadKey thread, String status) {
+        if (thread != null && "created".equals(status)) {
+            onReplySent(session, Collections.singletonList(thread));
+        }
     }
 
     public static void onReplySent(UserSession session, List<DirectThreadKey> threads) {

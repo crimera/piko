@@ -14,11 +14,10 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
-import app.morphe.patcher.patch.mutableClassDefBy
+import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.util.proxy.mutableTypes.MutableField
-import app.morphe.util.indexOfFirstInstruction
 import app.morphe.patcher.util.registersUsed
+import app.morphe.util.indexOfFirstInstruction
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.builder.BuilderOffsetInstruction
 import java.util.logging.Logger
@@ -54,45 +53,28 @@ val handleModernShareSheetLinks =
             // Checks in case someone uses this patch pre-11.4x.xx
             if (is_11_40_or_greater) {
                 val contextualPostClass = "Lcom/x/models/ContextualPost;"
-                val dummy = "#dummyReg"
-                val dummy2 = "#linkReg"
-                var callStatement =
+                val shareSheetField = NewShareSheetLinkFingerprint.originalClassDef.fields.first {
+                    it.type.contains("components/sharesheet")
+                }
+                val contextualPostField = classDefBy(shareSheetField.type).fields.first { it.type == contextualPostClass }
+
+                fun hookLink(linkRegister: Int) =
                     """
-                    invoke-static {v$dummy,v$dummy2}, $PATCHES_DESCRIPTOR/links/Urls;->hookShareSheetLink(Lcom/x/models/ContextualPost;Ljava/lang/String;)Ljava/lang/String;
-                    move-result-object v$dummy2
+                    invoke-static {t0, v$linkRegister}, $PATCHES_DESCRIPTOR/links/Urls;->hookShareSheetLink(${contextualPostClass}Ljava/lang/String;)Ljava/lang/String;
+                    move-result-object v$linkRegister
                     """.trimIndent()
 
-                var shareSheetField: MutableField
-                var contextualPostField: MutableField
-
-                NewShareSheetLinkFingerprint.apply {
-                    val className = classDef
-                    shareSheetField = classDef.fields.first { it.type.contains("components/sharesheet") }
-                    contextualPostField =
-                        mutableClassDefBy(shareSheetField.type).fields.first { it.type == contextualPostClass }
-
-                    val strIndex = stringMatches[1].index
-
-                    method.apply {
-                        val dummyRegister =
-                            getInstruction(indexOfFirstInstruction(strIndex, Opcode.CONST_4)).registersUsed[0]
-                        val linkRegister = getInstruction(strIndex).registersUsed[0]
-
-                        val injectCode =
-                            callStatement
-                                .replace(dummy, dummyRegister.toString())
-                                .replace(dummy2, linkRegister.toString())
-
-                        addInstructions(
-                            strIndex + 1,
-                            """
-                            move-object/from16 t0, p0
-                            iget-object v$dummyRegister, t0, $shareSheetField
-                            iget-object v$dummyRegister, v$dummyRegister, $contextualPostField
-                            $injectCode
-                            """.trimIndent(),
-                        )
-                    }
+                NewShareSheetLinkFingerprint.method.apply {
+                    val strIndex = NewShareSheetLinkFingerprint.stringMatches[1].index
+                    val linkRegister = getInstruction(strIndex).registersUsed.single()
+                    addInstructions(
+                        strIndex + 1,
+                        """
+                        iget-object t0, p0, $shareSheetField
+                        iget-object t0, t0, $contextualPostField
+                        ${hookLink(linkRegister)}
+                        """.trimIndent(),
+                    )
                 }
 
                 NewShareSheetLinkFingerprint2.method.apply {
@@ -105,17 +87,12 @@ val handleModernShareSheetLinks =
                     val linkMergeInstruction = getInstruction(linkMergeIndex)
                     val linkRegister = linkMergeInstruction.registersUsed[0]
 
-                    val injectCode =
-                        callStatement
-                            .replace("v$dummy", "t0")
-                            .replace(dummy2, linkRegister.toString())
-
                     addInstructions(
                         linkMergeIndex + 1,
                         """
                         if-eqz v$shareSheetWRegister, :piko_skip_share_hook
                         iget-object t0, v$shareSheetWRegister, $contextualPostField
-                        $injectCode
+                        ${hookLink(linkRegister)}
                         :piko_skip_share_hook
                         nop
                         """.trimIndent(),
