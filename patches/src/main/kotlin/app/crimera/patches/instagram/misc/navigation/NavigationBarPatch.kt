@@ -8,6 +8,7 @@ package app.crimera.patches.instagram.misc.navigation
 
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
+import app.crimera.patches.instagram.utils.Constants.FRAGMENT_ACTIVITY
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
 import app.crimera.patches.instagram.utils.Constants.USER_SESSION_CLASS
 import app.crimera.patches.instagram.utils.enableSettings
@@ -164,6 +165,33 @@ private object ContentLayoutFingerprint : Fingerprint(
         methodCall(parameters = listOf(FRAME_LAYOUT_PARAMS), returnType = "V", opcode = Opcode.INVOKE_VIRTUAL),
     ),
 )
+
+private object OpenReelsTabFingerprint : Fingerprint(
+    parameters = listOf(BUNDLE, FRAGMENT_ACTIVITY, USER_SESSION_CLASS),
+    returnType = "Z",
+    strings = listOf("instagram://explore", "target_comment_id"),
+    filters = listOf(
+        // Whether the Reels tab can open the link. Otherwise, Instagram uses the standalone viewer.
+        methodCall(parameters = listOf("I"), returnType = "Z", opcode = Opcode.INVOKE_STATIC),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, MatchAfterImmediately()),
+        string("instagram://clips_home"),
+    ),
+)
+
+private fun installReelLinks() {
+    OpenReelsTabFingerprint.let {
+        val check = it.instructionMatches[2]
+        val register = check.getInstruction<OneRegisterInstruction>().registerA
+        it.method.addInstructions(
+            check.index,
+            """
+                invoke-static/range {v$register .. v$register}, $EXTENSION->canOpenReelsTab(Z)Z
+                move-result v$register
+            """.trimIndent(),
+        )
+    }
+}
 
 private fun installTabBarMargin() {
     fun Fingerprint.syncMargin(extraRegister: String, extraParameter: String) {
@@ -395,6 +423,7 @@ val navigationBarPatch =
             installTransform(navigationMatch)
             installInitialTabPosition()
             installTabBarMargin()
+            installReelLinks()
             installSavedShortcut()
             enableSettings("customizeNavigationBar")
         }

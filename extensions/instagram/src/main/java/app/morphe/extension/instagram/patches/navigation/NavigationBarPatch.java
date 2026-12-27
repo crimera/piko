@@ -366,6 +366,17 @@ public final class NavigationBarPatch {
         }
     }
 
+    /**
+     * Reel links from other apps can switch to the Reels tab, which does nothing when the tab is hidden.
+     */
+    public static boolean canOpenReelsTab(boolean original) {
+        try {
+            return original && applyFocusLock(loadConfig()).visible().contains(Tab.REELS);
+        } catch (Throwable ignored) {
+            return original;
+        }
+    }
+
     public static boolean preflightStartup(Intent intent, boolean coldDefaultPath) {
         try {
             return intent != null
