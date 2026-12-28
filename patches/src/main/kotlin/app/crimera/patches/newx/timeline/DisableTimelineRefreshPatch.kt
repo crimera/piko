@@ -54,6 +54,7 @@ private const val TIMELINE_REFRESH_GATE_DESCRIPTOR =
     "Lapp/morphe/extension/newx/timeline/TimelineRefreshGate;"
 private const val INTENT_DESCRIPTOR = "Landroid/content/Intent;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
+private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val TIMELINE_MODEL_PACKAGE = "Lcom/x/models/timelines/"
 // Home tabs keyed by their enum alone.
@@ -77,6 +78,9 @@ private const val IS_TIMELINE_DATA_EMPTY_DESCRIPTOR =
     "$TIMELINE_REFRESH_GATE_DESCRIPTOR->isTimelineDataEmpty($LIST_DESCRIPTOR)Z"
 private const val SHOULD_IGNORE_CLEAR_CACHE_DESCRIPTOR =
     "$TIMELINE_REFRESH_GATE_DESCRIPTOR->shouldIgnoreClearCache($ENUM_DESCRIPTOR)Z"
+private const val SHOULD_SUPPRESS_RESUME_REFRESH_DESCRIPTOR =
+    "$TIMELINE_REFRESH_GATE_DESCRIPTOR->shouldSuppressResumeRefresh(" +
+        "$ENUM_DESCRIPTOR$OBJECT_DESCRIPTOR$ENUM_DESCRIPTOR$LIST_DESCRIPTOR)Z"
 private const val CLEAR_CACHE_INSTRUCTION_TYPE_NAME = "TimelineClearCache"
 private const val RESTORE_TIMELINE_POSITION_DESCRIPTOR =
     "$TIMELINE_POSITION_STORE_DESCRIPTOR->restore($ENUM_DESCRIPTOR$STRING_DESCRIPTOR)[I"
@@ -146,6 +150,26 @@ private object NewXUrtAutoRefreshEventFingerprint : Fingerprint(
         autoRefreshFieldReads > 0 && refreshRequestCalls == autoRefreshFieldReads
     },
 )
+
+// Only the coroutine that refreshes a resumed timeline picks the viewport-aware type and sends the request itself.
+private fun newXUrtResumeRefreshFingerprint(requestCall: MethodReference) =
+    Fingerprint(
+        filters =
+            listOf(
+                fieldAccess(
+                    opcode = Opcode.SGET_OBJECT,
+                    name = "VIEWPORT_AWARE_AUTO_REFRESH",
+                    type = requestCall.parameterTypes.first().toString(),
+                ),
+                methodCall(
+                    opcode = Opcode.INVOKE_INTERFACE,
+                    definingClass = requestCall.definingClass,
+                    name = requestCall.name,
+                    parameters = requestCall.parameterTypes.map(CharSequence::toString),
+                    returnType = requestCall.returnType,
+                ),
+            ),
+    )
 
 // The Apollo type object for the URT TimelineClearCache instruction; its <clinit> names it.
 private object NewXTimelineClearCacheTypeFingerprint : Fingerprint(
@@ -377,6 +401,17 @@ val disableTimelineRefreshPatch =
             val timelineDataFlowListGetterReference =
                 "$timelineDataFlowDescriptor->${timelineDataFlowListGetter.name}()Ljava/util/List;"
             val eventRepositoryClass = mutableClassDefBy(requestCallReference.definingClass)
+            val eventTimelineGetter =
+                requireExactlyOne(
+                    "NewX URT event timeline getter on ${requestCallReference.definingClass}",
+                    eventRepositoryClass.methods.filter { method ->
+                        method.name == timelineGetter.name &&
+                            method.parameterTypes.isEmpty() &&
+                            method.returnType == timelineEnumDescriptor
+                    },
+                )
+            val eventTimelineGetterReference =
+                "${requestCallReference.definingClass}->${eventTimelineGetter.name}()$timelineEnumDescriptor"
             val eventTimelineDataGetter =
                 requireExactlyOne(
                     "NewX URT event timeline data flow getter on ${requestCallReference.definingClass}",
@@ -508,6 +543,44 @@ val disableTimelineRefreshPatch =
                 returnVoid()
             }
 
+            // Resuming a timeline requests a refresh once its last fetch is stale, so coming back from a
+            // post moves the list. Those requests carry the top cursor, and For You asks for a
+            // viewport-aware refresh after its first one; the repository guard above lets both through.
+            // Other AUTO_REFRESH requests with a cursor come from X's background poll and stay untouched.
+            val resumeRefreshMethod =
+                requireExactlyOne(
+                    "NewX URT resume refresh coroutine",
+                    newXUrtResumeRefreshFingerprint(requestCallReference).matchAllOrNull().orEmpty(),
+                ).method
+            // Hook from the end so the remaining indices stay valid.
+            resolveResumeRefreshCalls(resumeRefreshMethod, requestCallReference).asReversed().forEach { callIndex ->
+                val call = resumeRefreshMethod.instructions[callIndex] as FiveRegisterInstruction
+                resumeRefreshMethod.insertHook(
+                    index = callIndex,
+                    excludedRegisters = listOf(call.registerC, call.registerD, call.registerE),
+                    // The request types are merged by a jump onto the call, which has to run the guard.
+                    relocateBranchTargets = true,
+                ) {
+                    val timelineRegister = scratchRegister(RegisterLimit.FOUR_BIT)
+                    val dataRegister = scratchRegister(RegisterLimit.FOUR_BIT)
+                    invokeInterface(methodReference(eventTimelineGetterReference), call.registerC)
+                    moveResult(timelineRegister, timelineEnumDescriptor)
+                    invokeInterface(methodReference(eventTimelineDataGetterReference), call.registerC)
+                    moveResult(dataRegister, timelineDataFlowDescriptor)
+                    invokeInterface(methodReference(timelineDataFlowListGetterReference), dataRegister)
+                    moveResult(dataRegister, LIST_DESCRIPTOR)
+                    invokeStatic(
+                        methodReference(SHOULD_SUPPRESS_RESUME_REFRESH_DESCRIPTOR),
+                        call.registerD,
+                        call.registerE,
+                        timelineRegister,
+                        dataRegister,
+                    )
+                    moveResult(dataRegister, "Z")
+                    ifNez(dataRegister, Target.AfterOriginal(1))
+                }
+            }
+
             // The one URT method that reads the ClearCache type sets a flag that makes X drop cached entries.
             val clearCacheTypeMatch =
                 requireExactlyOne(
@@ -598,6 +671,7 @@ val disableTimelineRefreshPatch =
         }
     }
 
+private const val RESUME_REFRESH_CALL_WINDOW = 6
 private const val REFRESH_TIMELINE_EVENT_NAME = "RefreshTimeline"
 private val CONSTANT_LOAD_OPCODES = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16)
 private const val INTRINSICS_ARE_EQUAL_DESCRIPTOR =
@@ -688,6 +762,37 @@ private fun resolveRefreshTimelineAutoRefreshRead(
                 index !in reachedOtherwise
         },
     ) { (index, _) -> "AUTO_REFRESH read at $index" }
+}
+
+/**
+ * The requests sent by the resume refresh: the one right after the viewport-aware type read (For You) and,
+ * where R8 kept it apart, the plain AUTO_REFRESH one right behind it (every other timeline). R8 merges
+ * unrelated coroutines into the same method, so calls further away are not touched.
+ */
+private fun resolveResumeRefreshCalls(
+    method: Method,
+    requestCall: MethodReference,
+): List<Int> {
+    val instructions = method.implementation?.instructions?.toList()
+        ?: throw PatchException("NewX URT resume refresh coroutine has no implementation: $method")
+    val requestTypeDescriptor = requestCall.parameterTypes.first().toString()
+    // 12.48 has a second viewport-aware branch that joins the same request, so the last read is the one next to it.
+    val typeReadIndex =
+        instructions.indices.lastOrNull { index ->
+            instructions[index].opcode == Opcode.SGET_OBJECT &&
+                instructions[index].getReference<FieldReference>()?.let { reference ->
+                    reference.name == "VIEWPORT_AWARE_AUTO_REFRESH" && reference.type == requestTypeDescriptor
+                } == true
+        } ?: throw PatchException("NewX URT resume refresh has no viewport-aware type read: $method")
+    val calls =
+        (typeReadIndex + 1..minOf(typeReadIndex + RESUME_REFRESH_CALL_WINDOW, instructions.lastIndex)).filter { index ->
+            instructions[index].opcode == Opcode.INVOKE_INTERFACE &&
+                instructions[index].getReference<MethodReference>()?.toString() == requestCall.toString()
+        }
+    if (calls.isEmpty()) {
+        throw PatchException("NewX URT resume refresh sends no request after its viewport-aware type read: $method")
+    }
+    return calls
 }
 
 /** A singleton event of [eventInterface] whose toString is the RefreshTimeline name. */
