@@ -80,9 +80,9 @@ public final class TimelineRefreshGate {
             List<?> pages
     ) {
         if (requestType == null || timeline == null) return false;
+        if (!SettingsRegistry.getBooleanOrDefault(DISABLE_REFRESH_SETTING, true)) return false;
         if (!isResumeRefreshSuppressed(requestType.name(), cursor != null, timeline.name(),
                 isTimelineDataEmpty(pages))) return false;
-        if (!SettingsRegistry.getBooleanOrDefault(DISABLE_REFRESH_SETTING, true)) return false;
 
         if (NewXLogger.isLoggingEnabled()) {
             NewXLogger.logger("NewX refresh suppress-on-resume timeline=" + timeline.name()

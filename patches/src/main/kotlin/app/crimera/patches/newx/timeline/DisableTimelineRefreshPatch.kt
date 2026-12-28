@@ -401,6 +401,17 @@ val disableTimelineRefreshPatch =
             val timelineDataFlowListGetterReference =
                 "$timelineDataFlowDescriptor->${timelineDataFlowListGetter.name}()Ljava/util/List;"
             val eventRepositoryClass = mutableClassDefBy(requestCallReference.definingClass)
+            val eventTimelineGetter =
+                requireExactlyOne(
+                    "NewX URT event timeline getter on ${requestCallReference.definingClass}",
+                    eventRepositoryClass.methods.filter { method ->
+                        method.name == timelineGetter.name &&
+                            method.parameterTypes.isEmpty() &&
+                            method.returnType == timelineEnumDescriptor
+                    },
+                )
+            val eventTimelineGetterReference =
+                "${requestCallReference.definingClass}->${eventTimelineGetter.name}()$timelineEnumDescriptor"
             val eventTimelineDataGetter =
                 requireExactlyOne(
                     "NewX URT event timeline data flow getter on ${requestCallReference.definingClass}",
@@ -541,8 +552,6 @@ val disableTimelineRefreshPatch =
                     "NewX URT resume refresh coroutine",
                     newXUrtResumeRefreshFingerprint(requestCallReference).matchAllOrNull().orEmpty(),
                 ).method
-            val eventTimelineGetterReference =
-                "${requestCallReference.definingClass}->${timelineGetter.name}()$timelineEnumDescriptor"
             // Hook from the end so the remaining indices stay valid.
             resolveResumeRefreshCalls(resumeRefreshMethod, requestCallReference).asReversed().forEach { callIndex ->
                 val call = resumeRefreshMethod.instructions[callIndex] as FiveRegisterInstruction
@@ -766,11 +775,14 @@ private fun resolveResumeRefreshCalls(
 ): List<Int> {
     val instructions = method.implementation?.instructions?.toList()
         ?: throw PatchException("NewX URT resume refresh coroutine has no implementation: $method")
+    val requestTypeDescriptor = requestCall.parameterTypes.first().toString()
     // 12.48 has a second viewport-aware branch that joins the same request, so the last read is the one next to it.
     val typeReadIndex =
         instructions.indices.lastOrNull { index ->
             instructions[index].opcode == Opcode.SGET_OBJECT &&
-                instructions[index].getReference<FieldReference>()?.name == "VIEWPORT_AWARE_AUTO_REFRESH"
+                instructions[index].getReference<FieldReference>()?.let { reference ->
+                    reference.name == "VIEWPORT_AWARE_AUTO_REFRESH" && reference.type == requestTypeDescriptor
+                } == true
         } ?: throw PatchException("NewX URT resume refresh has no viewport-aware type read: $method")
     val calls =
         (typeReadIndex + 1..minOf(typeReadIndex + RESUME_REFRESH_CALL_WINDOW, instructions.lastIndex)).filter { index ->
