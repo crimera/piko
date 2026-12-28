@@ -60,4 +60,5 @@ internal object Constants {
     const val OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
         "$EXTENSION_PACKAGE/bookmarks/OpenBookmarkFoldersAction;"
     const val NATIVE_TEXT_SELECTION_MENU_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/NativeTextSelectionMenu;"
+    const val MORE_PROFILE_INFO_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/MoreProfileInfo;"
 }

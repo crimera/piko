@@ -138,6 +138,17 @@
     <string name="piko_newx_profile_post_sort_default_summary">Default order shown when opening profile posts (Most recent or Popular)</string>
     <string name="piko_newx_profile_post_sort_latest">Most recent</string>
     <string name="piko_newx_profile_post_sort_popular">Popular</string>
+    <string name="piko_newx_more_profile_info_title">More information on profile</string>
+    <string name="piko_newx_more_profile_info_summary">Shows the number of likes, the followed lists, the number of articles and the account ID on profile pages</string>
+    <string name="piko_newx_more_profile_info_likes">Likes: %s</string>
+    <string name="piko_newx_more_profile_info_likes_failed">Likes: not available (%s)</string>
+    <string name="piko_newx_more_profile_info_lists">Followed lists</string>
+    <string name="piko_newx_more_profile_info_lists_loading">Loading followed lists…</string>
+    <string name="piko_newx_more_profile_info_lists_failed">Could not load the followed lists (%s)</string>
+    <string name="piko_newx_more_profile_info_lists_empty">\@%s doesn\'t follow any lists</string>
+    <string name="piko_newx_more_profile_info_lists_row">\@%1$s · Members: %2$s</string>
+    <string name="piko_newx_more_profile_info_articles">Articles: %s</string>
+    <string name="piko_newx_more_profile_info_account_id">Account ID: %s</string>
     <string name="piko_newx_disable_video_scrolling_title">Disable video player scrolling</string>
     <string name="piko_newx_disable_video_scrolling_summary">Prevents vertical swipes from advancing to the next video in the NewX player</string>
     <string name="piko_newx_media_tab_photos">Photos</string>
