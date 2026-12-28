@@ -661,6 +661,8 @@
     <string name="piko_rec_flag_84236_0_desc" formatted="false">"Set to 1 and disable Interested option in the reels menu to hide both feedback options in the redesigned overflow menu"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR code sharing"</string>
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Also controls the QR code option in the post menu"</string>
+    <string name="piko_rec_flag_group_cf2d3a883faa57a6a1eb0e35d9bb5152_name" formatted="false">"Open the Threads install screen from shared posts"</string>
+    <string name="piko_rec_flag_group_cf2d3a883faa57a6a1eb0e35d9bb5152_desc" formatted="false">"Disable to open Threads links from messages, feed, Stories and Reels in the browser when the Threads app isn\'t installed"</string>
     <string name="piko_rec_flag_97046_0_name" formatted="false">"Hide Remix and Sequence in the reels menu"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Hide the unfollow option in the post menu"</string>
     <string name="piko_rec_flag_40597_31_name" formatted="false">"Favorites option in the post menu"</string>

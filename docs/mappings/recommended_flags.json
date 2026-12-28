@@ -510,6 +510,18 @@
       "code": "45023::0"
     },
     {
+      "category": "other",
+      "name": "Open the Threads install screen from shared posts",
+      "desc": "Disable to open Threads links from messages, feed, Stories and Reels in the browser when the Threads app isn't installed",
+      "_comment": {
+        "91330::0": "ig_barcelona_reshare_destinations::enable_one_click_for_feed",
+        "91330::1": "ig_barcelona_reshare_destinations::enable_one_click_for_stories",
+        "91330::2": "ig_barcelona_reshare_destinations::enable_one_click_for_reels",
+        "91330::3": "ig_barcelona_reshare_destinations::enable_one_click_for_direct"
+      },
+      "code": "91330::0,91330::1,91330::2,91330::3"
+    },
+    {
       "category": "reels",
       "name": "Hide Remix and Sequence in the reels menu",
       "desc": "",
