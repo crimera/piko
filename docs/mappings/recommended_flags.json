@@ -538,6 +538,15 @@
     },
     {
       "category": "feed",
+      "name": "Tap a comment to reply",
+      "desc": "Disable to reply only with the Reply button",
+      "_comment": {
+        "98365::0": "ig_comments_tap_to_reply::is_enabled"
+      },
+      "code": "98365::0"
+    },
+    {
+      "category": "feed",
       "name": "Favorites option in the post menu",
       "desc": "",
       "_comment": {
