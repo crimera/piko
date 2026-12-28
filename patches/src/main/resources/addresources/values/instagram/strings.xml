@@ -667,6 +667,8 @@
     <string name="piko_rec_flag_72006_9_name" formatted="false">"Fullscreen option in the redesigned reels menu"</string>
     <string name="piko_rec_flag_83371_0_name" formatted="false">"Reels auto-scroll"</string>
     <string name="piko_rec_flag_83371_0_desc" formatted="false">"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll"</string>
+    <string name="piko_rec_flag_group_4286be76e32dc5ef0b2ee31ffbc6f86a_name" formatted="false">"Tap to pause reels"</string>
+    <string name="piko_rec_flag_group_4286be76e32dc5ef0b2ee31ffbc6f86a_desc" formatted="false">"Disable to mute or unmute reels with a tap and pause them by pressing and holding"</string>
     <string name="piko_rec_flag_94528_0_name" formatted="false">"Simplified DM inbox navigation"</string>
     <string name="piko_rec_flag_94528_0_desc" formatted="false">"Replaces the search bar with a header search icon"</string>
     <string name="piko_rec_flag_79665_16_name" formatted="false">"Swipeable tab layout"</string>

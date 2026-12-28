@@ -44,6 +44,7 @@
     {"category":"feed","name":"Hide the unfollow option in the post menu","desc":"","code":"31983::10"},
     {"category":"feed","name":"Favorites option in the post menu","desc":"","code":"40597::31"},
     {"category":"reels","name":"Reels auto-scroll","desc":"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll","code":"83371::0"},
+    {"category":"reels","name":"Tap to pause reels","desc":"Disable to mute or unmute reels with a tap and pause them by pressing and holding","code":"64066::0,70865::3"},
     {"category":"messages","name":"Simplified DM inbox navigation","desc":"Replaces the search bar with a header search icon","code":"94528::0"},
     {"category":"navigation","name":"Swipeable tab layout","desc":"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed","code":"79665::16"},
     {"category":"navigation","name":"Floating tab bar","desc":"Unavailable when Reels is your home feed","code":"126024::12"},

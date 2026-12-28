@@ -564,6 +564,16 @@
       "code": "83371::0"
     },
     {
+      "category": "reels",
+      "name": "Tap to pause reels",
+      "desc": "Disable to mute or unmute reels with a tap and pause them by pressing and holding",
+      "_comment": {
+        "64066::0": "ig_android_reels_tap_to_pause::is_enabled",
+        "70865::3": "ig_reels_ads_tooltip_android::is_tap_to_pause_enabled"
+      },
+      "code": "64066::0,70865::3"
+    },
+    {
       "category": "messages",
       "name": "Simplified DM inbox navigation",
       "desc": "Replaces the search bar with a header search icon",
