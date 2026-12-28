@@ -15,10 +15,7 @@ import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.patches.newx.utils.Constants.EXTENSION_PACKAGE
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
-import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
-import app.morphe.util.indexOfFirstInstruction
-import app.morphe.patcher.util.registersUsed
-import com.android.tools.smali.dexlib2.Opcode
+import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.resourceXml
 
@@ -84,21 +81,14 @@ val newXCrashLogsPatch =
         )
 
         execute {
-            newXInitHook.fingerprint.method.apply {
-                val superIndex = indexOfFirstInstruction(Opcode.INVOKE_SUPER)
-                val contextRegister = getInstruction(superIndex).registersUsed[0]
-
-                insertHook(
-                    index = superIndex + 1,
-                    // The old plain insertion left an incoming label on the instruction after the
-                    // hook, so it stays on that instruction.
-                    relocateBranchTargets = false,
-                ) {
-                    invokeStatic(
-                        methodReference("$CRASH_HANDLER_DESCRIPTOR->install(Landroid/content/Context;)V"),
-                        contextRegister,
-                    )
-                }
+            val applicationOnCreate = newXInitHook.fingerprint.method
+            // X 12.48.1 calls super.onCreate() in three branches, the first for isolated processes
+            // only. The method entry runs in every process.
+            applicationOnCreate.insertHook(0, relocateBranchTargets = false) {
+                invokeStatic(
+                    methodReference("$CRASH_HANDLER_DESCRIPTOR->install(Landroid/content/Context;)V"),
+                    applicationOnCreate.p0Register,
+                )
             }
         }
     }
