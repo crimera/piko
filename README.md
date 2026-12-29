@@ -71,15 +71,15 @@ To patch with Twitter version 11.88 to 12.4, you must include patches from anoth
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.13.0](https://github.com/crimera/piko/releases/tag/v3.13.0)**&nbsp;&nbsp;•&nbsp;&nbsp;`main`&nbsp;&nbsp;•&nbsp;&nbsp;206 patches total
+> **[v3.14.0-dev.1](https://github.com/crimera/piko/releases/tag/v3.14.0-dev.1)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;206 patches total
 <details>
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;56 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 12.48.1-prod.01 | 12.49.0-prod.01 | 12.50.0-prod.01 | 12.53.0-prod.01 |
-| :---: | :---: | :---: | :---: |
+| 12.48.1-prod.01 | 12.49.0-prod.01 | 12.50.0-prod.01 | 12.53.0-prod.01 | 12.54.2-prod.01 | 12.54.3-prod.01 |
+| :---: | :---: | :---: | :---: | :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
@@ -100,7 +100,7 @@ To patch with Twitter version 11.88 to 12.4, you must include patches from anoth
 | [NewX: Disable automatic timeline refresh](#newx-disable-automatic-timeline-refresh) | Prevents automatic timeline jumps on startup and foregrounding. |  |
 | [NewX: Disable blur effects](#newx-disable-blur-effects) | Disables Haze blur in NewX Compose UI while preserving configured fallback tint and scrim effects. |  |
 | [NewX: Disable video player scrolling](#newx-disable-video-player-scrolling) | Disables vertical swipes in the NewX video player while keeping playback controls and other gestures available. |  |
-| [NewX: Enable quality-of-life feature flags](#newx-enable-quality-of-life-feature-flags) | Enables profile Photos and Videos tabs and sharing post screenshots. |  |
+| [NewX: Enable quality-of-life feature flags](#newx-enable-quality-of-life-feature-flags) | Enables profile Photos and Videos tabs and sharing post screenshots, and opens post links and notifications in the post instead of the home timeline. |  |
 | [NewX: Feature switch overrides](#newx-feature-switch-overrides) | Adds searchable, typed NewX feature switch overrides. |  |
 | [NewX: Filter For You by topic](#newx-filter-for-you-by-topic) | Restricts the NewX For You timeline to selected topics. |  |
 | [NewX: Filter posts by keyword](#newx-filter-posts-by-keyword) | Filters NewX posts using user-defined words and phrases. |  |

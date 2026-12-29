@@ -1,3 +1,23 @@
+## [3.14.0-dev.1](https://github.com/crimera/piko/compare/v3.13.0...v3.14.0-dev.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **NewX:** don't force inline translate button when auto-translate skips a post ([fe079a6](https://github.com/crimera/piko/commit/fe079a69a28db10bf93556878f59c7fc31326e79))
+* **NewX:** harden resolvers and add 12.54.2-prod.01 compatibility ([cac83fc](https://github.com/crimera/piko/commit/cac83fc69d5d56550d335196716552fc1cbe737c))
+* **NewX:** Install the crash handler in the main process ([#2620](https://github.com/crimera/piko/issues/2620)) ([9920d6f](https://github.com/crimera/piko/commit/9920d6f9b1dc1f159577d597ccfa269501f6f07d))
+* **NewX:** use shared parameterRegister helper ([a755035](https://github.com/crimera/piko/commit/a7550358dffdc6c629eaf595e2bdd4c7dd0a87fb))
+* **Twitter:** Keep opened posts visible with NewX post filters ([#2617](https://github.com/crimera/piko/issues/2617)) ([68e7840](https://github.com/crimera/piko/commit/68e7840e059e44e50e0c33340defecb902f15eb0)), closes [#2574](https://github.com/crimera/piko/issues/2574)
+* **Twitter:** Keep the NewX timeline in place when returning from a post ([#2680](https://github.com/crimera/piko/issues/2680)) ([a9ef667](https://github.com/crimera/piko/commit/a9ef667d930bc050348474e8093a8bb21e1660e4))
+* **Twitter:** Open post links and notifications in the post on NewX ([#2613](https://github.com/crimera/piko/issues/2613)) ([38c7d46](https://github.com/crimera/piko/commit/38c7d465c0070c3f516304f1760345817aab106b))
+
+### ✨ New Features
+
+* **NewX:** automatically translate posts and quotes ([99bd046](https://github.com/crimera/piko/commit/99bd046330feb256a9d9677c54a818cd9887b950))
+
+### 🚀 Updated App Support
+
+* **NewX:** Add support for 12.54.3-prod.01 ([c0f1601](https://github.com/crimera/piko/commit/c0f16014823a22b6a65b7e8ec537129a4da720e8))
+
 ## [3.13.0](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0) (2026-12-24)
 
 ### 🐛 Bug Fixes
