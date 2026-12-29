@@ -1333,8 +1333,10 @@ public final class WithheldBypass {
             if (varsStr != null && !varsStr.isEmpty()) {
                 JSONObject vars = new JSONObject(varsStr);
                 for (String key : keys) {
-                    String val = vars.optString(key, "");
-                    if (!val.isEmpty()) return val;
+                    if (!vars.isNull(key)) {
+                        String val = vars.optString(key, "");
+                        if (!val.isEmpty() && !"null".equalsIgnoreCase(val)) return val;
+                    }
                 }
             }
         } catch (Throwable ignored) {
@@ -1671,15 +1673,15 @@ public final class WithheldBypass {
     }
 
     private static boolean hasCursorVar(@Nullable HttpUrl url, @Nullable JSONObject bodyVars) {
-        if (bodyVars != null) {
-            String c = bodyVars.optString("cursor", "");
-            if (!c.isEmpty()) {
+        if (bodyVars != null && !bodyVars.isNull("cursor")) {
+            String c = bodyVars.optString("cursor", "").trim();
+            if (!c.isEmpty() && !"null".equalsIgnoreCase(c)) {
                 return true;
             }
         }
         if (url != null) {
             String c = extractStringVar(url, "cursor");
-            return c != null && !c.isEmpty();
+            return c != null && !c.trim().isEmpty() && !"null".equalsIgnoreCase(c.trim());
         }
         return false;
     }
@@ -1781,9 +1783,11 @@ public final class WithheldBypass {
         }
         if (bodyVars != null) {
             for (String key : keys) {
-                String val = bodyVars.optString(key, "");
-                if (!val.isEmpty()) {
-                    return val;
+                if (!bodyVars.isNull(key)) {
+                    String val = bodyVars.optString(key, "");
+                    if (!val.isEmpty() && !"null".equalsIgnoreCase(val)) {
+                        return val;
+                    }
                 }
             }
         }

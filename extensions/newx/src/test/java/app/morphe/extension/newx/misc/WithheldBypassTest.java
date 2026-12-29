@@ -423,6 +423,10 @@ public final class WithheldBypassTest {
         assertTrue(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, null, emptyTimelineJson));
         // Populated page -> stay direct (0 relay calls)
         assertFalse(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, null, populatedTimelineJson));
+        // Explicit JSON null cursor on initial page -> still initial page, MUST replay
+        JSONObject nullCursorVars = new JSONObject().put("rest_id", "123").put("cursor", JSONObject.NULL);
+        assertTrue(WithheldBypass.shouldReplayEmptyUserTimeline(
+                "/graphql", "UserProfileOriginalsTimelineQuery", null, nullCursorVars, emptyTimelineJson));
         // Paginated page (has cursor) -> stay direct even if end of feed is empty
         JSONObject cursorVars = new JSONObject().put("userId", "123").put("cursor", "DAAHCgAB");
         assertFalse(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, cursorVars, emptyTimelineJson));
