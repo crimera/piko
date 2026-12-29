@@ -35,6 +35,11 @@ internal class RegisterFlow(private val method: Method) {
 
     private fun Instruction.reads(register: Int): Boolean {
         val used = registersUsed.toMutableList()
+        // Invokes list both halves of a wide argument. Other wide opcodes name only the lower one,
+        // so count their upper half as read too. This can only refuse more.
+        if (!opcode.name.startsWith("invoke") && listOf("WIDE", "LONG", "DOUBLE").any { it in opcode.name }) {
+            used += registersUsed.map { it + 1 }
+        }
         val overwrites = opcode.setsRegister() && opcode != Opcode.CHECK_CAST && !opcode.name.endsWith("2addr")
         if (overwrites) destinationRegisterOrNull()?.let { used.remove(it) }
         return register in used
@@ -54,6 +59,7 @@ internal class RegisterFlow(private val method: Method) {
                 when {
                     thrown || !instruction.writes(wanted) -> pending += previous to wanted
                     instruction.opcode.name.startsWith("move") && !instruction.opcode.name.startsWith("move-result") &&
+                        !instruction.opcode.setsWideRegister() &&
                         instruction is TwoRegisterInstruction -> pending += previous to instruction.registerB
                     else -> found += previous to wanted
                 }
@@ -65,7 +71,9 @@ internal class RegisterFlow(private val method: Method) {
     /** True when nothing after [index] reads [register] before writing it again. */
     fun isDeadAfter(index: Int, register: Int): Boolean {
         val seen = hashSetOf<Int>()
-        val pending = ArrayDeque(successors[index].map { it.target })
+        // Code inserted at [index] runs under any try block that starts, covers or ends there,
+        // so those handlers count as well as everything the original instruction can reach.
+        val pending = ArrayDeque(successors[index].map { it.target } + handlersTouching(index))
         while (pending.isNotEmpty()) {
             val at = pending.removeLast()
             if (!seen.add(at)) continue
@@ -76,6 +84,14 @@ internal class RegisterFlow(private val method: Method) {
             successors[at].filter { it.exceptional || !overwritten }.forEach { pending.add(it.target) }
         }
         return true
+    }
+
+    private fun handlersTouching(index: Int): List<Int> {
+        val addresses = code.runningFold(0) { address, instruction -> address + instruction.codeUnits }
+        val site = addresses[index]
+        return method.implementation!!.tryBlocks
+            .filter { site in it.startCodeAddress..it.startCodeAddress + it.codeUnitCount }
+            .flatMap { block -> block.exceptionHandlers.map { addresses.indexOf(it.handlerCodeAddress) } }
     }
 
     /** True when the ordinary paths from [start] reach [wanted] and never [unwanted]. */

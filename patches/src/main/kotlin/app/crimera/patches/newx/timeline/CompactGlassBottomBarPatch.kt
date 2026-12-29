@@ -4,6 +4,7 @@ import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
 import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import app.crimera.patches.common.requireExactlyOne
@@ -19,6 +20,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
+import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
@@ -50,6 +52,20 @@ private fun Method.isModifierScale(): Boolean {
         flow.sources(end, (code[end] as OneRegisterInstruction).registerA).all { (at, register) ->
             (at == -1 && register == own[0]) || at == call + 1
         }
+    }
+}
+
+/** The empty Modifier is the one whose then(other) is just other. */
+private fun ClassDef.isEmptyModifier(): Boolean {
+    if (!AccessFlags.FINAL.isSet(accessFlags) || MODIFIER !in interfaces) return false
+    val then = methods.filter {
+        it.returnType == MODIFIER && it.parameterTypes.map(CharSequence::toString) == listOf(MODIFIER)
+    }
+    return then.isNotEmpty() && then.all { method ->
+        val implementation = method.implementation ?: return@all false
+        val only = implementation.instructions.singleOrNull()
+        only?.opcode == Opcode.RETURN_OBJECT &&
+            (only as OneRegisterInstruction).registerA == implementation.registerCount - 1
     }
 }
 
@@ -99,8 +115,11 @@ val compactGlassBottomBarPatch = patch(
         val index = requireExactlyOne("NewX glass pill Modifier argument", types.indices.filter { types[it] == MODIFIER })
         val modifier = call.startRegister + types.take(index).sumOf { if (it == "J" || it == "D") 2 else 1 as Int }
 
-        // Positive proof that this Modifier was built for the pill: every value it can hold here
-        // chains back to an empty companion object, never to anything the host was handed.
+        // Every Modifier in the chain that reaches the pill has to start at Compose's empty Modifier,
+        // and no factory along the way may be handed the host's own (screen) Modifier.
+        val screenModifiers = host.parameterTypes.indices
+            .filter { host.parameterTypes[it].toString() == MODIFIER }
+            .map { host.parameterRegister(it) }.toSet()
         val flow = RegisterFlow(host)
         val proved = hashSetOf<Pair<Int, Int>>()
         fun requireBuiltHere(index: Int, register: Int) {
@@ -109,7 +128,9 @@ val compactGlassBottomBarPatch = patch(
                 if (at < 0) throw PatchException("NewX glass pill Modifier can come from outside the host: $host")
                 val source = flow.code[at]
                 val field = source.getReference<FieldReference>()
-                if (source.opcode == Opcode.SGET_OBJECT && field != null && field.type == field.definingClass) {
+                if (source.opcode == Opcode.SGET_OBJECT && field != null && field.type == field.definingClass &&
+                    classDefByOrNull(field.type)?.isEmptyModifier() == true
+                ) {
                     return@forEach
                 }
                 if (source.opcode != Opcode.MOVE_RESULT_OBJECT) {
@@ -119,10 +140,19 @@ val compactGlassBottomBarPatch = patch(
                 val built = invoke.getReference<MethodReference>()
                     ?: throw PatchException("NewX glass pill Modifier result has no call: $host")
                 val isStatic = invoke.opcode == Opcode.INVOKE_STATIC || invoke.opcode == Opcode.INVOKE_STATIC_RANGE
+                if (invoke.registersUsed.any { used ->
+                        flow.sources(at - 1, used).any { (from, origin) -> from < 0 && origin in screenModifiers }
+                    }
+                ) {
+                    throw PatchException("NewX glass pill factory is handed the screen Modifier: $built")
+                }
+                // A call on a layout scope (BoxScope.align) has a receiver that is not part of the chain.
+                val onModifier = !isStatic && (built.definingClass == MODIFIER ||
+                    classDefByOrNull(built.definingClass)?.interfaces?.contains(MODIFIER) == true)
                 val inputs = built.parameterTypes.indices
                     .filter { built.parameterTypes[it].toString() == MODIFIER }
                     .map { invoke.argumentRegister(built, it)!! } +
-                    if (isStatic) emptyList() else listOf(invoke.registersUsed.first())
+                    if (onModifier) listOf(invoke.registersUsed.first()) else emptyList()
                 if (inputs.isEmpty()) throw PatchException("NewX glass pill Modifier comes from an unknown factory: $built")
                 inputs.forEach { requireBuiltHere(at - 1, it) }
             }

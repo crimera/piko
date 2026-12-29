@@ -6,6 +6,7 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.settings.Categories
@@ -18,6 +19,7 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
@@ -26,6 +28,7 @@ import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
 private const val POLICY = "Lapp/morphe/extension/newx/timeline/PostBottomBarPolicy;"
 private const val COMPOSER = "Landroidx/compose/runtime/Composer;"
@@ -72,6 +75,26 @@ val hideGlassBarOnPostPatch = patch(
             .methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() })
             .fieldForToStringLabel("SideColumnScreen(destination=").name
 
+        // The runtime test is isInstance on the abstract post destination, so know what that covers:
+        // exactly the two final routes that open one post.
+        val postRoutes = mutableListOf<ClassDef>()
+        classDefForEach { if (it.superclass == postDestination) postRoutes += it }
+        val routeLabels = listOf("FromId(postId=", "FromPostResult(")
+        val coversOpenedPostsOnly = postRoutes.size == routeLabels.size &&
+            postRoutes.all { AccessFlags.FINAL.isSet(it.accessFlags) } &&
+            routeLabels.all { label ->
+                postRoutes.count { route ->
+                    route.methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() }.any { method ->
+                        method.implementation?.instructions?.any {
+                            it.getReference<StringReference>()?.string?.contains(label) == true
+                        } == true
+                    }
+                } == 1
+            }
+        if (!coversOpenedPostsOnly) {
+            throw PatchException("NewX post destination has unexpected routes: ${postRoutes.map { it.type }}")
+        }
+
         fun MethodReference?.isGlassBar() = this != null && definingClass == glassHost && returnType == "V" &&
             parameterTypes.firstOrNull()?.toString() == "Lkotlin/jvm/functions/Function3;"
         val host = requireExactlyOne("NewX bottom navigation host", Fingerprint(
@@ -108,6 +131,18 @@ val hideGlassBarOnPostPatch = patch(
         }
         if (flow.sources(site, screen) != setOf(-1 to screen)) {
             throw PatchException("NewX active screen parameter is overwritten before the glass bar: $host")
+        }
+        // Leaving a post has to run this host again. It compares the screen it was given with the
+        // last one, so a different screen cannot be skipped.
+        val compared = code.indices.any { index ->
+            val reference = code[index].getReference<MethodReference>() ?: return@any false
+            code[index].opcode == Opcode.INVOKE_VIRTUAL && reference.returnType == "Z" &&
+                reference.definingClass.startsWith("Landroidx/compose/runtime/") &&
+                reference.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Object;") &&
+                flow.sources(index, code[index].argumentRegister(reference, 0)!!) == setOf(-1 to screen)
+        }
+        if (!compared) {
+            throw PatchException("NewX bottom navigation host does not recompose on a screen change: $host")
         }
         // Both arguments are replaced in place, so nothing after the call may still read them.
         if (!flow.isDeadAfter(site, hidden) || !flow.isDeadAfter(site, changed)) {

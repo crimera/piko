@@ -78,6 +78,10 @@ val forceGlassNavigationPatch = patch(
         })
         val stockBranch = code[branch] as BuilderInstruction21t
         val gate = stockBranch.registerA
+        // With no handlers, the only paths out of either side are the ordinary ones checked below.
+        if (host.implementation!!.tryBlocks.isNotEmpty()) {
+            throw PatchException("NewX bottom-bar presentation has exception handlers: $host")
+        }
         // The branch must be the split itself: one side draws only glass, the other only the regular bar.
         val flow = RegisterFlow(host)
         if (!flow.leadsOnlyTo(branch + 1, glass, regular) ||
