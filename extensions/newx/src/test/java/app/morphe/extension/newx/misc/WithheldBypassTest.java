@@ -369,4 +369,45 @@ public final class WithheldBypassTest {
         assertEquals(0, result.getJSONObject("legacy").getJSONArray("withheld_in_countries").length());
         assertEquals("Normal real bio from US relay", result.getJSONObject("profile_bio").getString("description"));
     }
+
+    @Test
+    public void replaysColdLaunchEmptyUserProfileTimelineAndSupportsPostOperationName() throws Exception {
+        String emptyTimelineJson = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("user", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("__typename", "User")
+                                        .put("timeline_v2", new JSONObject()
+                                                .put("timeline", new JSONObject()
+                                                        .put("instructions", new JSONArray()
+                                                                .put(new JSONObject().put("type", "TimelineClearCache"))))))))
+                .toString();
+
+        String populatedTimelineJson = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("user", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("timeline_v2", new JSONObject()
+                                                .put("tweet_results", new JSONObject()
+                                                        .put("result", new JSONObject().put("__typename", "Tweet")))))))
+                .toString();
+
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql/xyz/UserTweets", null));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "GetUserTweetsQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserPosts"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserMedia"));
+        assertFalse(WithheldBypass.isUserProfileTimelineOperation("/graphql/xyz/HomeTimeline", null));
+
+        // Initial page empty -> replay via relay (catches cold-launch race with UserByScreenName)
+        assertTrue(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, null, emptyTimelineJson));
+        // Populated page -> stay direct (0 relay calls)
+        assertFalse(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, null, populatedTimelineJson));
+        // Paginated page (has cursor) -> stay direct even if end of feed is empty
+        JSONObject cursorVars = new JSONObject().put("userId", "123").put("cursor", "DAAHCgAB");
+        assertFalse(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, cursorVars, emptyTimelineJson));
+
+        // POST /graphql body operationName extraction
+        assertEquals("HomeTimeline", WithheldBypass.extractGraphQlOperationName("/graphql", null, null, "HomeTimeline"));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "GetHomeLatestTimelineQuery"));
+    }
 }

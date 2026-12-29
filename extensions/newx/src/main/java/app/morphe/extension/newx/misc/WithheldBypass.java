@@ -24,6 +24,7 @@ import java.net.URL;
 import java.net.URLConnection;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.lang.reflect.Method;
 import java.security.Permission;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -822,15 +823,19 @@ public final class WithheldBypass {
                 && isWithinWithheldSpaceWindow()) {
             return true;
         }
+        JSONObject bodyJson = extractGraphQlPostBody(request, path);
+        JSONObject bodyVars = bodyJson != null ? bodyJson.optJSONObject("variables") : null;
+        String bodyOpName = bodyJson != null ? bodyJson.optString("operationName", "") : null;
         String opName = extractGraphQlOperationName(
                 path,
                 url.queryParameter("operationName"),
-                firstNonEmptyHeader(request, "X-APOLLO-OPERATION-NAME", "X-GraphQL-Operation-Name")
+                firstNonEmptyHeader(request, "X-APOLLO-OPERATION-NAME", "X-GraphQL-Operation-Name"),
+                bodyOpName
         );
         if (isPreRelayTimelineOperation(path, opName)) {
             return true;
         }
-        for (String key : extractLookupKeys(url)) {
+        for (String key : extractLookupKeys(url, bodyVars)) {
             if (WITHHELD_KEYS.containsKey(key)) {
                 if (isAudioSpacePath(path)) {
                     markWithheldSpaceActive();
@@ -900,21 +905,52 @@ public final class WithheldBypass {
         }
 
         String path = origUrl.encodedPath();
-        if (!hasActiveWithheldSignal(rawJson, path)) {
+        JSONObject bodyJson = extractGraphQlPostBody(request, path);
+        JSONObject bodyVars = bodyJson != null ? bodyJson.optJSONObject("variables") : null;
+        String bodyOpName = bodyJson != null ? bodyJson.optString("operationName", "") : null;
+        String opName = extractGraphQlOperationName(
+                path,
+                origUrl.queryParameter("operationName"),
+                firstNonEmptyHeader(request, "X-APOLLO-OPERATION-NAME", "X-GraphQL-Operation-Name"),
+                bodyOpName
+        );
+
+        boolean activeSignal = hasActiveWithheldSignal(rawJson, path);
+        boolean emptyProfileTimeline = !activeSignal
+                && relayBase != null
+                && isReplayable(request)
+                && shouldReplayEmptyUserTimeline(path, opName, origUrl, bodyVars, rawJson);
+
+        if (!activeSignal && !emptyProfileTimeline) {
             return directResp;
         }
-        recordWithheldUrlKeys(origUrl, path);
-        recordWithheldResponseKeys(rawJson);
+        if (activeSignal) {
+            recordWithheldUrlKeys(origUrl, bodyVars, path);
+            recordWithheldResponseKeys(rawJson);
+        }
 
         if (relayBase != null && isReplayable(request)) {
             Response relayedResp = tryRelay(chain, request, relayBase);
             if (relayedResp != null && relayedResp.isSuccessful()) {
+                if (emptyProfileTimeline) {
+                    try {
+                        String relayedJson = readPeekedBodyUtf8(relayedResp, MAX_JSON_BYTES);
+                        if (hasTimelinePostContent(relayedJson) || hasActiveWithheldSignal(relayedJson, path)) {
+                            recordWithheldUrlKeys(origUrl, bodyVars, path);
+                            recordWithheldResponseKeys(relayedJson);
+                        }
+                    } catch (IOException | RuntimeException ignored) {
+                    }
+                }
                 directResp.close();
                 return maybePatchGraphQlResponse(origUrl, relayedResp);
             }
             if (relayedResp != null) {
                 relayedResp.close();
             }
+        }
+        if (emptyProfileTimeline) {
+            return directResp;
         }
 
         String contentEncoding = directResp.header("Content-Encoding");
@@ -1452,16 +1488,63 @@ public final class WithheldBypass {
     }
 
     @Nullable
+    private static JSONObject extractGraphQlPostBody(Request request, @Nullable String path) {
+        if (!"POST".equalsIgnoreCase(request.method()) || !isGraphQlPath(path)) {
+            return null;
+        }
+        RequestBody body = request.body();
+        if (body == null || body.isOneShot()) {
+            return null;
+        }
+        try {
+            Class<?> bufferClass = Class.forName("okio.Buffer");
+            Object buffer = bufferClass.getDeclaredConstructor().newInstance();
+            Class<?> sinkClass = Class.forName("okio.BufferedSink");
+            Method writeTo = RequestBody.class.getMethod("writeTo", sinkClass);
+            writeTo.invoke(body, buffer);
+            Method sizeMethod = bufferClass.getMethod("size");
+            Object sizeObj = sizeMethod.invoke(buffer);
+            if (sizeObj instanceof Long && ((Long) sizeObj) > 256L * 1024L) {
+                return null;
+            }
+            Method readUtf8 = bufferClass.getMethod("readUtf8");
+            Object textObj = readUtf8.invoke(buffer);
+            if (textObj instanceof String) {
+                String trimmed = ((String) textObj).trim();
+                if (trimmed.startsWith("{")) {
+                    return new JSONObject(trimmed);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    @Nullable
     static String extractGraphQlOperationName(
             @Nullable String path,
             @Nullable String queryOpName,
             @Nullable String headerOpName
+    ) {
+        return extractGraphQlOperationName(path, queryOpName, headerOpName, null);
+    }
+
+    @Nullable
+    static String extractGraphQlOperationName(
+            @Nullable String path,
+            @Nullable String queryOpName,
+            @Nullable String headerOpName,
+            @Nullable String bodyOpName
     ) {
         String candidate = safeTrim(headerOpName);
         if (!candidate.isEmpty()) {
             return candidate;
         }
         candidate = safeTrim(queryOpName);
+        if (!candidate.isEmpty()) {
+            return candidate;
+        }
+        candidate = safeTrim(bodyOpName);
         if (!candidate.isEmpty()) {
             return candidate;
         }
@@ -1478,16 +1561,26 @@ public final class WithheldBypass {
         return null;
     }
 
-    private static boolean isHomeTimelineOperationName(@Nullable String opName) {
-        if (opName == null || opName.isEmpty()) {
-            return false;
+    private static String normalizeOperationName(@Nullable String opName) {
+        if (opName == null) {
+            return "";
         }
-        String normalized = opName.endsWith("Query")
-                ? opName.substring(0, opName.length() - "Query".length())
-                : opName;
+        String s = opName.trim();
+        if (s.startsWith("Get") && s.length() > 3) {
+            s = s.substring(3);
+        }
+        if (s.endsWith("Query") && s.length() > 5) {
+            s = s.substring(0, s.length() - 5);
+        }
+        return s;
+    }
+
+    private static boolean isHomeTimelineOperationName(@Nullable String opName) {
+        String normalized = normalizeOperationName(opName);
         return "HomeTimeline".equals(normalized)
                 || "HomeLatestTimeline".equals(normalized)
                 || "FollowingTimeline".equals(normalized)
+                || "RankedFollowingTimeline".equals(normalized)
                 || "ForYouTimeline".equals(normalized);
     }
 
@@ -1506,15 +1599,74 @@ public final class WithheldBypass {
                 || path.endsWith("/SearchTimeline"))) {
             return true;
         }
-        if (opName == null || opName.isEmpty()) {
-            return false;
-        }
-        String normalized = opName.endsWith("Query")
-                ? opName.substring(0, opName.length() - "Query".length())
-                : opName;
+        String normalized = normalizeOperationName(opName);
         return "ListLatestTweetsTimeline".equals(normalized)
                 || "ListTweetsTimeline".equals(normalized)
                 || "SearchTimeline".equals(normalized);
+    }
+
+    static boolean isUserProfileTimelineOperation(@Nullable String path, @Nullable String opName) {
+        String effectiveOp = opName != null ? opName : extractGraphQlOperationName(path, null, null, null);
+        String normalized = normalizeOperationName(effectiveOp);
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        return "UserTweets".equals(normalized)
+                || "UserTweetsAndReplies".equals(normalized)
+                || "UserMedia".equals(normalized)
+                || "UserMediaTimeline".equals(normalized)
+                || "UserHighlightsTweets".equals(normalized)
+                || "UserLikes".equals(normalized)
+                || "UserPosts".equals(normalized)
+                || "UserPostsAndReplies".equals(normalized)
+                || "ProfilePosts".equals(normalized)
+                || "ProfileTweets".equals(normalized)
+                || "UserArticlesTweets".equals(normalized)
+                || (normalized.startsWith("User") && (normalized.contains("Tweets") || normalized.contains("Posts") || normalized.contains("Media")));
+    }
+
+    static boolean hasTimelinePostContent(@Nullable String rawJson) {
+        if (rawJson == null || rawJson.isEmpty()) {
+            return false;
+        }
+        return rawJson.contains("\"tweet_results\"")
+                || rawJson.contains("\"post_results\"")
+                || rawJson.contains("\"__typename\":\"Tweet\"")
+                || rawJson.contains("\"__typename\":\"TweetWithVisibilityResults\"")
+                || rawJson.contains("\"__typename\":\"TimelineTweet\"")
+                || rawJson.contains("\"__typename\":\"Post\"")
+                || rawJson.contains("\"__typename\":\"TimelinePost\"")
+                || rawJson.contains("\"full_text\":");
+    }
+
+    static boolean shouldReplayEmptyUserTimeline(
+            @Nullable String path,
+            @Nullable String opName,
+            @Nullable HttpUrl url,
+            @Nullable JSONObject bodyVars,
+            @Nullable String rawJson
+    ) {
+        if (!isUserProfileTimelineOperation(path, opName)) {
+            return false;
+        }
+        if (hasCursorVar(url, bodyVars)) {
+            return false;
+        }
+        return !hasTimelinePostContent(rawJson);
+    }
+
+    private static boolean hasCursorVar(@Nullable HttpUrl url, @Nullable JSONObject bodyVars) {
+        if (bodyVars != null) {
+            String c = bodyVars.optString("cursor", "");
+            if (!c.isEmpty()) {
+                return true;
+            }
+        }
+        if (url != null) {
+            String c = extractStringVar(url, "cursor");
+            return c != null && !c.isEmpty();
+        }
+        return false;
     }
 
     static boolean isAudioSpacePath(@Nullable String path) {
@@ -1559,27 +1711,27 @@ public final class WithheldBypass {
         return System.currentTimeMillis() <= withheldSpaceUntilMs;
     }
 
-    private static List<String> extractLookupKeys(HttpUrl url) {
+    private static List<String> extractLookupKeys(HttpUrl url, @Nullable JSONObject bodyVars) {
         List<String> keys = new ArrayList<>(5);
-        String restId = extractVar(url, "rest_id", "userId", "user_id", "postId", "focalTweetId", "tweetId", "tweet_id");
+        String restId = extractVarFromBodyOrUrl(url, bodyVars, "rest_id", "userId", "user_id", "postId", "focalTweetId", "tweetId", "tweet_id");
         if (restId != null) {
             keys.add("id:" + restId);
         }
-        String screenName = extractStringVar(url, "screen_name", "screenName");
+        String screenName = extractStringFromBodyOrUrl(url, bodyVars, "screen_name", "screenName");
         if (screenName != null) {
             String normalized = normalizeHandle(screenName);
             if (normalized != null) {
                 keys.add("sn:" + normalized);
             }
         }
-        String spaceId = extractStringVar(url, "audio_space_id", "audioSpaceId", "broadcast_id", "broadcastId");
+        String spaceId = extractStringFromBodyOrUrl(url, bodyVars, "audio_space_id", "audioSpaceId", "broadcast_id", "broadcastId");
         if (spaceId == null && isAudioSpacePath(url.encodedPath())) {
-            spaceId = extractStringVar(url, "id");
+            spaceId = extractStringFromBodyOrUrl(url, bodyVars, "id");
         }
         if (spaceId != null) {
             keys.add("sp:" + spaceId);
         }
-        String searchQuery = extractStringVar(url, "rawQuery", "query", "q");
+        String searchQuery = extractStringFromBodyOrUrl(url, bodyVars, "rawQuery", "query", "q");
         if (searchQuery != null) {
             String normalized = normalizeHandle(searchQuery);
             if (normalized != null && WITHHELD_KEYS.containsKey("sn:" + normalized)) {
@@ -1587,6 +1739,40 @@ public final class WithheldBypass {
             }
         }
         return keys;
+    }
+
+    @Nullable
+    private static String extractVarFromBodyOrUrl(HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
+        String fromUrl = extractVar(url, keys);
+        if (fromUrl != null) {
+            return fromUrl;
+        }
+        if (bodyVars != null) {
+            for (String key : keys) {
+                String val = bodyVars.optString(key, "");
+                if (isDigits(val)) {
+                    return val;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String extractStringFromBodyOrUrl(HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
+        String fromUrl = extractStringVar(url, keys);
+        if (fromUrl != null) {
+            return fromUrl;
+        }
+        if (bodyVars != null) {
+            for (String key : keys) {
+                String val = bodyVars.optString(key, "");
+                if (!val.isEmpty()) {
+                    return val;
+                }
+            }
+        }
+        return null;
     }
 
     @Nullable
@@ -1608,9 +1794,9 @@ public final class WithheldBypass {
         return s.toLowerCase(Locale.US);
     }
 
-    private static void recordWithheldUrlKeys(HttpUrl url, @Nullable String path) {
+    private static void recordWithheldUrlKeys(HttpUrl url, @Nullable JSONObject bodyVars, @Nullable String path) {
         long now = System.currentTimeMillis();
-        for (String key : extractLookupKeys(url)) {
+        for (String key : extractLookupKeys(url, bodyVars)) {
             WITHHELD_KEYS.put(key, now);
         }
         if (isAudioSpacePath(path)) {
