@@ -396,7 +396,28 @@ public final class WithheldBypassTest {
         assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "GetUserTweetsQuery"));
         assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserPosts"));
         assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserMedia"));
+        // Verified NewX 12.54.3-prod.01 Apollo GraphQL profile timeline operation names
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql/xyz/UserProfileOriginalsTimelineQuery", null));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileOriginalsTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileRepliesTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileNewRepliesTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileRepostsTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileMediaTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserProfileHighlightsTimelineQuery"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "UserWithProfileTweetsQueryV2"));
+        assertTrue(WithheldBypass.isUserProfileTimelineOperation("/graphql", "ProfileUserPromotedTimelineQuery"));
         assertFalse(WithheldBypass.isUserProfileTimelineOperation("/graphql/xyz/HomeTimeline", null));
+        assertFalse(WithheldBypass.isUserProfileTimelineOperation("/graphql/xyz/GetUserByScreenNameQuery", null));
+
+        // Verified NewX 12.54.3-prod.01 Home/Following/Subscriptions/Lists pre-relay operation names
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/HomeTimelineLatest", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "HomeTimelineLatest"));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/HomeTimelineSubscriptions", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "HomeTimelineSubscriptions"));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/ListsTimelineQuery", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "ListsTimelineQuery"));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/SearchTimelineQuery", null));
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/UserProfileOriginalsTimelineQuery", null));
 
         // Initial page empty -> replay via relay (catches cold-launch race with UserByScreenName)
         assertTrue(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/xyz/UserTweets", null, null, null, emptyTimelineJson));
