@@ -313,7 +313,7 @@ val newXBookmarkFoldersPatch =
             hookScreenCreated(postDetailFactory, "onPostDetailCreated")
             hookBack(postDetailFactory.match.originalMethod.returnType, navigatorInterface)
             val essentyLifecycle = resolveEssentyLifecycleSupport(mediaGalleryFactory.componentContextDescriptor)
-            patchSubscribeComponentOnDestroyBridge(
+            patchSubscribeComponentLifecycleBridge(
                 bridgeClass = bridgeClass,
                 lifecycle = essentyLifecycle,
             )
@@ -977,6 +977,8 @@ private data class ResolvedEssentyLifecycle(
     val callbacksInterface: String,
     val subscribeMethod: MethodReference,
     val callbacksCtor: MethodReference,
+    val onResumeParamIndex: Int,
+    val onPauseParamIndex: Int,
     val onDestroyParamIndex: Int,
 )
 
@@ -1160,42 +1162,9 @@ private fun resolveEssentyLifecycleSupport(componentContextDescriptor: String): 
     )
     val callbacksImplClass = callbacksCtorMatch.originalClassDef
     val callbacksCtor = callbacksCtorMatch.originalMethod
-    val onDestroyMethod = requireExactlyOne(
-        "NewX Essenty Callbacks onDestroy()V in ${callbacksImplClass.type}",
-        callbacksImplClass.methods.filter { method ->
-            method.name == "onDestroy" && method.parameterTypes.isEmpty() && method.returnType == "V"
-        },
-    )
-    val onDestroyField = requireExactlyOne(
-        "NewX Essenty Callbacks onDestroy field read in $onDestroyMethod",
-        onDestroyMethod.implementation?.instructions?.toList().orEmpty().mapNotNull { insn ->
-            if (insn.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
-            insn.getReference<FieldReference>()?.takeIf { it.definingClass == callbacksImplClass.type }
-        }.distinctBy(FieldReference::toString),
-    )
-
-    val ctorInstructions = callbacksCtor.implementation?.instructions?.toList().orEmpty()
-    val onDestroyWriteIndex = requireExactlyOne(
-        "NewX Essenty Callbacks onDestroy field write in $callbacksCtor",
-        ctorInstructions.indices.filter { index ->
-            val insn = ctorInstructions[index]
-            insn.opcode == Opcode.IPUT_OBJECT &&
-                insn.getReference<FieldReference>()?.toString() == onDestroyField.toString()
-        },
-    )
-    val writeValueReg = (ctorInstructions[onDestroyWriteIndex] as? TwoRegisterInstruction)?.registerA
-        ?: throw PatchException("NewX Essenty Callbacks onDestroy field write has no value reg in $callbacksCtor")
-    val ctorParams = callbacksCtor.parameterDescriptors()
-    val onDestroyParamIndex = requireExactlyOne(
-        "NewX Essenty Callbacks onDestroy ctor parameter index in $callbacksCtor",
-        ctorParams.indices.filter { paramIdx ->
-            callbacksCtor.provesParameterValue(
-                onDestroyWriteIndex,
-                writeValueReg,
-                callbacksCtor.parameterRegister(paramIdx),
-            )
-        },
-    )
+    val onResumeParamIndex = resolveEssentyCallbackParamIndex(callbacksImplClass, callbacksCtor, "onResume")
+    val onPauseParamIndex = resolveEssentyCallbackParamIndex(callbacksImplClass, callbacksCtor, "onPause")
+    val onDestroyParamIndex = resolveEssentyCallbackParamIndex(callbacksImplClass, callbacksCtor, "onDestroy")
 
     return ResolvedEssentyLifecycle(
         lifecycleOwnerInterface = lifecycleOwnerInterface,
@@ -1204,31 +1173,79 @@ private fun resolveEssentyLifecycleSupport(componentContextDescriptor: String): 
         callbacksInterface = callbacksInterface,
         subscribeMethod = subscribeInterfaceMethod,
         callbacksCtor = ImmutableMethodReference.of(callbacksCtor),
+        onResumeParamIndex = onResumeParamIndex,
+        onPauseParamIndex = onPauseParamIndex,
         onDestroyParamIndex = onDestroyParamIndex,
     )
 }
 
-private fun patchSubscribeComponentOnDestroyBridge(
+private fun resolveEssentyCallbackParamIndex(
+    callbacksImplClass: ClassDef,
+    callbacksCtor: Method,
+    methodName: String,
+): Int {
+    val callbackMethod = requireExactlyOne(
+        "NewX Essenty Callbacks $methodName()V in ${callbacksImplClass.type}",
+        callbacksImplClass.methods.filter { method ->
+            method.name == methodName && method.parameterTypes.isEmpty() && method.returnType == "V"
+        },
+    )
+    val callbackField = requireExactlyOne(
+        "NewX Essenty Callbacks $methodName field read in $callbackMethod",
+        callbackMethod.implementation?.instructions?.toList().orEmpty().mapNotNull { insn ->
+            if (insn.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
+            insn.getReference<FieldReference>()?.takeIf { it.definingClass == callbacksImplClass.type }
+        }.distinctBy(FieldReference::toString),
+    )
+
+    val ctorInstructions = callbacksCtor.implementation?.instructions?.toList().orEmpty()
+    val fieldWriteIndex = requireExactlyOne(
+        "NewX Essenty Callbacks $methodName field write in $callbacksCtor",
+        ctorInstructions.indices.filter { index ->
+            val insn = ctorInstructions[index]
+            insn.opcode == Opcode.IPUT_OBJECT &&
+                insn.getReference<FieldReference>()?.toString() == callbackField.toString()
+        },
+    )
+    val writeValueReg = (ctorInstructions[fieldWriteIndex] as? TwoRegisterInstruction)?.registerA
+        ?: throw PatchException("NewX Essenty Callbacks $methodName field write has no value reg in $callbacksCtor")
+    val ctorParams = callbacksCtor.parameterDescriptors()
+    return requireExactlyOne(
+        "NewX Essenty Callbacks $methodName ctor parameter index in $callbacksCtor",
+        ctorParams.indices.filter { paramIdx ->
+            callbacksCtor.provesParameterValue(
+                fieldWriteIndex,
+                writeValueReg,
+                callbacksCtor.parameterRegister(paramIdx),
+            )
+        },
+    )
+}
+
+private fun patchSubscribeComponentLifecycleBridge(
     bridgeClass: MutableClass,
     lifecycle: ResolvedEssentyLifecycle,
 ) {
     val ctorParamCount = lifecycle.callbacksCtor.parameterTypes.size
     val totalCtorWords = 1 + ctorParamCount
     bridgeClass.replaceBridge(
-        name = "subscribeComponentOnDestroy",
-        parameters = "$OBJECT_DESCRIPTOR$FUNCTION0_DESCRIPTOR",
+        name = "subscribeComponentLifecycle",
+        parameters = "$OBJECT_DESCRIPTOR$FUNCTION0_DESCRIPTOR$FUNCTION0_DESCRIPTOR$FUNCTION0_DESCRIPTOR",
         returnType = "V",
         minLocals = maxOf(totalCtorWords, 3),
     ) { bridge ->
         val componentContextParam = bridge.p0Register
-        val onDestroyParam = bridge.p0Register + 1
+        val onResumeParam = bridge.p0Register + 1
+        val onPauseParam = bridge.p0Register + 2
+        val onDestroyParam = bridge.p0Register + 3
         newInstance(0, lifecycle.callbacksCtor.definingClass)
         for (i in 0 until ctorParamCount) {
             val reg = i + 1
-            if (i == lifecycle.onDestroyParamIndex) {
-                move(reg, onDestroyParam, FUNCTION0_DESCRIPTOR)
-            } else {
-                constInt(reg, 0)
+            when (i) {
+                lifecycle.onResumeParamIndex -> move(reg, onResumeParam, FUNCTION0_DESCRIPTOR)
+                lifecycle.onPauseParamIndex -> move(reg, onPauseParam, FUNCTION0_DESCRIPTOR)
+                lifecycle.onDestroyParamIndex -> move(reg, onDestroyParam, FUNCTION0_DESCRIPTOR)
+                else -> constInt(reg, 0)
             }
         }
         invokeDirect(lifecycle.callbacksCtor, *IntArray(totalCtorWords) { it })
