@@ -457,6 +457,13 @@ val newXNativeTextSelectionMenuPatch =
                 defaultValue = false,
                 rebootApp = true,
             )
+        newXToggle(
+            id = "newx.post_actions_media.check_promotion",
+            category = Categories.POST_ACTIONS_MEDIA,
+            strings = settingStrings("piko_newx_check_promotion_title", summary = "piko_newx_check_promotion_summary"),
+            order = 121,
+            defaultValue = false,
+        )
 
         execute {
             val selectionToolbarMatch =
