@@ -59,6 +59,7 @@ import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.PostPreviewCard;
 import app.morphe.extension.newx.ui.Theme;
+import app.morphe.extension.newx.utils.NewXUtils;
 import app.morphe.extension.shared.Utils;
 
 /**
@@ -76,6 +77,7 @@ final class BookmarkFoldersScreen {
     private static final int ROUTE_FOLDER = 2;
 
     private static volatile WeakReference<Dialog> activeDialog = new WeakReference<>(null);
+    private static volatile WeakReference<BookmarkFoldersScreen> hiddenScreen = new WeakReference<>(null);
 
     static final class SavedViewState {
         final int routeKind;
@@ -114,6 +116,7 @@ final class BookmarkFoldersScreen {
     private String query = "";
     private boolean reorderMode = false;
     private boolean leaving = false;
+    @Nullable private Runnable pendingHideRunnable;
     @Nullable private ReorderListContainer activeReorderContainer;
     @Nullable private PopupMenuView activePopupMenu;
     @Nullable private Object api33BackCallback;
@@ -134,11 +137,15 @@ final class BookmarkFoldersScreen {
 
             @Override
             public void dismiss() {
+                cancelPendingHide();
                 dismissActivePopup();
                 stopActiveDrag();
                 unregisterApi33BackCallback();
                 if (activeDialog.get() == this) {
                     activeDialog = new WeakReference<>(null);
+                }
+                if (hiddenScreen.get() == BookmarkFoldersScreen.this) {
+                    hiddenScreen = new WeakReference<>(null);
                 }
                 super.dismiss();
             }
@@ -210,12 +217,14 @@ final class BookmarkFoldersScreen {
 
         Window window = dialog.getWindow();
         if (window != null) {
+            window.setWindowAnimations(0);
             configureSystemBars(window);
         }
         dialog.setContentView(root);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             api33BackCallback = Api33BackHelper.register(dialog, this::handleBack);
         }
+        dismissHidden();
         Dialog previous = activeDialog.get();
         if (previous != null && previous.isShowing()) {
             try {
@@ -1159,14 +1168,14 @@ final class BookmarkFoldersScreen {
     private void openPostInX(BookmarkFolderStore.SavedPost post) {
         if (leaving) return;
         BookmarkFolders.openPostNatively(activity, post.getId(), captureViewState());
-        dismissAfterNavigation(POST_DISMISS_DELAY_MS);
+        hideAfterNavigation(POST_DISMISS_DELAY_MS);
     }
 
     private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
         if (leaving) return;
         boolean openedGallery =
                 BookmarkFolders.openMediaGalleryNatively(activity, post, index, captureViewState());
-        dismissAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
+        hideAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
     }
 
     private SavedViewState captureViewState() {
@@ -1177,24 +1186,90 @@ final class BookmarkFoldersScreen {
     }
 
     /**
-     * Keeps the folder view up while X's screen opens underneath, so that the timeline or the
-     * navigation drawer behind the dialog does not flash.
+     * Keeps the folder view alive and hidden while X's screen is open underneath, so returning
+     * reveals the exact dialog in one frame without rebuilding views or reloading images.
      */
-    private void dismissAfterNavigation(long delayMs) {
+    private void hideAfterNavigation(long fallbackDelayMs) {
         leaving = true;
         if (activity instanceof NewXSettingsActivity) {
             dialog.dismiss();
             return;
         }
-        listView.postDelayed(() -> {
+        hiddenScreen = new WeakReference<>(this);
+        scheduleHide(fallbackDelayMs);
+    }
+
+    private void scheduleHide(long delayMs) {
+        cancelPendingHide();
+        Runnable task = () -> {
+            pendingHideRunnable = null;
+            if (!leaving) return;
             try {
                 if (dialog.isShowing()) {
-                    dialog.dismiss();
+                    dialog.hide();
                 }
             } catch (IllegalArgumentException ignored) {
                 // The activity was destroyed in the meantime and took the window with it.
             }
-        }, delayMs);
+        };
+        pendingHideRunnable = task;
+        listView.postDelayed(task, delayMs);
+    }
+
+    private void cancelPendingHide() {
+        Runnable task = pendingHideRunnable;
+        if (task != null) {
+            pendingHideRunnable = null;
+            listView.removeCallbacks(task);
+        }
+    }
+
+    /**
+     * Reveals the hidden folder dialog immediately on the same host activity. Returns {@code true}
+     * if the warm dialog was shown, or {@code false} if callers should fall back to rebuilding it.
+     */
+    static boolean revealHidden(@Nullable Activity host) {
+        BookmarkFoldersScreen screen = hiddenScreen.get();
+        if (screen == null) return false;
+        if (host == null
+                || screen.activity != host
+                || host.isFinishing()
+                || host.isDestroyed()
+                || host.isChangingConfigurations()) {
+            dismissHidden();
+            return false;
+        }
+        hiddenScreen = new WeakReference<>(null);
+        screen.cancelPendingHide();
+        screen.leaving = false;
+        try {
+            // Dialog.hide() keeps isShowing() == true and sets decor visibility to GONE,
+            // so show() must be called unconditionally to flip it back to VISIBLE.
+            screen.dialog.show();
+            return true;
+        } catch (Throwable ignored) {
+            try {
+                screen.dialog.dismiss();
+            } catch (Throwable ignoredDismiss) {
+            }
+            return false;
+        }
+    }
+
+    static void dismissHiddenOnUiThread() {
+        if (hiddenScreen.get() == null) return;
+        NewXUtils.runOnUiThread(BookmarkFoldersScreen::dismissHidden);
+    }
+
+    private static void dismissHidden() {
+        BookmarkFoldersScreen screen = hiddenScreen.get();
+        hiddenScreen = new WeakReference<>(null);
+        if (screen == null) return;
+        screen.cancelPendingHide();
+        try {
+            screen.dialog.dismiss();
+        } catch (Throwable ignored) {
+        }
     }
 
     private void showPostActionsPopup(

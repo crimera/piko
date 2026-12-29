@@ -129,4 +129,8 @@ public final class DrawerTabOpener {
     /** Patch-time replaced: opens the Notifications tab and closes the drawer. */
     public static void openNotifications() {
     }
+
+    /** Patch-time replaced: closes the navigation drawer if currently open. */
+    public static void closeDrawer() {
+    }
 }

@@ -17,10 +17,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.jvm.functions.Function0;
 
 import app.morphe.extension.crimera.settings.SettingsRegistry;
+import app.morphe.extension.newx.misc.DrawerTabOpener;
 import app.morphe.extension.newx.misc.InlineDownloadButton;
 import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
@@ -61,6 +63,7 @@ public final class BookmarkFolders {
         @Override
         public Object invoke() {
             openFolders();
+            DrawerTabOpener.closeDrawer();
             return null;
         }
     };
@@ -297,14 +300,27 @@ public final class BookmarkFolders {
         return false;
     }
 
+    private static final class ActiveScreenReturn {
+        final BookmarkFoldersScreen.SavedViewState state;
+        final AtomicBoolean handled = new AtomicBoolean(false);
+        volatile boolean resumed = true;
+
+        ActiveScreenReturn(BookmarkFoldersScreen.SavedViewState state) {
+            this.state = state;
+        }
+    }
+
+    @Nullable
+    private static volatile ActiveScreenReturn activeScreenReturn;
+
     /**
      * Injection point: called when X instantiates its native MediaGallery component. If this
      * gallery was just opened from {@link BookmarkFoldersScreen}, subscribes to the component's
-     * Decompose lifecycle {@code onDestroy} so dismissing the fullscreen viewer returns to the
-     * exact bookmark folder view.
+     * Decompose lifecycle so dismissing the fullscreen viewer returns to the exact bookmark folder
+     * view.
      */
     public static void onMediaGalleryCreated(@Nullable Object componentContext) {
-        returnToFolderOnDestroy(componentContext, MEDIA_GALLERY_RETURN, false);
+        returnToFolderOnClose(componentContext, MEDIA_GALLERY_RETURN, false);
     }
 
     /**
@@ -314,18 +330,23 @@ public final class BookmarkFolders {
      * pane; the folder view must not cover the screen that X opens then.
      */
     public static void onPostDetailCreated(@Nullable Object componentContext) {
-        returnToFolderOnDestroy(componentContext, POST_DETAIL_RETURN, true);
+        returnToFolderOnClose(componentContext, POST_DETAIL_RETURN, true);
     }
 
     /**
      * Injection point: called when X handles a system back, and when the back arrow of a post
-     * closes it.
+     * closes it. Restores the hidden folder immediately when the folder-opened screen is on top.
      */
     public static void onBack() {
         lastBackUptimeMs = SystemClock.uptimeMillis();
+        ActiveScreenReturn active = activeScreenReturn;
+        if (active != null && active.resumed && active.handled.compareAndSet(false, true)) {
+            activeScreenReturn = null;
+            restoreFolderScreen(active.state);
+        }
     }
 
-    private static void returnToFolderOnDestroy(
+    private static void returnToFolderOnClose(
             @Nullable Object componentContext,
             FolderReturn<BookmarkFoldersScreen.SavedViewState> folderReturn,
             boolean onlyOnBack
@@ -334,20 +355,57 @@ public final class BookmarkFolders {
         final BookmarkFoldersScreen.SavedViewState state =
                 folderReturn.consume(SystemClock.uptimeMillis());
         if (state == null) return;
+        final ActiveScreenReturn session = new ActiveScreenReturn(state);
+        activeScreenReturn = session;
         try {
-            subscribeComponentOnDestroy(componentContext, new Function0<Object>() {
-                @Override
-                public Object invoke() {
-                    if (!onlyOnBack
-                            || FolderReturn.isBack(lastBackUptimeMs, SystemClock.uptimeMillis())) {
-                        restoreFolderScreen(state);
+            subscribeComponentLifecycle(
+                    componentContext,
+                    new Function0<Object>() {
+                        @Override
+                        public Object invoke() {
+                            session.resumed = true;
+                            return null;
+                        }
+                    },
+                    new Function0<Object>() {
+                        @Override
+                        public Object invoke() {
+                            session.resumed = false;
+                            if (FolderReturn.isBack(lastBackUptimeMs, SystemClock.uptimeMillis())
+                                    && session.handled.compareAndSet(false, true)) {
+                                if (activeScreenReturn == session) {
+                                    activeScreenReturn = null;
+                                }
+                                restoreFolderScreen(state);
+                            }
+                            return null;
+                        }
+                    },
+                    new Function0<Object>() {
+                        @Override
+                        public Object invoke() {
+                            session.resumed = false;
+                            if (activeScreenReturn == session) {
+                                activeScreenReturn = null;
+                            }
+                            if (!session.handled.compareAndSet(false, true)) return null;
+                            if (!onlyOnBack
+                                    || FolderReturn.isBack(lastBackUptimeMs, SystemClock.uptimeMillis())) {
+                                restoreFolderScreen(state);
+                            } else {
+                                BookmarkFoldersScreen.dismissHiddenOnUiThread();
+                            }
+                            return null;
+                        }
                     }
-                    return null;
-                }
-            });
+            );
         } catch (Throwable throwable) {
+            if (activeScreenReturn == session) {
+                activeScreenReturn = null;
+            }
+            BookmarkFoldersScreen.dismissHiddenOnUiThread();
             NewXLogger.printException(
-                    () -> "Failed to subscribe to onDestroy of a screen opened from bookmark folders",
+                    () -> "Failed to subscribe to lifecycle of a screen opened from bookmark folders",
                     throwable
             );
         }
@@ -356,21 +414,32 @@ public final class BookmarkFolders {
     private static void restoreFolderScreen(BookmarkFoldersScreen.SavedViewState state) {
         // The component is also destroyed together with its activity, for example on rotation or
         // in the background. No activity is resumed then, and the folder view must stay closed.
-        if (NewXUtils.findUsableActivity(null) == null) return;
-        new Handler(Looper.getMainLooper()).post(() -> {
+        if (NewXUtils.findUsableActivity(null) == null) {
+            BookmarkFoldersScreen.dismissHiddenOnUiThread();
+            return;
+        }
+        Runnable restoreTask = () -> {
             Activity host = NewXUtils.findUsableActivity(null);
             if (host == null || host.isFinishing() || host.isDestroyed() || host.isChangingConfigurations()) {
+                BookmarkFoldersScreen.dismissHiddenOnUiThread();
                 return;
             }
             try {
-                BookmarkFoldersScreen.show(host, state);
+                if (!BookmarkFoldersScreen.revealHidden(host)) {
+                    BookmarkFoldersScreen.show(host, state);
+                }
             } catch (Throwable throwable) {
                 NewXLogger.printException(
                         () -> "Failed to restore bookmark folder screen",
                         throwable
                 );
             }
-        });
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            restoreTask.run();
+        } else {
+            new Handler(Looper.getMainLooper()).post(restoreTask);
+        }
     }
 
     @Nullable
@@ -491,8 +560,13 @@ public final class BookmarkFolders {
     ) {
     }
 
-    /** Patch-time replaced: subscribes {@code onDestroy} to a Decompose ComponentContext's Lifecycle. */
-    public static void subscribeComponentOnDestroy(Object componentContext, Function0<?> onDestroy) {
+    /** Patch-time replaced: subscribes {@code onResume}, {@code onPause}, and {@code onDestroy} to a Decompose ComponentContext's Lifecycle. */
+    public static void subscribeComponentLifecycle(
+            Object componentContext,
+            Function0<?> onResume,
+            Function0<?> onPause,
+            Function0<?> onDestroy
+    ) {
     }
 
     /** Patch-time replaced: reads the effective canonical post ID from a ContextualPost. */
