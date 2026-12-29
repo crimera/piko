@@ -30,6 +30,10 @@ public final class Request {
             throw new UnsupportedOperationException("Stub!");
         }
 
+        public Builder removeHeader(String name) {
+            throw new UnsupportedOperationException("Stub!");
+        }
+
         public Request build() {
             throw new UnsupportedOperationException("Stub!");
         }

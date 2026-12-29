@@ -5,7 +5,9 @@ import androidx.annotation.Nullable;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.zip.GZIPInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -691,12 +693,17 @@ public final class WithheldBypass {
                 return chain.proceed(request);
             }
 
+            if (apiHost && (isGraphQlPath(path) || isRestApiJsonPath(path))) {
+                request = normalizeAcceptEncodingForInspection(request);
+            }
+
             HttpUrl relayBase = parseValidRelayBase(host);
             if (isSelectiveRelayEnabled() || blockedMediaHost) {
                 if (isTelemetryOrRoutinePath(path)) {
                     return chain.proceed(request);
                 }
-                if (apiHost && relayBase != null && shouldPreRelay(host, path, origUrl)) {
+                if (apiHost && relayBase != null && isReplayable(request)
+                        && shouldPreRelay(request, host, path, origUrl)) {
                     Response relayedResp = tryRelay(chain, request, relayBase);
                     if (relayedResp != null && relayedResp.isSuccessful()) {
                         return maybePatchGraphQlResponse(origUrl, relayedResp);
@@ -791,11 +798,36 @@ public final class WithheldBypass {
         return body == null || !body.isOneShot();
     }
 
-    private static boolean shouldPreRelay(String host, String path, HttpUrl url) {
+    private static Request normalizeAcceptEncodingForInspection(Request request) {
+        String acceptEncoding = request.header("Accept-Encoding");
+        if (acceptEncoding == null || acceptEncoding.isEmpty()) {
+            return request;
+        }
+        String lower = acceptEncoding.toLowerCase(Locale.US);
+        // If an R8-obfuscated Brotli/compression interceptor ran before BypassInterceptor and
+        // added Accept-Encoding: br/deflate/zstd, remove the header so OkHttp's BridgeInterceptor
+        // transparently negotiates gzip and strips Content-Encoding before BypassInterceptor reads it.
+        if (lower.contains("br") || lower.contains("zstd") || lower.contains("deflate")) {
+            return request.newBuilder()
+                    .removeHeader("Accept-Encoding")
+                    .build();
+        }
+        return request;
+    }
+
+    private static boolean shouldPreRelay(Request request, String host, String path, HttpUrl url) {
         if ((host.endsWith(".pscp.tv") || host.endsWith(".periscope.tv")
                 || path.startsWith("/1.1/live_video_stream/status/")
                 || path.startsWith("/1.1/broadcasts/"))
                 && isWithinWithheldSpaceWindow()) {
+            return true;
+        }
+        String opName = extractGraphQlOperationName(
+                path,
+                url.queryParameter("operationName"),
+                firstNonEmptyHeader(request, "X-APOLLO-OPERATION-NAME", "X-GraphQL-Operation-Name")
+        );
+        if (isPreRelayTimelineOperation(path, opName)) {
             return true;
         }
         for (String key : extractLookupKeys(url)) {
@@ -809,13 +841,24 @@ public final class WithheldBypass {
         return false;
     }
 
+    @Nullable
+    private static String firstNonEmptyHeader(Request request, String... names) {
+        for (String name : names) {
+            String value = request.header(name);
+            if (value != null && !value.trim().isEmpty()) {
+                return value.trim();
+            }
+        }
+        return null;
+    }
+
     private static Response maybePatchGraphQlResponse(HttpUrl origUrl, Response response) throws IOException {
         if (!isPatchableGraphQlResponse(origUrl, response)) {
             return response;
         }
         String rawJson;
         try {
-            rawJson = response.peekBody(MAX_JSON_BYTES).string();
+            rawJson = readPeekedBodyUtf8(response, MAX_JSON_BYTES);
         } catch (IOException | RuntimeException ignored) {
             return response;
         }
@@ -851,7 +894,7 @@ public final class WithheldBypass {
         ResponseBody body = directResp.body();
         String rawJson;
         try {
-            rawJson = directResp.peekBody(MAX_JSON_BYTES).string();
+            rawJson = readPeekedBodyUtf8(directResp, MAX_JSON_BYTES);
         } catch (IOException | RuntimeException ignored) {
             return directResp;
         }
@@ -861,6 +904,7 @@ public final class WithheldBypass {
             return directResp;
         }
         recordWithheldUrlKeys(origUrl, path);
+        recordWithheldResponseKeys(rawJson);
 
         if (relayBase != null && isReplayable(request)) {
             Response relayedResp = tryRelay(chain, request, relayBase);
@@ -873,7 +917,8 @@ public final class WithheldBypass {
             }
         }
 
-        String fullJson = body.string();
+        String contentEncoding = directResp.header("Content-Encoding");
+        String fullJson = readResponseBodyUtf8(body, contentEncoding);
         MediaType contentType = body.contentType();
         directResp.close();
         String outputJson = rewriteGraphQlJson(
@@ -882,11 +927,6 @@ public final class WithheldBypass {
                 extractStringVar(origUrl, "screen_name", "screenName"),
                 DEFAULT_FETCHER
         );
-        if (outputJson.equals(fullJson)) {
-            return directResp.newBuilder()
-                    .body(ResponseBody.create(fullJson, contentType))
-                    .build();
-        }
         return directResp.newBuilder()
                 .body(ResponseBody.create(outputJson, contentType))
                 .removeHeader("Content-Length")
@@ -912,10 +952,19 @@ public final class WithheldBypass {
         return "json".equals(normalized) || normalized.endsWith("+json");
     }
 
+    static boolean isSupportedContentEncoding(@Nullable String contentEncoding) {
+        if (contentEncoding == null || contentEncoding.trim().isEmpty()) {
+            return true;
+        }
+        String normalized = contentEncoding.trim().toLowerCase(Locale.US);
+        return "identity".equals(normalized) || "gzip".equals(normalized);
+    }
+
     private static boolean isPatchableGraphQlResponse(HttpUrl url, Response response) {
         String host = url.host().toLowerCase(Locale.US);
         String path = url.encodedPath();
-        if ((!"api.x.com".equals(host) && !"api.twitter.com".equals(host))
+        if ((!"api.x.com".equals(host) && !"api.twitter.com".equals(host)
+                && !"x.com".equals(host) && !"twitter.com".equals(host))
                 || (!isGraphQlPath(path) && !isRestApiJsonPath(path))
                 || !response.isSuccessful()) {
             return false;
@@ -924,8 +973,7 @@ public final class WithheldBypass {
         if (body == null) {
             return false;
         }
-        String contentEncoding = response.header("Content-Encoding");
-        if (contentEncoding != null && !"identity".equalsIgnoreCase(contentEncoding)) {
+        if (!isSupportedContentEncoding(response.header("Content-Encoding"))) {
             return false;
         }
         MediaType contentType = body.contentType();
@@ -934,6 +982,24 @@ public final class WithheldBypass {
         }
         long length = body.contentLength();
         return length < 0 || length <= MAX_JSON_BYTES;
+    }
+
+    private static String readPeekedBodyUtf8(Response response, int maxBytes) throws IOException {
+        ResponseBody peeked = response.peekBody(maxBytes);
+        return readResponseBodyUtf8(peeked, response.header("Content-Encoding"));
+    }
+
+    private static String readResponseBodyUtf8(ResponseBody body, @Nullable String contentEncoding) throws IOException {
+        if (contentEncoding != null && "gzip".equalsIgnoreCase(contentEncoding.trim())) {
+            return gunzipUtf8(body.bytes());
+        }
+        return body.string();
+    }
+
+    static String gunzipUtf8(byte[] compressed) throws IOException {
+        try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
+            return readStreamUtf8(gzip);
+        }
     }
 
     static String rewriteGraphQlJson(
@@ -1063,7 +1129,11 @@ public final class WithheldBypass {
             WITHHELD_KEYS.put("sn:" + screenName.toLowerCase(Locale.US), System.currentTimeMillis());
         }
 
-        JSONObject fxUser = screenName.isEmpty() ? null : fetchFallbackUser(screenName, fetcher);
+        boolean needsProfileFallback = isWithheldNotice(currentBio)
+                || (currentBio.isEmpty() && (hasWithheldScope || hasPolicyWithheld));
+        JSONObject fxUser = (needsProfileFallback && !screenName.isEmpty())
+                ? fetchFallbackUser(screenName, fetcher)
+                : null;
         boolean modified = false;
 
         if (userObj.optBoolean("is_withheld_for_profile_policy", false)) {
@@ -1150,7 +1220,7 @@ public final class WithheldBypass {
     static boolean isWithheldNotice(@Nullable String text) {
         if (text == null || text.isEmpty()) return false;
         String lower = text.toLowerCase(Locale.US);
-        return lower.contains("withheld") || lower.contains("legal demand");
+        return lower.contains("withheld") || lower.contains("legal demand") || lower.contains("country-withheld");
     }
 
     private static String extractEntryTweetId(String entryId) {
@@ -1191,6 +1261,9 @@ public final class WithheldBypass {
             if (obj.optBoolean("is_withheld_for_profile_policy", false)) {
                 obj.put("is_withheld_for_profile_policy", false);
                 modified = true;
+            }
+            if (modified) {
+                recordWithheldObjectKeys(obj);
             }
         } catch (Throwable ignored) {
         }
@@ -1364,7 +1437,84 @@ public final class WithheldBypass {
     }
 
     static boolean isHomeTimelinePath(@Nullable String path) {
-        return path != null && (path.endsWith("/HomeTimeline") || path.endsWith("/HomeLatestTimeline"));
+        if (path == null || path.isEmpty()) {
+            return false;
+        }
+        if (path.endsWith("/HomeTimeline")
+                || path.endsWith("/HomeLatestTimeline")
+                || path.endsWith("/HomeTimelineQuery")
+                || path.endsWith("/HomeLatestTimelineQuery")
+                || path.startsWith("/2/timeline/home")) {
+            return true;
+        }
+        String op = extractGraphQlOperationName(path, null, null);
+        return isHomeTimelineOperationName(op);
+    }
+
+    @Nullable
+    static String extractGraphQlOperationName(
+            @Nullable String path,
+            @Nullable String queryOpName,
+            @Nullable String headerOpName
+    ) {
+        String candidate = safeTrim(headerOpName);
+        if (!candidate.isEmpty()) {
+            return candidate;
+        }
+        candidate = safeTrim(queryOpName);
+        if (!candidate.isEmpty()) {
+            return candidate;
+        }
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        int gqlIdx = path.indexOf("/graphql/");
+        if (gqlIdx >= 0) {
+            int lastSlash = path.lastIndexOf('/');
+            if (lastSlash >= gqlIdx + "/graphql/".length() && lastSlash + 1 < path.length()) {
+                return path.substring(lastSlash + 1);
+            }
+        }
+        return null;
+    }
+
+    private static boolean isHomeTimelineOperationName(@Nullable String opName) {
+        if (opName == null || opName.isEmpty()) {
+            return false;
+        }
+        String normalized = opName.endsWith("Query")
+                ? opName.substring(0, opName.length() - "Query".length())
+                : opName;
+        return "HomeTimeline".equals(normalized)
+                || "HomeLatestTimeline".equals(normalized)
+                || "FollowingTimeline".equals(normalized)
+                || "ForYouTimeline".equals(normalized);
+    }
+
+    /**
+     * Multi-author feed timelines where X's backend silently omits posts from country-withheld
+     * accounts before building the response (no tombstone or withheld marker is emitted), so
+     * direct-first inspection cannot detect omission and the feed request must pre-relay.
+     */
+    static boolean isPreRelayTimelineOperation(@Nullable String path, @Nullable String opName) {
+        if (isHomeTimelinePath(path) || isHomeTimelineOperationName(opName)) {
+            return true;
+        }
+        if (path != null && (path.startsWith("/2/search/adaptive")
+                || path.endsWith("/ListLatestTweetsTimeline")
+                || path.endsWith("/ListTweetsTimeline")
+                || path.endsWith("/SearchTimeline"))) {
+            return true;
+        }
+        if (opName == null || opName.isEmpty()) {
+            return false;
+        }
+        String normalized = opName.endsWith("Query")
+                ? opName.substring(0, opName.length() - "Query".length())
+                : opName;
+        return "ListLatestTweetsTimeline".equals(normalized)
+                || "ListTweetsTimeline".equals(normalized)
+                || "SearchTimeline".equals(normalized);
     }
 
     static boolean isAudioSpacePath(@Nullable String path) {
@@ -1468,6 +1618,101 @@ public final class WithheldBypass {
         }
     }
 
+    static void recordWithheldResponseKeys(@Nullable String rawJson) {
+        if (rawJson == null || rawJson.isEmpty()) {
+            return;
+        }
+        try {
+            Object parsed = rawJson.trim().startsWith("[")
+                    ? new JSONArray(rawJson)
+                    : new JSONObject(rawJson);
+            collectWithheldKeysFromNode(parsed);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void collectWithheldKeysFromNode(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject obj = (JSONObject) node;
+            JSONObject legacy = obj.optJSONObject("legacy");
+            boolean withheldHere = isWithheldFlaggedObject(obj)
+                    || (legacy != null && isWithheldFlaggedObject(legacy));
+            if (withheldHere) {
+                recordWithheldObjectKeys(obj);
+                if (legacy != null) {
+                    recordWithheldObjectKeys(legacy);
+                }
+            }
+            JSONArray names = obj.names();
+            if (names != null) {
+                for (int i = 0; i < names.length(); i++) {
+                    String key = names.optString(i, null);
+                    if (key == null) continue;
+                    Object child = obj.opt(key);
+                    if (child != null) {
+                        collectWithheldKeysFromNode(child);
+                    }
+                }
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray arr = (JSONArray) node;
+            for (int i = 0; i < arr.length(); i++) {
+                Object child = arr.opt(i);
+                if (child != null) {
+                    collectWithheldKeysFromNode(child);
+                }
+            }
+        }
+    }
+
+    private static boolean isWithheldFlaggedObject(JSONObject obj) {
+        JSONArray countries = obj.optJSONArray("withheld_in_countries");
+        if (countries != null && countries.length() > 0) {
+            return true;
+        }
+        if (!obj.optString("withheld_scope", "").isEmpty()) {
+            return true;
+        }
+        return obj.optBoolean("is_withheld_for_profile_policy", false);
+    }
+
+    private static void recordWithheldObjectKeys(JSONObject obj) {
+        long now = System.currentTimeMillis();
+        String restId = firstDigitId(
+                obj.optString("rest_id", ""),
+                obj.optString("user_id_str", ""),
+                obj.optString("id_str", "")
+        );
+        if (restId != null) {
+            WITHHELD_KEYS.put("id:" + restId, now);
+        }
+        String screenName = obj.optString("screen_name", "");
+        if (screenName.isEmpty()) {
+            JSONObject core = obj.optJSONObject("core");
+            if (core != null) {
+                screenName = core.optString("screen_name", "");
+            }
+        }
+        if (screenName.isEmpty()) {
+            JSONObject legacy = obj.optJSONObject("legacy");
+            if (legacy != null) {
+                screenName = legacy.optString("screen_name", "");
+            }
+        }
+        String normalized = normalizeHandle(screenName);
+        if (normalized != null) {
+            WITHHELD_KEYS.put("sn:" + normalized, now);
+        }
+    }
+
+    static boolean hasWithheldKey(String key) {
+        return WITHHELD_KEYS.containsKey(key);
+    }
+
+    static void clearWithheldKeysForTests() {
+        WITHHELD_KEYS.clear();
+    }
+
     static boolean hasActiveWithheldSignal(@Nullable String rawJson, @Nullable String path) {
         if (rawJson == null || rawJson.isEmpty()) {
             return false;
@@ -1479,7 +1724,9 @@ public final class WithheldBypass {
         }
         String lower = rawJson.toLowerCase(Locale.US);
         boolean mentionsWithheld = lower.contains("withheld");
-        boolean mentionsNotice = mentionsWithheld || lower.contains("legal demand");
+        boolean mentionsNotice = mentionsWithheld
+                || lower.contains("legal demand")
+                || lower.contains("country-withheld");
         if ((rawJson.contains("TweetTombstone") || rawJson.contains("TweetUnavailable")) && mentionsNotice) {
             return true;
         }

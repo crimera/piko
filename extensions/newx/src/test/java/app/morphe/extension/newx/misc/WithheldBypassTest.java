@@ -10,8 +10,12 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.net.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.zip.GZIPOutputStream;
 
 public final class WithheldBypassTest {
 
@@ -277,5 +281,92 @@ public final class WithheldBypassTest {
         assertEquals(WithheldBypass.DEFAULT_RELAY_URL, WithheldBypass.defaultRelayUrl());
         assertTrue(WithheldBypass.defaultSelectiveRelay());
         assertEquals("https://github.com/crimera/piko/blob/dev/docs/withheld_bypass_relay.md", WithheldTutorialAction.TUTORIAL_URL);
+    }
+
+    @Test
+    public void preRelaysSilentOmissionFeedTimelinesWhileKeepingOtherOperationsSelective() {
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/HomeTimeline", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/HomeLatestTimeline", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/HomeTimelineQuery", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/ListLatestTweetsTimeline", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/SearchTimeline", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/2/timeline/home.json", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/2/search/adaptive.json", null));
+
+        // Root /graphql with Apollo operationName in query param or header
+        assertEquals("HomeTimeline", WithheldBypass.extractGraphQlOperationName("/graphql", "HomeTimeline", null));
+        assertEquals("HomeLatestTimeline", WithheldBypass.extractGraphQlOperationName("/graphql", null, "HomeLatestTimeline"));
+        assertEquals("UserTweets", WithheldBypass.extractGraphQlOperationName("/graphql/abc/UserTweets", null, null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "HomeTimeline"));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "HomeLatestTimelineQuery"));
+
+        // Non-feed operations stay selective (not blindly pre-relayed)
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/UserTweets", "UserTweets"));
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/UserByScreenName", "UserByScreenName"));
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/TweetDetail", "TweetDetail"));
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/FavoriteTweet", "FavoriteTweet"));
+        assertFalse(WithheldBypass.isPreRelayTimelineOperation("/1.1/jot/client_event.json", null));
+    }
+
+    @Test
+    public void learnsWithheldRestIdFromUserResponseForFollowUpUserTweets() throws Exception {
+        WithheldBypass.clearWithheldKeysForTests();
+        String withheldProfileJson = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("user", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("__typename", "User")
+                                        .put("rest_id", "42424242")
+                                        .put("core", new JSONObject().put("screen_name", "WithheldAcct"))
+                                        .put("legacy", new JSONObject()
+                                                .put("withheld_in_countries", new JSONArray().put("SA"))
+                                                .put("withheld_scope", "user")))))
+                .toString();
+
+        WithheldBypass.recordWithheldResponseKeys(withheldProfileJson);
+        assertTrue(WithheldBypass.hasWithheldKey("id:42424242"));
+        assertTrue(WithheldBypass.hasWithheldKey("sn:withheldacct"));
+    }
+
+    @Test
+    public void supportsGzipInspectionAndSkipsFallbackFetchOnUnblockedRelayedTimelineUsers() throws Exception {
+        assertTrue(WithheldBypass.isSupportedContentEncoding(null));
+        assertTrue(WithheldBypass.isSupportedContentEncoding("identity"));
+        assertTrue(WithheldBypass.isSupportedContentEncoding("gzip"));
+        assertTrue(WithheldBypass.isSupportedContentEncoding("GZIP"));
+        assertFalse(WithheldBypass.isSupportedContentEncoding("br"));
+
+        String payload = "{\"data\":{\"home\":\"ok\"}}";
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (GZIPOutputStream gz = new GZIPOutputStream(baos)) {
+            gz.write(payload.getBytes(StandardCharsets.UTF_8));
+        }
+        assertEquals(payload, WithheldBypass.gunzipUtf8(baos.toByteArray()));
+
+        // Relayed timeline user already has real bio; stripping withheld_in_countries must NOT hit fallback API.
+        AtomicInteger fallbackCalls = new AtomicInteger();
+        String relayedTimelineUser = new JSONObject()
+                .put("data", new JSONObject()
+                        .put("user", new JSONObject()
+                                .put("result", new JSONObject()
+                                        .put("__typename", "User")
+                                        .put("rest_id", "99887766")
+                                        .put("core", new JSONObject()
+                                                .put("screen_name", "already_unblocked")
+                                                .put("name", "Real Name"))
+                                        .put("profile_bio", new JSONObject()
+                                                .put("description", "Normal real bio from US relay"))
+                                        .put("legacy", new JSONObject()
+                                                .put("withheld_in_countries", new JSONArray().put("SA"))))))
+                .toString();
+
+        String rewritten = WithheldBypass.rewriteGraphQlJson(relayedTimelineUser, null, null, p -> {
+            fallbackCalls.incrementAndGet();
+            return null;
+        });
+        assertEquals(0, fallbackCalls.get());
+        JSONObject result = new JSONObject(rewritten).getJSONObject("data").getJSONObject("user").getJSONObject("result");
+        assertEquals(0, result.getJSONObject("legacy").getJSONArray("withheld_in_countries").length());
+        assertEquals("Normal real bio from US relay", result.getJSONObject("profile_bio").getString("description"));
     }
 }

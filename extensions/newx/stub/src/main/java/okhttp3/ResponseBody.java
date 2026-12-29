@@ -7,6 +7,10 @@ public abstract class ResponseBody {
 
     public abstract long contentLength();
 
+    public final byte[] bytes() throws IOException {
+        throw new UnsupportedOperationException("Stub!");
+    }
+
     public final String string() throws IOException {
         throw new UnsupportedOperationException("Stub!");
     }
