@@ -117,6 +117,9 @@ public final class NewXTimelineFilter {
             return NewXTimelineFilter.getPostAuthorId(post);
         }
         @Override Object getContentDisclosure(Object post) { return NewXTimelineFilter.getContentDisclosure(post); }
+        @Override boolean hasPaidPromotionDisclosure(Object disclosure) {
+            return NewXTimelineFilter.hasPaidPromotionDisclosure(disclosure);
+        }
         @Override boolean hasAiGeneratedDisclosure(Object disclosure) {
             return NewXTimelineFilter.hasAiGeneratedDisclosure(disclosure);
         }
@@ -205,7 +208,7 @@ public final class NewXTimelineFilter {
 
     /**
      * The opened post and its parents are top-level items of a conversation timeline. X shows an
-     * opened post missing from the list as deleted, so only the ad filter may remove them there.
+     * opened post missing from the list as deleted, so keep it even if it discloses a partnership.
      */
     static boolean isConversationTimeline(Object timelineType) {
         return timelineType instanceof Enum<?> type && CONVERSATION_TIMELINE.equals(type.name());
@@ -887,20 +890,20 @@ private static Object filterTimelineItems(
                         modelAccess
                 );
             }
-            boolean openedPost = conversationTimeline && modelAccess.isPost(original);
             return filterItem(
                     original,
                     filterPromotedItems,
                     hideWhoToFollow,
-                    openedPost ? null : ruleSnapshot,
-                    openedPost ? Collections.emptySet() : aiSourcesToHide,
+                    ruleSnapshot,
+                    aiSourcesToHide,
                     hideDiscoverMore,
                     hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
-                    filterTimeline && !openedPost,
+                    filterTimeline,
                     filterTimeline,
                     filterThread,
+                    conversationTimeline,
                     false,
                     modelAccess
             );
@@ -927,20 +930,20 @@ private static Object filterTimelineItems(
             TimelineModelAccess modelAccess
     ) {
         Object originalItem = modelAccess.getModuleItem(wrapper);
-        boolean openedPost = conversationTimeline && modelAccess.isPost(originalItem);
         FilterResult result = filterItem(
                 originalItem,
                 filterPromotedItems,
                 hideWhoToFollow,
-                openedPost ? null : ruleSnapshot,
-                openedPost ? Collections.emptySet() : aiSourcesToHide,
+                ruleSnapshot,
+                aiSourcesToHide,
                 hideDiscoverMore,
                 hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
-                filterTimeline && !openedPost,
+                filterTimeline,
                 filterTimeline,
                 filterThread,
+                conversationTimeline,
                 false,
                 modelAccess
         );
@@ -966,6 +969,7 @@ private static Object filterTimelineItems(
             boolean filterVerified,
             boolean filterTimeline,
             boolean filterThread,
+            boolean conversationTopLevel,
             boolean authorshipAlreadyRecorded,
             TimelineModelAccess modelAccess
     ) {
@@ -986,6 +990,7 @@ private static Object filterTimelineItems(
                     && (filterTimeline || filterThread)) {
                 notePostAuthorship(item, modelAccess);
             }
+            if (conversationTopLevel) return FilterResult.keep(item);
             boolean needContentKeyword = ruleSnapshot != null && ruleSnapshot.hasContentRules();
             boolean needUsernameKeyword = ruleSnapshot != null && ruleSnapshot.hasUsernameRules();
             boolean needKeyword = needContentKeyword || needUsernameKeyword;
@@ -1010,7 +1015,9 @@ private static Object filterTimelineItems(
                     throw exception;
                 }
             }
-            if (isAiGenerated(item, aiSourcesToHide, modelAccess)) return FilterResult.remove();
+            if (shouldHideByDisclosure(item, filterPromotedItems, aiSourcesToHide, modelAccess)) {
+                return FilterResult.remove();
+            }
         }
         if (modelAccess.isModule(item)) {
             return filterModule(
@@ -1079,25 +1086,28 @@ private static Object filterTimelineItems(
         return false;
     }
 
-    private static boolean isAiGenerated(
+    private static boolean shouldHideByDisclosure(
             Object post,
+            boolean filterPromotedItems,
             Set<String> aiSourcesToHide,
             TimelineModelAccess modelAccess
     ) {
-        if (aiSourcesToHide == null || aiSourcesToHide.isEmpty()) return false;
+        boolean filterAi = aiSourcesToHide != null && !aiSourcesToHide.isEmpty();
+        if (!filterPromotedItems && !filterAi) return false;
         Object disclosure;
         try {
             disclosure = modelAccess.getContentDisclosure(post);
         } catch (RuntimeException exception) {
             if (NewXLogger.isLoggingEnabled()) {
-                logDiagnostic("AI disclosure read", exception, "post=" + describeValue(post));
+                logDiagnostic("content disclosure read", exception, "post=" + describeValue(post));
             }
             throw exception;
         }
         if (disclosure == null) return false;
 
         try {
-            if (!modelAccess.hasAiGeneratedDisclosure(disclosure)) return false;
+            if (filterPromotedItems && modelAccess.hasPaidPromotionDisclosure(disclosure)) return true;
+            if (!filterAi || !modelAccess.hasAiGeneratedDisclosure(disclosure)) return false;
             Object source = modelAccess.getAiDetectionSource(disclosure);
             if (source == null) return aiSourcesToHide.contains(AI_SOURCE_NOT_IDENTIFIED);
             if (!(source instanceof Enum<?> enumSource)) return false;
@@ -1105,7 +1115,7 @@ private static Object filterTimelineItems(
         } catch (RuntimeException exception) {
             if (NewXLogger.isLoggingEnabled()) {
                 logDiagnostic(
-                        "AI disclosure classification",
+                        "content disclosure classification",
                         exception,
                         "post=" + describeValue(post),
                         "disclosure=" + describeValue(disclosure)
@@ -1117,6 +1127,10 @@ private static Object filterTimelineItems(
 
     private static Object getContentDisclosure(Object post) {
         return null;
+    }
+
+    private static boolean hasPaidPromotionDisclosure(Object disclosure) {
+        return false;
     }
 
     private static boolean hasAiGeneratedDisclosure(Object disclosure) {
@@ -1196,6 +1210,7 @@ private static Object filterTimelineItems(
                         filterVerified,
                         filterTimeline,
                         filterThread,
+                        false,
                         authorshipPrepassComplete,
                         modelAccess
                 );
