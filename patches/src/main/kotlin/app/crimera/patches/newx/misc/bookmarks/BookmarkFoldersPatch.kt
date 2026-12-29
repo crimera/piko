@@ -83,6 +83,7 @@ private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val CONTEXT_DESCRIPTOR = "Landroid/content/Context;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
+private const val ESSENTY_BACK_HANDLER_PACKAGE = "Lcom/arkivanov/essenty/backhandler/"
 private const val KSERIALIZER_DESCRIPTOR = "Lkotlinx/serialization/KSerializer;"
 private const val NAV_BAR_CATALOG_DESCRIPTOR = "Lapp/morphe/extension/newx/misc/NavBarCatalog;"
 private const val NAV_BAR_REPLACEMENT_DESCRIPTOR = "Lapp/morphe/extension/newx/misc/NavBarReplacement;"
@@ -292,11 +293,25 @@ val newXBookmarkFoldersPatch =
                 mediaGalleryArgsCtor = mediaGalleryArgsCtor,
             )
 
-            val mediaGalleryFactory = resolveMediaGalleryFactory(
-                mediaGalleryArgsDescriptor = mediaGalleryArgsCtor.definingClass,
+            val mediaGalleryFactory = resolveScreenFactory(
+                label = "MediaGallery",
+                argsDescriptors = setOf(mediaGalleryArgsCtor.definingClass),
                 navigatorInterface = navigatorInterface,
             )
-            hookMediaGalleryCreated(mediaGalleryFactory)
+            hookScreenCreated(mediaGalleryFactory, "onMediaGalleryCreated")
+            val postDetailFactory = resolveScreenFactory(
+                label = "PostDetail",
+                argsDescriptors = resolvePostDetailArgsDescriptors(postDetailFromIdCtor.definingClass, navArgsInterface),
+                navigatorInterface = navigatorInterface,
+            )
+            if (postDetailFactory.componentContextDescriptor != mediaGalleryFactory.componentContextDescriptor) {
+                throw PatchException(
+                    "NewX PostDetail and MediaGallery factories use different ComponentContext types: " +
+                        "${postDetailFactory.componentContextDescriptor}, ${mediaGalleryFactory.componentContextDescriptor}",
+                )
+            }
+            hookScreenCreated(postDetailFactory, "onPostDetailCreated")
+            hookBack(postDetailFactory.match.originalMethod.returnType, navigatorInterface)
             val essentyLifecycle = resolveEssentyLifecycleSupport(mediaGalleryFactory.componentContextDescriptor)
             patchSubscribeComponentOnDestroyBridge(
                 bridgeClass = bridgeClass,
@@ -949,7 +964,7 @@ private fun patchNavigateToFullMediaGalleryBridge(
     }
 }
 
-private data class ResolvedMediaGalleryFactory(
+private data class ResolvedScreenFactory(
     val match: app.morphe.patcher.Match,
     val componentContextParamIndex: Int,
     val componentContextDescriptor: String,
@@ -965,37 +980,57 @@ private data class ResolvedEssentyLifecycle(
     val onDestroyParamIndex: Int,
 )
 
-private fun resolveMediaGalleryFactory(
-    mediaGalleryArgsDescriptor: String,
+/**
+ * X's post detail factory takes the sealed parent of the FromId route, so the route's own type
+ * and its parents are accepted.
+ */
+private fun resolvePostDetailArgsDescriptors(fromIdDescriptor: String, navArgsInterface: String): Set<String> {
+    val fromIdClass = classDefByOrNull(fromIdDescriptor)
+        ?: throw PatchException("NewX PostDetailArgs.FromId class not found: $fromIdDescriptor")
+    return (listOfNotNull(fromIdDescriptor, fromIdClass.superclass) + fromIdClass.interfaces)
+        .filter { it.startsWith("Lcom/x/navigation/") && it != navArgsInterface }
+        .toSet()
+}
+
+private fun resolveScreenFactory(
+    label: String,
+    argsDescriptors: Set<String>,
     navigatorInterface: String,
-): ResolvedMediaGalleryFactory {
+): ResolvedScreenFactory {
+    val candidates = Fingerprint(
+        definingClass = "Lcom/x/",
+        custom = { method, _ ->
+            if (AccessFlags.STATIC.isSet(method.accessFlags)) return@Fingerprint false
+            if (method.name == "<init>" || method.returnType == "V") return@Fingerprint false
+            val params = method.parameterDescriptors()
+            params.any { it in argsDescriptors } &&
+                navigatorInterface in params &&
+                params.any { param -> param.startsWith("Lcom/arkivanov/decompose/") }
+        },
+    ).scopedMatchAll()
+    // 12.48.1 wraps the post detail factory in a helper of the same shape; hook the factory itself.
+    val candidateMethods = candidates.map { it.originalMethod.toString() }.toSet()
     val match = requireExactlyOne(
-        "NewX MediaGallery component factory taking ($mediaGalleryArgsDescriptor, $navigatorInterface)",
-        Fingerprint(
-            definingClass = "Lcom/x/",
-            custom = { method, _ ->
-                if (AccessFlags.STATIC.isSet(method.accessFlags)) return@Fingerprint false
-                if (method.name == "<init>" || method.returnType == "V") return@Fingerprint false
-                val params = method.parameterDescriptors()
-                mediaGalleryArgsDescriptor in params &&
-                    navigatorInterface in params &&
-                    params.any { param -> param.startsWith("Lcom/arkivanov/decompose/") }
-            },
-        ).scopedMatchAll(),
+        "NewX $label component factory taking ($argsDescriptors, $navigatorInterface)",
+        candidates.filter { candidate ->
+            candidate.originalMethod.implementation?.instructions?.toList().orEmpty().none { instruction ->
+                instruction.getReference<MethodReference>()?.toString() in candidateMethods
+            }
+        },
     )
     val params = match.originalMethod.parameterDescriptors()
     val componentContextParamIndex = requireExactlyOne(
-        "NewX MediaGallery ComponentContext parameter in ${match.originalMethod}",
+        "NewX $label ComponentContext parameter in ${match.originalMethod}",
         params.indices.filter { index -> params[index].startsWith("Lcom/arkivanov/decompose/") },
     )
-    return ResolvedMediaGalleryFactory(
+    return ResolvedScreenFactory(
         match = match,
         componentContextParamIndex = componentContextParamIndex,
         componentContextDescriptor = params[componentContextParamIndex],
     )
 }
 
-private fun hookMediaGalleryCreated(factory: ResolvedMediaGalleryFactory) {
+private fun hookScreenCreated(factory: ResolvedScreenFactory, callbackName: String) {
     val method = factory.match.method
     val componentContextReg = method.parameterRegister(factory.componentContextParamIndex)
 
@@ -1009,10 +1044,52 @@ private fun hookMediaGalleryCreated(factory: ResolvedMediaGalleryFactory) {
                 }
             }
         invokeStatic(
-            methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->onMediaGalleryCreated($OBJECT_DESCRIPTOR)V"),
+            methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->$callbackName($OBJECT_DESCRIPTOR)V"),
             argReg,
         )
     }
+}
+
+/**
+ * Marks the two ways a user goes back from a post: the system back, which Essenty's BackDispatcher
+ * hands to its callbacks, and the back arrow, which closes the post through its navigator.
+ */
+private fun hookBack(postDetailDescriptor: String, navigatorInterface: String) {
+    val onBack = methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->onBack()V")
+
+    val dispatcherBack = requireExactlyOne(
+        "NewX Essenty BackDispatcher.back()",
+        Fingerprint(
+            definingClass = ESSENTY_BACK_HANDLER_PACKAGE,
+            returnType = "Z",
+            parameters = emptyList(),
+            custom = { method, _ ->
+                method.implementation?.instructions?.toList().orEmpty().any { instruction ->
+                    val call = instruction.getReference<MethodReference>()
+                    call != null &&
+                        call.definingClass.startsWith(ESSENTY_BACK_HANDLER_PACKAGE) &&
+                        call.parameterTypes.isEmpty() &&
+                        call.returnType == "V"
+                }
+            },
+        ).scopedMatchAll(),
+    )
+    dispatcherBack.method.insertHook(0, relocateBranchTargets = false) { invokeStatic(onBack) }
+
+    val (closeMethod, closeIndex) = requireExactlyOne(
+        "NewX navigator close call in $postDetailDescriptor",
+        mutableClassDefBy(postDetailDescriptor).methods.flatMap { method ->
+            method.implementation?.instructions?.toList().orEmpty().mapIndexedNotNull { index, instruction ->
+                val call = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
+                if (call.definingClass == navigatorInterface && call.parameterTypes.isEmpty() && call.returnType == "V") {
+                    method to index
+                } else {
+                    null
+                }
+            }
+        },
+    )
+    closeMethod.insertHook(closeIndex, relocateBranchTargets = true) { invokeStatic(onBack) }
 }
 
 private fun resolveEssentyLifecycleSupport(componentContextDescriptor: String): ResolvedEssentyLifecycle {
