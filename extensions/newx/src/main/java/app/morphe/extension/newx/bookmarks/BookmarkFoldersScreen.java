@@ -68,6 +68,9 @@ import app.morphe.extension.shared.Utils;
  */
 final class BookmarkFoldersScreen {
     private static final Pattern CARD_WHITESPACE = Pattern.compile("\\s+");
+    private static final long MEDIA_DISMISS_DELAY_MS = 80L;
+    // X slides a post in over about 300 ms; the timeline is visible behind it until then.
+    private static final long POST_DISMISS_DELAY_MS = 300L;
     private static final int ROUTE_FOLDERS = 0;
     private static final int ROUTE_ALL_SAVED = 1;
     private static final int ROUTE_FOLDER = 2;
@@ -110,6 +113,7 @@ final class BookmarkFoldersScreen {
     @Nullable private String activeFolderId;
     private String query = "";
     private boolean reorderMode = false;
+    private boolean leaving = false;
     @Nullable private ReorderListContainer activeReorderContainer;
     @Nullable private PopupMenuView activePopupMenu;
     @Nullable private Object api33BackCallback;
@@ -1153,27 +1157,44 @@ final class BookmarkFoldersScreen {
     }
 
     private void openPostInX(BookmarkFolderStore.SavedPost post) {
-        dialog.dismiss();
-        BookmarkFolders.openPostNatively(activity, post.getId());
+        if (leaving) return;
+        BookmarkFolders.openPostNatively(activity, post.getId(), captureViewState());
+        dismissAfterNavigation(POST_DISMISS_DELAY_MS);
     }
 
     private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
+        if (leaving) return;
+        boolean openedGallery =
+                BookmarkFolders.openMediaGalleryNatively(activity, post, index, captureViewState());
+        dismissAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
+    }
+
+    private SavedViewState captureViewState() {
         int firstPos = listView.getFirstVisiblePosition();
         View firstChild = listView.getChildAt(0);
         int topOffset = firstChild != null ? firstChild.getTop() - listView.getPaddingTop() : 0;
-        SavedViewState state = new SavedViewState(routeKind, activeFolderId, query, firstPos, topOffset);
-        boolean openedGallery = BookmarkFolders.openMediaGalleryNatively(activity, post, index, state);
-        if (openedGallery && !(activity instanceof NewXSettingsActivity)) {
-            // Dismiss shortly after navigation starts so X's fullscreen media viewer renders
-            // underneath without briefly flashing the navigation drawer behind the dialog.
-            listView.postDelayed(() -> {
+        return new SavedViewState(routeKind, activeFolderId, query, firstPos, topOffset);
+    }
+
+    /**
+     * Keeps the folder view up while X's screen opens underneath, so that the timeline or the
+     * navigation drawer behind the dialog does not flash.
+     */
+    private void dismissAfterNavigation(long delayMs) {
+        leaving = true;
+        if (activity instanceof NewXSettingsActivity) {
+            dialog.dismiss();
+            return;
+        }
+        listView.postDelayed(() -> {
+            try {
                 if (dialog.isShowing()) {
                     dialog.dismiss();
                 }
-            }, 80L);
-        } else {
-            dialog.dismiss();
-        }
+            } catch (IllegalArgumentException ignored) {
+                // The activity was destroyed in the meantime and took the window with it.
+            }
+        }, delayMs);
     }
 
     private void showPostActionsPopup(

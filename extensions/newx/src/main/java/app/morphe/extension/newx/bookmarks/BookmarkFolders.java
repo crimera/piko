@@ -42,21 +42,12 @@ public final class BookmarkFolders {
     private static volatile WeakReference<Object> activeNavigator = new WeakReference<>(null);
 
     private static final int MAX_LIVE_POST_CACHE = 64;
-    private static final long MEDIA_GALLERY_RETURN_WINDOW_MS = 3000L;
 
-    private static final class PendingMediaReturn {
-        final BookmarkFoldersScreen.SavedViewState state;
-        final long armedAtUptimeMs;
-
-        PendingMediaReturn(BookmarkFoldersScreen.SavedViewState state, long armedAtUptimeMs) {
-            this.state = state;
-            this.armedAtUptimeMs = armedAtUptimeMs;
-        }
-    }
-
-    private static final Object PENDING_RETURN_LOCK = new Object();
-    @Nullable
-    private static PendingMediaReturn pendingMediaReturn;
+    private static final FolderReturn<BookmarkFoldersScreen.SavedViewState> MEDIA_GALLERY_RETURN =
+            new FolderReturn<>();
+    private static final FolderReturn<BookmarkFoldersScreen.SavedViewState> POST_DETAIL_RETURN =
+            new FolderReturn<>();
+    private static volatile long lastBackUptimeMs;
 
     private static final Map<String, Object> LIVE_POST_CACHE =
             new LinkedHashMap<String, Object>(32, 0.75f, true) {
@@ -186,10 +177,15 @@ public final class BookmarkFolders {
         });
     }
 
-    static void openPostNatively(Activity activity, String postId) {
+    static void openPostNatively(
+            Activity activity,
+            String postId,
+            @Nullable BookmarkFoldersScreen.SavedViewState returnState
+    ) {
         if (activity instanceof NewXSettingsActivity) {
             activity.finish();
         }
+        POST_DETAIL_RETURN.arm(returnState, SystemClock.uptimeMillis());
         Long numericId = parseLongOrNull(postId);
         Object navigator = activeNavigator.get();
         if (numericId != null && navigator != null) {
@@ -209,6 +205,7 @@ public final class BookmarkFolders {
             intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
             activity.startActivity(intent);
         } catch (Throwable throwable) {
+            POST_DETAIL_RETURN.clear();
             NewXLogger.printException(() -> "Fallback post open failed for " + postId, throwable);
         }
     }
@@ -221,8 +218,8 @@ public final class BookmarkFolders {
     ) {
         List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
         if (tappedMediaIndex < 0 || tappedMediaIndex >= allMedia.size()) {
-            clearPendingMediaReturn();
-            openPostNatively(activity, post.getId());
+            MEDIA_GALLERY_RETURN.clear();
+            openPostNatively(activity, post.getId(), returnState);
             return false;
         }
         Object navigator = activeNavigator.get();
@@ -239,12 +236,12 @@ public final class BookmarkFolders {
                     if (activity instanceof NewXSettingsActivity) {
                         activity.finish();
                     }
-                    armMediaGalleryReturn(returnState);
+                    MEDIA_GALLERY_RETURN.arm(returnState, SystemClock.uptimeMillis());
                     try {
                         navigateToFullMediaGallery(navigator, contextualPost, nativeMedia, startIndex);
                         return true;
                     } catch (Throwable throwable) {
-                        clearPendingMediaReturn();
+                        MEDIA_GALLERY_RETURN.clear();
                         NewXLogger.printException(
                                 () -> "Full native media gallery navigation failed for " + post.getId(),
                                 throwable
@@ -278,7 +275,7 @@ public final class BookmarkFolders {
                 }
             }
             if (!galleryItems.isEmpty()) {
-                armMediaGalleryReturn(returnState);
+                MEDIA_GALLERY_RETURN.arm(returnState, SystemClock.uptimeMillis());
                 try {
                     navigateToMediaGallery(
                             navigator,
@@ -287,7 +284,7 @@ public final class BookmarkFolders {
                     );
                     return true;
                 } catch (Throwable throwable) {
-                    clearPendingMediaReturn();
+                    MEDIA_GALLERY_RETURN.clear();
                     NewXLogger.printException(
                             () -> "Native media gallery navigation failed for " + post.getId(),
                             throwable
@@ -295,8 +292,8 @@ public final class BookmarkFolders {
                 }
             }
         }
-        clearPendingMediaReturn();
-        openPostNatively(activity, post.getId());
+        MEDIA_GALLERY_RETURN.clear();
+        openPostNatively(activity, post.getId(), returnState);
         return false;
     }
 
@@ -307,55 +304,59 @@ public final class BookmarkFolders {
      * exact bookmark folder view.
      */
     public static void onMediaGalleryCreated(@Nullable Object componentContext) {
+        returnToFolderOnDestroy(componentContext, MEDIA_GALLERY_RETURN, false);
+    }
+
+    /**
+     * Injection point: called when X instantiates its native post detail component. A post opened
+     * from {@link BookmarkFoldersScreen} returns to the same folder view when the user goes back.
+     * X also destroys posts by itself, for example when it clears a tab or replaces the detail
+     * pane; the folder view must not cover the screen that X opens then.
+     */
+    public static void onPostDetailCreated(@Nullable Object componentContext) {
+        returnToFolderOnDestroy(componentContext, POST_DETAIL_RETURN, true);
+    }
+
+    /**
+     * Injection point: called when X handles a system back, and when the back arrow of a post
+     * closes it.
+     */
+    public static void onBack() {
+        lastBackUptimeMs = SystemClock.uptimeMillis();
+    }
+
+    private static void returnToFolderOnDestroy(
+            @Nullable Object componentContext,
+            FolderReturn<BookmarkFoldersScreen.SavedViewState> folderReturn,
+            boolean onlyOnBack
+    ) {
         if (componentContext == null) return;
-        PendingMediaReturn pending = consumePendingMediaReturn();
-        if (pending == null) return;
-        final BookmarkFoldersScreen.SavedViewState state = pending.state;
+        final BookmarkFoldersScreen.SavedViewState state =
+                folderReturn.consume(SystemClock.uptimeMillis());
+        if (state == null) return;
         try {
             subscribeComponentOnDestroy(componentContext, new Function0<Object>() {
                 @Override
                 public Object invoke() {
-                    restoreFolderScreenAfterMediaGallery(state);
+                    if (!onlyOnBack
+                            || FolderReturn.isBack(lastBackUptimeMs, SystemClock.uptimeMillis())) {
+                        restoreFolderScreen(state);
+                    }
                     return null;
                 }
             });
         } catch (Throwable throwable) {
             NewXLogger.printException(
-                    () -> "Failed to subscribe to MediaGallery onDestroy",
+                    () -> "Failed to subscribe to onDestroy of a screen opened from bookmark folders",
                     throwable
             );
         }
     }
 
-    private static void armMediaGalleryReturn(@Nullable BookmarkFoldersScreen.SavedViewState state) {
-        synchronized (PENDING_RETURN_LOCK) {
-            pendingMediaReturn = state != null
-                    ? new PendingMediaReturn(state, SystemClock.uptimeMillis())
-                    : null;
-        }
-    }
-
-    private static void clearPendingMediaReturn() {
-        synchronized (PENDING_RETURN_LOCK) {
-            pendingMediaReturn = null;
-        }
-    }
-
-    @Nullable
-    private static PendingMediaReturn consumePendingMediaReturn() {
-        synchronized (PENDING_RETURN_LOCK) {
-            PendingMediaReturn current = pendingMediaReturn;
-            pendingMediaReturn = null;
-            if (current == null) return null;
-            long ageMs = SystemClock.uptimeMillis() - current.armedAtUptimeMs;
-            if (ageMs < 0L || ageMs > MEDIA_GALLERY_RETURN_WINDOW_MS) {
-                return null;
-            }
-            return current;
-        }
-    }
-
-    private static void restoreFolderScreenAfterMediaGallery(BookmarkFoldersScreen.SavedViewState state) {
+    private static void restoreFolderScreen(BookmarkFoldersScreen.SavedViewState state) {
+        // The component is also destroyed together with its activity, for example on rotation or
+        // in the background. No activity is resumed then, and the folder view must stay closed.
+        if (NewXUtils.findUsableActivity(null) == null) return;
         new Handler(Looper.getMainLooper()).post(() -> {
             Activity host = NewXUtils.findUsableActivity(null);
             if (host == null || host.isFinishing() || host.isDestroyed() || host.isChangingConfigurations()) {
@@ -365,7 +366,7 @@ public final class BookmarkFolders {
                 BookmarkFoldersScreen.show(host, state);
             } catch (Throwable throwable) {
                 NewXLogger.printException(
-                        () -> "Failed to restore bookmark folder screen after MediaGallery dismissal",
+                        () -> "Failed to restore bookmark folder screen",
                         throwable
                 );
             }
