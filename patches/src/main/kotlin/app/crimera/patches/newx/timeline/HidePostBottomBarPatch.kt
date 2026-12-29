@@ -80,17 +80,19 @@ val hideGlassBarOnPostPatch = patch(
         val postRoutes = mutableListOf<ClassDef>()
         classDefForEach { if (it.superclass == postDestination) postRoutes += it }
         val routeLabels = listOf("FromId(postId=", "FromPostResult(")
+        // Each label has to name its own class, so the two routes are two distinct subclasses.
+        val labelled = routeLabels.map { label ->
+            postRoutes.singleOrNull { route ->
+                route.methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() }.any { method ->
+                    method.implementation?.instructions?.any {
+                        it.getReference<StringReference>()?.string?.contains(label) == true
+                    } == true
+                }
+            }
+        }
         val coversOpenedPostsOnly = postRoutes.size == routeLabels.size &&
             postRoutes.all { AccessFlags.FINAL.isSet(it.accessFlags) } &&
-            routeLabels.all { label ->
-                postRoutes.count { route ->
-                    route.methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() }.any { method ->
-                        method.implementation?.instructions?.any {
-                            it.getReference<StringReference>()?.string?.contains(label) == true
-                        } == true
-                    }
-                } == 1
-            }
+            labelled.filterNotNull().distinct().size == routeLabels.size
         if (!coversOpenedPostsOnly) {
             throw PatchException("NewX post destination has unexpected routes: ${postRoutes.map { it.type }}")
         }

@@ -3,12 +3,16 @@ package app.morphe.extension.newx.timeline;
 import app.morphe.extension.crimera.settings.SettingsRegistry;
 import app.morphe.extension.newx.settings.NewXLogger;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+
 /** Draws X's glass pill smaller as a whole, so nothing here depends on how X sizes its parts. */
 public final class CompactGlassBar {
     private static final String SETTING = "newx.experimental.compact_navigation_bar";
     private static final float SCALE = 0.8f;
 
-    private static volatile Boolean scaleWorks;
+    private static volatile boolean rejected;
+    private static volatile Object verifiedLayer;
 
     private CompactGlassBar() {}
 
@@ -20,29 +24,42 @@ public final class CompactGlassBar {
     /** Takes and returns the Compose Modifier that X builds for its glass pill. */
     public static Object compact(Object modifier) {
         if (modifier == null || !SettingsRegistry.isLoaded() || !Choice.ENABLED) return modifier;
-        Object scaled = scale(modifier, SCALE, SCALE);
-        Boolean checked = scaleWorks;
-        if (checked == null) {
-            checked = addedScale(String.valueOf(modifier), String.valueOf(scaled));
-            scaleWorks = checked;
-            if (!checked) NewXLogger.printException(() -> "Compact bar: X's scale call did not scale by " + SCALE);
+        if (rejected) return modifier;
+        try {
+            Object scaled = scale(modifier, SCALE, SCALE);
+            Object layer = addedElement(modifier, scaled);
+            if (layer != null && (layer.equals(verifiedLayer) || isCompactLayer(layer.toString()))) {
+                verifiedLayer = layer;
+                return scaled;
+            }
+            NewXLogger.printException(() -> "Compact bar: X's scale call did not add one " + SCALE + " layer");
+        } catch (Throwable ex) {
+            NewXLogger.printException(() -> "Compact bar: X's scale call failed", ex);
         }
-        return checked ? scaled : modifier;
+        // Never call it again: the bar stays stock for the rest of the process.
+        rejected = true;
+        return modifier;
     }
 
-    /**
-     * The patch finds Modifier.scale by shape, so check what it really did: exactly one more
-     * graphics layer with this scale on both axes. Otherwise the bar stays stock.
-     */
-    static boolean addedScale(String before, String after) {
-        String layer = "scaleX=" + SCALE + ", scaleY=" + SCALE + ",";
-        return count(after, layer) == count(before, layer) + 1;
+    /** The single element chained after exactly this input, or null when anything else changed. */
+    static Object addedElement(Object input, Object chained) throws IllegalAccessException {
+        if (chained == null || chained == input) return null;
+        Object first = null;
+        Object second = null;
+        int fields = 0;
+        for (Field field : chained.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) continue;
+            field.setAccessible(true);
+            if (fields++ == 0) first = field.get(chained);
+            else second = field.get(chained);
+        }
+        if (fields != 2) return null;
+        if (first == input && second != input) return second;
+        return null;
     }
 
-    private static int count(String text, String part) {
-        int found = 0;
-        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1)) found++;
-        return found;
+    static boolean isCompactLayer(String element) {
+        return element.startsWith("GraphicsLayerElement(scaleX=" + SCALE + ", scaleY=" + SCALE + ", ");
     }
 
     /** The patch replaces this body with a call to Compose's Modifier.scale. */

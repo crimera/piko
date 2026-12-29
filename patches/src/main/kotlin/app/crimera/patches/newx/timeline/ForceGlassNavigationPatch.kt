@@ -82,10 +82,12 @@ val forceGlassNavigationPatch = patch(
         if (host.implementation!!.tryBlocks.isNotEmpty()) {
             throw PatchException("NewX bottom-bar presentation has exception handlers: $host")
         }
-        // The branch must be the split itself: one side draws only glass, the other only the regular bar.
+        // The branch must be the split itself: one side always draws glass, the other always the regular bar.
         val flow = RegisterFlow(host)
         if (!flow.leadsOnlyTo(branch + 1, glass, regular) ||
-            !flow.leadsOnlyTo(stockBranch.target.location.index, regular, glass)
+            !flow.leadsOnlyTo(stockBranch.target.location.index, regular, glass) ||
+            !flow.alwaysReaches(branch + 1, glass) ||
+            !flow.alwaysReaches(stockBranch.target.location.index, regular)
         ) {
             throw PatchException("NewX bottom-bar branch does not split glass from regular: $host")
         }

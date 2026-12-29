@@ -30,6 +30,7 @@ import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -48,11 +49,24 @@ private fun Method.isModifierScale(): Boolean {
     val flow = RegisterFlow(this)
     val own = (0..2).map { parameterRegister(it) }
     if ((0..2).any { flow.sources(call, code[call].argumentRegister(layer, it)!!) != setOf(-1 to own[it]) }) return false
-    return code.indices.filter { code[it].opcode == Opcode.RETURN_OBJECT }.all { end ->
-        flow.sources(end, (code[end] as OneRegisterInstruction).registerA).all { (at, register) ->
-            (at == -1 && register == own[0]) || at == call + 1
+    // Both axes are compared with 1.0 ...
+    fun isOne(index: Int, register: Int) = flow.sources(index, register).let { sources ->
+        sources.isNotEmpty() && sources.all { (at, _) ->
+            at >= 0 && (code[at] as? NarrowLiteralInstruction)?.narrowLiteral == 1f.toRawBits()
         }
     }
+    val compared = code.indices.filter { code[it].opcode.name.startsWith("cmp") }.mapNotNull { index ->
+        val compare = code[index] as ThreeRegisterInstruction
+        (1..2).singleOrNull { axis ->
+            flow.sources(index, compare.registerB) == setOf(-1 to own[axis]) && isOne(index, compare.registerC)
+        }
+    }
+    if (compared.sorted() != listOf(1, 2)) return false
+    // ... and it returns either its input or exactly what the layer call made.
+    val returned = code.indices.filter { code[it].opcode == Opcode.RETURN_OBJECT }.map { end ->
+        flow.sources(end, (code[end] as OneRegisterInstruction).registerA).singleOrNull()
+    }
+    return returned.size == 2 && (-1 to own[0]) in returned && returned.any { it?.first == call + 1 }
 }
 
 /** The empty Modifier is the one whose then(other) is just other. */
@@ -61,12 +75,61 @@ private fun ClassDef.isEmptyModifier(): Boolean {
     val then = methods.filter {
         it.returnType == MODIFIER && it.parameterTypes.map(CharSequence::toString) == listOf(MODIFIER)
     }
-    return then.isNotEmpty() && then.all { method ->
-        val implementation = method.implementation ?: return@all false
-        val only = implementation.instructions.singleOrNull()
-        only?.opcode == Opcode.RETURN_OBJECT &&
-            (only as OneRegisterInstruction).registerA == implementation.registerCount - 1
+    // And whose foldIn(initial, operation) is just initial: it holds no elements.
+    val foldIn = methods.filter {
+        it.returnType == "Ljava/lang/Object;" && it.parameterTypes.map(CharSequence::toString) ==
+            listOf("Ljava/lang/Object;", "Lkotlin/jvm/functions/Function2;")
     }
+    fun Method.returnsRegisterFromEnd(fromEnd: Int): Boolean {
+        val implementation = implementation ?: return false
+        val only = implementation.instructions.singleOrNull()
+        return only?.opcode == Opcode.RETURN_OBJECT &&
+            (only as OneRegisterInstruction).registerA == implementation.registerCount - fromEnd
+    }
+    return then.isNotEmpty() && then.all { it.returnsRegisterFromEnd(1) } &&
+        foldIn.isNotEmpty() && foldIn.all { it.returnsRegisterFromEnd(2) }
+}
+
+/**
+ * The renderer has to hand its own Modifier to one factory, materialize that result before any
+ * other, and set it on the node: the pill's outermost layout node.
+ */
+private fun requireAppliedToPill(renderer: Method) {
+    val flow = RegisterFlow(renderer)
+    val code = flow.code
+    val own = renderer.parameterRegister(requireExactlyOne("NewX glass pill renderer Modifier",
+        renderer.parameterTypes.indices.filter { renderer.parameterTypes[it].toString() == MODIFIER }))
+    fun call(index: Int) = code[index].getReference<MethodReference>()
+    fun takes(index: Int, parameter: Int, origin: Int): Boolean {
+        val register = code[index].argumentRegister(call(index)!!, parameter) ?: return false
+        val sources = flow.sources(index, register)
+        return sources.isNotEmpty() && sources.all { it.first == origin && (origin >= 0 || it.second == own) }
+    }
+    val statics = code.indices.filter {
+        code[it].opcode == Opcode.INVOKE_STATIC || code[it].opcode == Opcode.INVOKE_STATIC_RANGE
+    }
+    val factory = requireExactlyOne("NewX glass pill Modifier factory", statics.filter { index ->
+        val reference = call(index)!!
+        reference.returnType == MODIFIER && reference.parameterTypes.indices.any {
+            reference.parameterTypes[it].toString() == MODIFIER && takes(index, it, -1)
+        }
+    })
+    val materialize = statics.firstOrNull { index ->
+        val reference = call(index)!!
+        reference.returnType == MODIFIER && reference.parameterTypes.map(CharSequence::toString) ==
+            listOf("Landroidx/compose/runtime/Composer;", MODIFIER)
+    }
+    if (materialize == null || !takes(materialize, 1, factory + 1)) {
+        throw PatchException("NewX glass pill renderer does not materialize its Modifier first: $renderer")
+    }
+    val applied = statics.any { index ->
+        val reference = call(index)!!
+        reference.definingClass.startsWith("Landroidx/compose/runtime/") && reference.returnType == "V" &&
+            reference.parameterTypes.map(CharSequence::toString) == listOf(
+                "Landroidx/compose/runtime/Composer;", "Ljava/lang/Object;", "Lkotlin/jvm/functions/Function2;",
+            ) && takes(index, 1, materialize + 1)
+    }
+    if (!applied) throw PatchException("NewX glass pill Modifier is not set on a node: $renderer")
 }
 
 @Suppress("unused")
@@ -94,6 +157,7 @@ val compactGlassBottomBarPatch = patch(
         val renderer = requireExactlyOne("NewX glass pill renderer", Fingerprint(
             definingClass = "Lcom/x/ui/common/glass/", filters = listOf(string("GlassBottomBarPress")),
         ).scopedMatchAll()).originalMethod
+        requireAppliedToPill(renderer)
         val rendererParameters = renderer.parameterTypes.map(CharSequence::toString)
         fun MethodReference?.isPill() = this != null && definingClass == renderer.definingClass &&
             name == renderer.name && returnType == renderer.returnType &&

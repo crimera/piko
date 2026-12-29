@@ -8,7 +8,40 @@ import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.RegisterRangeInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+
+/**
+ * The registers an instruction reads, operand by operand, including the upper half of wide ones.
+ * A destination that is also a source (LONG_TO_INT into its own upper word) stays a read.
+ */
+internal fun Instruction.readRegisters(): Set<Int> {
+    // Invokes and filled-new-array list every register, both halves of wide arguments included.
+    if (this is FiveRegisterInstruction || this is RegisterRangeInstruction) return registersUsed.toSet()
+    // dexlib2 opcode names are the smali ones, lower case.
+    val name = opcode.name
+    val twoAddress = name.endsWith("2addr")
+    val destinationOnly = opcode.setsRegister() && opcode != Opcode.CHECK_CAST && !twoAddress
+    val wideOperands = when {
+        "get" in name || name.startsWith("const") || name.startsWith("int-to-") || name.startsWith("float-to-") -> false
+        else -> "wide" in name || "long" in name || "double" in name
+    }
+    val read = linkedSetOf<Int>()
+    fun add(register: Int, wide: Boolean) {
+        read += register
+        if (wide) read += register + 1
+    }
+    if (this is OneRegisterInstruction && !destinationOnly) add(registerA, wideOperands)
+    // A wide put stores a wide A; its object and index operands are single registers.
+    val wideRest = wideOperands && "put" !in name
+    val shift = name.startsWith("shl-") || name.startsWith("shr-") || name.startsWith("ushr-")
+    if (this is TwoRegisterInstruction) add(registerB, wideRest && !(shift && twoAddress))
+    if (this is ThreeRegisterInstruction) add(registerC, wideRest && !shift)
+    return read
+}
 
 /** Register flow of one method, for proving what a hook reads and overwrites. */
 internal class RegisterFlow(private val method: Method) {
@@ -31,18 +64,6 @@ internal class RegisterFlow(private val method: Method) {
         if (opcode == Opcode.CHECK_CAST) return false
         val destination = destinationRegisterOrNull() ?: return false
         return destination == register || (opcode.setsWideRegister() && destination + 1 == register)
-    }
-
-    private fun Instruction.reads(register: Int): Boolean {
-        val used = registersUsed.toMutableList()
-        // Invokes list both halves of a wide argument. Other wide opcodes name only the lower one,
-        // so count their upper half as read too. This can only refuse more.
-        if (!opcode.name.startsWith("invoke") && listOf("WIDE", "LONG", "DOUBLE").any { it in opcode.name }) {
-            used += registersUsed.map { it + 1 }
-        }
-        val overwrites = opcode.setsRegister() && opcode != Opcode.CHECK_CAST && !opcode.name.endsWith("2addr")
-        if (overwrites) destinationRegisterOrNull()?.let { used.remove(it) }
-        return register in used
     }
 
     /** Where the value [register] holds at [index] was written, through moves. -1 is the method entry. */
@@ -78,7 +99,7 @@ internal class RegisterFlow(private val method: Method) {
             val at = pending.removeLast()
             if (!seen.add(at)) continue
             val instruction = code[at]
-            if (instruction.reads(register)) return false
+            if (register in instruction.readRegisters()) return false
             // A write that throws never happened, so the handler still sees the old value.
             val overwritten = instruction.writes(register)
             successors[at].filter { it.exceptional || !overwritten }.forEach { pending.add(it.target) }
@@ -92,6 +113,20 @@ internal class RegisterFlow(private val method: Method) {
         return method.implementation!!.tryBlocks
             .filter { site in it.startCodeAddress..it.startCodeAddress + it.codeUnitCount }
             .flatMap { block -> block.exceptionHandlers.map { addresses.indexOf(it.handlerCodeAddress) } }
+    }
+
+    /** True when no ordinary path from [start] leaves the method without passing [wanted]. */
+    fun alwaysReaches(start: Int, wanted: Int): Boolean {
+        val seen = hashSetOf<Int>()
+        val pending = ArrayDeque(listOf(start))
+        while (pending.isNotEmpty()) {
+            val at = pending.removeLast()
+            if (at == wanted || !seen.add(at)) continue
+            val next = successors[at].filter { !it.exceptional }
+            if (next.isEmpty()) return false
+            next.forEach { pending.add(it.target) }
+        }
+        return true
     }
 
     /** True when the ordinary paths from [start] reach [wanted] and never [unwanted]. */
