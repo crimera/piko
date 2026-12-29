@@ -1,5 +1,11 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.bytecode.insertHook
+import app.crimera.bytecode.methodReference
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.morphe.patcher.util.registersUsed
+import com.android.tools.smali.dexlib2.iface.Method
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
@@ -20,15 +26,32 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 private const val BAR = "Lapp/morphe/extension/newx/timeline/CompactGlassBar;"
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
+
+private fun Method.isModifierScale(): Boolean {
+    val code = implementation?.instructions?.toList() ?: return false
+    if (code.none { (it as? NarrowLiteralInstruction)?.narrowLiteral == 1f.toRawBits() }) return false
+    val calls = code.indices.filter { code[it].opcode.name.startsWith("invoke") }
+    val call = calls.singleOrNull() ?: return false
+    val layer = code[call].getReference<MethodReference>() ?: return false
+    if (code[call].opcode != Opcode.INVOKE_STATIC_RANGE && code[call].opcode != Opcode.INVOKE_STATIC) return false
+    if (!layer.definingClass.startsWith("Landroidx/compose/ui/graphics/") || layer.returnType != MODIFIER) return false
+    if (layer.parameterTypes.take(3).map(CharSequence::toString) != listOf(MODIFIER, "F", "F")) return false
+    val flow = RegisterFlow(this)
+    val own = (0..2).map { parameterRegister(it) }
+    if ((0..2).any { flow.sources(call, code[call].argumentRegister(layer, it)!!) != setOf(-1 to own[it]) }) return false
+    return code.indices.filter { code[it].opcode == Opcode.RETURN_OBJECT }.all { end ->
+        flow.sources(end, (code[end] as OneRegisterInstruction).registerA).all { (at, register) ->
+            (at == -1 && register == own[0]) || at == call + 1
+        }
+    }
+}
 
 @Suppress("unused")
 val compactGlassBottomBarPatch = patch(
@@ -69,43 +92,60 @@ val compactGlassBottomBarPatch = patch(
         })
         val call = host.instructions[site] as? Instruction3rc
             ?: throw PatchException("NewX glass pill call is not a range invoke")
-        if ((call as Instruction).opcode != Opcode.INVOKE_STATIC_RANGE) {
-            throw PatchException("NewX glass pill call is not static: ${(call as Instruction).opcode}")
+        if (host.instructions[site].opcode != Opcode.INVOKE_STATIC_RANGE) {
+            throw PatchException("NewX glass pill call is not static: ${host.instructions[site].opcode}")
         }
         val types = call.getReference<MethodReference>()!!.parameterTypes.map(CharSequence::toString)
         val index = requireExactlyOne("NewX glass pill Modifier argument", types.indices.filter { types[it] == MODIFIER })
         val modifier = call.startRegister + types.take(index).sumOf { if (it == "J" || it == "D") 2 else 1 as Int }
 
-        // The argument must be a Modifier the host built, never the screen-wide one it was handed.
-        val handedIn = host.parameterTypes.indices.filter { host.parameterTypes[it].toString() == MODIFIER }
-            .map { host.parameterRegister(it) }.toSet()
-        var source = modifier
-        for (position in site - 1 downTo 0) {
-            val instruction = host.instructions[position]
-            if (!instruction.opcode.setsRegister() ||
-                (instruction as? OneRegisterInstruction)?.registerA != source
-            ) continue
-            if (!instruction.opcode.name.startsWith("move-object")) {
-                source = -1
-                break
+        // Positive proof that this Modifier was built for the pill: every value it can hold here
+        // chains back to an empty companion object, never to anything the host was handed.
+        val flow = RegisterFlow(host)
+        val proved = hashSetOf<Pair<Int, Int>>()
+        fun requireBuiltHere(index: Int, register: Int) {
+            if (!proved.add(index to register)) return
+            flow.sources(index, register).forEach { (at, _) ->
+                if (at < 0) throw PatchException("NewX glass pill Modifier can come from outside the host: $host")
+                val source = flow.code[at]
+                val field = source.getReference<FieldReference>()
+                if (source.opcode == Opcode.SGET_OBJECT && field != null && field.type == field.definingClass) {
+                    return@forEach
+                }
+                if (source.opcode != Opcode.MOVE_RESULT_OBJECT) {
+                    throw PatchException("NewX glass pill Modifier has an unknown origin: ${source.opcode} in $host")
+                }
+                val invoke = flow.code[at - 1]
+                val built = invoke.getReference<MethodReference>()
+                    ?: throw PatchException("NewX glass pill Modifier result has no call: $host")
+                val isStatic = invoke.opcode == Opcode.INVOKE_STATIC || invoke.opcode == Opcode.INVOKE_STATIC_RANGE
+                val inputs = built.parameterTypes.indices
+                    .filter { built.parameterTypes[it].toString() == MODIFIER }
+                    .map { invoke.argumentRegister(built, it)!! } +
+                    if (isStatic) emptyList() else listOf(invoke.registersUsed.first())
+                if (inputs.isEmpty()) throw PatchException("NewX glass pill Modifier comes from an unknown factory: $built")
+                inputs.forEach { requireBuiltHere(at - 1, it) }
             }
-            source = (instruction as TwoRegisterInstruction).registerB
         }
-        if (source in handedIn) throw PatchException("NewX glass pill now takes the host's screen Modifier")
+        requireBuiltHere(site, modifier)
+        // The register is overwritten, so nothing later may still expect the unscaled value.
+        if (modifier > 255 || !flow.isDeadAfter(site, modifier)) {
+            throw PatchException("NewX glass pill Modifier register v$modifier cannot be replaced safely")
+        }
 
-        // Modifier.scale(x, y): the draw helper with this shape that returns early at 1.0.
+        // Modifier.scale(x, y): public, hands back its input at 1.0, otherwise forwards the same
+        // three values to a graphics layer and returns that Modifier.
         val scales = mutableListOf<String>()
         classDefForEach { classDef ->
-            if (classDef.type.startsWith("Landroidx/compose/ui/draw/")) classDef.methods.forEach {
-                if (AccessFlags.STATIC.isSet(it.accessFlags) && it.returnType == MODIFIER &&
-                    it.parameterTypes.map(CharSequence::toString) == listOf(MODIFIER, "F", "F") &&
-                    // Returns early when both factors are 1.0.
-                    it.implementation?.instructions?.any { code ->
-                        (code as? NarrowLiteralInstruction)?.narrowLiteral == 1f.toRawBits()
-                    } == true
-                ) {
-                    scales += "${it.definingClass}->${it.name}($MODIFIER" + "FF)$MODIFIER"
-                }
+            if (classDef.type.startsWith("Landroidx/compose/ui/draw/") &&
+                AccessFlags.PUBLIC.isSet(classDef.accessFlags)
+            ) {
+                classDef.methods.filter {
+                    AccessFlags.STATIC.isSet(it.accessFlags) && AccessFlags.PUBLIC.isSet(it.accessFlags) &&
+                        it.returnType == MODIFIER &&
+                        it.parameterTypes.map(CharSequence::toString) == listOf(MODIFIER, "F", "F") &&
+                        it.isModifierScale()
+                }.forEach { scales += "${it.definingClass}->${it.name}($MODIFIER" + "FF)$MODIFIER" }
             }
         }
         val scale = requireExactlyOne("Compose Modifier.scale", scales)
@@ -116,10 +156,11 @@ val compactGlassBottomBarPatch = patch(
             move-result-object p0
             return-object p0
         """.trimIndent())
-        host.addInstructions(site, """
-            invoke-static/range { v$modifier .. v$modifier }, $BAR->compact(Ljava/lang/Object;)Ljava/lang/Object;
-            move-result-object v$modifier
-            check-cast v$modifier, $MODIFIER
-        """.trimIndent())
+        // Branches that target the call must run the scale too.
+        host.insertHook(index = site, excludedRegisters = listOf(modifier), relocateBranchTargets = true) {
+            invokeStatic(methodReference("$BAR->compact(Ljava/lang/Object;)Ljava/lang/Object;"), modifier)
+            moveResult(modifier, "Ljava/lang/Object;")
+            checkCast(modifier, MODIFIER)
+        }
     }
 }

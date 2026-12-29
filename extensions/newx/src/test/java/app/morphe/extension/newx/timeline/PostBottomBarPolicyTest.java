@@ -29,7 +29,9 @@ public class PostBottomBarPolicyTest {
 
     @Test
     public void recheckClearsOnlyTheFourthArgumentBits() {
-        assertEquals(~0x1C00, PostBottomBarPolicy.recheckHidden(-1));
-        assertEquals(0x2001, PostBottomBarPolicy.recheckHidden(0x2801));
+        assertEquals(~0x1C00, PostBottomBarPolicy.recheckHidden(-1, true));
+        assertEquals(0x2001, PostBottomBarPolicy.recheckHidden(0x2801, true));
+        assertEquals(-1, PostBottomBarPolicy.recheckHidden(-1, false));
+        assertEquals(0x2801, PostBottomBarPolicy.recheckHidden(0x2801, false));
     }
 }

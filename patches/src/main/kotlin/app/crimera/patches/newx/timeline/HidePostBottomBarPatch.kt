@@ -16,6 +16,7 @@ import app.crimera.patches.settings.SettingsRegistrationState
 import app.crimera.patches.settings.settingStrings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
@@ -23,7 +24,6 @@ import app.morphe.patcher.util.getReference
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.ClassDef
-import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
@@ -87,6 +87,7 @@ val hideGlassBarOnPostPatch = patch(
 
         // The glass bar's fourth argument is one of the host's own flags: whether the bar is hidden.
         val code = host.instructions
+        val flow = RegisterFlow(host)
         val site = requireExactlyOne("NewX glass bottom-bar call", code.indices.filter { index ->
             val call = code[index] as? Instruction3rc ?: return@filter false
             val reference = call.getReference<MethodReference>()
@@ -94,16 +95,24 @@ val hideGlassBarOnPostPatch = patch(
             val parameters = reference.parameterTypes.map(CharSequence::toString)
             if (parameters.getOrNull(3) != "Z" || parameters.takeLast(2) != listOf(COMPOSER, "I")) return@filter false
             val argument = call.startRegister + parameters.wordsBefore(3)
-            (maxOf(0, index - 18) until index).any {
-                val move = code[it] as? TwoRegisterInstruction
-                move != null && code[it].opcode == Opcode.MOVE_FROM16 && move.registerA == argument &&
-                    move.registerB in flags
-            }
+            // Whatever path leads here, the argument is one and the same untouched flag parameter.
+            val sources = flow.sources(index, argument)
+            sources.size == 1 && sources.single().let { (at, register) -> at == -1 && register in flags }
         })
         val call = code[site] as Instruction3rc
         val parameters = call.getReference<MethodReference>()!!.parameterTypes.map(CharSequence::toString)
         val hidden = call.startRegister + parameters.wordsBefore(3)
         val changed = call.startRegister + parameters.wordsBefore(parameters.lastIndex)
+        if (code[site].opcode != Opcode.INVOKE_STATIC_RANGE) {
+            throw PatchException("NewX glass bottom-bar call is not static: ${code[site].opcode}")
+        }
+        if (flow.sources(site, screen) != setOf(-1 to screen)) {
+            throw PatchException("NewX active screen parameter is overwritten before the glass bar: $host")
+        }
+        // Both arguments are replaced in place, so nothing after the call may still read them.
+        if (!flow.isDeadAfter(site, hidden) || !flow.isDeadAfter(site, changed)) {
+            throw PatchException("NewX glass bottom-bar argument registers are read again: $host")
+        }
 
         // Only this call's copy of the flag changes. The host's own parameter stays stock.
         host.insertHook(index = site, excludedRegisters = listOf(screen, hidden, changed), relocateBranchTargets = true) {

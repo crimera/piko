@@ -6,6 +6,7 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
@@ -14,6 +15,7 @@ import app.crimera.patches.settings.settingStrings
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
@@ -76,6 +78,29 @@ val forceGlassNavigationPatch = patch(
         })
         val stockBranch = code[branch] as BuilderInstruction21t
         val gate = stockBranch.registerA
+        // The branch must be the split itself: one side draws only glass, the other only the regular bar.
+        val flow = RegisterFlow(host)
+        if (!flow.leadsOnlyTo(branch + 1, glass, regular) ||
+            !flow.leadsOnlyTo(stockBranch.target.location.index, regular, glass)
+        ) {
+            throw PatchException("NewX bottom-bar branch does not split glass from regular: $host")
+        }
+        // And it must test a boolean, from a parameter, a field or a call that says so.
+        val booleanParameters = host.parameterTypes.indices.filter { host.parameterTypes[it].toString() == "Z" }
+            .map { host.parameterRegister(it) }.toSet()
+        val origins = flow.sources(branch, gate)
+        if (origins.isEmpty() || !origins.all { (at, register) ->
+                when {
+                    at < 0 -> register in booleanParameters
+                    flow.code[at].opcode == Opcode.IGET_BOOLEAN || flow.code[at].opcode == Opcode.SGET_BOOLEAN -> true
+                    flow.code[at].opcode == Opcode.MOVE_RESULT ->
+                        flow.code[at - 1].getReference<MethodReference>()?.returnType == "Z"
+                    else -> false
+                }
+            }
+        ) {
+            throw PatchException("NewX bottom-bar split does not test a boolean: $origins in $host")
+        }
         // Change only the renderer decision, not other uses of Landing's glass or layout flags.
         var decisionRegister = -1
         val chooser = host.insertHook(index = branch, excludedRegisters = listOf(gate), relocateBranchTargets = true) {

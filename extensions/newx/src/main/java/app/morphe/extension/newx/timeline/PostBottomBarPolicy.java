@@ -43,7 +43,12 @@ public final class PostBottomBarPolicy {
 
     /** Clears Compose's "already compared" bits of the fourth argument, so the new value is read. */
     public static int recheckHidden(int changed) {
-        return changed & ~0x1C00;
+        return recheckHidden(changed, SettingsRegistry.getBooleanOrDefault(SETTING));
+    }
+
+    /** With the toggle off the app's own bits pass through untouched. */
+    static int recheckHidden(int changed, boolean enabled) {
+        return enabled ? changed & ~0x1C00 : changed;
     }
 
     static boolean isPost(Object screen) {
