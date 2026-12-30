@@ -417,6 +417,8 @@ public final class WithheldBypassTest {
         assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/ListsTimelineQuery", null));
         assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "ListsTimelineQuery"));
         assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/SearchTimelineQuery", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/GetUsersAvatarsByIds", null));
+        assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "GetUsersAvatarsByIds"));
         assertFalse(WithheldBypass.isPreRelayTimelineOperation("/graphql/xyz/UserProfileOriginalsTimelineQuery", null));
 
         // Initial page empty -> replay via relay (catches cold-launch race with UserByScreenName)

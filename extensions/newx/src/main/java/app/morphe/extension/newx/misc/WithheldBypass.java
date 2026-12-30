@@ -1620,7 +1620,8 @@ public final class WithheldBypass {
                 || path.endsWith("/ListsTimelineQuery")
                 || path.endsWith("/ListsTimeline")
                 || path.endsWith("/SearchTimelineQuery")
-                || path.endsWith("/SearchTimeline"))) {
+                || path.endsWith("/SearchTimeline")
+                || path.endsWith("/GetUsersAvatarsByIds"))) {
             return true;
         }
         String effectiveOp = opName != null ? opName : extractGraphQlOperationName(path, null, null, null);
@@ -1629,7 +1630,8 @@ public final class WithheldBypass {
                 || "ListTweetsTimeline".equals(normalized)
                 || "ListsTimeline".equals(normalized)
                 || "ListTimeline".equals(normalized)
-                || "SearchTimeline".equals(normalized);
+                || "SearchTimeline".equals(normalized)
+                || "UsersAvatarsByIds".equals(normalized);
     }
 
     static boolean isUserProfileTimelineOperation(@Nullable String path, @Nullable String opName) {
