@@ -115,9 +115,9 @@ private object ShareAttributionUrlBuilderFingerprint : Fingerprint(
 
 /** Post share Intent builder owning status URL construction (12.28+ static helper). */
 private object ShareImplIntentBuilderFingerprint : Fingerprint(
-    parameters = listOf("L"),
     returnType = INTENT_DESCRIPTOR,
     filters = listOf(string(SHARE_STATUS_URL_PREFIX)),
+    custom = { method, _ -> method.parameterTypes.any { it.toString().startsWith("L") } },
 )
 
 /** URL getter used by post-detail navigation and quote/interactor links. */

@@ -5,6 +5,7 @@ import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.models.resolveCurrentMethod
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.argumentRegistersByType
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
@@ -480,11 +481,13 @@ private fun proveDownstreamOfflinePremium(
             val instruction = helperFlow.instructions[index]
             val reference = instruction.getReference<MethodReference>() ?: return@filter false
             if (hostField != null && instruction.opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) &&
-                reference.definingClass == hostType && reference.parameterTypes.firstOrNull()?.toString() == hostType &&
+                reference.definingClass == hostType &&
                 reference.returnType == "Ljava/lang/Object;" &&
                 reference.parameterTypes.lastOrNull()?.toString() == "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
             ) {
-                val host = helperFlow.fieldOrigin(index, instruction.registersUsed[0]) ?: return@filter false
+                val hostArg = instruction.argumentRegistersByType(reference, hostType).singleOrNull()
+                    ?: return@filter false
+                val host = helperFlow.fieldOrigin(index, hostArg) ?: return@filter false
                 return@filter host.second.toString() == captureField.toString() && helperFlow.readsReceiver(host.first) &&
                     reference.resolveCurrentMethod("NewX timeline policy $reference").hasTimelineOfflinePolicy(hostType, offlinePremium)
             }

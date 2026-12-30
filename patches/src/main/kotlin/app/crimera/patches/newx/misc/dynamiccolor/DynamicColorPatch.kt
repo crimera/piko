@@ -108,6 +108,11 @@ private const val MEDIA_ICON_TINT_METHOD =
     "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->mediaIconTint(J)J"
 private const val MEDIA_ICON_DEFAULTS_METHOD =
     "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->mediaIconDefaults(I)I"
+/**
+ * Tint position in the shared icon composable. Compose assigns `$default` bits by parameter position,
+ * and `DynamicColorPalette.ICON_DEFAULT_TINT_BIT` clears `1 shl 3`, so the two must stay in sync.
+ */
+private const val ICON_TINT_PARAMETER_INDEX = 3
 // The media Follow pill is a shared ports button composable.
 private const val PORTS_BUTTON_PACKAGE = "Lcom/x/ui/common/ports/buttons/"
 private const val USER_ROW_PACKAGE = "Lcom/x/ui/common/user/"
@@ -2006,7 +2011,7 @@ private fun Method.isMediaViewerButtonContent(iconDescriptor: String): Boolean {
         if (!instruction.isComposeIconCall(iconDescriptor)) return@any false
         val reference = instruction.getReference<MethodReference>() ?: return@any false
         val callParameters = reference.parameterTypes.map(CharSequence::toString)
-        val tintParam = callParameters.indexOf("J")
+        val tintParam = reference.iconTintParameterIndex()
         val defaultsParam = callParameters.lastIndexOf("I")
         val flagsRegister = instruction.argumentRegister(reference, defaultsParam)
             ?: throw PatchException("NewX media button icon defaults register is missing: $this")
@@ -2112,7 +2117,7 @@ private fun MutableMethod.hookIconTints(iconDescriptor: String): Int {
     for ((index, instruction) in iconCalls.asReversed()) {
         val reference = instruction.getReference<MethodReference>() ?: continue
         val parameters = reference.parameterTypes.map(CharSequence::toString)
-        val tintParam = parameters.indexOf("J")
+        val tintParam = reference.iconTintParameterIndex()
         val defaultsParam = parameters.lastIndexOf("I")
         val tintRegister = instruction.argumentRegister(reference, tintParam)
             ?: throw PatchException("NewX media viewer icon tint is missing: $this")
@@ -2126,6 +2131,18 @@ private fun MutableMethod.hookIconTints(iconDescriptor: String): Int {
         }
     }
     return iconCalls.size
+}
+
+/** Tint parameter of a shared icon call; fails closed when its default bit no longer matches the extension. */
+private fun MethodReference.iconTintParameterIndex(): Int {
+    val tintParam = parameterTypes.indexOfFirst { it.toString() == "J" }
+    if (tintParam != ICON_TINT_PARAMETER_INDEX) {
+        throw PatchException(
+            "NewX icon tint moved to parameter $tintParam, but the extension clears the default bit of " +
+                "parameter $ICON_TINT_PARAMETER_INDEX: $this",
+        )
+    }
+    return tintParam
 }
 
 /**
