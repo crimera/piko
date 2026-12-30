@@ -3,7 +3,7 @@
 <img src="https://socialify.git.ci/crimera/piko/image?forks=1&language=1&name=1&owner=1&pattern=Circuit%20Board&stargazers=1&theme=Auto" alt="piko" width="640" height="320" />
 
 <h1>
-    Morphe patches focused on Twitter, NewX & Instagram<br>
+    Morphe patches focused on NewX & Instagram<br>
     <a href="https://t.me/pikopatches">
         <img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
     </a>
@@ -13,6 +13,10 @@
 </h1>
 
 </div>
+
+> [!IMPORTANT]
+> The patches for the old Twitter app (12.19.1) have moved to [piko-org/twitter-legacy-patches](https://github.com/piko-org/twitter-legacy-patches).
+> To keep using them, [add that source to Morphe Manager](https://morphe.software/add-source?github=piko-org/twitter-legacy-patches).
 
 ## 🕹️ Usage
 
@@ -26,7 +30,7 @@ Tap the button to add Piko as a patch source in Morphe Manager:
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Then patch Twitter, NewX or Instagram:
+Then patch NewX or Instagram:
 1. Tap the app icon in Morphe Manager.
 2. Download original APKM file from ApkMirror. Do _not_ unspilt or modify the file, Morphe patches APKM directly
 3. Wait for patching to complete, install
@@ -36,37 +40,6 @@ Then patch Twitter, NewX or Instagram:
 ```sh
 java -jar cli.jar patch --patches piko.mpp input.apkm
 ```
-
-### X-Shim
-
-Starting with version `12.5.0-release.0`, X-Shim is **no longer required** to log in to Twitter or use XChat.
-
-<details>
-
-<summary>Open old information</summary>
-
-<del>
-
-To patch with Twitter version 11.88 to 12.4, you must include patches from another repo/project called [X-Shim](https://gitlab.com/inotia00/x-shim) developed by [@inotia00](https://github.com/inotia00)
-
-[➕ Add X-Shim to Morphe](https://morphe.software/add-source?gitlab=inotia00/x-shim)
-
-⚠️Important steps⚠️
-* Enable `expert mode` in Morphe Manager.
-* You must select all patches from the X Shim bundle and recommended/preferred patches from Piko. **DO NOT INCLUDE** patches from any other bundles.
-* Select "Proceed anyway" at the prompt warning of using multiple bundles.
-
-⚠️Additional Context⚠️
-
-* An active internet connection is required during patching.
-* XChat decryption and XChat video calls work. 
-* The X Shim patch only adds a compatibility shim layer and pairip is not removed.
-
-> For an up-to-date patching guide, [follow this Reddit guide](https://www.reddit.com/r/MorpheApp/comments/1r4xt24/x_twitter_can_now_be_patched_with_piko_patches/).
-
-</del>
-
-</details>
 
 ## ⚙️ Patch Details
 

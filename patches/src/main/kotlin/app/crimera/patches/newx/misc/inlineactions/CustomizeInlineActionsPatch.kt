@@ -44,7 +44,6 @@ val customizeNewXInlineActionsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         // Grok is not an inline action entry: a feature switch moves the header button into the bar,
         // so its option is applied by InlineActionFilter through the feature-switch accessors.
         dependsOn(

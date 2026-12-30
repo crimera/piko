@@ -72,7 +72,6 @@ val disableAutoReturnHomePatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val disableAutoReturnHome =
             newXToggle(
