@@ -1,3 +1,34 @@
+## [3.14.0-dev.2](https://github.com/crimera/piko/compare/v3.14.0-dev.1...v3.14.0-dev.2) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **NewX:** Add Robolectric to the unit test classpath ([#2696](https://github.com/crimera/piko/issues/2696)) ([a3e5df3](https://github.com/crimera/piko/commit/a3e5df3d2977ea5118f5ccb32955747060210669))
+* **NewX:** harden resolvers for 12.55.0 and R8 churn; bump piko-library to 0.11.0 ([19780e2](https://github.com/crimera/piko/commit/19780e2b2bb9e8b351b79393b0824fa2237a933d))
+* **NewX:** harden resolvers for 12.57.0-alpha.02 and add verification gate ([cc55f6e](https://github.com/crimera/piko/commit/cc55f6eaa15a9954ace05d8cf215d76650d5bfac))
+* **NewX:** harden the bookmark long-press hook for R8 churn ([e231086](https://github.com/crimera/piko/commit/e231086480434adeb90071ef66de68d64c09a442))
+* **NewX:** keep seen feature flags out of preferences and backups ([f86f339](https://github.com/crimera/piko/commit/f86f339d499f20913a3b1d243e5f553710304fba))
+* **NewX:** Morphe Manager requires Android 10 for NewX accidentally ([2566017](https://github.com/crimera/piko/commit/25660176d4014c8a2ea5cb5e1ce6c89d46482297))
+* **NewX:** open posts and media from bookmark folders after closing a post ([c2e49f7](https://github.com/crimera/piko/commit/c2e49f71522cb245f1037fe2826b1eb9f0056534))
+* **NewX:** Remove server-issued tracking parameters from shared post links ([c1ed2d6](https://github.com/crimera/piko/commit/c1ed2d66e634c12562d29c6953cc49155bbf2872))
+* **NewX:** Return to the bookmark folder after closing a post opened from it ([#2689](https://github.com/crimera/piko/issues/2689)) ([1c71281](https://github.com/crimera/piko/commit/1c712818788e7b50be3dea92d632c49d86d46ae1))
+
+### ✨ New Features
+
+* **NewX:** add Disable auto-return to Home patch ([55a0c8e](https://github.com/crimera/piko/commit/55a0c8e8d35c332a4946d8edb71557e62fb2809b))
+* **NewX:** add Grok to inline actions to hide ([1364a76](https://github.com/crimera/piko/commit/1364a76ee45d5b54bc8bb1b489b9409d4090d28a))
+* **NewX:** export and import bookmark folders as JSON files ([0e272c0](https://github.com/crimera/piko/commit/0e272c0552d42cb996f2fee96e8cc26f1a0c1ec8))
+
+### 🚀 Updated App Support
+
+* **NewX:** Add experimental support for 12.57.0-alpha.02 ([d9746fb](https://github.com/crimera/piko/commit/d9746fb565dee4c0dd4f71042d6aed0c8b74d345))
+
+### 🔧 Improvements
+
+* **NewX:** leave native post payloads out of bookmark folder exports ([f4b3b8f](https://github.com/crimera/piko/commit/f4b3b8f133e2ac01e1f72bf8e0ec0303f7f211d8))
+* **NewX:** store bookmark folders in SQLite ([7ccf8b4](https://github.com/crimera/piko/commit/7ccf8b46e3d19ab8b17e086efa517ff01a9843a2))
+* **NewX:** use SQLite-only bookmark backups and fetch live posts on demand ([767edc4](https://github.com/crimera/piko/commit/767edc4069356b592e25e897c67c968e09da3024))
+* **Twitter:** move the legacy Twitter patches to piko-org/twitter-legacy-patches ([ce73216](https://github.com/crimera/piko/commit/ce7321612b18209db266e454982ef24f4eed4e59))
+
 ## [3.14.0-dev.1](https://github.com/crimera/piko/compare/v3.13.0...v3.14.0-dev.1) (2026-12-29)
 
 ### 🐛 Bug Fixes
