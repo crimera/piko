@@ -107,6 +107,7 @@ private val STATIC_INVOKES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RA
 private val DIRECT_INVOKES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
 
 private const val DID_LONG_CLICK_INLINE_ACTION_LABEL = "DidLongClickInlineActionEntry(inlineActionEntry="
+private const val DID_CLICK_INLINE_ACTION_LABEL = "DidClickInlineActionEntry(inlineActionEntry="
 
 private object DidLongClickInlineActionEntryFingerprint : Fingerprint(
     definingClass = "Lcom/x/inlineactionbar/",
@@ -114,6 +115,14 @@ private object DidLongClickInlineActionEntryFingerprint : Fingerprint(
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
     filters = listOf(string(DID_LONG_CLICK_INLINE_ACTION_LABEL)),
+)
+
+private object DidClickInlineActionEntryFingerprint : Fingerprint(
+    definingClass = "Lcom/x/inlineactionbar/",
+    name = "toString",
+    returnType = STRING_DESCRIPTOR,
+    parameters = emptyList(),
+    filters = listOf(string(DID_CLICK_INLINE_ACTION_LABEL)),
 )
 
 private object SafeNavigateToFingerprint : Fingerprint(
@@ -400,6 +409,44 @@ val newXBookmarkFoldersPatch =
             hookInlineActionLongPress(
                 eventHandler = eventHandler,
                 longClickEventDescriptor = longClickEventDescriptor,
+                presenterDescriptor = presenterDescriptor,
+            )
+
+            val clickMatch = requireExactlyOne(
+                "NewX DidClickInlineActionEntry model",
+                DidClickInlineActionEntryFingerprint.scopedMatchAll(),
+            )
+            if (!AccessFlags.PUBLIC.isSet(clickMatch.originalClassDef.accessFlags)) {
+                throw PatchException(
+                    "NewX DidClickInlineActionEntry model is not public: ${clickMatch.originalClassDef.type}",
+                )
+            }
+            val clickEventDescriptor = clickMatch.originalClassDef.type
+            val clickEntryField =
+                clickMatch.originalMethod.fieldForOutlinedToStringLabel(DID_CLICK_INLINE_ACTION_LABEL)
+            if (clickEntryField.type != inlineActionModels.inlineActionEntryDescriptor) {
+                throw PatchException(
+                    "NewX DidClickInlineActionEntry field type ${clickEntryField.type} " +
+                        "does not match ${inlineActionModels.inlineActionEntryDescriptor}",
+                )
+            }
+            val clickEntryAccessor =
+                mutableClassDefBy(clickEventDescriptor).resolveFieldAccessor(
+                    clickEntryField,
+                    "DidClickInlineActionEntry.inlineActionEntry",
+                )
+            patchHandleClickEntryBridge(
+                bridgeClass = bridgeClass,
+                inlineActionModels = inlineActionModels,
+                clickEventDescriptor = clickEventDescriptor,
+                clickEntryAccessor = clickEntryAccessor,
+                presenterDescriptor = presenterDescriptor,
+                presenterPostField = presenterPostField,
+                removeFromBookmarksField = removeFromBookmarksField,
+            )
+            hookInlineActionClick(
+                eventHandler = eventHandler,
+                clickEventDescriptor = clickEventDescriptor,
                 presenterDescriptor = presenterDescriptor,
             )
 
@@ -1612,6 +1659,74 @@ private fun hookInlineActionLongPress(
         moveResult(presenterScratch, "Z")
         ifEqz(presenterScratch, Target.Original)
         returnVoid()
+    }
+}
+
+private fun patchHandleClickEntryBridge(
+    bridgeClass: MutableClass,
+    inlineActionModels: ResolvedNewXInlineActionModels,
+    clickEventDescriptor: String,
+    clickEntryAccessor: ModelFieldAccessor,
+    presenterDescriptor: String,
+    presenterPostField: FieldReference,
+    removeFromBookmarksField: FieldReference,
+) {
+    bridgeClass.replaceBridge(
+        name = "handleClickEntry",
+        parameters = "$OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR",
+        returnType = "V",
+        minLocals = 3,
+    ) { bridge ->
+        val presenterParam = bridge.p0Register
+        val entryParam = bridge.p0Register + 1
+        move(0, entryParam, OBJECT_DESCRIPTOR)
+        ifEqz(0, Target.Local("piko_bm_click_skip"))
+        checkCast(0, clickEventDescriptor)
+        readModelAccessor(clickEntryAccessor, 0, 0)
+        ifEqz(0, Target.Local("piko_bm_click_skip"))
+        checkCast(0, inlineActionModels.inlineActionEntryDescriptor)
+        iget(1, 0, inlineActionModels.inlineActionEnabledField)
+        ifEqz(1, Target.Local("piko_bm_click_skip"))
+        iget(1, 0, inlineActionModels.inlineActionTypeField)
+        sget(2, removeFromBookmarksField)
+        ifNe(1, 2, Target.Local("piko_bm_click_skip"))
+        move(0, presenterParam, OBJECT_DESCRIPTOR)
+        ifEqz(0, Target.Local("piko_bm_click_skip"))
+        checkCast(0, presenterDescriptor)
+        iget(1, 0, presenterPostField)
+        invokeStatic(
+            methodReference(
+                "$BOOKMARK_FOLDERS_DESCRIPTOR->onInlineUnbookmark($OBJECT_DESCRIPTOR)V",
+            ),
+            1,
+        )
+        label("piko_bm_click_skip")
+        returnVoid()
+    }
+}
+
+private fun hookInlineActionClick(
+    eventHandler: MutableMethod,
+    clickEventDescriptor: String,
+    presenterDescriptor: String,
+) {
+    val site = resolveInlineActionLongClickHookSite(eventHandler, clickEventDescriptor)
+    eventHandler.insertHook(
+        index = site.hookIndex,
+        excludedRegisters = listOf(site.castRegister, site.presenterRegister),
+        relocateBranchTargets = false,
+    ) {
+        val presenterScratch = scratchRegister(RegisterLimit.FOUR_BIT)
+        val eventRegister = scratchRegister(RegisterLimit.FOUR_BIT)
+        move(presenterScratch, site.presenterRegister, presenterDescriptor)
+        move(eventRegister, site.castRegister, clickEventDescriptor)
+        invokeStatic(
+            methodReference(
+                "$BOOKMARK_FOLDERS_DESCRIPTOR->handleClickEntry($OBJECT_DESCRIPTOR$OBJECT_DESCRIPTOR)V",
+            ),
+            presenterScratch,
+            eventRegister,
+        )
     }
 }
 
