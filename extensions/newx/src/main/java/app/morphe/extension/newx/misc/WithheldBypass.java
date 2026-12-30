@@ -85,7 +85,8 @@ public final class WithheldBypass {
                     return size() > MAX_CONFIRMED_EMPTY_POSTS;
                 }
             });
-    private static final long RELAY_RETRY_BACKOFF_MS = 60L * 1000L;
+    private static final long RELAY_RETRY_BACKOFF_MS = 15L * 1000L;
+    private static final int RELAY_FAILURE_THRESHOLD = 3;
 
     private static final Map<String, Long> WITHHELD_KEYS = Collections.synchronizedMap(
             new LinkedHashMap<String, Long>(64, 0.75f, true) {
@@ -119,6 +120,7 @@ public final class WithheldBypass {
     private static volatile String lastMediaTargetHost;
     private static volatile long withheldSpaceUntilMs;
     private static volatile long relayRetryAfterMs;
+    private static volatile int consecutiveRelayFailures;
 
     private WithheldBypass() {
     }
@@ -752,7 +754,7 @@ public final class WithheldBypass {
 
     @Nullable
     private static Response tryRelay(Interceptor.Chain chain, Request request, @Nullable HttpUrl relayBase) {
-        if (relayBase == null || System.currentTimeMillis() < relayRetryAfterMs) {
+        if (relayBase == null || System.currentTimeMillis() < relayRetryAfterMs || chain.call().isCanceled()) {
             return null;
         }
         try {
@@ -762,15 +764,35 @@ public final class WithheldBypass {
                 markRelayFailure();
                 return null;
             }
+            markRelaySuccess();
             return relayed;
         } catch (IOException ioe) {
-            markRelayFailure();
+            if (!chain.call().isCanceled() && !isCanceledException(ioe)) {
+                markRelayFailure();
+            }
             return null;
         }
     }
 
-    private static void markRelayFailure() {
-        relayRetryAfterMs = System.currentTimeMillis() + RELAY_RETRY_BACKOFF_MS;
+    private static boolean isCanceledException(@Nullable IOException ioe) {
+        if (ioe == null) {
+            return false;
+        }
+        String msg = ioe.getMessage();
+        return msg != null && msg.toLowerCase(Locale.US).contains("canceled");
+    }
+
+    private static void markRelaySuccess() {
+        consecutiveRelayFailures = 0;
+        relayRetryAfterMs = 0L;
+    }
+
+    private static synchronized void markRelayFailure() {
+        consecutiveRelayFailures++;
+        if (consecutiveRelayFailures >= RELAY_FAILURE_THRESHOLD) {
+            relayRetryAfterMs = System.currentTimeMillis() + RELAY_RETRY_BACKOFF_MS;
+            consecutiveRelayFailures = 0;
+        }
     }
 
     private static boolean isRelayUsable() {
