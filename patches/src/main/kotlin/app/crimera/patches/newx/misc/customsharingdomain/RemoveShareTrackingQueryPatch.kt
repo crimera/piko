@@ -11,7 +11,7 @@ import app.morphe.patcher.patch.patch
 val newXRemoveShareTrackingQueryPatch =
     patch(
         name = "NewX: Remove share tracking parameters",
-        description = "Adds a Links setting to remove the a= and s= attribution parameters from shared X URLs.",
+        description = "Adds a Links setting to remove tracking parameters from shared X URLs.",
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
