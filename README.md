@@ -3,7 +3,7 @@
 <img src="https://socialify.git.ci/crimera/piko/image?forks=1&language=1&name=1&owner=1&pattern=Circuit%20Board&stargazers=1&theme=Auto" alt="piko" width="640" height="320" />
 
 <h1>
-    Morphe patches focused on NewX & Instagram<br>
+    Morphe patches focused on Twitter & Instagram<br>
     <a href="https://t.me/pikopatches">
         <img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
     </a>
@@ -29,7 +29,7 @@ Tap the button to add Piko as a patch source in Morphe Manager:
   <img src="docs/images/add-to-morphe.svg" alt="Add to Morphe" height="48">
 </a>
 
-Then patch NewX or Instagram:
+Then patch Twitter or Instagram:
 1. Tap the app icon in Morphe Manager.
 2. Download original APKM file from ApkMirror. Do _not_ unspilt or modify the file, Morphe patches APKM directly
 3. Wait for patching to complete, install
