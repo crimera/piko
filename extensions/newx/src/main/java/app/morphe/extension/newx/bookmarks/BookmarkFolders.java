@@ -193,7 +193,7 @@ public final class BookmarkFolders {
      * the inline unbookmark action so local folders stay in sync with X bookmarks.
      */
     public static void onInlineUnbookmark(@Nullable Object post) {
-        if (!isEnabled() || post == null) return;
+        if (!isEnabled() || !isAutoBookmarkEnabled() || post == null) return;
         final long id;
         try {
             id = extractPostId(post);
@@ -203,6 +203,7 @@ public final class BookmarkFolders {
         }
         if (id <= 0L) return;
         Context context = NewXUtils.findUsableActivity(null);
+        if (context == null) context = Utils.getContext();
         BookmarkFolderStore.shared().removePostFromAllFolders(context, String.valueOf(id));
     }
 

@@ -526,8 +526,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Organize posts into local bookmark folders without Premium</string>
     <string name="piko_newx_bookmark_folders_title">Bookmark folders</string>
     <string name="piko_newx_bookmark_folders_summary">Long-press the bookmark icon on any post to organize it into local folders.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Auto-bookmark posts on X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Also bookmarks the post on X when you add it to a local folder.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Sync with X bookmarks</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Auto-download saved media</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Automatically downloads media after saving a post to a folder, or opens the media picker if it has multiple items.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Show in navigation drawer</string>

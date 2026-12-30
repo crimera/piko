@@ -22,6 +22,8 @@ import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
+import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
+import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.misc.inlineactions.switchEntries
 import app.crimera.patches.newx.models.ModelFieldAccessor
@@ -105,6 +107,8 @@ private const val NAV_BAR_DESTINATION_BOOKMARK_FOLDERS = "BOOKMARK_FOLDERS"
 
 private val STATIC_INVOKES = setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
 private val DIRECT_INVOKES = setOf(Opcode.INVOKE_DIRECT, Opcode.INVOKE_DIRECT_RANGE)
+private val DISCRIMINATOR_READS = setOf(Opcode.IGET, Opcode.IGET_BYTE, Opcode.IGET_SHORT, Opcode.IGET_CHAR)
+private val DISCRIMINATOR_WRITES = setOf(Opcode.IPUT, Opcode.IPUT_BYTE, Opcode.IPUT_SHORT, Opcode.IPUT_CHAR)
 
 private const val DID_LONG_CLICK_INLINE_ACTION_LABEL = "DidLongClickInlineActionEntry(inlineActionEntry="
 private const val DID_CLICK_INLINE_ACTION_LABEL = "DidClickInlineActionEntry(inlineActionEntry="
@@ -201,7 +205,7 @@ val newXBookmarkFoldersPatch =
                     )
                     toggle(
                         id = "newx.bookmarks.auto_bookmark",
-                        strings = settingStrings("piko_newx_bookmark_folders_auto_bookmark_title", summary = "piko_newx_bookmark_folders_auto_bookmark_summary"),
+                        strings = settingStrings("piko_newx_bookmark_folders_auto_bookmark_title"),
                         order = 200,
                         defaultValue = true,
                     )
@@ -820,19 +824,33 @@ private fun hookPostDetailRepositoryConstructor(repoDescriptor: String) {
     }
 }
 
+/** R8 merges Metro's provider interfaces between releases, so the Metro type may be inherited. */
+private fun ClassDef.implementsMetroInterface(): Boolean {
+    val visited = mutableSetOf<String>()
+    val pending = ArrayDeque(interfaces.map { it.toString() })
+    while (pending.isNotEmpty()) {
+        val descriptor = pending.removeFirst()
+        if (descriptor.startsWith(METRO_PACKAGE_PREFIX)) return true
+        if (!visited.add(descriptor)) continue
+        classDefByOrNull(descriptor)?.interfaces?.forEach { pending.add(it.toString()) }
+    }
+    return false
+}
+
 private fun resolvePostDetailRepositoryProvider(repoDescriptor: String): ResolvedPostDetailRepoProvider {
+    // The DM graph builds its own repository in a plain Function0; only the user-scope binding is a Metro provider.
+    val factories = Fingerprint(
+        name = "invoke",
+        returnType = OBJECT_DESCRIPTOR,
+        parameters = emptyList(),
+        filters = listOf(newInstance(repoDescriptor)),
+        custom = { method, _ -> !AccessFlags.STATIC.isSet(method.accessFlags) },
+    ).scopedMatchAll()
     val providerMatch = requireExactlyOne(
-        "NewX PostDetailRepositoryImpl Metro provider for $repoDescriptor",
-        Fingerprint(
-            name = "invoke",
-            returnType = OBJECT_DESCRIPTOR,
-            parameters = emptyList(),
-            filters = listOf(newInstance(repoDescriptor)),
-            custom = { method, classDef ->
-                (method.accessFlags and AccessFlags.STATIC.value) == 0 &&
-                    classDef.interfaces.any { it.toString().startsWith(METRO_PACKAGE_PREFIX) }
-            },
-        ).scopedMatchAll(),
+        "NewX PostDetailRepositoryImpl Metro provider for $repoDescriptor among " +
+            factories.joinToString { it.originalClassDef.type },
+        factories.filter { it.originalClassDef.implementsMetroInterface() },
+        describe = { it.originalClassDef.type },
     )
     val providerClass = providerMatch.originalClassDef
     val invokeMethod = providerMatch.originalMethod
@@ -840,36 +858,62 @@ private fun resolvePostDetailRepositoryProvider(repoDescriptor: String): Resolve
         ?: throw PatchException("NewX Metro provider invoke() has no implementation: ${providerClass.type}")
     val newInstanceIndex = requireExactlyOne(
         "NewX PostDetailRepositoryImpl new-instance in ${providerClass.type}->invoke()",
-        instructions.withIndex()
-            .filter { (_, insn) ->
-                insn.opcode == Opcode.NEW_INSTANCE &&
-                    insn.getReference<TypeReference>()?.type == repoDescriptor
-            }
-            .map { it.index },
+        instructions.indices.filter { index ->
+            instructions[index].opcode == Opcode.NEW_INSTANCE &&
+                instructions[index].getReference<TypeReference>()?.type == repoDescriptor
+        },
     )
-    val switchIndex = requireExactlyOne(
-        "NewX Metro provider switch in ${providerClass.type}->invoke()",
-        instructions.withIndex()
-            .filter { (_, insn) ->
-                insn.opcode == Opcode.PACKED_SWITCH || insn.opcode == Opcode.SPARSE_SWITCH
-            }
-            .map { it.index },
-    )
-    val switchReg = (instructions[switchIndex] as OneRegisterInstruction).registerA
-    val discField = requireExactlyOne(
-        "NewX Metro provider discriminator field in ${providerClass.type}->invoke()",
-        instructions.take(switchIndex)
-            .filter { insn ->
-                (insn.opcode == Opcode.IGET_BYTE || insn.opcode == Opcode.IGET) &&
-                    (insn as TwoRegisterInstruction).registerA == switchReg
-            }
-            .mapNotNull { it.getReference<FieldReference>() }
-            .distinctBy { "${it.definingClass}->${it.name}:${it.type}" },
-    )
-    val entries = invokeMethod.switchEntries(switchIndex)
-        ?: throw PatchException("Could not decode switch entries in ${providerClass.type}->invoke()")
     val successors = invokeMethod.normalControlFlowSuccessors()
         ?: throw PatchException("Could not build CFG for ${providerClass.type}->invoke()")
+
+    // The arm must return the repository itself, not another binding that builds one as a dependency.
+    val repoRegister = (instructions[newInstanceIndex] as OneRegisterInstruction).registerA
+    val returnIndices = successors.reachableIndicesFrom(newInstanceIndex).orEmpty()
+        .filter { instructions[it].opcode == Opcode.RETURN_OBJECT }
+    if (returnIndices.isEmpty() || returnIndices.any { returnIndex ->
+            !invokeMethod.provesValueFromInstructionOnSourcePaths(
+                newInstanceIndex,
+                repoRegister,
+                returnIndex,
+                (instructions[returnIndex] as OneRegisterInstruction).registerA,
+            )
+        }
+    ) {
+        throw PatchException("NewX Metro provider does not return its PostDetailRepositoryImpl: ${providerClass.type}")
+    }
+
+    // An arm may hold its own switch, so the merged-class switch is the one fed by a field of `this`.
+    val discriminatorReads = instructions.indices.filter { index ->
+        val read = instructions[index]
+        read.opcode in DISCRIMINATOR_READS &&
+            read.getReference<FieldReference>()?.definingClass == providerClass.type &&
+            invokeMethod.provesParameterValue(
+                index,
+                (read as TwoRegisterInstruction).registerB,
+                invokeMethod.p0Register,
+            )
+    }
+    val (switchIndex, discriminatorReadIndex) = requireExactlyOne(
+        "NewX Metro provider discriminator switch in ${providerClass.type}->invoke()",
+        instructions.indices
+            .filter { index ->
+                instructions[index].opcode == Opcode.PACKED_SWITCH || instructions[index].opcode == Opcode.SPARSE_SWITCH
+            }
+            .flatMap { index ->
+                val switchRegister = (instructions[index] as OneRegisterInstruction).registerA
+                discriminatorReads.filter { readIndex ->
+                    invokeMethod.provesValueFromInstruction(
+                        readIndex,
+                        (instructions[readIndex] as TwoRegisterInstruction).registerA,
+                        index,
+                        switchRegister,
+                    )
+                }.map { readIndex -> index to readIndex }
+            },
+    )
+    val discField = instructions[discriminatorReadIndex].getReference<FieldReference>()!!
+    val entries = invokeMethod.switchEntries(switchIndex)
+        ?: throw PatchException("Could not decode switch entries in ${providerClass.type}->invoke()")
     val matchingKeys = entries.byKey.entries
         .filter { (_, targetIndex) -> successors.reachableIndicesFrom(targetIndex)?.contains(newInstanceIndex) == true }
         .map { it.key }
@@ -893,14 +937,33 @@ private fun resolvePostDetailRepositoryProvider(repoDescriptor: String): Resolve
     )
 }
 
+/** True when this constructor writes [field] on `this`, so the hook can read it back at return. */
+private fun Method.writesOwnField(field: FieldReference): Boolean =
+    implementation?.instructions?.toList().orEmpty().withIndex().any { (index, instruction) ->
+        val target = instruction.takeIf { it.opcode in DISCRIMINATOR_WRITES }?.getReference<FieldReference>()
+        target?.definingClass == field.definingClass && target.name == field.name && target.type == field.type &&
+            provesParameterValue(index, (instruction as TwoRegisterInstruction).registerB, p0Register)
+    }
+
+/** True for a `this(...)` constructor; the constructor it calls carries the hook. */
+private fun Method.delegatesToOwnConstructor(): Boolean =
+    implementation?.instructions?.toList().orEmpty().withIndex().any { (index, instruction) ->
+        val target = instruction.takeIf { it.opcode in DIRECT_INVOKES }?.getReference<MethodReference>()
+        target?.name == "<init>" && target.definingClass == definingClass &&
+            provesParameterValue(index, instruction.registersUsed.first(), p0Register)
+    }
+
 private fun hookPostDetailRepositoryProviderConstructors(provider: ResolvedPostDetailRepoProvider) {
-    val mutableProviderClass = mutableClassDefBy(provider.providerDescriptor)
-    val ctors = mutableProviderClass.methods.filter { it.name == "<init>" }
+    val ctors = mutableClassDefBy(provider.providerDescriptor).methods
+        .filter { it.name == "<init>" && !it.delegatesToOwnConstructor() }
     if (ctors.isEmpty()) {
         throw PatchException("NewX Metro provider has no constructors: ${provider.providerDescriptor}")
     }
     val trackRef = methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->trackPostDetailRepoProvider($OBJECT_DESCRIPTOR)V")
     for (ctor in ctors) {
+        if (!ctor.writesOwnField(provider.discriminatorField)) {
+            throw PatchException("NewX Metro provider constructor does not write its discriminator: $ctor")
+        }
         val returnIndices = ctor.instructions
             .withIndex()
             .filter { (_, insn) -> insn.opcode == Opcode.RETURN_VOID }
@@ -908,14 +971,25 @@ private fun hookPostDetailRepositoryProviderConstructors(provider: ResolvedPostD
         if (returnIndices.isEmpty()) {
             throw PatchException("NewX Metro provider constructor has no return-void: $ctor")
         }
+        // R8 may move `this` to a local and reuse its parameter register before the return.
+        val liveThisByReturn = returnIndices.associateWith { returnIndex ->
+            ctor.findLiveParameterRegister(returnIndex, ctor.p0Register)
+                ?: throw PatchException("NewX Metro provider receiver is not live at return: $ctor")
+        }
         for (returnIndex in returnIndices.asReversed()) {
-            ctor.insertHook(returnIndex, relocateBranchTargets = true) {
-                val thisReg = scratchRegister(RegisterLimit.FOUR_BIT)
+            val liveThis = liveThisByReturn.getValue(returnIndex)
+            ctor.insertHook(
+                returnIndex,
+                excludedRegisters = listOf(liveThis),
+                relocateBranchTargets = true,
+            ) {
+                val thisReg = if (liveThis <= RegisterLimit.FOUR_BIT.maximum) {
+                    liveThis
+                } else {
+                    scratchRegister(RegisterLimit.FOUR_BIT).also { move(it, liveThis, OBJECT_DESCRIPTOR) }
+                }
                 val discReg = scratchRegister(RegisterLimit.FOUR_BIT)
                 val keyReg = scratchRegister(RegisterLimit.FOUR_BIT)
-                if (thisReg != ctor.p0Register) {
-                    move(thisReg, ctor.p0Register, provider.providerDescriptor)
-                }
                 iget(discReg, thisReg, provider.discriminatorField)
                 if (provider.caseKey != null) {
                     constInt(keyReg, provider.caseKey)
@@ -1587,16 +1661,17 @@ private fun patchHandleLongPressEntryBridge(
     }
 }
 
-private data class LongClickHookSite(
+private data class InlineActionEventHookSite(
     val hookIndex: Int,
     val castRegister: Int,
     val presenterRegister: Int,
 )
 
-private fun resolveInlineActionLongClickHookSite(
+private fun resolveInlineActionEventHookSite(
     eventHandler: Method,
-    longClickEventDescriptor: String,
-): LongClickHookSite {
+    eventDescriptor: String,
+    eventLabel: String,
+): InlineActionEventHookSite {
     val impl =
         eventHandler.implementation
             ?: throw PatchException("NewX inlineActionEventHandler has no implementation: $eventHandler")
@@ -1605,24 +1680,24 @@ private fun resolveInlineActionLongClickHookSite(
         code.indices.filter { index ->
             val insn = code[index]
             insn.opcode == Opcode.CHECK_CAST &&
-                insn.getReference<TypeReference>()?.type == longClickEventDescriptor
+                insn.getReference<TypeReference>()?.type == eventDescriptor
         }
     val checkCastIndex =
         requireExactlyOne(
-            "NewX DidLongClickInlineActionEntry check-cast in $eventHandler",
+            "NewX $eventLabel check-cast in $eventHandler",
             checkCastIndices,
         )
     val castRegister =
         (code[checkCastIndex] as? OneRegisterInstruction)?.registerA
             ?: throw PatchException(
-                "NewX DidLongClickInlineActionEntry check-cast has no register at $checkCastIndex in $eventHandler",
+                "NewX $eventLabel check-cast has no register at $checkCastIndex in $eventHandler",
             )
     val hookIndex = checkCastIndex + 1
     // Every proven register holds the same presenter, so several live copies are not ambiguous.
     val presenterRegister =
         eventHandler.findLiveParameterRegister(hookIndex, eventHandler.p0Register)
-            ?: throw PatchException("NewX presenter is not live at the long-press hook in $eventHandler")
-    return LongClickHookSite(
+            ?: throw PatchException("NewX presenter is not live at the $eventLabel hook in $eventHandler")
+    return InlineActionEventHookSite(
         hookIndex = hookIndex,
         castRegister = castRegister,
         presenterRegister = presenterRegister,
@@ -1634,7 +1709,11 @@ private fun hookInlineActionLongPress(
     longClickEventDescriptor: String,
     presenterDescriptor: String,
 ) {
-    val site = resolveInlineActionLongClickHookSite(eventHandler, longClickEventDescriptor)
+    val site = resolveInlineActionEventHookSite(
+        eventHandler = eventHandler,
+        eventDescriptor = longClickEventDescriptor,
+        eventLabel = "DidLongClickInlineActionEntry",
+    )
 
     // Hook immediately after check-cast on DidLongClickInlineActionEntry, before R8 unpacks or
     // overwrites the InlineActionEntry register; keep castRegister untouched on fall-through.
@@ -1710,7 +1789,11 @@ private fun hookInlineActionClick(
     clickEventDescriptor: String,
     presenterDescriptor: String,
 ) {
-    val site = resolveInlineActionLongClickHookSite(eventHandler, clickEventDescriptor)
+    val site = resolveInlineActionEventHookSite(
+        eventHandler = eventHandler,
+        eventDescriptor = clickEventDescriptor,
+        eventLabel = "DidClickInlineActionEntry",
+    )
     eventHandler.insertHook(
         index = site.hookIndex,
         excludedRegisters = listOf(site.castRegister, site.presenterRegister),
