@@ -754,7 +754,7 @@ public final class WithheldBypass {
 
     @Nullable
     private static Response tryRelay(Interceptor.Chain chain, Request request, @Nullable HttpUrl relayBase) {
-        if (relayBase == null || System.currentTimeMillis() < relayRetryAfterMs || chain.call().isCanceled()) {
+        if (relayBase == null || System.currentTimeMillis() < relayRetryAfterMs || isChainCallCanceled(chain)) {
             return null;
         }
         try {
@@ -767,11 +767,26 @@ public final class WithheldBypass {
             markRelaySuccess();
             return relayed;
         } catch (IOException ioe) {
-            if (!chain.call().isCanceled() && !isCanceledException(ioe)) {
+            if (!isChainCallCanceled(chain) && !isCanceledException(ioe)) {
                 markRelayFailure();
             }
             return null;
         }
+    }
+
+    private static boolean isChainCallCanceled(@Nullable Interceptor.Chain chain) {
+        if (chain == null) {
+            return false;
+        }
+        try {
+            Object call = chain.getClass().getMethod("call").invoke(chain);
+            if (call != null) {
+                Object canceled = call.getClass().getMethod("isCanceled").invoke(call);
+                return Boolean.TRUE.equals(canceled);
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
     }
 
     private static boolean isCanceledException(@Nullable IOException ioe) {
