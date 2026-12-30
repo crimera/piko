@@ -221,6 +221,11 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
         pruneOrphanedPosts(db);
     }
 
+    static void removePostFromAllFolders(SQLiteDatabase db, String postId) {
+        db.execSQL("DELETE FROM folder_posts WHERE post_id = ?", new Object[]{postId});
+        pruneOrphanedPosts(db);
+    }
+
     static void replaceFolders(SQLiteDatabase db, List<BookmarkFolder> folders) {
         db.execSQL("DELETE FROM folder_posts");
         db.execSQL("DELETE FROM folders");

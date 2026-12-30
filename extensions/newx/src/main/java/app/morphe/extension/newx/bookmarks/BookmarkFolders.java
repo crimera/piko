@@ -188,6 +188,24 @@ public final class BookmarkFolders {
         return true;
     }
 
+    /**
+     * Injection point: removes {@code post} from every local bookmark folder when the user taps
+     * the inline unbookmark action so local folders stay in sync with X bookmarks.
+     */
+    public static void onInlineUnbookmark(@Nullable Object post) {
+        if (!isEnabled() || post == null) return;
+        final long id;
+        try {
+            id = extractPostId(post);
+        } catch (Throwable throwable) {
+            NewXLogger.printException(() -> "Failed to extract post ID on inline unbookmark", throwable);
+            return;
+        }
+        if (id <= 0L) return;
+        Context context = NewXUtils.findUsableActivity(null);
+        BookmarkFolderStore.shared().removePostFromAllFolders(context, String.valueOf(id));
+    }
+
     public static void openFolders() {
         openFoldersIn(NewXUtils.findUsableActivity(null));
     }
@@ -659,6 +677,13 @@ public final class BookmarkFolders {
      */
     public static boolean handleLongPressEntry(@Nullable Object presenter, @Nullable Object entry) {
         return false;
+    }
+
+    /**
+     * Patch-time replaced: checks whether {@code entry} is an enabled {@code RemoveFromBookmarks}
+     * inline action, extracts post from {@code presenter}, and delegates to {@link #onInlineUnbookmark}.
+     */
+    public static void handleClickEntry(@Nullable Object presenter, @Nullable Object entry) {
     }
 
     /** Patch-time replaced: dispatches X's native bookmark mutation for {@code post}. */

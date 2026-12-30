@@ -536,6 +536,27 @@ public final class BookmarkFolderStore {
         }
     }
 
+    public boolean removePostFromAllFolders(@Nullable Context context, String postId) {
+        synchronized (lock) {
+            ensureLoaded(context);
+            boolean removed = false;
+            for (int i = 0; i < folders.size(); i++) {
+                BookmarkFolder folder = folders.get(i);
+                if (!folder.postIds.contains(postId)) continue;
+                List<String> updatedIds = new ArrayList<>(folder.postIds.size());
+                for (String existingId : folder.postIds) {
+                    if (!existingId.equals(postId)) updatedIds.add(existingId);
+                }
+                folders.set(i, folder.withPostIds(updatedIds));
+                removed = true;
+            }
+            if (!removed) return false;
+            pruneOrphanedPosts();
+            rebuildPostFoldersIndex();
+            return save(db -> BookmarkFolderDatabase.removePostFromAllFolders(db, postId));
+        }
+    }
+
     public List<SavedPost> postsInFolder(@Nullable Context context, String folderId) {
         synchronized (lock) {
             ensureLoaded(context);
