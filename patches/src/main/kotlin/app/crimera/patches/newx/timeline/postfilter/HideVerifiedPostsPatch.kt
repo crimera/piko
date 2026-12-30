@@ -27,7 +27,6 @@ val newXHideVerifiedPostsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXTimelineTextModelAdapterPatch, newXTimelineFilterPatch)
 
         newXSettings {

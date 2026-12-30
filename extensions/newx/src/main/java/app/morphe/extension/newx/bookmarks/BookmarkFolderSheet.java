@@ -153,7 +153,7 @@ final class BookmarkFolderSheet {
                         if (added && onAddedToFolder != null) {
                             onAddedToFolder.run();
                         }
-                        if (announce) {
+                        if (added && announce) {
                             Utils.showToastShort(format("piko_newx_bookmark_folders_added_to", folder.getName()));
                         }
                     }

@@ -12,12 +12,13 @@ internal object Constants {
             apkFileType = ApkFileType.APKM,
             appIconColor = 0x000000,
             targets = listOf(
-                AppTarget(version = "12.48.1-prod.01", minSdk = 29),
-                AppTarget(version = "12.49.0-prod.01", minSdk = 29),
-                AppTarget(version = "12.50.0-prod.01", minSdk = 29),
-                AppTarget(version = "12.53.0-prod.01", minSdk = 29),
-                AppTarget(version = "12.54.2-prod.01", minSdk = 29),
-                AppTarget(version = "12.54.3-prod.01", minSdk = 29),
+                AppTarget(version = "12.48.1-prod.01", minSdk = 28),
+                AppTarget(version = "12.49.0-prod.01", minSdk = 28),
+                AppTarget(version = "12.50.0-prod.01", minSdk = 28),
+                AppTarget(version = "12.53.0-prod.01", minSdk = 28),
+                AppTarget(version = "12.54.2-prod.01", minSdk = 28),
+                AppTarget(version = "12.54.3-prod.01", minSdk = 28),
+                AppTarget(version = "12.57.0-alpha.02", isExperimental = true, minSdk = 32),
             ),
         )
 
@@ -59,5 +60,9 @@ internal object Constants {
     const val BOOKMARK_FOLDERS_DESCRIPTOR = "$EXTENSION_PACKAGE/bookmarks/BookmarkFolders;"
     const val OPEN_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
         "$EXTENSION_PACKAGE/bookmarks/OpenBookmarkFoldersAction;"
+    const val EXPORT_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
+        "$EXTENSION_PACKAGE/bookmarks/ExportBookmarkFoldersAction;"
+    const val IMPORT_BOOKMARK_FOLDERS_ACTION_DESCRIPTOR =
+        "$EXTENSION_PACKAGE/bookmarks/ImportBookmarkFoldersAction;"
     const val NATIVE_TEXT_SELECTION_MENU_DESCRIPTOR = "$EXTENSION_PACKAGE/misc/NativeTextSelectionMenu;"
 }

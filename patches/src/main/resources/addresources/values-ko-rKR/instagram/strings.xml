@@ -625,7 +625,7 @@
     <string name="piko_rec_flag_101583_3_name" formatted="false">"릴스에서 사용자 이름 위에 제품 검색 추천 표시"</string>
     <string name="piko_rec_flag_101583_6_name" formatted="false">"댓글 상단에 제품 검색 추천 표시"</string>
     <string name="piko_rec_flag_55922_2_name" formatted="false">"릴스 메뉴에 관심 선택 옵션"</string>
-    <string name="piko_rec_flag_55922_2_desc" formatted="false">"이 플래그를 비활성화한 후 Reels 관심 선택 옵션 레이아웃을 1로 설정하면, 새롭게 디자인된 오버플로우 메뉴에서 '관심 있음'과 '관심 없음' 항목을 슘길 수 있습니다"</string>
+    <string name="piko_rec_flag_55922_2_desc" formatted="false">"이 플래그를 비활성화한 후 릴스 관심 선택 옵션 레이아웃을 1로 설정하면, 새롭게 디자인된 오버플로우 메뉴에서 '관심 있음'과 '관심 없음' 항목을 슘길 수 있습니다"</string>
     <string name="piko_rec_flag_84236_0_name" formatted="false">"릴스 관심 선택 옵션 레이아웃"</string>
     <string name="piko_rec_flag_84236_0_desc" formatted="false">"릴스 메뉴에서 관심 선택 옵션을 1로 설정하고 비활성화하면 새롭게 디자인된 오버플로우 메뉴에서 두 가지 피드백 옵션이 모두 숨길 수 있습니다"</string>
     <string name="piko_rec_flag_45023_0_name" formatted="false">"QR 코드 공유"</string>

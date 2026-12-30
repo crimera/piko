@@ -18,7 +18,7 @@ configurations.configureEach {
 patches {
     about {
         name = "Piko"
-        description = "Morphe patches focused on Twitter, NewX and Instagram"
+        description = "Morphe patches focused on Twitter and Instagram"
         source = "git@github.com:crimera/piko.git"
         author = "crimera"
         contact = "na"

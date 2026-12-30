@@ -474,7 +474,6 @@
     <string name="piko_newx_permanent_share_links_title">Utiliza enlaces permanentes</string>
     <string name="piko_newx_permanent_share_links_summary">Utiliza los ID de las publicaciones y de las cuentas en las URL compartidas en lugar de los nombres de usuario. Desactivado por defecto.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Eliminar el parámetro de seguimiento de acciones</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Elimina los parámetros de atribución «a=» y «s=» de los enlaces X compartidos, al tiempo que conserva los demás parámetros de consulta</string>
     <string name="piko_newx_canonical_urls_title">Utiliza URL canónicas</string>
     <string name="piko_newx_canonical_urls_summary">Muestra los nombres completos de las URL en las publicaciones y los perfiles, y los abre en lugar de las URL acortadas de t.co</string>
     <string name="piko_newx_restart_title">¿Reiniciar X?</string>
@@ -495,6 +494,8 @@
     <string name="piko_newx_translation_inline_summary">El botón de traducción en línea de X utiliza el traductor que hayas seleccionado en lugar de Grok. FxTwitter recurre a Google en este caso.</string>
     <string name="piko_newx_translation_translator_title">Traductor</string>
     <string name="piko_newx_translation_translator_summary">Elige un traductor gratuito o personalizado y el idioma de destino</string>
+    <string name="piko_newx_translation_automatic_title">Traducir publicaciones automáticamente</string>
+    <string name="piko_newx_translation_automatic_summary">Traduce las publicaciones y citas mostradas con el traductor y el idioma de destino que hayas seleccionado. Envía el texto de la publicación al proveedor de traducción. FxTwitter recurre a Google como alternativa.</string>
     <string name="piko_newx_group_bookmark_folders_title">Carpetas de marcadores</string>
     <string name="piko_newx_group_bookmark_folders_summary">Organiza las publicaciones en carpetas de marcadores locales sin necesidad de Premium</string>
     <string name="piko_newx_bookmark_folders_title">Carpetas de marcadores</string>
@@ -540,14 +541,6 @@
     <string name="piko_newx_bookmark_folders_has_media">Multimedia</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Publicación %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Copia de seguridad y restauración</string>
-    <string name="piko_newx_bookmark_folders_export">Exportar al portapapeles</string>
-    <string name="piko_newx_bookmark_folders_export_summary">Copia todas las carpetas locales y las publicaciones guardadas como JSON.</string>
-    <string name="piko_newx_bookmark_folders_exported">Carpetas de marcadores copiadas al portapapeles</string>
-    <string name="piko_newx_bookmark_folders_import">Importar desde JSON</string>
-    <string name="piko_newx_bookmark_folders_import_summary">Combina las carpetas y publicaciones exportadas con tu biblioteca.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">Pegar el JSON exportado</string>
-    <string name="piko_newx_bookmark_folders_import_action">Importar</string>
-    <string name="piko_newx_bookmark_folders_import_failed">No se pudo leer el JSON de las carpetas de marcadores</string>
     <string name="piko_newx_bookmark_folders_imported">Se importaron %1$d carpetas y %2$d publicaciones</string>
     <string name="piko_newx_bookmark_folders_open_failed">No se pudieron abrir las carpetas de marcadores</string>
     <string name="piko_newx_bookmark_folders_added_to">Guardado en %1$s</string>

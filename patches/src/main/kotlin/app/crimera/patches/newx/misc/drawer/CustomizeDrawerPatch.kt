@@ -728,6 +728,45 @@ private fun replaceDrawerTabOpenerBodies(navigation: DrawerTabNavigation) {
     replaceDrawerTabOpenerBody(openerClass, "openMessages", "DM", navigation)
     replaceDrawerTabOpenerBody(openerClass, "openGrok", "GROK", navigation)
     replaceDrawerTabOpenerBody(openerClass, "openNotifications", "NOTIFICATIONS", navigation)
+    replaceDrawerCloserBody(openerClass, navigation)
+}
+
+private fun replaceDrawerCloserBody(
+    openerClass: MutableClass,
+    navigation: DrawerTabNavigation,
+) {
+    val original =
+        Fingerprint(
+            definingClass = DRAWER_TAB_OPENER_DESCRIPTOR,
+            name = "closeDrawer",
+            returnType = "V",
+            parameters = emptyList(),
+        ).match().method
+    val expanded =
+        original.cloneMutable(
+            additionalRegisters = original.numberOfParameterRegisters + 3,
+        )
+    openerClass.methods.remove(original)
+    openerClass.methods.add(expanded)
+    val implementation =
+        expanded.implementation
+            ?: throw PatchException("DrawerTabOpener.closeDrawer has no implementation")
+    while (implementation.instructions.isNotEmpty()) {
+        implementation.removeInstruction(implementation.instructions.lastIndex)
+    }
+    expanded.insertHook(
+        index = 0,
+        relocateBranchTargets = false,
+    ) {
+        sget(1, fieldReference("$DRAWER_TAB_OPENER_DESCRIPTOR->component:$OBJECT_DESCRIPTOR"))
+        ifEqz(1, Target.Local(DRAWER_TAB_DONE_LABEL))
+        checkCast(1, navigation.componentClass)
+        sget(0, navigation.closerArgField)
+        iget(2, 1, navigation.closerField)
+        invokeInterface(navigation.closerMethod, 2, 0)
+        label(DRAWER_TAB_DONE_LABEL)
+        returnVoid()
+    }
 }
 
 private fun replaceDrawerTabOpenerBody(
@@ -789,7 +828,6 @@ val customizeNewXDrawerPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXSettingsPatch)
         dependsOn(drawerResourceNamesPatch)
         dependsOn(newXDrawerRowInjectionPatch)

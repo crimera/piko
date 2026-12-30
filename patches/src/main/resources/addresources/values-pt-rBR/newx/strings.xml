@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">Restaura cada aba de perfil à sua posição salva original, identificada pelo perfil</string>
     <string name="piko_newx_restore_pinned_tab_title">Reabrir a última aba fixada</string>
     <string name="piko_newx_restore_pinned_tab_summary">Abre na lista fixada, tópico ou guia da comunidade que você visualizou por último, em vez da guia inicial padrão</string>
+    <string name="piko_newx_disable_auto_return_home_title">Desativar o retorno automático para a página inicial</string>
     <string name="piko_newx_hide_spaces_bar_title">Ocultar barra de espaços</string>
     <string name="piko_newx_hide_spaces_bar_summary">Oculta a barra Espaços acima das linhas do tempo do NewX</string>
     <string name="piko_newx_hide_new_post_pill_title">Ocultar pílula de novas postagens</string>
@@ -249,6 +250,7 @@
     <string name="piko_newx_inline_action_like">Like</string>
     <string name="piko_newx_inline_action_dislike">Dislike</string>
     <string name="piko_newx_inline_action_view_count">Contagem de visualizações</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">Marcador</string>
     <string name="piko_newx_inline_action_share">Compartilhar</string>
     <string name="piko_newx_nav_bar_home">Tela inicial</string>
@@ -474,7 +476,7 @@
     <string name="piko_newx_permanent_share_links_title">Use links permanentes</string>
     <string name="piko_newx_permanent_share_links_summary">Utiliza IDs de postagem e de conta em URLs compartilhadas em vez de nomes de usuário. Desativado por padrão.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Remover parâmetro de rastreamento de compartilhamento</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Remove os parâmetros de atribuição a= e s= dos links X compartilhados, preservando os demais parâmetros de consulta</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Remove todos os parâmetros de consulta dos links de postagens compartilhadas e os parâmetros a= e s= de outros links X compartilhados</string>
     <string name="piko_newx_canonical_urls_title">Use URLs canônicas</string>
     <string name="piko_newx_canonical_urls_summary">Exibe os nomes de URL expandidos em postagens e perfis e os abre em vez de URLs encurtados do tipo t.co</string>
     <string name="piko_newx_restart_title">Reiniciar X?</string>
@@ -495,6 +497,8 @@
     <string name="piko_newx_translation_inline_summary">O botão de tradução embutido do X usa o tradutor selecionado em vez do Grok. O FxTwitter recorre ao Google nesse caso.</string>
     <string name="piko_newx_translation_translator_title">Tradutor</string>
     <string name="piko_newx_translation_translator_summary">Escolha um tradutor gratuito ou personalizado e o idioma de destino</string>
+    <string name="piko_newx_translation_automatic_title">Traduzir publicações automaticamente</string>
+    <string name="piko_newx_translation_automatic_summary">Traduz as publicações e citações exibidas usando o tradutor e o idioma de destino selecionados. Envia o texto da publicação para o provedor de tradução. O FxTwitter utiliza o Google como alternativa.</string>
     <string name="piko_newx_group_bookmark_folders_title">Pastas de marcadores</string>
     <string name="piko_newx_group_bookmark_folders_summary">Organize as publicações em pastas de marcadores locais sem precisar do Premium</string>
     <string name="piko_newx_bookmark_folders_title">Pastas de marcadores</string>
@@ -540,15 +544,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Mídia</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Publicação %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Backup e restauração</string>
-    <string name="piko_newx_bookmark_folders_export">Exportar para a área de transferência</string>
-    <string name="piko_newx_bookmark_folders_export_summary">Copia todas as pastas locais e publicações salvas como JSON.</string>
-    <string name="piko_newx_bookmark_folders_exported">Pastas de marcadores copiadas para a área de transferência</string>
-    <string name="piko_newx_bookmark_folders_import">Importar de JSON</string>
-    <string name="piko_newx_bookmark_folders_import_summary">Combina as pastas e publicações exportadas com a sua biblioteca.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">Colar o JSON exportado</string>
-    <string name="piko_newx_bookmark_folders_import_action">Importar</string>
-    <string name="piko_newx_bookmark_folders_import_failed">Não foi possível ler o JSON das pastas de marcadores</string>
+    <string name="piko_newx_bookmark_folders_export_file">Exportar para arquivo</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Salva todas as pastas locais e postagens salvas em um arquivo de banco de dados.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Pastas de favoritos exportadas</string>
+    <string name="piko_newx_bookmark_folders_export_failed">Não foi possível exportar as pastas de favoritos</string>
+    <string name="piko_newx_bookmark_folders_import_file">Importar de arquivo</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Mescla pastas e publicações de um arquivo de banco de dados exportado.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">Não foi possível ler o backup das pastas de favoritos</string>
     <string name="piko_newx_bookmark_folders_imported">%1$d pastas e %2$d publicações importadas</string>
+    <string name="piko_newx_export_bookmark_folders_title">Exportar pastas de favoritos</string>
+    <string name="piko_newx_import_bookmark_folders_title">Importar pastas de favoritos</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Mescla pastas e publicações de um arquivo de banco de dados exportado</string>
     <string name="piko_newx_bookmark_folders_open_failed">Não foi possível abrir as pastas de marcadores</string>
     <string name="piko_newx_bookmark_folders_added_to">Salvo em %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">Removido de %1$s</string>

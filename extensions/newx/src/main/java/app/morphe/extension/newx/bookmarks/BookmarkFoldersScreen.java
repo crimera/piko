@@ -59,6 +59,7 @@ import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.PostPreviewCard;
 import app.morphe.extension.newx.ui.Theme;
+import app.morphe.extension.newx.utils.NewXUtils;
 import app.morphe.extension.shared.Utils;
 
 /**
@@ -68,11 +69,16 @@ import app.morphe.extension.shared.Utils;
  */
 final class BookmarkFoldersScreen {
     private static final Pattern CARD_WHITESPACE = Pattern.compile("\\s+");
+    private static final long MEDIA_DISMISS_DELAY_MS = 80L;
+    // X slides a post in over about 300 ms; the timeline is visible behind it until then.
+    private static final long POST_DISMISS_DELAY_MS = 300L;
     private static final int ROUTE_FOLDERS = 0;
     private static final int ROUTE_ALL_SAVED = 1;
     private static final int ROUTE_FOLDER = 2;
 
     private static volatile WeakReference<Dialog> activeDialog = new WeakReference<>(null);
+    private static volatile WeakReference<BookmarkFoldersScreen> hiddenScreen = new WeakReference<>(null);
+    private static volatile WeakReference<BookmarkFoldersScreen> activeScreen = new WeakReference<>(null);
 
     static final class SavedViewState {
         final int routeKind;
@@ -110,6 +116,8 @@ final class BookmarkFoldersScreen {
     @Nullable private String activeFolderId;
     private String query = "";
     private boolean reorderMode = false;
+    private boolean leaving = false;
+    @Nullable private Runnable pendingHideRunnable;
     @Nullable private ReorderListContainer activeReorderContainer;
     @Nullable private PopupMenuView activePopupMenu;
     @Nullable private Object api33BackCallback;
@@ -130,11 +138,15 @@ final class BookmarkFoldersScreen {
 
             @Override
             public void dismiss() {
+                cancelPendingHide();
                 dismissActivePopup();
                 stopActiveDrag();
                 unregisterApi33BackCallback();
                 if (activeDialog.get() == this) {
                     activeDialog = new WeakReference<>(null);
+                }
+                if (hiddenScreen.get() == BookmarkFoldersScreen.this) {
+                    hiddenScreen = new WeakReference<>(null);
                 }
                 super.dismiss();
             }
@@ -206,12 +218,14 @@ final class BookmarkFoldersScreen {
 
         Window window = dialog.getWindow();
         if (window != null) {
+            window.setWindowAnimations(0);
             configureSystemBars(window);
         }
         dialog.setContentView(root);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             api33BackCallback = Api33BackHelper.register(dialog, this::handleBack);
         }
+        dismissHidden();
         Dialog previous = activeDialog.get();
         if (previous != null && previous.isShowing()) {
             try {
@@ -220,6 +234,7 @@ final class BookmarkFoldersScreen {
             }
         }
         activeDialog = new WeakReference<>(dialog);
+        activeScreen = new WeakReference<>(this);
         dialog.show();
         if (window != null) {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
@@ -240,6 +255,13 @@ final class BookmarkFoldersScreen {
     static void show(Activity activity, @Nullable SavedViewState restoredState) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         new BookmarkFoldersScreen(activity, restoredState);
+    }
+
+    static void refreshActive() {
+        BookmarkFoldersScreen screen = activeScreen.get();
+        if (screen != null && screen.dialog.isShowing()) {
+            screen.render();
+        }
     }
 
     private void handleBack() {
@@ -1086,93 +1108,127 @@ final class BookmarkFoldersScreen {
     private void showBackupPopup(View anchor) {
         PopupMenuView popup = new PopupMenuView(activity, themeSettings);
         popup.addItem(
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export"),
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_summary"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_file"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_file_summary"),
                 IconView.IconType.UPLOAD,
                 null,
-                () -> {
-                    String json = BookmarkFolderStore.shared().exportJson(activity);
-                    ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
-                    }
-                    Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_exported"));
-                }
+                () -> BookmarkFoldersFilePicker.exportToFile(activity)
         );
         popup.addItem(
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"),
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_summary"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_file"),
+                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_file_summary"),
                 IconView.IconType.DOWNLOAD,
                 null,
-                this::showImportDialog
+                () -> BookmarkFoldersFilePicker.importFromFile(activity)
         );
         showPopup(popup, anchor);
     }
 
-    private void showImportDialog() {
-        LinearLayout form = dialogForm();
-        EditText input = SettingsUi.textInput(
-                activity,
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_hint"),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        );
-        input.setSingleLine(false);
-        input.setMinLines(5);
-        input.setMaxLines(8);
-        input.setGravity(Gravity.TOP | Gravity.START);
-        form.addView(input, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-
-        TrayView tray = new TrayView(activity)
-                .setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"))
-                .setBodyView(form);
-        Window trayWindow = tray.getDialog().getWindow();
-        if (trayWindow != null) {
-            trayWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        }
-
-        ButtonView importBtn = SettingsUi.sheetButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_action"));
-        importBtn.setOnClickListener(ignored -> {
-            BookmarkFolderStore.ImportSummary summary =
-                    BookmarkFolderStore.shared().importJson(activity, input.getText().toString());
-            if (summary == null) {
-                Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_failed"));
-            } else {
-                tray.dismiss();
-                Utils.showToastShort(BookmarkFolderSheet.format(
-                        "piko_newx_bookmark_folders_imported",
-                        summary.getFoldersAdded(),
-                        summary.getPostsAdded()
-                ));
-                render();
-            }
-        });
-        tray.addButton(importBtn).show();
-    }
-
     private void openPostInX(BookmarkFolderStore.SavedPost post) {
-        dialog.dismiss();
-        BookmarkFolders.openPostNatively(activity, post.getId());
+        if (leaving) return;
+        BookmarkFolders.openPostNatively(activity, post.getId(), captureViewState());
+        hideAfterNavigation(POST_DISMISS_DELAY_MS);
     }
 
     private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
+        if (leaving) return;
+        leaving = true;
+        BookmarkFolders.openMediaGalleryNatively(activity, post, index, captureViewState(), openedGallery -> {
+            hideAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
+        });
+    }
+
+    private SavedViewState captureViewState() {
         int firstPos = listView.getFirstVisiblePosition();
         View firstChild = listView.getChildAt(0);
         int topOffset = firstChild != null ? firstChild.getTop() - listView.getPaddingTop() : 0;
-        SavedViewState state = new SavedViewState(routeKind, activeFolderId, query, firstPos, topOffset);
-        boolean openedGallery = BookmarkFolders.openMediaGalleryNatively(activity, post, index, state);
-        if (openedGallery && !(activity instanceof NewXSettingsActivity)) {
-            // Dismiss shortly after navigation starts so X's fullscreen media viewer renders
-            // underneath without briefly flashing the navigation drawer behind the dialog.
-            listView.postDelayed(() -> {
-                if (dialog.isShowing()) {
-                    dialog.dismiss();
-                }
-            }, 80L);
-        } else {
+        return new SavedViewState(routeKind, activeFolderId, query, firstPos, topOffset);
+    }
+
+    /**
+     * Keeps the folder view alive and hidden while X's screen is open underneath, so returning
+     * reveals the exact dialog in one frame without rebuilding views or reloading images.
+     */
+    private void hideAfterNavigation(long fallbackDelayMs) {
+        leaving = true;
+        if (activity instanceof NewXSettingsActivity) {
             dialog.dismiss();
+            return;
+        }
+        hiddenScreen = new WeakReference<>(this);
+        scheduleHide(fallbackDelayMs);
+    }
+
+    private void scheduleHide(long delayMs) {
+        cancelPendingHide();
+        Runnable task = () -> {
+            pendingHideRunnable = null;
+            if (!leaving) return;
+            try {
+                if (dialog.isShowing()) {
+                    dialog.hide();
+                }
+            } catch (IllegalArgumentException ignored) {
+                // The activity was destroyed in the meantime and took the window with it.
+            }
+        };
+        pendingHideRunnable = task;
+        listView.postDelayed(task, delayMs);
+    }
+
+    private void cancelPendingHide() {
+        Runnable task = pendingHideRunnable;
+        if (task != null) {
+            pendingHideRunnable = null;
+            listView.removeCallbacks(task);
+        }
+    }
+
+    /**
+     * Reveals the hidden folder dialog immediately on the same host activity. Returns {@code true}
+     * if the warm dialog was shown, or {@code false} if callers should fall back to rebuilding it.
+     */
+    static boolean revealHidden(@Nullable Activity host) {
+        BookmarkFoldersScreen screen = hiddenScreen.get();
+        if (screen == null) return false;
+        if (host == null
+                || screen.activity != host
+                || host.isFinishing()
+                || host.isDestroyed()
+                || host.isChangingConfigurations()) {
+            dismissHidden();
+            return false;
+        }
+        hiddenScreen = new WeakReference<>(null);
+        screen.cancelPendingHide();
+        screen.leaving = false;
+        try {
+            // Dialog.hide() keeps isShowing() == true and sets decor visibility to GONE,
+            // so show() must be called unconditionally to flip it back to VISIBLE.
+            screen.dialog.show();
+            return true;
+        } catch (Throwable ignored) {
+            try {
+                screen.dialog.dismiss();
+            } catch (Throwable ignoredDismiss) {
+            }
+            return false;
+        }
+    }
+
+    static void dismissHiddenOnUiThread() {
+        if (hiddenScreen.get() == null) return;
+        NewXUtils.runOnUiThread(BookmarkFoldersScreen::dismissHidden);
+    }
+
+    private static void dismissHidden() {
+        BookmarkFoldersScreen screen = hiddenScreen.get();
+        hiddenScreen = new WeakReference<>(null);
+        if (screen == null) return;
+        screen.cancelPendingHide();
+        try {
+            screen.dialog.dismiss();
+        } catch (Throwable ignored) {
         }
     }
 

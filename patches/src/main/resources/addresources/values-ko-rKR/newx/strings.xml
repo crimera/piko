@@ -474,7 +474,7 @@
     <string name="piko_newx_permanent_share_links_title">영구 링크 사용</string>
     <string name="piko_newx_permanent_share_links_summary">공유 URL에서 사용자 이름 대신 게시물 및 계정 ID를 사용합니다. 기본적으로 비활성화되어 있습니다</string>
     <string name="piko_newx_remove_share_tracking_query_title">공유 추적 매개변수 제거</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">다른 쿼리 매개변수는 유지하면서 공유 X 링크에서 a= 및 s= 속성 매개변수를 제거합니다</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">공유된 게시물 링크에서 모든 쿼리 매개변수를 제거하고, 그 외의 X 공유 링크에서 a= 및 s= 매개변수를 제거합니다</string>
     <string name="piko_newx_canonical_urls_title">정규 URL 사용</string>
     <string name="piko_newx_canonical_urls_summary">게시물과 프로필에서 확장된 URL 이름을 표시하고 단축된 t.co URL 대신 엽니다</string>
     <string name="piko_newx_restart_title">X를 다시 시작하시겠습니까?</string>
@@ -495,6 +495,8 @@
     <string name="piko_newx_translation_inline_summary">X의 인라인 번역 버튼은 Grok 대신 선택한 번역기를 사용합니다. FxTwitter는 여기에서 Google 번역기로 대체됩니다</string>
     <string name="piko_newx_translation_translator_title">번역기</string>
     <string name="piko_newx_translation_translator_summary">무료 또는 사용자 정의 번역기 및 대상 언어를 선택하세요</string>
+    <string name="piko_newx_translation_automatic_title">게시물 자동 번역</string>
+    <string name="piko_newx_translation_automatic_summary">선택한 번역 서비스와 대상 언어를 사용하여 화면에 표시된 게시물과 인용문을 번역합니다. 게시물 텍스트는 번역 제공자로 전송됩니다. FxTwitter는 기본적으로 Google 번역을 사용합니다</string>
     <string name="piko_newx_group_bookmark_folders_title">북마크 폴더</string>
     <string name="piko_newx_group_bookmark_folders_summary">Premium 없이 게시물을 로컬 북마크 폴더로 정리합니다</string>
     <string name="piko_newx_bookmark_folders_title">북마크 폴더</string>
@@ -540,14 +542,6 @@
     <string name="piko_newx_bookmark_folders_has_media">미디어</string>
     <string name="piko_newx_bookmark_folders_post_fallback">게시물 %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">백업 및 복원</string>
-    <string name="piko_newx_bookmark_folders_export">클립보드로 내보내기</string>
-    <string name="piko_newx_bookmark_folders_export_summary">모든 로컬 폴더와 저장된 게시물을 JSON으로 복사합니다</string>
-    <string name="piko_newx_bookmark_folders_exported">북마크 폴더를 클립보드에 복사하였습니다</string>
-    <string name="piko_newx_bookmark_folders_import">JSON에서 가져오기</string>
-    <string name="piko_newx_bookmark_folders_import_summary">내보낸 폴더와 게시물을 내 라이브러리에 병합합니다</string>
-    <string name="piko_newx_bookmark_folders_import_hint">내보낸 JSON 붙여넣기</string>
-    <string name="piko_newx_bookmark_folders_import_action">가져오기</string>
-    <string name="piko_newx_bookmark_folders_import_failed">북마크 폴더 JSON을 읽을 수 없습니다</string>
     <string name="piko_newx_bookmark_folders_imported">%1$d 개의 폴더와 %2$d 개의 게시물을 가져왔습니다</string>
     <string name="piko_newx_bookmark_folders_open_failed">북마크 폴더를 열 수 없습니다</string>
     <string name="piko_newx_bookmark_folders_added_to">\'%1$s\'에 저장됨</string>

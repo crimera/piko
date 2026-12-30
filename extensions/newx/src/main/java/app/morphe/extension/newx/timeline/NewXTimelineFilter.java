@@ -31,6 +31,8 @@ public final class NewXTimelineFilter {
     private static final String VERIFIED_TYPE_UNKNOWN = "Unknown";
     private static final String DISCOVER_MORE_ENTRY_ID = "tweetdetailrelatedtweets";
     private static final String VIDEOS_FOR_YOU_ENTRY_ID_PREFIX = "video-carousel-";
+    /** X's timeline type for an opened post and its replies. */
+    private static final String CONVERSATION_TIMELINE = "CONVERSATION";
     private static final int MAX_PARENT_HOPS = 32;
     private static final ResultMemo RESULT_MEMO = new ResultMemo();
     private static final ThreadLocal<Evaluation> CURRENT_EVALUATION = new ThreadLocal<>();
@@ -127,7 +129,7 @@ public final class NewXTimelineFilter {
     }
 
     /** Applies all selected timeline filters in one traversal of the immutable item tree. */
-    public static Object filterTimelineItems(Object timelineItems) {
+    public static Object filterTimelineItems(Object timelineType, Object timelineItems) {
         if (timelineItems == null) return null;
 
         boolean filterPromotedItems = readBooleanSetting(
@@ -195,9 +197,18 @@ public final class NewXTimelineFilter {
                 whitelist,
                 filterTimeline,
                 filterThread,
+                isConversationTimeline(timelineType),
                 PRODUCTION_MODEL_ACCESS,
                 RESULT_MEMO
         );
+    }
+
+    /**
+     * The opened post and its parents are top-level items of a conversation timeline. X shows an
+     * opened post missing from the list as deleted, so only the ad filter may remove them there.
+     */
+    static boolean isConversationTimeline(Object timelineType) {
+        return timelineType instanceof Enum<?> type && CONVERSATION_TIMELINE.equals(type.name());
     }
 
     private static boolean readBooleanSetting(String key, boolean defaultValue) {
@@ -535,6 +546,7 @@ private static Object filterTimelineItems(
                 whitelist,
                 filterTimeline,
                 filterThread,
+                false,
                 modelAccess,
                 null
         );
@@ -566,6 +578,7 @@ private static Object filterTimelineItems(
                 whitelist,
                 filterTimeline,
                 filterThread,
+                false,
                 modelAccess,
                 memo
         );
@@ -583,6 +596,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess,
             ResultMemo memo
     ) {
@@ -610,6 +624,7 @@ private static Object filterTimelineItems(
                     whitelist,
                     filterTimeline,
                     filterThread,
+                    conversationTimeline,
                     modelAccess
             ));
         }
@@ -631,6 +646,7 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
+                        conversationTimeline,
                         modelAccess
                 ));
                 boolean changed = result.remove || result.item != original;
@@ -741,6 +757,7 @@ private static Object filterTimelineItems(
         private final Set<String> whitelist;
         private final boolean filterTimeline;
         private final boolean filterThread;
+        private final boolean conversationTimeline;
         private final TimelineModelAccess modelAccess;
 
         private FilterConfig(
@@ -754,6 +771,7 @@ private static Object filterTimelineItems(
                 Set<String> whitelist,
                 boolean filterTimeline,
                 boolean filterThread,
+                boolean conversationTimeline,
                 TimelineModelAccess modelAccess
         ) {
             this.filterPromotedItems = filterPromotedItems;
@@ -766,6 +784,7 @@ private static Object filterTimelineItems(
             this.whitelist = whitelist;
             this.filterTimeline = filterTimeline;
             this.filterThread = filterThread;
+            this.conversationTimeline = conversationTimeline;
             this.modelAccess = modelAccess;
         }
 
@@ -782,6 +801,7 @@ private static Object filterTimelineItems(
                     && Objects.equals(whitelist, other.whitelist)
                     && filterTimeline == other.filterTimeline
                     && filterThread == other.filterThread
+                    && conversationTimeline == other.conversationTimeline
                     && modelAccess == other.modelAccess;
         }
     }
@@ -845,6 +865,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
         if (original == null) return FilterResult.keep(null);
@@ -862,20 +883,22 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
+                        conversationTimeline,
                         modelAccess
                 );
             }
+            boolean openedPost = conversationTimeline && modelAccess.isPost(original);
             return filterItem(
                     original,
                     filterPromotedItems,
                     hideWhoToFollow,
-                    ruleSnapshot,
-                    aiSourcesToHide,
+                    openedPost ? null : ruleSnapshot,
+                    openedPost ? Collections.emptySet() : aiSourcesToHide,
                     hideDiscoverMore,
                     hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
-                    filterTimeline,
+                    filterTimeline && !openedPost,
                     filterTimeline,
                     filterThread,
                     false,
@@ -900,20 +923,22 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
         Object originalItem = modelAccess.getModuleItem(wrapper);
+        boolean openedPost = conversationTimeline && modelAccess.isPost(originalItem);
         FilterResult result = filterItem(
                 originalItem,
                 filterPromotedItems,
                 hideWhoToFollow,
-                ruleSnapshot,
-                aiSourcesToHide,
+                openedPost ? null : ruleSnapshot,
+                openedPost ? Collections.emptySet() : aiSourcesToHide,
                 hideDiscoverMore,
                 hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
-                filterTimeline,
+                filterTimeline && !openedPost,
                 filterTimeline,
                 filterThread,
                 false,
