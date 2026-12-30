@@ -54,7 +54,7 @@ internal fun main(args: Array<String>) {
             "newx",
             "shared",
             "twitter",
-            "twitter-bring-back",
+            "newx-bring-back",
         )
 
     localizedAppIds.forEach { appId ->

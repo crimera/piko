@@ -31,7 +31,7 @@ val bringBackTwitterPatch =
         dependsOn(addResourcesPatch)
 
         execute {
-            addAppResources("twitter-bring-back")
+            addAppResources("newx-bring-back")
 
             // region Change app name
 
@@ -81,7 +81,7 @@ val bringBackTwitterPatch =
                         ResourceGroup(it, "ic_stat_twitter.webp")
                     }
                 }.forEach {
-                    copyResources("twitter/bringbacktwitter", it)
+                    copyResources("newx/bringbacktwitter", it)
                 }
 
             // mipmap icons
@@ -94,7 +94,7 @@ val bringBackTwitterPatch =
                         ResourceGroup(it, *mipmapIcons)
                     }
                 }.forEach {
-                    copyResources("twitter/bringbacktwitter", it)
+                    copyResources("newx/bringbacktwitter", it)
                 }
 
             // endregion
