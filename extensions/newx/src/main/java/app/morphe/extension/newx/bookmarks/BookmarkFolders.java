@@ -87,7 +87,7 @@ public final class BookmarkFolders {
         }
     }
 
-    /** Injection point: captures X's live root navigator from the inline action presenter. */
+    /** Injection point: captures X's root navigator, which outlives every screen it opens. */
     public static void trackNavigator(@Nullable Object navigator) {
         if (navigator != null) {
             activeNavigator = new WeakReference<>(navigator);

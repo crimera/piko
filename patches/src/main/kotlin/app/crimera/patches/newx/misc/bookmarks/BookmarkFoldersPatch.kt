@@ -57,6 +57,7 @@ import app.crimera.patches.settings.group
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.settings.toggle
 import app.morphe.patcher.Fingerprint
+import app.morphe.patcher.StringComparisonType
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.methodCall
 import app.morphe.patcher.newInstance
@@ -92,6 +93,7 @@ private const val CONTEXT_DESCRIPTOR = "Landroid/content/Context;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val ESSENTY_BACK_HANDLER_PACKAGE = "Lcom/arkivanov/essenty/backhandler/"
 private const val POST_NOT_FOUND_EXCEPTION_DESCRIPTOR = "Lcom/x/repositories/post/PostNotFoundException;"
+private const val ROOT_NAVIGATION_ARGS_DESCRIPTOR = "Lcom/x/navigation/RootNavigationArgs;"
 private const val METRO_PACKAGE_PREFIX = "Ldev/zacsweers/metro/"
 private const val CONTINUATION_IMPL_DESCRIPTOR = "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
 private const val EMPTY_COROUTINE_CONTEXT_DESCRIPTOR = "Lkotlin/coroutines/EmptyCoroutineContext;"
@@ -135,6 +137,12 @@ private object MediaGalleryArgsSerializerFingerprint : Fingerprint(
 private object MediaGalleryReferrerSerializerFingerprint : Fingerprint(
     name = "<clinit>",
     filters = listOf(string("com.x.navigation.MediaGalleryArgs.Referrer")),
+)
+
+/** The root component's trace label for its child factory; the per-tab stacks use other args. */
+private object RootChildFactoryFingerprint : Fingerprint(
+    definingClass = "Lcom/x/",
+    filters = listOf(string(ROOT_NAVIGATION_ARGS_DESCRIPTOR, comparison = StringComparisonType.CONTAINS)),
 )
 
 private object PostDetailRepositoryFingerprint : Fingerprint(
@@ -334,6 +342,7 @@ val newXBookmarkFoldersPatch =
             }
             hookScreenCreated(postDetailFactory, "onPostDetailCreated")
             hookBack(postDetailFactory.match.originalMethod.returnType, navigatorInterface)
+            hookRootNavigatorCreated(navigatorInterface, mediaGalleryFactory.componentContextDescriptor)
             val essentyLifecycle = resolveEssentyLifecycleSupport(mediaGalleryFactory.componentContextDescriptor)
             patchSubscribeComponentLifecycleBridge(
                 bridgeClass = bridgeClass,
@@ -377,7 +386,6 @@ val newXBookmarkFoldersPatch =
                 presenterClass.instanceFields.filter { it.type == postActionRepoDescriptor },
             )
 
-            hookPresenterNavigator(presenterDescriptor, navigatorInterface)
             patchHandleLongPressEntryBridge(
                 bridgeClass = bridgeClass,
                 inlineActionModels = inlineActionModels,
@@ -1429,44 +1437,47 @@ private fun resolveInlineActionEventHandler(longClickEventDescriptor: String): M
     ).method
 }
 
-private fun hookPresenterNavigator(
-    presenterDescriptor: String,
+/**
+ * Captures X's root navigator. Navigators handed to inline action presenters belong to one stack
+ * entry, and X silently drops navigation from them once that entry is closed. The root navigator
+ * outlives every entry and opens a post in the current tab, or above the tabs when they are covered.
+ */
+private fun hookRootNavigatorCreated(
     navigatorInterface: String,
+    componentContextDescriptor: String,
 ) {
-    val presenterClass = mutableClassDefBy(presenterDescriptor)
+    val rootDescriptor = requireExactlyOne(
+        "NewX root navigator implementing $navigatorInterface and $componentContextDescriptor",
+        RootChildFactoryFingerprint.scopedMatchAll()
+            .map { it.originalClassDef }
+            .filter { classDef ->
+                val interfaces = classDef.interfaces.map(CharSequence::toString)
+                navigatorInterface in interfaces && componentContextDescriptor in interfaces
+            }
+            .map { it.type }
+            .distinct(),
+    )
+    val rootClass = mutableClassDefBy(rootDescriptor)
     val ctor = requireExactlyOne(
-        "NewX inline action presenter constructor accepting $navigatorInterface",
-        presenterClass.methods.filter { method ->
-            method.name == "<init>" && navigatorInterface in method.parameterDescriptors()
-        },
+        "NewX root navigator constructor in $rootDescriptor",
+        rootClass.methods.filter { it.name == "<init>" },
     )
-    val params = ctor.parameterDescriptors()
-    val navParamIndex = requireExactlyOne(
-        "NewX navigator parameter in $ctor",
-        params.indices.filter { params[it] == navigatorInterface },
-    )
-    val navParamReg = ctor.parameterRegister(navParamIndex)
-    val superClass = presenterClass.superclass
-        ?: throw PatchException("NewX inline action presenter has no superclass: $presenterDescriptor")
-    val superInitIndex = requireExactlyOne(
-        "NewX inline action presenter super.<init> in $ctor",
-        ctor.instructions.indices.filter { index ->
-            val insn = ctor.instructions[index]
-            if (insn.opcode !in DIRECT_INVOKES) return@filter false
-            val ref = insn.getReference<MethodReference>() ?: return@filter false
-            ref.definingClass == superClass && ref.name == "<init>" && insn.registersUsed.firstOrNull() == ctor.p0Register
+    // R8 copies the receiver to a low register before super.<init>, so prove it instead of using p0.
+    val (superInitIndex, thisReg) = requireExactlyOne(
+        "NewX root navigator super.<init> in $ctor",
+        ctor.instructions.toList().mapIndexedNotNull { index, insn ->
+            if (insn.opcode !in DIRECT_INVOKES) return@mapIndexedNotNull null
+            val ref = insn.getReference<MethodReference>() ?: return@mapIndexedNotNull null
+            if (ref.name != "<init>" || ref.definingClass != rootClass.superclass) return@mapIndexedNotNull null
+            val receiver = insn.registersUsed.first()
+            if (!ctor.provesParameterValue(index, receiver, ctor.p0Register)) return@mapIndexedNotNull null
+            index to receiver
         },
     )
     ctor.insertHook(superInitIndex + 1, relocateBranchTargets = true) {
-        val reg =
-            if (navParamReg <= 15) {
-                navParamReg
-            } else {
-                scratchRegister(RegisterLimit.FOUR_BIT).also { move(it, navParamReg, navigatorInterface) }
-            }
         invokeStatic(
             methodReference("$BOOKMARK_FOLDERS_DESCRIPTOR->trackNavigator($OBJECT_DESCRIPTOR)V"),
-            reg,
+            thisReg,
         )
     }
 }
