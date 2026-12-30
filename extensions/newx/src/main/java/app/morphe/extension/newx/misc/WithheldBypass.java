@@ -1615,6 +1615,11 @@ public final class WithheldBypass {
             return true;
         }
         if (path != null && (path.startsWith("/2/search/adaptive")
+                || path.equals("/1.1/help/settings.json")
+                || path.equals("/1.1/account/settings.json")
+                || path.endsWith("/HomeTimelineFilters")
+                || path.endsWith("/TimelineByIdQuery")
+                || path.endsWith("/TimelineById")
                 || path.endsWith("/ListLatestTweetsTimeline")
                 || path.endsWith("/ListTweetsTimeline")
                 || path.endsWith("/ListsTimelineQuery")
@@ -1626,7 +1631,9 @@ public final class WithheldBypass {
         }
         String effectiveOp = opName != null ? opName : extractGraphQlOperationName(path, null, null, null);
         String normalized = normalizeOperationName(effectiveOp);
-        return "ListLatestTweetsTimeline".equals(normalized)
+        return "HomeTimelineFilters".equals(normalized)
+                || "TimelineById".equals(normalized)
+                || "ListLatestTweetsTimeline".equals(normalized)
                 || "ListTweetsTimeline".equals(normalized)
                 || "ListsTimeline".equals(normalized)
                 || "ListTimeline".equals(normalized)
@@ -1637,7 +1644,7 @@ public final class WithheldBypass {
     static boolean isUserProfileTimelineOperation(@Nullable String path, @Nullable String opName) {
         String effectiveOp = opName != null ? opName : extractGraphQlOperationName(path, null, null, null);
         String normalized = normalizeOperationName(effectiveOp);
-        if (normalized.isEmpty()) {
+        if (normalized.isEmpty() || "UserProfileLiveTimelineEntryIds".equals(normalized)) {
             return false;
         }
         return "UserTweets".equals(normalized)
