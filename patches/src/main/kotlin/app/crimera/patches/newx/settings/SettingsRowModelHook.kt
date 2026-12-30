@@ -5,6 +5,7 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.newx.models.fieldForToStringLabel
+import app.crimera.patches.newx.models.resolveNewXIconDescriptor
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.utils.Constants.COMPOSE_SETTINGS_HOOK_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
@@ -41,7 +42,6 @@ private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val INTENT_DESCRIPTOR = "Landroid/content/Intent;"
-private const val ICONS_SCOPE = "Lcom/x/icons/"
 private const val NAVIGATE_TO_INTENT_LABEL = "NavigateToIntent(intent="
 private const val SETTINGS_LIST_SECTION_TITLE_LABEL = "SettingsListSection(title="
 private const val SETTINGS_LIST_ITEM_TITLE_LABEL = "SettingsListItem(title="
@@ -223,6 +223,7 @@ private fun resolveSettingsRowModelTargetInMethod(
     val titleBaseType = titleClass.superclass ?: return null
     // The builder calls the Kotlin default-argument constructor (trailing mask `I`) or the
     // full one; the layout is judged on the parameters without the mask.
+    val iconDescriptor = resolveNewXIconDescriptor()
     val models =
         invokedConstructors.filter { candidate ->
             val parameters = candidate.reference.parameterTypes.map(CharSequence::toString)
@@ -231,6 +232,7 @@ private fun resolveSettingsRowModelTargetInMethod(
                 parameters = stripped,
                 titleBaseType = titleBaseType,
                 titleParameterIndex = candidate.titleParameterIndex,
+                iconDescriptor = iconDescriptor,
             )
         }
     requireAtMostOne(
@@ -272,14 +274,15 @@ private fun isSettingsRowModelConstructor(
     parameters: List<CharSequence>,
     titleBaseType: String,
     titleParameterIndex: Int,
+    iconDescriptor: String,
 ): Boolean {
     val descriptors = parameters.map(CharSequence::toString)
     if (descriptors.any { it == "J" || it == "D" }) return false
     if (descriptors.lastOrNull() == "I") return false
     if (descriptors.getOrNull(titleParameterIndex) != titleBaseType) return false
-    if (descriptors.count { it.startsWith(ICONS_SCOPE) } != 1) return false
+    if (descriptors.count { it == iconDescriptor } != 1) return false
     if (descriptors.count { it == FUNCTION0_DESCRIPTOR } != 1) return false
-    val iconIndex = descriptors.indexOfFirst { it.startsWith(ICONS_SCOPE) }
+    val iconIndex = descriptors.indexOf(iconDescriptor)
     val clickIndex = descriptors.indexOf(FUNCTION0_DESCRIPTOR)
     return titleParameterIndex != iconIndex && titleParameterIndex != clickIndex && iconIndex != clickIndex
 }

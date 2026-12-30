@@ -1,11 +1,17 @@
 package app.morphe.extension.newx.featureswitches;
 
+import android.util.AtomicFile;
+
 import androidx.annotation.Nullable;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -18,13 +24,16 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import app.morphe.extension.newx.misc.InlineActionFilter;
 import app.morphe.extension.newx.settings.NewXLogger;
+import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.settings.StringSetting;
 
 public final class FeatureSwitchStore {
     private static final int SCHEMA_VERSION = 1;
     private static final String PERSISTENCE_KEY = "newx.advanced.feature_switches.overrides";
-    private static final String SEEN_PERSISTENCE_KEY = "newx.advanced.feature_switches.seen";
+    private static final String LEGACY_SEEN_PERSISTENCE_KEY = "newx.advanced.feature_switches.seen";
+    private static final String SEEN_FILE_NAME = "piko_newx_seen_feature_switches.json";
     private static final Map<String, OverrideValue> PATCH_OVERRIDES = new ConcurrentHashMap<>();
 
     public enum ValueType {
@@ -167,7 +176,8 @@ public final class FeatureSwitchStore {
     }
 
     public static boolean resolveBoolean(String key, boolean currentValue) {
-        return shared().resolve(key, ValueType.BOOLEAN, currentValue, Boolean.class);
+        boolean resolved = shared().resolve(key, ValueType.BOOLEAN, currentValue, Boolean.class);
+        return resolved && !InlineActionFilter.disablesFeatureSwitch(key);
     }
 
     public static int resolveInt(String key, int currentValue) {
@@ -294,10 +304,10 @@ public final class FeatureSwitchStore {
             return;
         }
         synchronized (seenLock) {
-            seenKeys.addAll(observations.keySet());
-            seenKeys.addAll(overrides.keySet());
-            seenKeys.addAll(PATCH_OVERRIDES.keySet());
-            persistSeen();
+            boolean changed = seenKeys.addAll(observations.keySet());
+            changed |= seenKeys.addAll(overrides.keySet());
+            changed |= seenKeys.addAll(PATCH_OVERRIDES.keySet());
+            if (changed) persistSeen();
         }
     }
 
@@ -310,8 +320,7 @@ public final class FeatureSwitchStore {
             return;
         }
         synchronized (seenLock) {
-            seenKeys.addAll(keys);
-            persistSeen();
+            if (seenKeys.addAll(keys)) persistSeen();
         }
     }
 
@@ -603,11 +612,19 @@ public final class FeatureSwitchStore {
     }
 
     private static final class Holder {
+        private static final SeenFilePersistence SEEN = new SeenFilePersistence();
         private static final FeatureSwitchStore INSTANCE =
                 new FeatureSwitchStore(
                         new SettingPersistence(PERSISTENCE_KEY),
-                        new SettingPersistence(SEEN_PERSISTENCE_KEY)
+                        SEEN
                 );
+
+        static {
+            // Migrating a legacy value here shrinks the preferences file without waiting for the flags screen to open.
+            if (SEEN.hasLegacyValue()) {
+                Utils.runOnBackgroundThread(INSTANCE::ensureSeenLoaded);
+            }
+        }
     }
 
     private static final class SettingPersistence implements Persistence {
@@ -625,6 +642,68 @@ public final class FeatureSwitchStore {
         @Override
         public void write(String value) {
             setting.save(value);
+        }
+    }
+
+    /**
+     * The seen list grows with every flag X ships, so it stays out of preferences and backups.
+     * The setting remains registered only to migrate and clear values from older installs or
+     * restored old backups.
+     */
+    private static final class SeenFilePersistence implements Persistence {
+        private final StringSetting legacySetting =
+                new StringSetting(LEGACY_SEEN_PERSISTENCE_KEY, "", false, false);
+
+        boolean hasLegacyValue() {
+            return !legacySetting.get().isEmpty();
+        }
+
+        @Override
+        public String read() {
+            try {
+                AtomicFile file = file();
+                String legacy = legacySetting.get();
+                if (!legacy.isEmpty()) {
+                    if (!file.getBaseFile().exists()) {
+                        write(legacy);
+                        return legacy;
+                    }
+                    legacySetting.resetToDefault();
+                }
+                if (!file.getBaseFile().exists()) return "";
+                return new String(file.readFully(), StandardCharsets.UTF_8);
+            } catch (IOException exception) {
+                NewXLogger.printException(
+                        () -> "Failed to read NewX seen feature switches file",
+                        exception
+                );
+                return "";
+            }
+        }
+
+        @Override
+        public void write(String value) {
+            AtomicFile file = file();
+            FileOutputStream stream = null;
+            try {
+                stream = file.startWrite();
+                stream.write(value.getBytes(StandardCharsets.UTF_8));
+                file.finishWrite(stream);
+            } catch (IOException exception) {
+                if (stream != null) file.failWrite(stream);
+                NewXLogger.printException(
+                        () -> "Failed to write NewX seen feature switches file",
+                        exception
+                );
+                return;
+            }
+            if (hasLegacyValue()) {
+                legacySetting.resetToDefault();
+            }
+        }
+
+        private static AtomicFile file() {
+            return new AtomicFile(new File(Utils.getContext().getFilesDir(), SEEN_FILE_NAME));
         }
     }
 }

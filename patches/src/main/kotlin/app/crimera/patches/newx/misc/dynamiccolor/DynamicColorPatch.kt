@@ -4,6 +4,7 @@ import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.crimera.patches.newx.utils.unsupportedOnMount
+import app.crimera.patches.newx.models.resolveNewXIconDescriptor
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
 import app.crimera.patches.settings.choice
@@ -107,9 +108,11 @@ private const val MEDIA_ICON_TINT_METHOD =
     "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->mediaIconTint(J)J"
 private const val MEDIA_ICON_DEFAULTS_METHOD =
     "$DYNAMIC_COLOR_PALETTE_DESCRIPTOR->mediaIconDefaults(I)I"
-private const val COMPOSE_ICON_OWNER_PARAMETER = "Lcom/x/icons/b;"
-private const val COMPOSE_ICON_TINT_PARAMETER = 3
-private const val COMPOSE_ICON_DEFAULTS_PARAMETER = 7
+/**
+ * Tint position in the shared icon composable. Compose assigns `$default` bits by parameter position,
+ * and `DynamicColorPalette.ICON_DEFAULT_TINT_BIT` clears `1 shl 3`, so the two must stay in sync.
+ */
+private const val ICON_TINT_PARAMETER_INDEX = 3
 // The media Follow pill is a shared ports button composable.
 private const val PORTS_BUTTON_PACKAGE = "Lcom/x/ui/common/ports/buttons/"
 private const val USER_ROW_PACKAGE = "Lcom/x/ui/common/user/"
@@ -226,7 +229,6 @@ val dynamicColorPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXInlineActionModelResolutionPatch)
 
         newXSettings {
@@ -1951,10 +1953,14 @@ private fun patchMediaViewerTextColors() {
 }
 
 private fun patchMediaViewerIconTints(chromeClasses: List<String>) {
-    chromeClasses.forEach { descriptor ->
-        mutableClassDefBy(descriptor).methods.forEach { method ->
-            if (method.implementation != null) method.hookIconTints()
+    val iconDescriptor = resolveNewXIconDescriptor()
+    val hookCount = chromeClasses.sumOf { descriptor ->
+        mutableClassDefBy(descriptor).methods.sumOf { method ->
+            if (method.implementation != null) method.hookIconTints(iconDescriptor) else 0
         }
+    }
+    if (hookCount == 0) {
+        throw PatchException("NewX media viewer has no shared icon calls to theme for $iconDescriptor")
     }
 }
 
@@ -1971,18 +1977,21 @@ private fun patchMediaViewerFollowPill(chromeClasses: List<String>) {
             }.orEmpty()
         }
     }.distinctBy(MethodReference::toString)
+    val iconDescriptor = resolveNewXIconDescriptor()
     val buttonContentMethods = buttonCalls.mapNotNull { reference ->
         reference.takeIf { ref ->
             classDefByOrNull(ref.definingClass)?.methods?.singleOrNull {
                 it.toString() == ref.toString()
-            }?.isMediaViewerButtonContent() == true
+            }?.isMediaViewerButtonContent(iconDescriptor) == true
         }
     }.distinctBy(MethodReference::toString)
     val targetRef = requireAtMostOne("NewX media viewer follow pill content", buttonContentMethods) ?: return
     val (_, method) = targetRef.resolveMutableMethodOwner("NewX media viewer button method")
     val hookCount = method.hookWideCallArg(
-        predicate = Instruction::isComposeIconCall,
-        colorParameter = { COMPOSE_ICON_TINT_PARAMETER },
+        predicate = { it.isComposeIconCall(iconDescriptor) },
+        colorParameter = { reference ->
+            reference.parameterTypes.indexOfFirst { it.toString() == "J" }.takeIf { it >= 0 }
+        },
         targetMethod = MEDIA_TEXT_COLOR_METHOD,
         label = "NewX media viewer follow pill icon tint",
     )
@@ -1991,20 +2000,23 @@ private fun patchMediaViewerFollowPill(chromeClasses: List<String>) {
     }
 }
 
-private fun Method.isMediaViewerButtonContent(): Boolean {
+private fun Method.isMediaViewerButtonContent(iconDescriptor: String): Boolean {
     if (!AccessFlags.STATIC.isSet(accessFlags) || returnType != "V") return false
     val parameters = parameterTypes.map(CharSequence::toString)
     if (parameters.count { it == COMPOSE_RUNTIME_COMPOSER_DESCRIPTOR } != 1) return false
     val instructions = implementation?.instructions?.toList() ?: return false
     if (instructions.none { it.isMaterialTextCall() }) return false
     return instructions.withIndex().any { (index, instruction) ->
-        if (!instruction.isComposeIconCall()) return@any false
+        if (!instruction.isComposeIconCall(iconDescriptor)) return@any false
         val reference = instruction.getReference<MethodReference>() ?: return@any false
-        val flagsRegister = instruction.argumentRegister(reference, COMPOSE_ICON_DEFAULTS_PARAMETER)
+        val callParameters = reference.parameterTypes.map(CharSequence::toString)
+        val tintParam = reference.iconTintParameterIndex()
+        val defaultsParam = callParameters.lastIndexOf("I")
+        val flagsRegister = instruction.argumentRegister(reference, defaultsParam)
             ?: throw PatchException("NewX media button icon defaults register is missing: $this")
         val flags = instructions.resolveIntegerLiteralOnCurrentPath(index, flagsRegister)
             ?: throw PatchException("NewX media button icon defaults are unproven: $this")
-        flags and (1 shl COMPOSE_ICON_TINT_PARAMETER) == 0
+        flags and (1 shl tintParam) == 0
     }
 }
 
@@ -2096,14 +2108,19 @@ private fun MutableMethod.hookWideCallArg(
     return calls.size
 }
 
-private fun MutableMethod.hookIconTints(): Int {
+private fun MutableMethod.hookIconTints(iconDescriptor: String): Int {
     val methodInstructions = instructions.toList()
-    val iconCalls = methodInstructions.withIndex().filter { (_, instruction) -> instruction.isComposeIconCall() }
+    val iconCalls = methodInstructions.withIndex().filter { (_, instruction) ->
+        instruction.isComposeIconCall(iconDescriptor)
+    }
     for ((index, instruction) in iconCalls.asReversed()) {
         val reference = instruction.getReference<MethodReference>() ?: continue
-        val tintRegister = instruction.argumentRegister(reference, COMPOSE_ICON_TINT_PARAMETER)
+        val parameters = reference.parameterTypes.map(CharSequence::toString)
+        val tintParam = reference.iconTintParameterIndex()
+        val defaultsParam = parameters.lastIndexOf("I")
+        val tintRegister = instruction.argumentRegister(reference, tintParam)
             ?: throw PatchException("NewX media viewer icon tint is missing: $this")
-        val defaultsRegister = instruction.argumentRegister(reference, COMPOSE_ICON_DEFAULTS_PARAMETER)
+        val defaultsRegister = instruction.argumentRegister(reference, defaultsParam)
             ?: throw PatchException("NewX media viewer icon defaults are missing: $this")
         insertHook(index = index, relocateBranchTargets = true) {
             invokeStatic(methodReference(MEDIA_ICON_TINT_METHOD), tintRegister, tintRegister + 1)
@@ -2115,24 +2132,39 @@ private fun MutableMethod.hookIconTints(): Int {
     return iconCalls.size
 }
 
+/** Tint parameter of a shared icon call; fails closed when its default bit no longer matches the extension. */
+private fun MethodReference.iconTintParameterIndex(): Int {
+    val tintParam = parameterTypes.indexOfFirst { it.toString() == "J" }
+    if (tintParam != ICON_TINT_PARAMETER_INDEX) {
+        throw PatchException(
+            "NewX icon tint moved to parameter $tintParam, but the extension clears the default bit of " +
+                "parameter $ICON_TINT_PARAMETER_INDEX: $this",
+        )
+    }
+    return tintParam
+}
+
 /**
- * Matches the shared icon composable by its signature: icon, label, modifier, a long tint, a
- * boolean, the composer, then the two int flags. The owner class is not checked because R8
- * renames it, and the call is only hooked inside the media viewer methods.
+ * Matches the shared icon composable by its semantic parameter contract: resolved icon model,
+ * contentDescription String, Modifier, a single long tint, a boolean, Composer, and at least two
+ * trailing int flags (`$changed` and `$default`). Resilient to class renaming, parameter
+ * reordering, and extra synthetic int masks.
  */
-private fun Instruction.isComposeIconCall(): Boolean {
+private fun Instruction.isComposeIconCall(iconDescriptor: String): Boolean {
     if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return false
     val reference = getReference<MethodReference>() ?: return false
     val parameters = reference.parameterTypes.map(CharSequence::toString)
+    val intCount = parameters.count { it == "I" }
     return reference.returnType == "V" &&
-        parameters.size == 8 &&
-        parameters[0] == COMPOSE_ICON_OWNER_PARAMETER &&
-        parameters[1] == "Ljava/lang/String;" &&
-        parameters[2] == "Landroidx/compose/ui/Modifier;" &&
-        parameters[COMPOSE_ICON_TINT_PARAMETER] == "J" &&
-        parameters[4] == "Z" &&
-        parameters[5] == "Landroidx/compose/runtime/Composer;" &&
-        parameters[COMPOSE_ICON_DEFAULTS_PARAMETER] == "I"
+        intCount >= 2 &&
+        parameters.size == 6 + intCount &&
+        parameters.last() == "I" &&
+        parameters.count { it == iconDescriptor } == 1 &&
+        parameters.count { it == "Ljava/lang/String;" } == 1 &&
+        parameters.count { it == "Landroidx/compose/ui/Modifier;" } == 1 &&
+        parameters.count { it == "J" } == 1 &&
+        parameters.count { it == "Z" } == 1 &&
+        parameters.count { it == "Landroidx/compose/runtime/Composer;" } == 1
 }
 
 /**

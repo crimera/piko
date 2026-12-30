@@ -78,7 +78,6 @@ val hidePremiumUpsellPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val hidePremiumUpsell =
             newXToggle(

@@ -49,8 +49,6 @@ private const val REWRITE_PROFILE_URL_METHOD =
 private const val CUSTOM_DOMAIN_VALIDATOR_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/CustomSharingDomainValidator;"
 private const val SHARE_SHEET_DESCRIPTOR_PREFIX = "Lcom/x/dms/components/sharesheet/"
-private const val SHARE_IMPL_DESCRIPTOR_PREFIX = "Lcom/x/share/impl/"
-private const val SHARE_API_I_DESCRIPTOR = "Lcom/x/share/api/i;"
 private const val NAVIGATION_DESCRIPTOR_PREFIX = "Lcom/x/navigation/"
 private const val PROFILE_MODEL_DESCRIPTOR_PREFIX = "Lcom/x/models/profile/"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -117,10 +115,9 @@ private object ShareAttributionUrlBuilderFingerprint : Fingerprint(
 
 /** Post share Intent builder owning status URL construction (12.28+ static helper). */
 private object ShareImplIntentBuilderFingerprint : Fingerprint(
-    definingClass = SHARE_IMPL_DESCRIPTOR_PREFIX,
-    parameters = listOf(SHARE_API_I_DESCRIPTOR),
     returnType = INTENT_DESCRIPTOR,
     filters = listOf(string(SHARE_STATUS_URL_PREFIX)),
+    custom = { method, _ -> method.parameterTypes.any { it.toString().startsWith("L") } },
 )
 
 /** URL getter used by post-detail navigation and quote/interactor links. */
@@ -226,7 +223,6 @@ val newXCustomSharingDomainPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         newXTextInput(
             id = "newx.content.custom_sharing_domain",

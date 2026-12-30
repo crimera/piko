@@ -13,6 +13,7 @@ import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.flatMapParallel
 import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.common.semantic.hasToStringString
 import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.settings.Categories
@@ -141,7 +142,7 @@ private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: Str
         if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
         val lambdaType = instruction.getReference<TypeReference>()?.type ?: return@mapNotNull null
         if (!lambdaType.startsWith(URT_UI_SCOPE)) return@mapNotNull null
-        instructions.drop(index + 1).take(32).firstNotNullOfOrNull { constructorInstruction ->
+        instructions.drop(index + 1).firstNotNullOfOrNull { constructorInstruction ->
             if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT &&
                 constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE
             ) return@firstNotNullOfOrNull null
@@ -151,7 +152,7 @@ private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: Str
             (constructorInstruction to constructor).takeIf {
                 constructor.definingClass == lambdaType &&
                     constructor.name == "<init>" &&
-                    constructorParameters.firstOrNull() == FUNCTION3 &&
+                    constructorParameters.any { it == FUNCTION3 } &&
                     constructorParameters.count { it == timelineListDescriptor } == 1 &&
                     constructorParameters.none { it == MODIFIER } &&
                     constructorParameters.any { it.startsWith(PAGING_SCOPE) } &&
@@ -179,7 +180,8 @@ private fun isNewXTimelineBody(
     if (parameters.count { it == MODIFIER } != 1) return false
     if (parameters.count { it == COMPOSER } != 1) return false
     val composerIndex = parameters.indexOf(COMPOSER)
-    if (parameters.drop(composerIndex + 1) != listOf(INT_DESCRIPTOR)) return false
+    val trailing = parameters.drop(composerIndex + 1)
+    if (trailing.isEmpty() || trailing.any { it != INT_DESCRIPTOR }) return false
     return method.findTimelineStateConstructorCalls(timelineListDescriptor).isNotEmpty()
 }
 
@@ -274,7 +276,8 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
                     method.returnType == VOID_DESCRIPTOR &&
                     method.parameterDescriptors() ==
                         List(PADDING_SIDE_COUNT) { FLOAT_DESCRIPTOR }
-            }
+            } &&
+            classDef.hasToStringString("PaddingValues(start=")
     }
     val paddingImplementation =
         requireExactlyOne("NewX PaddingValues four-side implementation", paddingImplementations)
@@ -1594,7 +1597,6 @@ val newXProfilePhotosGalleryPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch, newXDefaultMediaTabPatch, newXThumbnailCachePatch)
 
         newXToggle(

@@ -4,8 +4,8 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.utils.Constants.TIMELINE_FILTER_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -259,10 +259,10 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
                             val insn = moduleCtorInstructions[index]
                             if (insn.opcode !in INSTANCE_FIELD_WRITE_OPCODES) return@filter false
                             val twoReg = insn as? TwoRegisterInstruction ?: return@filter false
-                            if (twoReg.registerB != moduleCtorThis) return@filter false
                             val ref = insn.getReference<FieldReference>() ?: return@filter false
                             ref.definingClass == moduleClass.type &&
-                                moduleCtorInstructions.valueReachesRegister(-1, paramReg, index, twoReg.registerA)
+                                moduleConstructor.provesParameterValue(index, twoReg.registerB, moduleCtorThis) &&
+                                moduleConstructor.provesParameterValue(index, twoReg.registerA, paramReg)
                         },
                 )
             val fieldRef = moduleCtorInstructions[writeIndex].getReference<FieldReference>()!!

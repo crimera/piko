@@ -17,6 +17,7 @@ import app.crimera.patches.common.classDefFlatMap
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
@@ -221,7 +222,6 @@ val disableTimelineRefreshPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val disableTimelineRefresh =
             newXToggle(
@@ -652,8 +652,14 @@ val disableTimelineRefreshPatch =
                         !AccessFlags.STATIC.isSet(field.accessFlags) && field.type == requestTypeDescriptor
                     },
                 )
+            val hookIndex = clearCacheFlagWriteIndex + 1
+            val receiverRegister =
+                clearCacheReaderMethod.findLiveParameterRegister(hookIndex, clearCacheReaderMethod.p0Register)
+                    ?: throw PatchException(
+                        "NewX URT ClearCache receiver is not live at flag write: $clearCacheReaderMethod",
+                    )
             clearCacheReaderMethod.insertHook(
-                index = clearCacheFlagWriteIndex + 1,
+                index = hookIndex,
                 // While the setting is on, viewport-aware responses keep their cached rows. The flag register carries that answer past the call.
                 excludedRegisters = listOf(clearCacheFlagRegister),
                 // Only the ClearCache path falls into this write. The goto after it is shared, so
@@ -661,7 +667,7 @@ val disableTimelineRefreshPatch =
                 relocateBranchTargets = false,
             ) {
                 val typeRegister = scratchRegister(RegisterLimit.FOUR_BIT)
-                move(typeRegister, clearCacheReaderMethod.p0Register, clearCacheReaderMethod.definingClass)
+                move(typeRegister, receiverRegister, clearCacheReaderMethod.definingClass)
                 iget(typeRegister, typeRegister, clearCacheRequestTypeField)
                 invokeStatic(methodReference(SHOULD_IGNORE_CLEAR_CACHE_DESCRIPTOR), typeRegister)
                 moveResult(typeRegister, "Z")

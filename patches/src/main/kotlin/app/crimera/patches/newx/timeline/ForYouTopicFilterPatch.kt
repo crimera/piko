@@ -5,6 +5,7 @@ import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
@@ -175,7 +176,6 @@ val newXForYouTopicFilterPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         val forYouTabHookEnabled =
@@ -948,14 +948,19 @@ private fun patchHomeFilterGroupConstructor() {
     // constructor, so the slots are plain receiver offsets. The old insertion left incoming labels
     // on the instruction after the super call.
     val receiverRegister = constructor.p0Register
+    val hookIndex = superIndex + 1
+    val filterTypeReg = constructor.findLiveParameterRegister(hookIndex, receiverRegister + 1)
+        ?: throw PatchException("NewX HomeFilterGroup filterType parameter is not live after super call: $constructor")
+    val optionsReg = constructor.findLiveParameterRegister(hookIndex, receiverRegister + 4)
+        ?: throw PatchException("NewX HomeFilterGroup options parameter is not live after super call: $constructor")
     constructor.insertHook(
-        index = superIndex + 1,
+        index = hookIndex,
         relocateBranchTargets = false,
     ) {
         invokeStatic(
             methodReference(FOR_YOU_TOPIC_FILTER_CAPTURE_OPTIONS_DESCRIPTOR),
-            receiverRegister + 1,
-            receiverRegister + 4,
+            filterTypeReg,
+            optionsReg,
         )
     }
 }

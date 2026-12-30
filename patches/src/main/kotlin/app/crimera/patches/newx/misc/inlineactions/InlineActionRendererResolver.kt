@@ -2,6 +2,7 @@ package app.crimera.patches.newx.misc.inlineactions
 
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.common.callArgumentRegister
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
@@ -670,14 +671,75 @@ internal fun Method.switchEntries(switchIndex: Int): SwitchEntries? {
     return SwitchEntries(byKey, fallthrough)
 }
 
-internal fun Instruction.argumentRegister(reference: MethodReference, parameterIndex: Int): Int? {
-    if (parameterIndex !in reference.parameterTypes.indices) return null
-    val registers = registersUsed
-    var word = if (opcode == Opcode.INVOKE_STATIC || opcode == Opcode.INVOKE_STATIC_RANGE) 0 else 1
-    reference.parameterTypes.take(parameterIndex).forEach { parameter ->
-        word += if (parameter.toString() == "J" || parameter.toString() == "D") 2 else 1
+internal fun Instruction.argumentRegister(reference: MethodReference, parameterIndex: Int): Int? =
+    callArgumentRegister(reference, parameterIndex)
+
+internal sealed interface ValueOrigin {
+    data class Definition(val index: Int, val register: Int) : ValueOrigin
+    data class Parameter(val register: Int) : ValueOrigin
+}
+
+/**
+ * Resolves the single proven origin of [register] at [index], tracing through hoisted parameter
+ * copies (`move-object vX, pN`) back to the originating parameter register when possible.
+ */
+internal fun Method.resolveValueOriginAt(index: Int, register: Int): ValueOrigin? {
+    val impl = implementation ?: return null
+    val parameterOrigins = (p0Register until impl.registerCount).filter { paramReg ->
+        provesParameterValue(index, register, paramReg)
+    }.map { ValueOrigin.Parameter(it) }
+    if (parameterOrigins.isNotEmpty()) {
+        return parameterOrigins.singleOrNull()
     }
-    return registers.getOrNull(word)
+    val code = impl.instructions.toList()
+    return code.indices.filter { definition ->
+        definition < index &&
+            code[definition].opcode != Opcode.CHECK_CAST &&
+            code[definition].destinationRegisterOrNull() == register &&
+            provesValueFromInstructionOnSourcePaths(definition, register, index, register)
+    }.map { ValueOrigin.Definition(it, register) }.singleOrNull()
+}
+
+internal fun Method.originProvesRegister(
+    origin: ValueOrigin,
+    targetIndex: Int,
+    targetRegister: Int,
+): Boolean = when (origin) {
+    is ValueOrigin.Definition ->
+        provesValueFromInstructionOnSourcePaths(origin.index, origin.register, targetIndex, targetRegister)
+    is ValueOrigin.Parameter -> provesParameterValue(targetIndex, targetRegister, origin.register)
+}
+
+/**
+ * Returns a register proven to still hold [origin] at [targetIndex], preferring [preferredRegister]
+ * and falling back to the original parameter register if R8 clobbered a local copy before a call.
+ */
+internal fun Method.resolveLiveRegisterForOrigin(
+    origin: ValueOrigin,
+    preferredRegister: Int,
+    targetIndex: Int,
+): Int? {
+    val candidates = when (origin) {
+        is ValueOrigin.Parameter -> listOf(preferredRegister, origin.register).distinct()
+        is ValueOrigin.Definition -> listOf(preferredRegister)
+    }
+    return candidates.firstOrNull { candidate -> originProvesRegister(origin, targetIndex, candidate) }
+}
+
+/**
+ * Returns a register proven to hold [paramRegister]'s entry value at [atIndex], preferring
+ * [paramRegister] itself and falling back to a hoisted local copy if R8 overwrote the parameter
+ * register earlier in the method. Returns `null` if no register can be proven live.
+ */
+internal fun Method.findLiveParameterRegister(
+    atIndex: Int,
+    paramRegister: Int,
+): Int? {
+    val impl = implementation ?: return null
+    if (provesParameterValue(atIndex, paramRegister, paramRegister)) return paramRegister
+    return (0 until impl.registerCount).firstOrNull { reg ->
+        reg != paramRegister && provesParameterValue(atIndex, reg, paramRegister)
+    }
 }
 
 /**

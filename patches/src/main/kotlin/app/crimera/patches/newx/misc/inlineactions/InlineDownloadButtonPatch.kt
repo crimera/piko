@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.inlineactions
 
+import app.crimera.patches.common.argumentRegistersByType
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
@@ -113,7 +114,6 @@ val newXInlineDownloadButtonPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(
             customizeNewXInlineActionsPatch,
             newXPostMediaModelResolutionPatch,
@@ -718,9 +718,10 @@ private fun resolveInlineActionKindRenderCall(
         instructions.mapIndexedNotNull { index, instruction ->
             val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
             if (index <= constructorIndex ||
-                instruction.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) ||
-                reference.parameterTypes.firstOrNull()?.toString() != entryDescriptor
+                instruction.opcode !in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE)
             ) return@mapIndexedNotNull null
+            val entryArgs = instruction.argumentRegistersByType(reference, entryDescriptor)
+            if (entryArgs.isEmpty()) return@mapIndexedNotNull null
             // Incoming edges to the original constructor are allowed by the hook's label policy;
             // any edge into the staging window, including directly to render, needs a CFG proof.
             if (nonFallthroughTargets.any { it in (constructorIndex + 1)..index }) {
@@ -746,7 +747,7 @@ private fun resolveInlineActionKindRenderCall(
                     if (current.opcode.setsWideRegister()) aliases.remove(destination + 1)
                 }
             }
-            index.takeIf { instruction.registersUsed.firstOrNull() in aliases }
+            index.takeIf { entryArgs.any { arg -> arg in aliases } }
         },
     )
 }

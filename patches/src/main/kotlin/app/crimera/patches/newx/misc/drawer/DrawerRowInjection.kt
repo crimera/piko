@@ -86,7 +86,7 @@ internal fun resolveDrawerAnchorIconType(model: DrawerItemModel): String {
             requireExactlyOne(
                 "NewX drawer anchor icon parameter in ${call.renderer}",
                 call.renderer.parameterTypes.map(CharSequence::toString)
-                    .filter { it.startsWith("Lcom/x/icons/") },
+                    .filter { it == model.iconType },
             )
         }.distinct()
     return requireExactlyOne("NewX drawer anchor icon type", iconTypes)
@@ -130,6 +130,7 @@ internal val newXDrawerRowInjectionPatch =
                     val suffix = "${methodIndex}_${call.rendererCallOrdinal}"
                     method.injectIconGatedDrawerRows(
                         call,
+                        model.iconType,
                         mergedBlocks.map { block ->
                             block.copy(labelPrefix = "${block.labelPrefix}_$suffix")
                         },
@@ -139,7 +140,11 @@ internal val newXDrawerRowInjectionPatch =
         }
     }
 
-private fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, blocks: List<IconGatedRowBlock>) {
+private fun MutableMethod.injectIconGatedDrawerRows(
+    call: DrawerItemRowCall,
+    iconType: String,
+    blocks: List<IconGatedRowBlock>,
+) {
     if (blocks.isEmpty() || blocks.any { it.rows.isEmpty() }) {
         throw PatchException("NewX drawer gated row block has no rows")
     }
@@ -151,8 +156,8 @@ private fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, blo
     val parameters = renderer.parameterTypes.map(CharSequence::toString)
     val titleIndex = parameters.indexOf(STRING_DESCRIPTOR)
     val clickIndex = parameters.indexOf(FUNCTION0_DESCRIPTOR)
-    val iconIndex = parameters.indexOfFirst { it.startsWith("Lcom/x/icons/") }
-    if (!renderer.isSnapshotRowRenderer() || anchor.registerCount != parameters.size) {
+    val iconIndex = parameters.indexOf(iconType)
+    if (!renderer.isSnapshotRowRenderer(iconType) || anchor.registerCount != parameters.size) {
         throw PatchException("NewX drawer anchor row renderer has an unexpected shape: $renderer")
     }
     val startRegister = anchor.startRegister
@@ -160,7 +165,6 @@ private fun MutableMethod.injectIconGatedDrawerRows(call: DrawerItemRowCall, blo
     if (endRegister > 255) {
         throw PatchException("NewX drawer anchor row registers are outside v0..v255: v$startRegister..v$endRegister")
     }
-    val iconType = parameters[iconIndex]
     blocks.forEach { block ->
         if (block.gateIcon.type != iconType) {
             throw PatchException("NewX drawer gate icon type changed: renderer=$iconType, gate=${block.gateIcon}")
