@@ -1571,18 +1571,10 @@ private fun resolveInlineActionLongClickHookSite(
                 "NewX DidLongClickInlineActionEntry check-cast has no register at $checkCastIndex in $eventHandler",
             )
     val hookIndex = checkCastIndex + 1
-    val p0 = eventHandler.p0Register
+    // Every proven register holds the same presenter, so several live copies are not ambiguous.
     val presenterRegister =
-        if (eventHandler.provesParameterValue(hookIndex, p0, p0)) {
-            p0
-        } else {
-            requireExactlyOne(
-                "NewX proven presenter alias at long-press hook in $eventHandler",
-                (0 until impl.registerCount).filter { reg ->
-                    reg != p0 && eventHandler.provesParameterValue(hookIndex, reg, p0)
-                },
-            )
-        }
+        eventHandler.findLiveParameterRegister(hookIndex, eventHandler.p0Register)
+            ?: throw PatchException("NewX presenter is not live at the long-press hook in $eventHandler")
     return LongClickHookSite(
         hookIndex = hookIndex,
         castRegister = castRegister,
