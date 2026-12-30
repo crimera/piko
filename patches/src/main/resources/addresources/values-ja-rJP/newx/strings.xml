@@ -474,7 +474,6 @@
     <string name="piko_newx_permanent_share_links_title">固定リンクを使用</string>
     <string name="piko_newx_permanent_share_links_summary">共有リンクには、ユーザー名の代わりに、ポストならポストID、プロフィールならアカウントIDを使います。デフォルトでは無効です。</string>
     <string name="piko_newx_remove_share_tracking_query_title">共有リンクの追跡パラメーターを削除</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">共有するXのリンクから、共有元を示すa=とs=だけを削除し、他のクエリパラメーターは保持します</string>
     <string name="piko_newx_canonical_urls_title">正規URLを使用</string>
     <string name="piko_newx_canonical_urls_summary">ポストやプロフィールでは、短縮されたt.coのURLの代わりにリンク先のURLを表示し、そのURLを直接開きます</string>
     <string name="piko_newx_restart_title">Xを再起動しますか？</string>
@@ -495,6 +494,8 @@
     <string name="piko_newx_translation_inline_summary">ポスト内の翻訳ボタンでは、Grokの代わりに選択した翻訳プロバイダーを使用します。FxTwitterを選択した場合はGoogle翻訳を使用します。</string>
     <string name="piko_newx_translation_translator_title">翻訳プロバイダー</string>
     <string name="piko_newx_translation_translator_summary">無料またはカスタムの翻訳プロバイダーと翻訳先の言語を選択します</string>
+    <string name="piko_newx_translation_automatic_title">投稿を自動翻訳</string>
+    <string name="piko_newx_translation_automatic_summary">表示されている投稿や引用文を、選択した翻訳ツールと翻訳言語を使用して翻訳します。投稿テキストは翻訳プロバイダーに送信されます。FxTwitterは、翻訳が失敗した場合にGoogle翻訳にフォールバックします。</string>
     <string name="piko_newx_group_bookmark_folders_title">ブックマークフォルダ</string>
     <string name="piko_newx_group_bookmark_folders_summary">Premiumなしでローカルブックマークフォルダにポストを整理</string>
     <string name="piko_newx_bookmark_folders_title">ブックマークフォルダ</string>
@@ -540,14 +541,6 @@
     <string name="piko_newx_bookmark_folders_has_media">メディア</string>
     <string name="piko_newx_bookmark_folders_post_fallback">投稿 %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">バックアップと復元</string>
-    <string name="piko_newx_bookmark_folders_export">クリップボードにコピー</string>
-    <string name="piko_newx_bookmark_folders_export_summary">ローカルフォルダと保存した投稿をJSONとしてコピーします。</string>
-    <string name="piko_newx_bookmark_folders_exported">ブックマークフォルダがクリップボードにコピーされました</string>
-    <string name="piko_newx_bookmark_folders_import">JSONからインポート</string>
-    <string name="piko_newx_bookmark_folders_import_summary">エクスポートしたフォルダと投稿をライブラリに統合します。</string>
-    <string name="piko_newx_bookmark_folders_import_hint">エクスポートされたJSONを貼り付け</string>
-    <string name="piko_newx_bookmark_folders_import_action">インポート</string>
-    <string name="piko_newx_bookmark_folders_import_failed">ブックマークフォルダのJSONを読み取れませんでした</string>
     <string name="piko_newx_bookmark_folders_imported">%1$d個のフォルダと%2$d件の投稿をインポートしました</string>
     <string name="piko_newx_bookmark_folders_open_failed">ブックマークフォルダを開けませんでした</string>
     <string name="piko_newx_bookmark_folders_added_to">%1$s に保存しました</string>
