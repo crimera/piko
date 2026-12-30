@@ -49,6 +49,22 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
+private const val NEWX_ICON_TO_STRING_PREFIX = "Icon(drawableRes="
+
+private object NewXIconModelFingerprint : Fingerprint(
+    name = "toString",
+    returnType = "Ljava/lang/String;",
+    parameters = emptyList(),
+    filters = listOf(string(NEWX_ICON_TO_STRING_PREFIX)),
+)
+
+/**
+ * Resolves the obfuscated NewX `Icon(drawableRes=..., autoMirror=...)` data class descriptor
+ * semantically from its `toString()` contract instead of hardcoding `Lcom/x/icons/b;` or
+ * filtering by the `Lcom/x/icons/` package prefix.
+ */
+internal fun resolveNewXIconDescriptor(): String =
+    NewXIconModelFingerprint.requireSingle("Icon model toString").originalClassDef.type
 
 internal typealias ModelFieldAccessor = SharedModelFieldAccessor
 

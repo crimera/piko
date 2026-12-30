@@ -4,9 +4,11 @@ import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
-import app.crimera.patches.newx.misc.inlineactions.destinationRegisterOrNull
+import app.crimera.patches.newx.misc.inlineactions.originProvesRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
+import app.crimera.patches.newx.misc.inlineactions.resolveLiveRegisterForOrigin
+import app.crimera.patches.newx.misc.inlineactions.resolveValueOriginAt
 import app.crimera.patches.newx.misc.inlineactions.valueReachesOnSomePath
 import app.crimera.patches.newx.models.resolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
@@ -398,13 +400,11 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
                     },
                 ) != null
                 if (!hasLabelSlot) null else {
-                    val actionOrigin = renderer.method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
+                    val actionOrigin = renderer.method.resolveValueOriginAt(lookup.callIndex, lookup.actionRegister)
                         ?: throw PatchException(
                             "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
                         )
-                    lookup.actionRegister.takeIf {
-                        renderer.method.originProvesRegister(actionOrigin, lookup.actionRegister, index, lookup.actionRegister)
-                    }
+                    renderer.method.resolveLiveRegisterForOrigin(actionOrigin, lookup.actionRegister, index)
                 }
             },
         )
@@ -432,7 +432,7 @@ private fun resolvePostOptionsRowDelegateCandidates(
     postActionType: String,
 ): List<MethodReference> {
     val code = method.instructions.toList()
-    val actionOrigin = method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
+    val actionOrigin = method.resolveValueOriginAt(lookup.callIndex, lookup.actionRegister)
         ?: throw PatchException(
             "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
         )
@@ -446,7 +446,7 @@ private fun resolvePostOptionsRowDelegateCandidates(
             "NewX post-options row action slot in $reference",
             parameters.indices.filter { slot ->
                 parameters[slot] == postActionType &&
-                    method.originProvesRegister(actionOrigin, lookup.actionRegister, index, slots[slot])
+                    method.originProvesRegister(actionOrigin, index, slots[slot])
             },
         ) != null
         val hasLabelSlot = requireAtMostOne(
@@ -464,38 +464,6 @@ private fun resolvePostOptionsRowDelegateCandidates(
         ) != null
         reference.takeIf { hasActionSlot && hasLabelSlot }
     }.distinctBy(MethodReference::toString)
-}
-
-private sealed interface RegisterOrigin {
-    data class Definition(val index: Int) : RegisterOrigin
-    data object Parameter : RegisterOrigin
-}
-
-private fun Method.registerOriginAt(index: Int, register: Int): RegisterOrigin? {
-    val code = implementation?.instructions?.toList() ?: return null
-    val definitions = code.indices.filter { definition ->
-        definition < index &&
-            code[definition].opcode != Opcode.CHECK_CAST &&
-            code[definition].destinationRegisterOrNull() == register &&
-            provesValueFromInstructionOnSourcePaths(definition, register, index, register)
-    }.map { RegisterOrigin.Definition(it) }
-    val parameter = if (register >= p0Register && provesParameterValue(index, register, register)) {
-        listOf(RegisterOrigin.Parameter)
-    } else {
-        emptyList()
-    }
-    return (definitions + parameter).singleOrNull()
-}
-
-private fun Method.originProvesRegister(
-    origin: RegisterOrigin,
-    originRegister: Int,
-    targetIndex: Int,
-    targetRegister: Int,
-): Boolean = when (origin) {
-    is RegisterOrigin.Definition ->
-        provesValueFromInstructionOnSourcePaths(origin.index, originRegister, targetIndex, targetRegister)
-    RegisterOrigin.Parameter -> provesParameterValue(targetIndex, targetRegister, originRegister)
 }
 
 private data class PostOptionsRowIconConsumer(

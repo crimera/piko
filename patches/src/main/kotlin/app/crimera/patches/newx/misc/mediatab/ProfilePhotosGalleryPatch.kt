@@ -13,6 +13,7 @@ import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.flatMapParallel
 import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.common.semantic.hasToStringString
 import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.settings.Categories
@@ -274,7 +275,8 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
                     method.returnType == VOID_DESCRIPTOR &&
                     method.parameterDescriptors() ==
                         List(PADDING_SIDE_COUNT) { FLOAT_DESCRIPTOR }
-            }
+            } &&
+            classDef.hasToStringString("PaddingValues(start=")
     }
     val paddingImplementation =
         requireExactlyOne("NewX PaddingValues four-side implementation", paddingImplementations)

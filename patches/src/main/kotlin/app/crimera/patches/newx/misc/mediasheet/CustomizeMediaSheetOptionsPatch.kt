@@ -3,6 +3,7 @@ package app.crimera.patches.newx.misc.mediasheet
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
+import app.crimera.patches.common.argumentRegistersByType
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.patchBridge
@@ -33,7 +34,6 @@ import app.morphe.patcher.resource.ResourceType
 import app.morphe.patcher.resource.resourceId
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
@@ -45,7 +45,7 @@ private const val MEDIA_SHEET_FILTER_SIGNATURE =
     "filter(Ljava/util/List;Ljava/util/Set;)Ljava/util/List;"
 private const val LABEL_BRIDGE_NAME = "getLabelResourceId"
 private const val IMMUTABLE_LIST_SCOPE = "Lkotlinx/collections/immutable/"
-private const val ACTION_SHEET_SCOPE = "Lcom/x/ui/common/sheets/"
+private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val INT_DESCRIPTOR = "I"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
@@ -258,10 +258,10 @@ private fun filterMediaSheetOptions(
                 instructions.withIndex().any { (callIndex, call) ->
                     if (callIndex <= index + 1 || call.opcode !in STATIC_INVOKE_OPCODES) return@any false
                     val renderer = call.getReference<MethodReference>() ?: return@any false
-                    val listRegister = call.registersUsed.firstOrNull() ?: return@any false
-                    renderer.definingClass.startsWith(ACTION_SHEET_SCOPE) &&
-                        renderer.parameterTypes.firstOrNull() == reference.returnType &&
-                        method.provesValueFromInstruction(index + 1, result.registerA, callIndex, listRegister)
+                    COMPOSER_DESCRIPTOR in renderer.parameterTypes.map(CharSequence::toString) &&
+                        call.argumentRegistersByType(renderer, reference.returnType).any { listRegister ->
+                            method.provesValueFromInstruction(index + 1, result.registerA, callIndex, listRegister)
+                        }
                 }
             }
         }
