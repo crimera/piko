@@ -18,6 +18,8 @@ final class DownloadSettings {
     static final String FILENAME_TEMPLATE = "newx.content.inline_download.filename_template";
     static final String CONFLICT_POLICY = "newx.content.inline_download_conflict";
     static final String REDIRECT_NATIVE_DOWNLOADS = "newx.content.inline_download.redirect_native";
+    static final String SAVE_GIFS_AS_GIF = "newx.content.inline_download.gif_as_gif";
+    static final String GIF_SIZE = "newx.content.inline_download.gif_size";
 
     static final String CONFLICT_OVERWRITE = "overwrite";
     static final String CONFLICT_RENAME = "rename";
@@ -68,6 +70,16 @@ final class DownloadSettings {
     static boolean redirectNativeDownloads() {
         ensureLoaded();
         return SettingsRegistry.getBooleanOrDefault(REDIRECT_NATIVE_DOWNLOADS, true);
+    }
+
+    static boolean saveGifsAsGif() {
+        ensureLoaded();
+        return SettingsRegistry.getBooleanOrDefault(SAVE_GIFS_AS_GIF, false);
+    }
+
+    static String gifSize() {
+        ensureLoaded();
+        return SettingsRegistry.getStringOrDefault(GIF_SIZE, GifSize.DEFAULT.key);
     }
 
     static void setString(String settingId, String value) {

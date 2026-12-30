@@ -11,19 +11,28 @@ import app.morphe.extension.crimera.downloader.engine.TransferOutcome;
 import app.morphe.extension.crimera.downloader.engine.TransferRunner;
 import app.morphe.extension.crimera.downloader.model.DownloadRequest;
 
-/** Keeps GIF normalization inside the transfer's completion and cancellation boundary. */
+/**
+ * Keeps GIF post-processing inside the transfer's completion and cancellation boundary: MP4 GIFs
+ * are remuxed, and GIFs queued as {@code image/gif} are converted to real GIF files.
+ */
 final class NewXDownloadTransfer implements TransferRunner {
     interface GifProcessor {
         TransferOutcome process(Reservation reservation, BooleanSupplier cancelled);
     }
 
+    interface GifConverter {
+        TransferOutcome convert(Reservation reservation, DownloadRequest request, BooleanSupplier cancelled);
+    }
+
     private final TransferRunner transfer;
     private final GifProcessor processor;
+    private final GifConverter converter;
     private final ConcurrentHashMap<Integer, TransferState> states = new ConcurrentHashMap<>();
 
-    NewXDownloadTransfer(TransferRunner transfer, GifProcessor processor) {
+    NewXDownloadTransfer(TransferRunner transfer, GifProcessor processor, GifConverter converter) {
         this.transfer = transfer;
         this.processor = processor;
+        this.converter = converter;
     }
 
     @Override
@@ -37,6 +46,10 @@ final class NewXDownloadTransfer implements TransferRunner {
             }
             if (state.cancelled) return TransferOutcome.cancelled();
             if (outcome == null || outcome.kind() != TransferOutcome.Kind.SAVED) return outcome;
+            if (GifDownloadMode.needsConversion(request, reservation)) {
+                TransferOutcome converted = converter.convert(reservation, request, () -> state.cancelled);
+                return state.cancelled ? TransferOutcome.cancelled() : converted;
+            }
             if (!DownloadRemuxer.isGifMp4(request.url(), reservation.fileName(), reservation.mimeType())) {
                 return outcome;
             }

@@ -88,9 +88,12 @@ public final class NativeDownloadRouter {
         Context context = Utils.getContext();
         if (context == null) return false;
 
+        // X GIFs arrive as MP4; with "Save GIFs as GIF files" they are queued as image/gif.
+        boolean saveAsGif = GifDownloadMode.savesAsGif(url, mimeType);
+        String targetMimeType = saveAsGif ? GifDownloadMode.GIF_MIME_TYPE : mimeType;
         final NewXDownloadFolders.MediaKind kind;
         try {
-            kind = NewXDownloadFolders.mediaKindFor(mimeType);
+            kind = NewXDownloadFolders.mediaKindFor(targetMimeType);
         } catch (IllegalArgumentException exception) {
             return false;
         }
@@ -122,13 +125,13 @@ public final class NativeDownloadRouter {
                 postContext,
                 index,
                 mediaCount,
-                extensionFor(mimeType, url)
+                saveAsGif ? GifDownloadMode.GIF_EXTENSION : extensionFor(mimeType, url)
         );
 
         Context applicationContext = context.getApplicationContext();
         Context safeContext = applicationContext != null ? applicationContext : context;
         ENQUEUE_EXECUTOR.execute(() ->
-                enqueue(safeContext, kind, fileName, url, mimeType, username));
+                enqueue(safeContext, kind, fileName, url, targetMimeType, username));
         return true;
     }
 

@@ -55,7 +55,12 @@ public final class DownloadRemuxer {
         boolean mp4 = "video/mp4".equalsIgnoreCase(mimeType)
                 || (fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".mp4"));
         if (!mp4) return false;
+        return isGifSourceUrl(sourceUrl);
+    }
 
+    /** True for a {@code video.twimg.com/tweet_video/*.mp4} URL, where X keeps every GIF. */
+    static boolean isGifSourceUrl(@Nullable String sourceUrl) {
+        if (sourceUrl == null) return false;
         try {
             URI source = new URI(sourceUrl);
             if (!("https".equalsIgnoreCase(source.getScheme())
@@ -213,7 +218,7 @@ public final class DownloadRemuxer {
         checkCancelled(cancelled);
     }
 
-    private static OutputStream openForRewrite(ContentResolver resolver, Uri documentUri)
+    static OutputStream openForRewrite(ContentResolver resolver, Uri documentUri)
             throws IOException {
         OutputStream output = resolver.openOutputStream(documentUri, "rwt");
         if (output == null) {
@@ -234,7 +239,12 @@ public final class DownloadRemuxer {
 
     @Nullable
     private Long documentSize(Uri documentUri) {
-        try (Cursor cursor = context.getContentResolver().query(
+        return documentSize(context.getContentResolver(), documentUri);
+    }
+
+    @Nullable
+    static Long documentSize(ContentResolver resolver, Uri documentUri) {
+        try (Cursor cursor = resolver.query(
                 documentUri,
                 new String[]{DocumentsContract.Document.COLUMN_SIZE},
                 null,

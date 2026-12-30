@@ -223,6 +223,26 @@ val newXInlineDownloadButtonPatch =
                                 choice("lowest", "piko_newx_inline_download_quality_lowest"),
                             ),
                     )
+                    // X stores GIFs as MP4; this converts them on the device after download.
+                    toggle(
+                        id = "newx.content.inline_download.gif_as_gif",
+                        strings = settingStrings("piko_newx_inline_download_gif_as_gif_title", summary = "piko_newx_inline_download_gif_as_gif_summary"),
+                        order = 375,
+                        defaultValue = false,
+                    )
+                    // GIF size grows with pixels x frames; smaller presets cap both.
+                    singleChoice(
+                        id = "newx.content.inline_download.gif_size",
+                        strings = settingStrings("piko_newx_inline_download_gif_size_title", summary = "piko_newx_inline_download_gif_size_summary"),
+                        order = 376,
+                        defaultValue = "medium",
+                        options =
+                            listOf(
+                                choice("original", "piko_newx_inline_download_gif_size_original"),
+                                choice("medium", "piko_newx_inline_download_gif_size_medium"),
+                                choice("small", "piko_newx_inline_download_gif_size_small"),
+                            ),
+                    )
                     singleChoice(
                         id = "newx.content.inline_download_conflict",
                         strings = settingStrings("piko_newx_inline_download_conflict_title", summary = "piko_newx_inline_download_conflict_summary"),

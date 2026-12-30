@@ -94,10 +94,15 @@ public final class NewXDownloader {
         DownloadEvents events = new DownloadEvents(
                 error -> NewXLogger.printException(() -> "Download event listener failed", error)
         );
+        GifDownloadConverter converter = new GifDownloadConverter(applicationContext);
         DownloadEngine created = new DownloadEngine(
                 applicationContext,
                 new SafDestination(LOG),
-                new NewXDownloadTransfer(new HttpTransfer(LOG), new DownloadRemuxer(applicationContext)::remux),
+                new NewXDownloadTransfer(
+                        new HttpTransfer(LOG),
+                        new DownloadRemuxer(applicationContext)::remux,
+                        converter::convert
+                ),
                 events,
                 TRANSFER_EXECUTOR,
                 System::currentTimeMillis
@@ -113,7 +118,7 @@ public final class NewXDownloader {
                 NOTIFICATION_EXECUTOR
         );
         events.register(
-                new StatusListener(applicationContext, created),
+                new StatusListener(applicationContext, created, converter),
                 new MainThreadExecutor()
         );
         DownloadControllers.install(created);
@@ -142,10 +147,12 @@ public final class NewXDownloader {
     static final class StatusListener implements DownloadListener {
         private final Context context;
         private final DownloadEngine engine;
+        private final GifDownloadConverter gifConverter;
 
-        StatusListener(Context context, DownloadEngine engine) {
+        StatusListener(Context context, DownloadEngine engine, GifDownloadConverter gifConverter) {
             this.context = context;
             this.engine = engine;
+            this.gifConverter = gifConverter;
         }
 
         @Override
@@ -170,6 +177,8 @@ public final class NewXDownloader {
                     }
                 }
                 InlineDownloadButton.reportDownloadStatus(InlineDownloadButton.FOLDER_LOST_MESSAGE, label);
+            } else if (gifConverter.consumeMp4Fallback(engine.requestFor(event.id()))) {
+                InlineDownloadButton.reportDownloadStatus(GifDownloadConverter.FALLBACK_MESSAGE, label);
             } else if (event.reason() == FailureReason.NO_CONNECTION) {
                 InlineDownloadButton.reportDownloadStatus("No connection — tap Retry when online", label);
             } else {

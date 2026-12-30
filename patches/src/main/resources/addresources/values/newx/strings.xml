@@ -191,6 +191,13 @@
     <string name="piko_newx_inline_download_image_resolution_summary">Resolution used when a photo is downloaded without the picker</string>
     <string name="piko_newx_inline_download_video_quality_title">Video &amp; GIF quality</string>
     <string name="piko_newx_inline_download_video_quality_summary">Quality used when a video or GIF is downloaded without the picker</string>
+    <string name="piko_newx_inline_download_gif_as_gif_title">Save GIFs as GIF files</string>
+    <string name="piko_newx_inline_download_gif_as_gif_summary">Converts X GIFs, which are MP4 videos, into .gif files in the images folder. Files are larger; if conversion fails the MP4 is kept</string>
+    <string name="piko_newx_inline_download_gif_size_title">GIF size</string>
+    <string name="piko_newx_inline_download_gif_size_summary">Size of GIFs saved as .gif files. Smaller sizes make much smaller files</string>
+    <string name="piko_newx_inline_download_gif_size_original">Original (largest file)</string>
+    <string name="piko_newx_inline_download_gif_size_medium">Medium (480 px, 15 fps)</string>
+    <string name="piko_newx_inline_download_gif_size_small">Small (320 px, 12 fps)</string>
     <string name="piko_newx_inline_download_quality_ask">Ask every time</string>
     <string name="piko_newx_inline_download_quality_original">Original</string>
     <string name="piko_newx_inline_download_quality_4096">4096px</string>
