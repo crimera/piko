@@ -4,6 +4,7 @@ import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXTextInput
+import app.crimera.patches.settings.InputKind
 import app.crimera.patches.settings.settingStrings
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.Block
@@ -230,6 +231,7 @@ val newXCustomSharingDomainPatch =
             strings = settingStrings("piko_newx_custom_sharing_domain_title", summary = "piko_newx_custom_sharing_domain_summary"),
             order = 500,
             defaultValue = "",
+            inputKind = InputKind.URI,
             validatorClassDescriptor = CUSTOM_DOMAIN_VALIDATOR_DESCRIPTOR,
         )
 
