@@ -435,4 +435,22 @@ public final class WithheldBypassTest {
         assertEquals("HomeTimeline", WithheldBypass.extractGraphQlOperationName("/graphql", null, null, "HomeTimeline"));
         assertTrue(WithheldBypass.isPreRelayTimelineOperation("/graphql", "GetHomeLatestTimelineQuery"));
     }
+
+    @Test
+    public void extractsBatchRestIdsAndCachesConfirmedEmptyPosts() throws Exception {
+        WithheldBypass.clearConfirmedEmptyPostsForTests();
+        JSONObject batchVars = new JSONObject()
+                .put("rest_ids", new JSONArray().put("104588929").put("1546287232763531264"));
+        java.util.List<String> keys = WithheldBypass.extractLookupKeys(null, batchVars);
+        assertTrue(keys.contains("id:104588929"));
+        assertTrue(keys.contains("id:1546287232763531264"));
+
+        JSONObject postVars = new JSONObject().put("rest_id", "2138112731521933418");
+        String emptyPostJson = "{\"data\":{\"tweet_result_by_rest_id\":{}}}";
+        assertTrue(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/abc/GetPostById", null, null, postVars, emptyPostJson));
+
+        // Once relay confirms post is truly empty/deleted, stop replaying it
+        WithheldBypass.markConfirmedEmptyPost("2138112731521933418");
+        assertFalse(WithheldBypass.shouldReplayEmptyUserTimeline("/graphql/abc/GetPostById", null, null, postVars, emptyPostJson));
+    }
 }

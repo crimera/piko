@@ -76,6 +76,15 @@ public final class WithheldBypass {
     private static final int FALLBACK_TIMEOUT_MS = 6000;
     private static final int CACHE_LIMIT = 256;
     private static final long WITHHELD_SPACE_WINDOW_MS = 15L * 60L * 1000L;
+    private static final long CONFIRMED_EMPTY_POST_TTL_MS = 10L * 60L * 1000L;
+    private static final int MAX_CONFIRMED_EMPTY_POSTS = 256;
+    private static final Map<String, Long> CONFIRMED_EMPTY_POSTS =
+            Collections.synchronizedMap(new LinkedHashMap<String, Long>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) {
+                    return size() > MAX_CONFIRMED_EMPTY_POSTS;
+                }
+            });
     private static final long RELAY_RETRY_BACKOFF_MS = 60L * 1000L;
 
     private static final Map<String, Long> WITHHELD_KEYS = Collections.synchronizedMap(
@@ -938,6 +947,9 @@ public final class WithheldBypass {
                         if (hasTimelinePostContent(relayedJson) || hasActiveWithheldSignal(relayedJson, path)) {
                             recordWithheldUrlKeys(origUrl, bodyVars, path);
                             recordWithheldResponseKeys(relayedJson);
+                        } else if (isSinglePostLookupOperation(path, opName)) {
+                            String postId = extractVarFromBodyOrUrl(origUrl, bodyVars, "rest_id", "postId", "post_id", "tweetId", "tweet_id");
+                            markConfirmedEmptyPost(postId);
                         }
                     } catch (IOException | RuntimeException ignored) {
                     }
@@ -1656,6 +1668,39 @@ public final class WithheldBypass {
                 || rawJson.contains("\"full_text\":");
     }
 
+    static boolean isSinglePostLookupOperation(@Nullable String path, @Nullable String opName) {
+        String effectiveOp = opName != null ? opName : extractGraphQlOperationName(path, null, null, null);
+        String normalized = normalizeOperationName(effectiveOp);
+        return "PostById".equals(normalized)
+                || "TweetResultByRestId".equals(normalized)
+                || "TweetByRestId".equals(normalized);
+    }
+
+    static boolean isConfirmedEmptyPost(@Nullable String postId) {
+        if (postId == null || postId.isEmpty()) {
+            return false;
+        }
+        Long expiresAt = CONFIRMED_EMPTY_POSTS.get(postId);
+        if (expiresAt == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() > expiresAt) {
+            CONFIRMED_EMPTY_POSTS.remove(postId);
+            return false;
+        }
+        return true;
+    }
+
+    static void markConfirmedEmptyPost(@Nullable String postId) {
+        if (postId != null && !postId.isEmpty()) {
+            CONFIRMED_EMPTY_POSTS.put(postId, System.currentTimeMillis() + CONFIRMED_EMPTY_POST_TTL_MS);
+        }
+    }
+
+    static void clearConfirmedEmptyPostsForTests() {
+        CONFIRMED_EMPTY_POSTS.clear();
+    }
+
     static boolean shouldReplayEmptyUserTimeline(
             @Nullable String path,
             @Nullable String opName,
@@ -1663,13 +1708,17 @@ public final class WithheldBypass {
             @Nullable JSONObject bodyVars,
             @Nullable String rawJson
     ) {
-        if (!isUserProfileTimelineOperation(path, opName)) {
-            return false;
+        if (isUserProfileTimelineOperation(path, opName)) {
+            if (hasCursorVar(url, bodyVars)) {
+                return false;
+            }
+            return !hasTimelinePostContent(rawJson);
         }
-        if (hasCursorVar(url, bodyVars)) {
-            return false;
+        if (isSinglePostLookupOperation(path, opName) && !hasTimelinePostContent(rawJson)) {
+            String postId = extractVarFromBodyOrUrl(url, bodyVars, "rest_id", "postId", "post_id", "tweetId", "tweet_id");
+            return postId == null || !isConfirmedEmptyPost(postId);
         }
-        return !hasTimelinePostContent(rawJson);
+        return false;
     }
 
     private static boolean hasCursorVar(@Nullable HttpUrl url, @Nullable JSONObject bodyVars) {
@@ -1728,12 +1777,18 @@ public final class WithheldBypass {
         return System.currentTimeMillis() <= withheldSpaceUntilMs;
     }
 
-    private static List<String> extractLookupKeys(HttpUrl url, @Nullable JSONObject bodyVars) {
-        List<String> keys = new ArrayList<>(5);
-        String restId = extractVarFromBodyOrUrl(url, bodyVars, "rest_id", "userId", "user_id", "postId", "focalTweetId", "tweetId", "tweet_id");
+    static List<String> extractLookupKeys(@Nullable HttpUrl url, @Nullable JSONObject bodyVars) {
+        List<String> keys = new ArrayList<>(8);
+        String restId = extractVarFromBodyOrUrl(
+                url,
+                bodyVars,
+                "rest_id", "userId", "user_id", "postId", "post_id",
+                "focalPostId", "focalTweetId", "focal_tweet_id", "tweetId", "tweet_id"
+        );
         if (restId != null) {
             keys.add("id:" + restId);
         }
+        extractIdArrayFromBodyOrUrl(keys, url, bodyVars, "rest_ids", "user_ids", "userIds", "postIds", "tweetIds", "ids");
         String screenName = extractStringFromBodyOrUrl(url, bodyVars, "screen_name", "screenName");
         if (screenName != null) {
             String normalized = normalizeHandle(screenName);
@@ -1742,7 +1797,7 @@ public final class WithheldBypass {
             }
         }
         String spaceId = extractStringFromBodyOrUrl(url, bodyVars, "audio_space_id", "audioSpaceId", "broadcast_id", "broadcastId");
-        if (spaceId == null && isAudioSpacePath(url.encodedPath())) {
+        if (spaceId == null && url != null && isAudioSpacePath(url.encodedPath())) {
             spaceId = extractStringFromBodyOrUrl(url, bodyVars, "id");
         }
         if (spaceId != null) {
@@ -1759,25 +1814,69 @@ public final class WithheldBypass {
     }
 
     @Nullable
-    private static String extractVarFromBodyOrUrl(HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
-        String fromUrl = extractVar(url, keys);
-        if (fromUrl != null) {
-            return fromUrl;
+    private static String extractVarFromBodyOrUrl(@Nullable HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
+        if (url != null) {
+            String fromUrl = extractVar(url, keys);
+            if (fromUrl != null) {
+                return fromUrl;
+            }
         }
         if (bodyVars != null) {
             for (String key : keys) {
-                String val = bodyVars.optString(key, "");
-                if (isDigits(val)) {
-                    return val;
+                if (!bodyVars.isNull(key)) {
+                    String val = bodyVars.optString(key, "");
+                    if (isDigits(val)) {
+                        return val;
+                    }
                 }
             }
         }
         return null;
     }
 
+    private static void extractIdArrayFromBodyOrUrl(
+            List<String> outKeys,
+            @Nullable HttpUrl url,
+            @Nullable JSONObject bodyVars,
+            String... arrayKeys
+    ) {
+        JSONObject urlVars = null;
+        if (url != null) {
+            try {
+                String varsStr = url.queryParameter("variables");
+                if (varsStr != null && !varsStr.isEmpty()) {
+                    urlVars = new JSONObject(varsStr);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        for (String key : arrayKeys) {
+            JSONArray arr = bodyVars != null ? bodyVars.optJSONArray(key) : null;
+            if (arr == null && urlVars != null) {
+                arr = urlVars.optJSONArray(key);
+            }
+            if (arr == null) {
+                continue;
+            }
+            int limit = Math.min(arr.length(), 50);
+            for (int i = 0; i < limit; i++) {
+                if (arr.isNull(i)) {
+                    continue;
+                }
+                String val = arr.optString(i, "").trim();
+                if (isDigits(val)) {
+                    String tagged = "id:" + val;
+                    if (!outKeys.contains(tagged)) {
+                        outKeys.add(tagged);
+                    }
+                }
+            }
+        }
+    }
+
     @Nullable
-    private static String extractStringFromBodyOrUrl(HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
-        String fromUrl = extractStringVar(url, keys);
+    private static String extractStringFromBodyOrUrl(@Nullable HttpUrl url, @Nullable JSONObject bodyVars, String... keys) {
+        String fromUrl = url != null ? extractStringVar(url, keys) : null;
         if (fromUrl != null) {
             return fromUrl;
         }
