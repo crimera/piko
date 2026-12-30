@@ -21,8 +21,6 @@
 
 ## 🕹️ Usage
 
-Starting with patches v3.0.0, Piko patches use [Morphe](https://morphe.software).
-
 ### Morphe Manager
 
 Tap the button to add Piko as a patch source in Morphe Manager:
