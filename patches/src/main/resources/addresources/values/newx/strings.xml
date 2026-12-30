@@ -494,7 +494,7 @@
     <string name="piko_newx_permanent_share_links_title">Use permanent links</string>
     <string name="piko_newx_permanent_share_links_summary">Uses post and account IDs in shared URLs instead of usernames. Disabled by default.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Remove share tracking parameter</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Removes the a= and s= attribution parameters from shared X links while preserving other query parameters</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Removes all query parameters from shared post links, and the a= and s= parameters from other shared X links</string>
     <string name="piko_newx_canonical_urls_title">Use canonical URLs</string>
     <string name="piko_newx_canonical_urls_summary">Shows expanded URL names in posts and profiles and opens them instead of shortened t.co URLs</string>
 
