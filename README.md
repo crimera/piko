@@ -16,7 +16,8 @@
 
 > [!IMPORTANT]
 > The patches for the old Twitter app (12.19.1) have moved to [piko-org/twitter-legacy-patches](https://github.com/piko-org/twitter-legacy-patches).
-> To keep using them, [add that source to Morphe Manager](https://morphe.software/add-source?github=piko-org/twitter-legacy-patches).
+>
+> **[Click here to add it to Morphe Manager](https://morphe.software/add-source?github=piko-org/twitter-legacy-patches)**
 
 ## 🕹️ Usage
 
