@@ -55,7 +55,6 @@ import app.morphe.extension.crimera.ui.ButtonView;
 import app.morphe.extension.crimera.ui.DialogView;
 import app.morphe.extension.crimera.ui.TrayView;
 import app.morphe.extension.newx.misc.UpdateFont;
-import app.morphe.extension.newx.settings.NewXLogger;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.newx.ui.PopupMenuView;
 import app.morphe.extension.newx.ui.PostPreviewCard;
@@ -1122,83 +1121,7 @@ final class BookmarkFoldersScreen {
                 null,
                 () -> BookmarkFoldersFilePicker.importFromFile(activity)
         );
-        popup.addDivider();
-        popup.addItem(
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export"),
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_summary"),
-                IconView.IconType.UPLOAD,
-                null,
-                () -> {
-                    String json = BookmarkFolderStore.shared().exportJson(activity);
-                    if ("{}".equals(json)) {
-                        Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_export_failed"));
-                        return;
-                    }
-                    ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                    if (clipboard != null) {
-                        try {
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Piko bookmark folders", json));
-                        } catch (RuntimeException exception) {
-                            // Large libraries exceed the binder limit for clipboard data.
-                            NewXLogger.printException(() -> "Failed to copy bookmark folders to clipboard", exception);
-                            Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_clipboard_failed"));
-                            return;
-                        }
-                    }
-                    Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_exported"));
-                }
-        );
-        popup.addItem(
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"),
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_summary"),
-                IconView.IconType.DOWNLOAD,
-                null,
-                this::showImportDialog
-        );
         showPopup(popup, anchor);
-    }
-
-    private void showImportDialog() {
-        LinearLayout form = dialogForm();
-        EditText input = SettingsUi.textInput(
-                activity,
-                BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_hint"),
-                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
-        );
-        input.setSingleLine(false);
-        input.setMinLines(5);
-        input.setMaxLines(8);
-        input.setGravity(Gravity.TOP | Gravity.START);
-        form.addView(input, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
-
-        TrayView tray = new TrayView(activity)
-                .setTitle(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import"))
-                .setBodyView(form);
-        Window trayWindow = tray.getDialog().getWindow();
-        if (trayWindow != null) {
-            trayWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        }
-
-        ButtonView importBtn = SettingsUi.sheetButton(activity, BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_action"));
-        importBtn.setOnClickListener(ignored -> {
-            BookmarkFolderStore.ImportSummary summary =
-                    BookmarkFolderStore.shared().importJson(activity, input.getText().toString());
-            if (summary == null) {
-                Utils.showToastShort(BookmarkFolderSheet.str("piko_newx_bookmark_folders_import_failed"));
-            } else {
-                tray.dismiss();
-                Utils.showToastShort(BookmarkFolderSheet.format(
-                        "piko_newx_bookmark_folders_imported",
-                        summary.getFoldersAdded(),
-                        summary.getPostsAdded()
-                ));
-                render();
-            }
-        });
-        tray.addButton(importBtn).show();
     }
 
     private void openPostInX(BookmarkFolderStore.SavedPost post) {
@@ -1209,9 +1132,10 @@ final class BookmarkFoldersScreen {
 
     private void openMediaInX(BookmarkFolderStore.SavedPost post, int index) {
         if (leaving) return;
-        boolean openedGallery =
-                BookmarkFolders.openMediaGalleryNatively(activity, post, index, captureViewState());
-        hideAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
+        leaving = true;
+        BookmarkFolders.openMediaGalleryNatively(activity, post, index, captureViewState(), openedGallery -> {
+            hideAfterNavigation(openedGallery ? MEDIA_DISMISS_DELAY_MS : POST_DISMISS_DELAY_MS);
+        });
     }
 
     private SavedViewState captureViewState() {

@@ -8,13 +8,10 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
 import android.database.sqlite.SQLiteOpenHelper;
 
-import androidx.annotation.Nullable;
-
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,8 +20,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 import app.morphe.extension.newx.bookmarks.BookmarkFolderStore.BookmarkFolder;
 import app.morphe.extension.newx.bookmarks.BookmarkFolderStore.Library;
@@ -32,15 +27,16 @@ import app.morphe.extension.newx.bookmarks.BookmarkFolderStore.SavedPost;
 import app.morphe.extension.newx.settings.NewXLogger;
 
 /**
- * SQLite persistence for {@link BookmarkFolderStore}. X's native post payloads are large and only
- * needed when media is opened, so they are gzipped in their own table and never loaded in bulk.
+ * SQLite persistence for {@link BookmarkFolderStore}. Stores only lightweight folder metadata,
+ * post snapshots, and folder-post memberships; live native post objects are fetched on demand.
  */
 final class BookmarkFolderDatabase extends SQLiteOpenHelper {
-    private static final String FILE_NAME = "piko_newx_bookmark_folders.db";
+    static final String FILE_NAME = "piko_newx_bookmark_folders.db";
     private static final String LEGACY_FILE_NAME = "piko_newx_bookmark_folders.json";
-    private static final int VERSION = 1;
+    static final int VERSION = 2;
 
     private final File legacyFile;
+    private boolean needsVacuum;
 
     BookmarkFolderDatabase(Context context) {
         super(context, FILE_NAME, null, VERSION);
@@ -69,13 +65,28 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE folder_posts (folder_id TEXT NOT NULL, post_id TEXT NOT NULL, "
                 + "position INTEGER NOT NULL, PRIMARY KEY (folder_id, post_id)) WITHOUT ROWID");
         db.execSQL("CREATE INDEX folder_posts_post_id ON folder_posts (post_id)");
-        db.execSQL("CREATE TABLE native_posts (post_id TEXT PRIMARY KEY NOT NULL, json_gzip BLOB NOT NULL)");
         migrateLegacyFile(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion == 1 && newVersion == 2) {
+            db.execSQL("DROP TABLE IF EXISTS native_posts");
+            needsVacuum = true;
+            return;
+        }
         throw new SQLiteException("Unsupported bookmark folders upgrade: " + oldVersion + " to " + newVersion);
+    }
+
+    /** Reclaims freed pages after dropping {@code native_posts} (VACUUM cannot run in onUpgrade). */
+    void vacuumIfNeeded(SQLiteDatabase db) {
+        if (!needsVacuum) return;
+        needsVacuum = false;
+        try {
+            db.execSQL("VACUUM");
+        } catch (Exception exception) {
+            NewXLogger.printException(() -> "Failed to vacuum bookmark folders database", exception);
+        }
     }
 
     /** The legacy file is left in place as a fallback for downgrades and database corruption. */
@@ -92,17 +103,14 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
             throw new SQLiteException("Could not read legacy bookmark folders file", exception);
         }
 
-        int nativePosts = 0;
         for (SavedPost post : library.posts.values()) {
-            savePost(db, post, post.getNativePostJson());
-            if (post.getNativePostJson() != null) nativePosts++;
+            savePost(db, post);
         }
         replaceFolders(db, library.folders);
 
         int memberships = 0;
         for (BookmarkFolder folder : library.folders) memberships += folder.getPostIds().size();
         requireCount(db, "posts", library.posts.size());
-        requireCount(db, "native_posts", nativePosts);
         requireCount(db, "folders", library.folders.size());
         requireCount(db, "folder_posts", memberships);
     }
@@ -155,8 +163,7 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
         return ids;
     }
 
-    /** Saves the post, keeping any stored native payload when {@code nativePostJson} is null. */
-    static void savePost(SQLiteDatabase db, SavedPost post, @Nullable String nativePostJson) {
+    static void savePost(SQLiteDatabase db, SavedPost post) {
         ContentValues values = new ContentValues();
         values.put("id", post.getId());
         values.put("text", post.getText());
@@ -170,25 +177,14 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
             JSONArray media = BookmarkFolderStore.writeMediaItems(post.getMedia());
             values.put("media", media.length() == 0 ? null : media.toString());
             db.replaceOrThrow("posts", null, values);
-            if (nativePostJson == null) return;
-
-            ContentValues nativeValues = new ContentValues();
-            nativeValues.put("post_id", post.getId());
-            nativeValues.put("json_gzip", gzip(nativePostJson));
-            db.replaceOrThrow("native_posts", null, nativeValues);
-        } catch (JSONException | IOException exception) {
+        } catch (JSONException exception) {
             throw new SQLiteException("Could not encode bookmarked post " + post.getId(), exception);
         }
     }
 
-    @Nullable
-    static String readNativePost(SQLiteDatabase db, String postId) throws IOException {
-        try (Cursor cursor = db.rawQuery(
-                "SELECT json_gzip FROM native_posts WHERE post_id = ?", new String[]{postId})) {
-            if (!cursor.moveToFirst()) return null;
-            try (InputStream input = new GZIPInputStream(new ByteArrayInputStream(cursor.getBlob(0)))) {
-                return readUtf8(input);
-            }
+    static void checkpoint(SQLiteDatabase db) {
+        try (Cursor cursor = db.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null)) {
+            cursor.moveToFirst();
         }
     }
 
@@ -242,15 +238,6 @@ final class BookmarkFolderDatabase extends SQLiteOpenHelper {
 
     static void pruneOrphanedPosts(SQLiteDatabase db) {
         db.execSQL("DELETE FROM posts WHERE id NOT IN (SELECT post_id FROM folder_posts)");
-        db.execSQL("DELETE FROM native_posts WHERE post_id NOT IN (SELECT post_id FROM folder_posts)");
-    }
-
-    private static byte[] gzip(String text) throws IOException {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        try (GZIPOutputStream gzip = new GZIPOutputStream(output)) {
-            gzip.write(text.getBytes(StandardCharsets.UTF_8));
-        }
-        return output.toByteArray();
     }
 
     private static String readUtf8(InputStream input) throws IOException {

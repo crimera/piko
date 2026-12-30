@@ -19,6 +19,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import kotlin.coroutines.Continuation;
+import kotlin.coroutines.CoroutineContext;
+import kotlin.coroutines.EmptyCoroutineContext;
+import kotlin.coroutines.intrinsics.CoroutineSingletons;
+import kotlin.coroutines.jvm.internal.ContinuationImpl;
 import kotlin.jvm.functions.Function0;
 
 import app.morphe.extension.crimera.settings.SettingsRegistry;
@@ -42,8 +47,11 @@ public final class BookmarkFolders {
     static final String SETTING_SHOW_IN_DRAWER = "newx.bookmarks.show_in_drawer";
 
     private static volatile WeakReference<Object> activeNavigator = new WeakReference<>(null);
+    private static volatile WeakReference<Object> activePostDetailRepo = new WeakReference<>(null);
+    private static volatile WeakReference<Object> activePostDetailRepoProvider = new WeakReference<>(null);
 
     private static final int MAX_LIVE_POST_CACHE = 64;
+    private static final long DYNAMIC_FETCH_TIMEOUT_MS = 4_000L;
 
     private static final FolderReturn<BookmarkFoldersScreen.SavedViewState> MEDIA_GALLERY_RETURN =
             new FolderReturn<>();
@@ -83,6 +91,20 @@ public final class BookmarkFolders {
     public static void trackNavigator(@Nullable Object navigator) {
         if (navigator != null) {
             activeNavigator = new WeakReference<>(navigator);
+        }
+    }
+
+    /** Injection point: captures X's PostDetailRepositoryImpl for on-demand ContextualPost fetches. */
+    public static void trackPostDetailRepo(@Nullable Object repo) {
+        if (repo != null) {
+            activePostDetailRepo = new WeakReference<>(repo);
+        }
+    }
+
+    /** Injection point: captures X's Metro Provider for PostDetailRepositoryImpl at UserScope init. */
+    public static void trackPostDetailRepoProvider(@Nullable Object provider) {
+        if (provider != null) {
+            activePostDetailRepoProvider = new WeakReference<>(provider);
         }
     }
 
@@ -216,47 +238,105 @@ public final class BookmarkFolders {
         }
     }
 
-    static boolean openMediaGalleryNatively(
+    interface MediaOpenCallback {
+        void onComplete(boolean openedGallery);
+    }
+
+    /**
+     * Opens media natively in X. Uses the in-memory {@code ContextualPost} cache synchronously when
+     * warm; otherwise fetches the post dynamically via X's {@code PostDetailRepositoryImpl} (local
+     * DB first, then GraphQL) before falling back to the lightweight image gallery or post detail.
+     */
+    static void openMediaGalleryNatively(
             Activity activity,
             BookmarkFolderStore.SavedPost post,
             int tappedMediaIndex,
-            @Nullable BookmarkFoldersScreen.SavedViewState returnState
+            @Nullable BookmarkFoldersScreen.SavedViewState returnState,
+            MediaOpenCallback callback
     ) {
         List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
         if (tappedMediaIndex < 0 || tappedMediaIndex >= allMedia.size()) {
             MEDIA_GALLERY_RETURN.clear();
             openPostNatively(activity, post.getId(), returnState);
-            return false;
+            callback.onComplete(false);
+            return;
         }
         Object navigator = activeNavigator.get();
-        if (navigator != null) {
-            Object contextualPost = resolveContextualPost(activity, post);
-            if (contextualPost != null) {
-                List<Object> nativeMedia = collectNativeMedia(contextualPost);
-                if (!nativeMedia.isEmpty()) {
-                    int startIndex = resolveNativeMediaIndex(
-                            nativeMedia,
-                            allMedia.get(tappedMediaIndex).getUrl(),
-                            tappedMediaIndex
-                    );
-                    if (activity instanceof NewXSettingsActivity) {
-                        activity.finish();
-                    }
-                    MEDIA_GALLERY_RETURN.arm(returnState, SystemClock.uptimeMillis());
-                    try {
-                        navigateToFullMediaGallery(navigator, contextualPost, nativeMedia, startIndex);
-                        return true;
-                    } catch (Throwable throwable) {
-                        MEDIA_GALLERY_RETURN.clear();
-                        NewXLogger.printException(
-                                () -> "Full native media gallery navigation failed for " + post.getId(),
-                                throwable
-                        );
-                    }
-                }
+        Object cachedPost = getCachedLivePost(post.getId());
+        if (navigator != null && cachedPost != null) {
+            if (tryOpenFullMediaGallery(activity, navigator, cachedPost, post, tappedMediaIndex, returnState)) {
+                callback.onComplete(true);
+                return;
             }
         }
+        Long numericId = parseLongOrNull(post.getId());
+        Object repo = activePostDetailRepo.get();
+        Object repoProvider = repo == null ? activePostDetailRepoProvider.get() : null;
+        if (navigator != null && cachedPost == null && (repo != null || repoProvider != null) && numericId != null) {
+            fetchContextualPostAsync(repo, repoProvider, post.getId(), numericId, fetchedPost -> {
+                if (activity.isFinishing() || activity.isDestroyed()) {
+                    callback.onComplete(false);
+                    return;
+                }
+                Object liveNavigator = activeNavigator.get();
+                if (liveNavigator != null
+                        && fetchedPost != null
+                        && tryOpenFullMediaGallery(
+                                activity, liveNavigator, fetchedPost, post, tappedMediaIndex, returnState)) {
+                    callback.onComplete(true);
+                    return;
+                }
+                boolean opened = openFallbackMediaGalleryOrPost(
+                        activity, liveNavigator, post, tappedMediaIndex, returnState);
+                callback.onComplete(opened);
+            });
+            return;
+        }
+        boolean opened = openFallbackMediaGalleryOrPost(activity, navigator, post, tappedMediaIndex, returnState);
+        callback.onComplete(opened);
+    }
 
+    private static boolean tryOpenFullMediaGallery(
+            Activity activity,
+            Object navigator,
+            Object contextualPost,
+            BookmarkFolderStore.SavedPost post,
+            int tappedMediaIndex,
+            @Nullable BookmarkFoldersScreen.SavedViewState returnState
+    ) {
+        List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
+        List<Object> nativeMedia = collectNativeMedia(contextualPost);
+        if (nativeMedia.isEmpty()) return false;
+        int startIndex = resolveNativeMediaIndex(
+                nativeMedia,
+                allMedia.get(tappedMediaIndex).getUrl(),
+                tappedMediaIndex
+        );
+        if (activity instanceof NewXSettingsActivity) {
+            activity.finish();
+        }
+        MEDIA_GALLERY_RETURN.arm(returnState, SystemClock.uptimeMillis());
+        try {
+            navigateToFullMediaGallery(navigator, contextualPost, nativeMedia, startIndex);
+            return true;
+        } catch (Throwable throwable) {
+            MEDIA_GALLERY_RETURN.clear();
+            NewXLogger.printException(
+                    () -> "Full native media gallery navigation failed for " + post.getId(),
+                    throwable
+            );
+            return false;
+        }
+    }
+
+    private static boolean openFallbackMediaGalleryOrPost(
+            Activity activity,
+            @Nullable Object navigator,
+            BookmarkFolderStore.SavedPost post,
+            int tappedMediaIndex,
+            @Nullable BookmarkFoldersScreen.SavedViewState returnState
+    ) {
+        List<BookmarkFolderStore.MediaItem> allMedia = post.getMedia();
         BookmarkFolderStore.MediaItem tapped = allMedia.get(tappedMediaIndex);
         if (!tapped.isVideo() && !tapped.isGif() && navigator != null) {
             if (activity instanceof NewXSettingsActivity) {
@@ -445,25 +525,85 @@ public final class BookmarkFolders {
         }
     }
 
-    @Nullable
-    private static Object resolveContextualPost(Activity activity, BookmarkFolderStore.SavedPost post) {
-        Object cached = getCachedLivePost(post.getId());
-        if (cached != null) return cached;
-        String json = BookmarkFolderStore.shared().nativePostJson(activity, post.getId());
-        if (json == null || json.trim().isEmpty()) return null;
-        try {
-            Object decoded = deserializePost(json);
-            if (decoded != null) {
-                cacheLivePost(post.getId(), decoded);
-            }
-            return decoded;
-        } catch (Throwable throwable) {
-            NewXLogger.printException(
-                    () -> "Failed to deserialize ContextualPost for " + post.getId(),
-                    throwable
-            );
-            return null;
+    private interface PostFetchCallback {
+        void onResult(@Nullable Object contextualPost);
+    }
+
+    private static final class FetchContinuation extends ContinuationImpl {
+        FetchContinuation(Continuation<Object> completion, CoroutineContext context) {
+            super(completion, context);
         }
+
+        @Override
+        protected Object invokeSuspend(Object result) {
+            return result;
+        }
+    }
+
+    private static void fetchContextualPostAsync(
+            @Nullable Object existingRepo,
+            @Nullable Object repoProvider,
+            String postIdStr,
+            long postId,
+            PostFetchCallback callback
+    ) {
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        AtomicBoolean delivered = new AtomicBoolean(false);
+        Runnable deliverNullOnTimeout = () -> {
+            if (delivered.compareAndSet(false, true)) {
+                callback.onResult(null);
+            }
+        };
+        mainHandler.postDelayed(deliverNullOnTimeout, DYNAMIC_FETCH_TIMEOUT_MS);
+
+        PostFetchCallback deliver = raw -> {
+            if (!delivered.compareAndSet(false, true)) return;
+            mainHandler.removeCallbacks(deliverNullOnTimeout);
+            Object resolved = (raw != null && isContextualPost(raw)) ? raw : null;
+            if (resolved != null) {
+                cacheLivePost(postIdStr, resolved);
+            }
+            mainHandler.post(() -> callback.onResult(resolved));
+        };
+
+        Utils.runOnBackgroundThread(() -> {
+            try {
+                Object repo = existingRepo != null ? existingRepo : activePostDetailRepo.get();
+                if (repo == null && repoProvider != null) {
+                    repo = invokePostDetailRepoProvider(repoProvider);
+                    if (repo != null) {
+                        trackPostDetailRepo(repo);
+                    }
+                }
+                if (repo == null) {
+                    deliver.onResult(null);
+                    return;
+                }
+                CoroutineContext context = emptyCoroutineContext();
+                Continuation<Object> completion = new Continuation<Object>() {
+                    @Override
+                    public CoroutineContext getContext() {
+                        return context;
+                    }
+
+                    @Override
+                    public void resumeWith(Object result) {
+                        deliver.onResult(result);
+                    }
+                };
+                FetchContinuation continuation = new FetchContinuation(completion, context);
+                Object result = fetchPostFromRepo(repo, postId, continuation);
+                if (result != CoroutineSingletons.COROUTINE_SUSPENDED) {
+                    deliver.onResult(result);
+                }
+            } catch (Throwable throwable) {
+                NewXLogger.printException(
+                        () -> "Dynamic ContextualPost fetch failed for " + postIdStr,
+                        throwable
+                );
+                deliver.onResult(null);
+            }
+        });
     }
 
     private static List<Object> collectNativeMedia(Object contextualPost) {
@@ -529,16 +669,26 @@ public final class BookmarkFolders {
     public static void navigateToPost(Object navigator, long postId) {
     }
 
-    /** Patch-time replaced: serializes a ContextualPost via X's kotlinx.serialization Json.Default. */
+    /** Patch-time replaced: invokes X's Metro Provider to lazily create PostDetailRepositoryImpl. */
     @Nullable
-    public static String serializePost(Object post) {
-        return null;
+    public static Object invokePostDetailRepoProvider(Object provider) {
+        return activeNavigator.get();
     }
 
-    /** Patch-time replaced: deserializes a ContextualPost via X's kotlinx.serialization Json.Default. */
+    /** Patch-time replaced: calls PostDetailRepositoryImpl.getPost(PostIdentifier(postId), false, cont). */
     @Nullable
-    public static Object deserializePost(String json) {
-        return null;
+    public static Object fetchPostFromRepo(Object repo, long postId, Object continuation) {
+        return activeNavigator.get();
+    }
+
+    /** Patch-time replaced: checks whether {@code value} is an instance of X's ContextualPost. */
+    public static boolean isContextualPost(@Nullable Object value) {
+        return value != null && value == activeNavigator.get();
+    }
+
+    /** Patch-time replaced: returns Kotlin's EmptyCoroutineContext singleton. */
+    public static CoroutineContext emptyCoroutineContext() {
+        return EmptyCoroutineContext.INSTANCE;
     }
 
     /** Patch-time replaced: constructs X's native MediaContentImage for a saved photo URL. */
@@ -734,19 +884,6 @@ public final class BookmarkFolders {
         }
         String photoUrl = mediaItems.isEmpty() ? null : mediaItems.get(0).getUrl();
 
-        String nativePostJson = null;
-        try {
-            String rawJson = serializePost(post);
-            if (rawJson != null && !rawJson.trim().isEmpty()) {
-                nativePostJson = rawJson;
-            }
-        } catch (Throwable throwable) {
-            NewXLogger.printException(
-                    () -> "Failed to serialize ContextualPost for " + idStr,
-                    throwable
-            );
-        }
-
         return new BookmarkFolderStore.SavedPost(
                 idStr,
                 text,
@@ -756,8 +893,7 @@ public final class BookmarkFolders {
                 postedAtMillis,
                 System.currentTimeMillis(),
                 photoUrl,
-                mediaItems,
-                nativePostJson
+                mediaItems
         );
     }
 

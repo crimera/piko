@@ -143,6 +143,15 @@ internal object Groups {
             order = 350,
         )
 
+    val BACKUP_RESTORE =
+        SettingsGroupMetadata(
+            id = "newx.advanced.backup_restore",
+            titleResourceName = "piko_newx_backup_restore_title",
+            summaryResourceName = "piko_newx_backup_restore_summary",
+            iconResourceName = "ic_vector_settings_stroke",
+            order = 200,
+        )
+
     val DEBUG_TOOLS =
         SettingsGroupMetadata(
             id = "newx.advanced.debug_tools",
