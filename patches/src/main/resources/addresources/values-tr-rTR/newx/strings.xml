@@ -501,8 +501,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">Gönderileri Premium olmadan yerel yer işareti klasörlerinde düzenleyin</string>
     <string name="piko_newx_bookmark_folders_title">Yer işareti klasörleri</string>
     <string name="piko_newx_bookmark_folders_summary">Herhangi bir gönderiyi yerel klasörde düzenlemek için yer işaretleri simgesine basılı tutun.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Otomatik olarak X\'te yer işareti ekle</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Gönderiyi bir yerel klasöre eklediğinizde aynı zamanda X\'te de yer işareti ekler.</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Kaydedilen medyayı otomatik indir</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Bir gönderi bir klasöre kaydedildiğinde medyayı otomatik olarak indirir veya birden fazla öğe varsa medya seçiciyi açar.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Gezinti çekmecesinde göster</string>

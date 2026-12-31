@@ -501,8 +501,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">Premium 없이 게시물을 로컬 북마크 폴더로 정리합니다</string>
     <string name="piko_newx_bookmark_folders_title">북마크 폴더</string>
     <string name="piko_newx_bookmark_folders_summary">게시물에서 북마크 아이콘을 길게 탭하여 로컬 폴더로 정리할 수 있습니다</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">X 게시물 자동 북마크</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">로컬 폴더에 추가하면 X 게시물도 북마크합니다</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">저장된 미디어 자동 다운로드</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">게시물을 폴더에 저장한 후 미디어를 자동으로 다운로드하거나, 항목이 여러 개인 경우 미디어 선택기를 실행합니다</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">네비게이션 드로어에서 표시</string>

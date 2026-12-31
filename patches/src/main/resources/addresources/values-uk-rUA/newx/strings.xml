@@ -501,8 +501,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">Упорядковуйте дописи в локальні папки закладок без підписки Premium</string>
     <string name="piko_newx_bookmark_folders_title">Папки закладок</string>
     <string name="piko_newx_bookmark_folders_summary">Натисніть і утримуйте значок закладки на будь-якому дописі, щоб додати його до локальних папок.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Автоматично додавати дописи в закладки X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Також додає допис у закладки в X, коли ви зберігаєте його до локальної папки.</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Автозавантаження збережених медіа</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Автоматично завантажує медіа після збереження допису в папку або відкриває вікно вибору медіа, якщо елементів кілька.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Показувати в бічному меню навігації</string>

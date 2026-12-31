@@ -500,8 +500,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">Premiumなしでローカルブックマークフォルダにポストを整理</string>
     <string name="piko_newx_bookmark_folders_title">ブックマークフォルダ</string>
     <string name="piko_newx_bookmark_folders_summary">任意の投稿上のブックマークアイコンを長押しすると、ローカルフォルダに整理できます。</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">投稿を自動でブックマーク</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">また、ローカルフォルダに追加すると、投稿をブックマークします。</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">保存したメディアを自動ダウンロード</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">投稿をフォルダに保存すると、メディアを自動的にダウンロードします。複数のアイテムがある場合は、メディアピッカーを開きます。</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">ナビゲーションドロワーに表示</string>

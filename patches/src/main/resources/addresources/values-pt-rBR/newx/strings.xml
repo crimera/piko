@@ -503,8 +503,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Organize as publicações em pastas de marcadores locais sem precisar do Premium</string>
     <string name="piko_newx_bookmark_folders_title">Pastas de marcadores</string>
     <string name="piko_newx_bookmark_folders_summary">Mantenha pressionado o ícone de marcador em qualquer publicação para organizá-la em pastas locais.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Salvar publicações automaticamente no X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Também salva a publicação nos marcadores do X quando você a adiciona a uma pasta local.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Sincronizar com os favoritos X</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Baixar automaticamente a mídia salva</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Baixa a mídia automaticamente depois de salvar uma publicação em uma pasta ou abre o seletor de mídia se houver vários itens.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Mostrar no menu lateral de navegação</string>

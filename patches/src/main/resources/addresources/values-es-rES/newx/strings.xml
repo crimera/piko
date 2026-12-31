@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">Restablece cada pestaña de perfil a su propia posición guardada, según el perfil correspondiente</string>
     <string name="piko_newx_restore_pinned_tab_title">Reabrir la última pestaña fijada</string>
     <string name="piko_newx_restore_pinned_tab_summary">Comienza en la pestaña de la lista fijada, el tema o la comunidad que viste por última vez, en lugar de la pestaña de inicio predeterminada</string>
+    <string name="piko_newx_disable_auto_return_home_title">Desactivar el regreso automático a Inicio</string>
     <string name="piko_newx_hide_spaces_bar_title">Ocultar la barra de espacios</string>
     <string name="piko_newx_hide_spaces_bar_summary">Oculta la barra de espacios situada encima de las líneas de tiempo de NewX</string>
     <string name="piko_newx_hide_new_post_pill_title">Ocultar la sección de publicaciones nuevas</string>
@@ -249,6 +250,7 @@
     <string name="piko_newx_inline_action_like">Me gusta</string>
     <string name="piko_newx_inline_action_dislike">No me gusta</string>
     <string name="piko_newx_inline_action_view_count">Número de visitas</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">Marcar como favorito</string>
     <string name="piko_newx_inline_action_share">Compartir</string>
     <string name="piko_newx_nav_bar_home">Inicio</string>
@@ -474,6 +476,7 @@
     <string name="piko_newx_permanent_share_links_title">Utiliza enlaces permanentes</string>
     <string name="piko_newx_permanent_share_links_summary">Utiliza los ID de las publicaciones y de las cuentas en las URL compartidas en lugar de los nombres de usuario. Desactivado por defecto.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Eliminar el parámetro de seguimiento de acciones</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Elimina todos los parámetros de consulta de los enlaces de publicaciones compartidas, y los parámetros a= y s= de otros enlaces de X compartidos</string>
     <string name="piko_newx_canonical_urls_title">Utiliza URL canónicas</string>
     <string name="piko_newx_canonical_urls_summary">Muestra los nombres completos de las URL en las publicaciones y los perfiles, y los abre en lugar de las URL acortadas de t.co</string>
     <string name="piko_newx_restart_title">¿Reiniciar X?</string>
@@ -500,8 +503,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Organiza las publicaciones en carpetas de marcadores locales sin necesidad de Premium</string>
     <string name="piko_newx_bookmark_folders_title">Carpetas de marcadores</string>
     <string name="piko_newx_bookmark_folders_summary">Mantén pulsado el icono de marcador de cualquier publicación para organizarla en carpetas locales.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Guardar publicaciones automáticamente en X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">También guarda la publicación como marcador en X cuando la añades a una carpeta local.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Sincronizar con los marcadores de X</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Descargar automáticamente el contenido guardado</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Descarga automáticamente el contenido tras guardar una publicación en una carpeta, o abre el selector de contenido si tiene varios elementos.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Mostrar en el menú lateral de navegación</string>
@@ -541,7 +543,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Multimedia</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Publicación %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Copia de seguridad y restauración</string>
+    <string name="piko_newx_bookmark_folders_export_file">Exportar a un archivo</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Guarda todas las carpetas locales y las publicaciones guardadas en un archivo de base de datos.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Carpetas de marcadores exportadas</string>
+    <string name="piko_newx_bookmark_folders_export_failed">No se pudieron exportar las carpetas de marcadores</string>
+    <string name="piko_newx_bookmark_folders_import_file">Importar desde un archivo</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Combina las carpetas y publicaciones de un archivo de base de datos exportado.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">No se pudo leer la copia de seguridad de las carpetas de marcadores</string>
     <string name="piko_newx_bookmark_folders_imported">Se importaron %1$d carpetas y %2$d publicaciones</string>
+    <string name="piko_newx_export_bookmark_folders_title">Exportar carpetas de marcadores</string>
+    <string name="piko_newx_import_bookmark_folders_title">Importar carpetas de marcadores</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Combina las carpetas y publicaciones de un archivo de base de datos exportado</string>
     <string name="piko_newx_bookmark_folders_open_failed">No se pudieron abrir las carpetas de marcadores</string>
     <string name="piko_newx_bookmark_folders_added_to">Guardado en %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">Quitado de %1$s</string>

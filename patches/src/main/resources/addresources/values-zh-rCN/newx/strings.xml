@@ -500,8 +500,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">无需订阅 Premium，即可用本地书签文件夹整理帖子</string>
     <string name="piko_newx_bookmark_folders_title">书签文件夹</string>
     <string name="piko_newx_bookmark_folders_summary">长按书签图标，即可将帖子保存到本地文件夹。</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">自动添加到 X 书签</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">保存到本地文件夹时，也将帖子添加到 X 书签。</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">自动下载帖子中的媒体</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">将帖子保存到文件夹后，自动下载其中的媒体。如有多项媒体，则打开媒体选择器。</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">在侧边栏显示</string>

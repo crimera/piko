@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">Przywraca każdą zakładkę profilu do jej własnej zapisanej pozycji, osobno dla każdego profilu</string>
     <string name="piko_newx_restore_pinned_tab_title">Otwórz ponownie ostatnią przypiętą zakładkę</string>
     <string name="piko_newx_restore_pinned_tab_summary">Uruchamia aplikację na ostatnio przeglądanej przypiętej zakładce listy, tematu lub grupy zamiast na domyślnej stronie głównej</string>
+    <string name="piko_newx_disable_auto_return_home_title">Wyłącz automatyczny powrót na zakładkę Główna</string>
     <string name="piko_newx_hide_spaces_bar_title">Ukryj pasek Pokoje</string>
     <string name="piko_newx_hide_spaces_bar_summary">Ukrywa pasek Pokoje nad osiami czasu NewX</string>
     <string name="piko_newx_hide_new_post_pill_title">Ukryj dymek nowych wpisów</string>
@@ -249,6 +250,7 @@
     <string name="piko_newx_inline_action_like">Polub</string>
     <string name="piko_newx_inline_action_dislike">Nie podoba mi się</string>
     <string name="piko_newx_inline_action_view_count">Licznik wyświetleń</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">Zakładka</string>
     <string name="piko_newx_inline_action_share">Udostępnij</string>
     <string name="piko_newx_nav_bar_home">Strona główna</string>
@@ -474,6 +476,7 @@
     <string name="piko_newx_permanent_share_links_title">Używaj bezpośrednich linków</string>
     <string name="piko_newx_permanent_share_links_summary">Używa identyfikatorów wpisów i kont w udostępnianych adresach URL zamiast nazw użytkowników. Domyślnie wyłączone.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Usuwaj parametry śledzące przy udostępnianiu</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Usuwa wszystkie parametry zapytania z udostępnianych linków do postów oraz parametry a= i s= z innych udostępnianych linków z X</string>
     <string name="piko_newx_canonical_urls_title">Używaj docelowych adresów</string>
     <string name="piko_newx_canonical_urls_summary">Wyświetla pełne adresy we wpisach i na profilach oraz otwiera je bezpośrednio zamiast skróconych linków t.co</string>
     <string name="piko_newx_restart_title">Uruchomić ponownie X?</string>
@@ -500,8 +503,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Porządkuj posty w lokalnych folderach zakładek bez Premium</string>
     <string name="piko_newx_bookmark_folders_title">Foldery zakładek</string>
     <string name="piko_newx_bookmark_folders_summary">Przytrzymaj ikonę zakładki przy dowolnym poście, aby dodać go do lokalnych folderów.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Automatycznie dodawaj posty do zakładek na X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Dodaje post również do zakładek na X po dodaniu go do lokalnego folderu.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Synchronizuj z zakładkami X</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Automatycznie pobieraj zapisane multimedia</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Automatycznie pobiera multimedia po zapisaniu posta w folderze lub otwiera wybór multimediów, jeśli post zawiera ich kilka.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Pokazuj w menu nawigacji</string>
@@ -541,7 +543,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Multimedia</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Post %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Kopia zapasowa i przywracanie</string>
+    <string name="piko_newx_bookmark_folders_export_file">Eksportuj do pliku</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Zapisuje wszystkie lokalne foldery i zapisane posty w pliku bazy danych.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Wyeksportowano foldery zakładek</string>
+    <string name="piko_newx_bookmark_folders_export_failed">Nie udało się wyeksportować folderów zakładek</string>
+    <string name="piko_newx_bookmark_folders_import_file">Importuj z pliku</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Łączy foldery i posty z wyeksportowanego pliku bazy danych.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">Nie udało się odczytać kopii zapasowej folderów zakładek</string>
     <string name="piko_newx_bookmark_folders_imported">Zaimportowano foldery: %1$d, posty: %2$d</string>
+    <string name="piko_newx_export_bookmark_folders_title">Eksportuj foldery zakładek</string>
+    <string name="piko_newx_import_bookmark_folders_title">Importuj foldery zakładek</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Łączy foldery i posty z wyeksportowanego pliku bazy danych</string>
     <string name="piko_newx_bookmark_folders_open_failed">Nie udało się otworzyć folderów zakładek</string>
     <string name="piko_newx_bookmark_folders_added_to">Zapisano w \"%1$s\"</string>
     <string name="piko_newx_bookmark_folders_removed_from">Usunięto z \"%1$s\"</string>

@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">يعيد كل تبويب في الملف الشخصيّ إلى موضعه المحفوظ الخاص به، معرّفًا حسب الملف الشخصيّ</string>
     <string name="piko_newx_restore_pinned_tab_title">إعادة فتح آخر علامة تبويب مثبتة</string>
     <string name="piko_newx_restore_pinned_tab_summary">يبدأ من القائمة المثبتة، تبويب الموضوعات أو المجتمعات الذي شاهدته آخر مرة بدلًا من تبويب الصفحة الرئيسية الافتراضي</string>
+    <string name="piko_newx_disable_auto_return_home_title">تعطيل الرجوع التلقائي إلى الصفحة الرئيسية</string>
     <string name="piko_newx_hide_spaces_bar_title">إخفاء شريط المساحات</string>
     <string name="piko_newx_hide_spaces_bar_summary">يخفي شريط المساحات الموجود فوق خطوطّ X الزمنيّة</string>
     <string name="piko_newx_hide_new_post_pill_title">إخفاء مؤشر منشورات جديدة</string>
@@ -249,6 +250,7 @@
     <string name="piko_newx_inline_action_like">إعجاب</string>
     <string name="piko_newx_inline_action_dislike">لا يعجبني</string>
     <string name="piko_newx_inline_action_view_count">عدد المشاهدات</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">علامة مرجعية</string>
     <string name="piko_newx_inline_action_share">مشاركة</string>
     <string name="piko_newx_nav_bar_home">الصفحة الرئيسية</string>
@@ -501,8 +503,6 @@
     <string name="piko_newx_group_bookmark_folders_summary">تنظيم المنشورات في مجلدات العلامات المرجعية المحلية بدون Premium</string>
     <string name="piko_newx_bookmark_folders_title">مجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_summary">اضغط مطولًا على أيقونة العلامة المرجعية في أي منشور لتنظيمها في المجلدات المحلية.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">العلامات المرجعية التلقائية في X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">أيضًا علامة مرجعية على المنشور X عند إضافته إلى مجلد محلي.</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">التنزيل التلقائي للوسائط المحفوظة</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">يقوم بتنزيل الوسائط تلقائيًا بعد حفظ منشور في مجلد، أو يفتح محدّد الوسائط إذا كان لديه عناصر متعددة.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">عرض في القائمة الجانبية</string>
@@ -542,7 +542,17 @@
     <string name="piko_newx_bookmark_folders_has_media">الوسائط</string>
     <string name="piko_newx_bookmark_folders_post_fallback">منشور %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">النسخ الاحتياطي والإستعادة</string>
+    <string name="piko_newx_bookmark_folders_export_file">تصدير إلى ملف</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">حفظ كل المجلدات المحلية والمشنورات المحفوظة في ملف قاعدة البيانات.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">تم تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_bookmark_folders_export_failed">تعذر تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_bookmark_folders_import_file">استيراد من ملف</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">يدمج المجلدات والمنشورات من ملف قاعدة البيانات المصدرة.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">تعذر قراءة النسخ الاحتياطي لمجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_imported">تم استيراد %1$d مجلدات، %2$d منشورات</string>
+    <string name="piko_newx_export_bookmark_folders_title">تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_import_bookmark_folders_title">استيراد مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_import_bookmark_folders_summary">دمج المجلدات والمنشورات من ملف قاعدة البيانات المصدرة</string>
     <string name="piko_newx_bookmark_folders_open_failed">تعذر فتح مجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_added_to">تم الحفظ في %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">تمت الإزالة من %1$s</string>

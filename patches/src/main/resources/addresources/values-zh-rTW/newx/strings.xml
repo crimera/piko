@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">依據不同個人資料，將每個個人資料分頁還原至各自儲存的捲動位置</string>
     <string name="piko_newx_restore_pinned_tab_title">重新開啟上次釘選的分頁</string>
     <string name="piko_newx_restore_pinned_tab_summary">啟動時直接進入上次瀏覽的釘選列表、主題或社群分頁，而非預設的首頁分頁</string>
+    <string name="piko_newx_disable_auto_return_home_title">停用自動返回首頁</string>
     <string name="piko_newx_hide_spaces_bar_title">隱藏 Spaces 語音聊天室列</string>
     <string name="piko_newx_hide_spaces_bar_summary">隱藏 X 時間軸上方的 Spaces 語音聊天室列</string>
     <string name="piko_newx_hide_new_post_pill_title">隱藏新貼文的跳轉按鈕</string>
@@ -249,6 +250,7 @@
     <string name="piko_newx_inline_action_like">喜歡</string>
     <string name="piko_newx_inline_action_dislike">不喜歡</string>
     <string name="piko_newx_inline_action_view_count">觀看次數</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">書籤</string>
     <string name="piko_newx_inline_action_share">分享</string>
     <string name="piko_newx_nav_bar_home">首頁</string>
@@ -501,8 +503,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">無需訂閱 Premium 即可將貼文整理至本機書籤資料夾</string>
     <string name="piko_newx_bookmark_folders_title">書籤資料夾</string>
     <string name="piko_newx_bookmark_folders_summary">長按任何貼文上的書籤圖示，即可將其整理至本機資料夾。</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">在 X 上自動加入書籤</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">當您將貼文加入本機資料夾時，也同時在 X 上將該貼文加入書籤。</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">與 X 書籤同步</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">自動下載已儲存的媒體</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">將貼文儲存至資料夾後自動下載媒體，若包含多個項目則開啟媒體選擇器。</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">在側邊選單中顯示</string>
@@ -542,7 +543,17 @@
     <string name="piko_newx_bookmark_folders_has_media">媒體</string>
     <string name="piko_newx_bookmark_folders_post_fallback">貼文 %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">備份和還原</string>
+    <string name="piko_newx_bookmark_folders_export_file">匯出至檔案</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">將所有本機資料夾與已儲存的貼文儲存為資料庫檔案。</string>
+    <string name="piko_newx_bookmark_folders_file_exported">已匯出書籤資料夾</string>
+    <string name="piko_newx_bookmark_folders_export_failed">無法匯出書籤資料夾</string>
+    <string name="piko_newx_bookmark_folders_import_file">從檔案匯入</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">將已匯出資料庫檔案中的資料夾與貼文合併。</string>
+    <string name="piko_newx_bookmark_folders_import_failed">無法讀取書籤資料夾備份</string>
     <string name="piko_newx_bookmark_folders_imported">已匯入 %1$d 個資料夾、%2$d 則貼文</string>
+    <string name="piko_newx_export_bookmark_folders_title">匯出書籤資料夾</string>
+    <string name="piko_newx_import_bookmark_folders_title">匯入書籤資料夾</string>
+    <string name="piko_newx_import_bookmark_folders_summary">將已匯出資料庫檔案中的資料夾與貼文合併</string>
     <string name="piko_newx_bookmark_folders_open_failed">無法開啟書籤資料夾</string>
     <string name="piko_newx_bookmark_folders_added_to">已儲存至 %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">已從 %1$s 移除</string>
