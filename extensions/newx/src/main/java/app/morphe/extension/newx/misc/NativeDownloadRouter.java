@@ -1,7 +1,10 @@
 package app.morphe.extension.newx.misc;
 
+import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
+import android.view.HapticFeedbackConstants;
+import android.view.Window;
 
 import java.util.Collections;
 import java.util.List;
@@ -82,6 +85,16 @@ public final class NativeDownloadRouter {
             String mimeType,
             boolean contextualPost
     ) {
+        Activity activity = NewXUtils.findUsableActivity(null);
+        if (activity != null) {
+            activity.runOnUiThread(() -> {
+                Window window = activity.getWindow();
+                if (window != null) {
+                    window.getDecorView().performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                }
+            });
+        }
+
         if (!DownloadSettings.redirectNativeDownloads()) return false;
         if (!NewXUtils.isHttpUrl(url)) return false;
 
