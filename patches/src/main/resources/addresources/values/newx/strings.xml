@@ -33,7 +33,9 @@
     <string name="piko_newx_hide_post_dividers_title">Hide post and thread dividers</string>
     <string name="piko_newx_hide_post_dividers_summary">Removes dividers between posts and thread replies in NewX timelines</string>
     <string name="piko_newx_filter_promoted_posts_title">Filter promoted posts</string>
-    <string name="piko_newx_filter_promoted_posts_summary">Removes promoted posts, posts labeled as paid partnerships and promoted timeline modules</string>
+    <string name="piko_newx_filter_promoted_posts_summary">Removes promoted posts and promoted timeline modules</string>
+    <string name="piko_newx_hide_paid_partnerships_title">Hide paid partnerships</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">Removes posts labeled as paid partnerships from timelines and replies. Opening one directly still shows it</string>
     <string name="piko_newx_hide_who_to_follow_title">Hide who to follow</string>
     <string name="piko_newx_hide_who_to_follow_summary">Removes recommended-user sections from timelines and profile pages</string>
     <string name="piko_newx_hide_discover_more_title">Hide Discover more</string>

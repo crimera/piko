@@ -78,7 +78,7 @@ public class OpenedPostFilterTest {
     private static List<?> filter(boolean conversation, boolean filterThread, Object... items) {
         Set<String> verified = Collections.singleton("User");
         return (List<?>) NewXTimelineFilter.filterTimelineItems(
-                Arrays.asList(items), true, false, RULES, Collections.singleton("AutoDetected"),
+                Arrays.asList(items), true, true, false, RULES, Collections.singleton("AutoDetected"),
                 false, false, verified, Collections.emptySet(), true, filterThread, conversation, MODELS, null);
     }
 
@@ -118,7 +118,7 @@ public class OpenedPostFilterTest {
         assertEquals(Collections.singletonList(opened), filter(true, false, opened, ad));
     }
 
-    @Test public void filtersPaidPartnershipsIndependentlyOfAiDisclosures() {
+    @Test public void filtersPaidPartnershipsIndependentlyOfAdsAndAiDisclosures() {
         Post paid = new Post("1", "sponsored");
         paid.paidPartnership = true;
         Post ai = new Post("2", "generated");
@@ -126,8 +126,10 @@ public class OpenedPostFilterTest {
         Post plain = new Post("3", "What does paid partnership mean?");
         List<Post> posts = Arrays.asList(paid, ai, plain);
 
-        assertEquals(Arrays.asList(ai, plain), NewXTimelineFilter.filterPromotedItems(posts, true, MODELS));
-        assertEquals(posts, NewXTimelineFilter.filterPromotedItems(posts, false, MODELS));
+        assertEquals(Arrays.asList(ai, plain), NewXTimelineFilter.filterTimelineItems(
+                posts, false, true, false, null, Collections.emptySet(), false, false, Collections.emptySet(),
+                Collections.emptySet(), false, false, false, MODELS, null));
+        assertEquals(posts, NewXTimelineFilter.filterPromotedItems(posts, true, MODELS));
         assertEquals(Arrays.asList(paid, plain),
                 NewXTimelineFilter.filterAiGeneratedPosts(posts, Collections.singleton("AutoDetected"), MODELS));
     }

@@ -15,7 +15,7 @@ import app.morphe.patcher.patch.patch
 val newXHideAdsPatch =
     patch(
         name = "NewX: Remove ads",
-        description = "Filters promoted posts, paid partnerships and promoted modules from NewX timelines.",
+        description = "Filters promoted posts and modules from NewX timelines, with an option to hide paid partnerships.",
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
@@ -28,6 +28,12 @@ val newXHideAdsPatch =
                     strings = settingStrings("piko_newx_filter_promoted_posts_title", summary = "piko_newx_filter_promoted_posts_summary"),
                     order = 100,
                     defaultValue = true,
+                )
+                toggle(
+                    id = "newx.content.hide_paid_partnerships",
+                    strings = settingStrings("piko_newx_hide_paid_partnerships_title", summary = "piko_newx_hide_paid_partnerships_summary"),
+                    order = 110,
+                    defaultValue = false,
                 )
             }
         }
