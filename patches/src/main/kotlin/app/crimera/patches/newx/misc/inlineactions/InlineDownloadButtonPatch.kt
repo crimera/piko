@@ -304,6 +304,7 @@ val newXInlineDownloadButtonPatch =
                 resolvedNewXTimelineModels(),
             )
             patchInlineActionKindOverride(entryModels, kindOverrideModels)
+            patchGalleryActionRailDownload(entryModels, downloadModels)
             val applicationOnCreate = newXInitHook.fingerprint.method
             applicationOnCreate.insertHook(0, relocateBranchTargets = false) {
                 invokeStatic(
