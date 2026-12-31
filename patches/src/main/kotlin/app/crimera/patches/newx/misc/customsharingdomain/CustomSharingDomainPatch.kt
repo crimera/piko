@@ -1,5 +1,9 @@
 package app.crimera.patches.newx.misc.customsharingdomain
 
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.common.isObjectDescriptor
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
+import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
@@ -49,8 +53,6 @@ private const val REWRITE_PROFILE_URL_METHOD =
     "$SHARE_URL_RESOLVER_DESCRIPTOR->rewriteProfileUrl(Ljava/lang/String;Ljava/lang/Object;)Ljava/lang/String;"
 private const val CUSTOM_DOMAIN_VALIDATOR_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/CustomSharingDomainValidator;"
-private const val SHARE_SHEET_DESCRIPTOR_PREFIX = "Lcom/x/dms/components/sharesheet/"
-private const val NAVIGATION_DESCRIPTOR_PREFIX = "Lcom/x/navigation/"
 private const val PROFILE_MODEL_DESCRIPTOR_PREFIX = "Lcom/x/models/profile/"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val SHARE_STATUS_URL_PREFIX = "https://x.com/i/status/"
@@ -66,13 +68,17 @@ private data class ShareIntentCallSite(
 )
 
 private object ShareSheetUrlConstructorFingerprint : Fingerprint(
-    definingClass = SHARE_SHEET_DESCRIPTOR_PREFIX,
+    name = "<init>",
     returnType = "V",
     filters = listOf(string(SHARE_STATUS_URL_PREFIX)),
 )
 
+/** Takes the URL, then the package name; the URL is the first String whatever surrounds it. */
 private object MovedShareIntentBuilderFingerprint : Fingerprint(
-    parameters = listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR),
+    custom = { method, _ ->
+        val (strings, auxiliary) = method.parameterDescriptors().partition { it == STRING_DESCRIPTOR }
+        strings.size == 2 && auxiliary.none(String::isObjectDescriptor)
+    },
     returnType = INTENT_DESCRIPTOR,
     filters = listOf(
         string(SEND_ACTION),
@@ -80,14 +86,12 @@ private object MovedShareIntentBuilderFingerprint : Fingerprint(
             definingClass = INTENT_DESCRIPTOR,
             name = "<init>",
             parameters = listOf(STRING_DESCRIPTOR),
-            location = MatchAfterImmediately(),
         ),
         string(EXTRA_TEXT),
         methodCall(
             definingClass = INTENT_DESCRIPTOR,
             name = "putExtra",
             parameters = listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR),
-            location = MatchAfterImmediately(),
         ),
     ),
 )
@@ -96,7 +100,6 @@ private object MovedShareIntentBuilderFingerprint : Fingerprint(
  * construct an Intent without passing through the common share-Intent builder. */
 private object ShareAttributionUrlBuilderFingerprint : Fingerprint(
     returnType = STRING_DESCRIPTOR,
-    parameters = listOf(STRING_DESCRIPTOR, "L"),
     filters = listOf(
         // Attribution source code.
         methodCall(name = "getCode", parameters = emptyList(), returnType = STRING_DESCRIPTOR),
@@ -106,12 +109,14 @@ private object ShareAttributionUrlBuilderFingerprint : Fingerprint(
         methodCall(
             opcode = Opcode.INVOKE_STATIC,
             returnType = STRING_DESCRIPTOR,
-            location = MatchAfterImmediately(),
         ),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT),
     ),
-    custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) },
+    custom = { method, _ ->
+        val objects = method.parameterDescriptors().filter(String::isObjectDescriptor)
+        AccessFlags.STATIC.isSet(method.accessFlags) && objects.size == 2 && objects.count { it == STRING_DESCRIPTOR } == 1
+    },
 )
 
 /** Post share Intent builder owning status URL construction (12.28+ static helper). */
@@ -123,7 +128,6 @@ private object ShareImplIntentBuilderFingerprint : Fingerprint(
 
 /** URL getter used by post-detail navigation and quote/interactor links. */
 private object PostNavigationUrlFingerprint : Fingerprint(
-    definingClass = NAVIGATION_DESCRIPTOR_PREFIX,
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     filters = listOf(
@@ -131,13 +135,12 @@ private object PostNavigationUrlFingerprint : Fingerprint(
         // Builds the returned URL from the status URL prefix.
         methodCall(returnType = STRING_DESCRIPTOR),
         opcode(Opcode.MOVE_RESULT_OBJECT, location = MatchAfterImmediately()),
-        opcode(Opcode.RETURN_OBJECT, location = MatchAfterImmediately()),
+        opcode(Opcode.RETURN_OBJECT),
     ),
 )
 
 /** Profile URL route whose model carries the account ID alongside its mutable handle. */
 private object ProfileNavigationUrlFingerprint : Fingerprint(
-    definingClass = NAVIGATION_DESCRIPTOR_PREFIX,
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     filters = listOf(
@@ -150,14 +153,12 @@ private object ProfileNavigationUrlFingerprint : Fingerprint(
 )
 
 private object ProfileUserStringFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     filters = listOf(string("ProfileUser(id=")),
 )
 
 private object ProfileShareUrlFingerprint : Fingerprint(
-    definingClass = "Lcom/x/share/api/",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     filters = listOf(string("https://x.com/")),
@@ -293,7 +294,8 @@ private fun hookHelperCallSites(shareClassDescriptor: String, helperMethod: Muta
             ) return@mapIndexedNotNull null
             val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
             if (!reference.matches(helperMethod)) return@mapIndexedNotNull null
-            val urlRegister = instruction.registersUsed.firstOrNull()
+            val urlParameter = reference.parameterTypes.indexOfFirst { it.toString() == STRING_DESCRIPTOR }
+            val urlRegister = instruction.argumentRegister(reference, urlParameter)
                 ?: throw PatchException("NewX share Intent call has no URL argument: $method")
             ShareIntentCallSite(index, urlRegister)
         }.orEmpty()
@@ -448,7 +450,6 @@ private fun List<Instruction>.instructionOffsets(): Pair<IntArray, Map<Int, Int>
 
 private fun MutableMethod.findStatusUrlResultIndices(): List<Int> {
     val methodInstructions = instructions
-    val (offsets, indexByOffset) = methodInstructions.instructionOffsets()
     return methodInstructions.mapIndexedNotNull { index, instruction ->
         if (instruction.opcode != Opcode.CONST_STRING && instruction.opcode != Opcode.CONST_STRING_JUMBO) {
             return@mapIndexedNotNull null
@@ -457,15 +458,8 @@ private fun MutableMethod.findStatusUrlResultIndices(): List<Int> {
         if (reference.string != SHARE_STATUS_URL_PREFIX) return@mapIndexedNotNull null
         val markerRegister = (instruction as? OneRegisterInstruction)?.registerA
             ?: throw PatchException("Expected a one-register status URL prefix in $this at instruction $index")
-        val successorIndex = index + 1
-        val successor = methodInstructions.getOrNull(successorIndex)
+        val builderIndex = nextUseOf(markerRegister, index)
             ?: throw PatchException("Expected status URL prefix to be followed by a static builder invoke in $this at instruction $index")
-        val builderIndex = when (successor.opcode) {
-            Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32 ->
-                indexByOffset[offsets[successorIndex] + (successor as OffsetInstruction).codeOffset]
-                    ?: throw PatchException("Expected status URL goto to resolve to a static builder invoke in $this at instruction $successorIndex")
-            else -> successorIndex
-        }
         val builder = methodInstructions.getOrNull(builderIndex)
         if (builder?.opcode != Opcode.INVOKE_STATIC && builder?.opcode != Opcode.INVOKE_STATIC_RANGE) {
             throw PatchException("Expected status URL prefix to be followed by a static builder invoke in $this at instruction $index")

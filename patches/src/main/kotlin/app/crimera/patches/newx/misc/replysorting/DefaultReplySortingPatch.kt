@@ -6,6 +6,7 @@
 
 package app.crimera.patches.newx.misc.replysorting
 
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
@@ -39,7 +40,6 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.getReference
-import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
@@ -141,7 +141,6 @@ private fun Method.signatureKey(): String =
  * 12.46.1 delegates the default seed to a Kotlin `$default` factory bridge.
  */
 private object NewXComposeReplySortingFingerprint : Fingerprint(
-    definingClass = "Lcom/x/postdetail/",
     strings = listOf("timelineRepository"),
     name = "invokeSuspend",
     returnType = "Ljava/lang/Object;",
@@ -178,7 +177,7 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
             }
             val reference = instruction.getReference<MethodReference>() ?: continue
             val parameters = reference.parameterTypes.map(CharSequence::toString)
-            if (parameters.size < 2 || parameters.last() != "I") continue
+            if (parameters.size < 2 || "I" !in parameters) continue
 
             val owner = classDefByOrNull(reference.definingClass) ?: continue
             val callee =
@@ -188,13 +187,6 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
                 ) ?: continue
             val calleeCode = callee.implementation?.instructions?.toList() ?: continue
             val calleeOffsets = calleeCode.runningFold(0) { offset, insn -> offset + insn.codeUnits }
-
-            val maskParamIndex = parameters.lastIndex
-            val maskParamSlot =
-                parameters.take(maskParamIndex).sumOf { type ->
-                    if (type == "J" || type == "D") 2 else 1
-                }
-            val maskCalleeRegister = callee.p0Register + maskParamSlot
 
             val sgetMatches =
                 calleeCode.withIndex().filter { (_, insn) ->
@@ -214,6 +206,8 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
                     candidates = parameters.indices.filter { parameters[it] == enumClass },
                 ) ?: continue
 
+            // The default mask is the Int whose single bit guards the Relevance seed; other Ints are auxiliary.
+            val maskParameters = parameters.indices.filter { parameters[it] == "I" }
             val defaultBits =
                 (0 until sgetMatch.index).mapNotNull { andIndex ->
                     val andInsn = calleeCode[andIndex]
@@ -223,7 +217,10 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
                         return@mapNotNull null
                     }
                     val twoReg = andInsn as? TwoRegisterInstruction ?: return@mapNotNull null
-                    if (twoReg.registerB != maskCalleeRegister) return@mapNotNull null
+                    val maskParameter =
+                        maskParameters.singleOrNull { parameter ->
+                            callee.provesParameterValue(andIndex, twoReg.registerB, callee.parameterRegister(parameter))
+                        } ?: return@mapNotNull null
                     val bit = (andInsn as? NarrowLiteralInstruction)?.narrowLiteral ?: return@mapNotNull null
                     if (bit <= 0 || (bit and (bit - 1)) != 0) return@mapNotNull null
                     val branchIndex = andIndex + 1
@@ -234,9 +231,9 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
                     }
                     val branchOffset = (branchInsn as? OffsetInstruction)?.codeOffset ?: return@mapNotNull null
                     val targetOffset = calleeOffsets[branchIndex] + branchOffset
-                    bit.takeIf { targetOffset > calleeOffsets[sgetMatch.index] }
+                    (maskParameter to bit).takeIf { targetOffset > calleeOffsets[sgetMatch.index] }
                 }
-            val defaultBit =
+            val (maskParamIndex, defaultBit) =
                 requireAtMostOne(
                     label = "NewX reply sorting \$default mask bit in $reference",
                     candidates = defaultBits.distinct(),
@@ -272,7 +269,6 @@ private fun findDefaultRepositorySeedCalls(repositoryMethod: Method): List<Defau
 
 // R8 extracts the selection body into a typed post-detail method.
 private fun replySortingSelectionMethodFingerprint(enumClass: String) = Fingerprint(
-    definingClass = "Lcom/x/postdetail/",
     returnType = "V",
     parameters = listOf(enumClass),
     isStatic = false,
@@ -285,7 +281,6 @@ private fun replySortingSelectionMethodFingerprint(enumClass: String) = Fingerpr
  * from `TimelineRankingMode.Relevance`.
  */
 private object NewXPostDetailReplyRankingModeFingerprint : Fingerprint(
-    definingClass = "Lcom/x/postdetail/",
     name = "<init>",
     returnType = "V",
     filters =
@@ -299,7 +294,6 @@ private object NewXPostDetailReplyRankingModeFingerprint : Fingerprint(
  * `TimelineRankingMode.Relevance` seed and logged with these two strings.
  */
 private object NewXComposeReplySortingPrefetchFingerprint : Fingerprint(
-    definingClass = "Lcom/x/postdetail/",
     name = "<init>",
     returnType = "V",
     // Filters match in instruction order: the supersede log precedes the request it builds.

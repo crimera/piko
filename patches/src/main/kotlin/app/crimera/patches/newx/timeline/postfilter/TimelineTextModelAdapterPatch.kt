@@ -44,7 +44,6 @@ private const val NO_CONTEXTUAL_LABEL = "piko_newx_no_contextual_result"
 private const val NULL_VALUE_LABEL = "piko_newx_null_value"
 
 private object PostEntityListModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -52,7 +51,6 @@ private object PostEntityListModelFingerprint : Fingerprint(
 )
 
 private object MentionEntityModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -60,7 +58,6 @@ private object MentionEntityModelFingerprint : Fingerprint(
 )
 
 private object MinimalUserModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),

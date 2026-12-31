@@ -6,6 +6,7 @@
 
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.readsParameter
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
@@ -36,12 +37,11 @@ private const val MAP_DESCRIPTOR = "Ljava/util/Map;"
  */
 private object PollBindingValueFingerprint : Fingerprint(
     isStatic = true,
-    definingClass = "Lcom/x/cards/impl/poll/",
     returnType = STRING_DESCRIPTOR,
     filters = listOf(string("choice")),
     custom = { method, _ ->
         val params = method.parameterDescriptors()
-        params.count { it == "I" } == 1 &&
+        "I" in params &&
             params.count { it == STRING_DESCRIPTOR } == 1 &&
             params.count { it == MAP_DESCRIPTOR } == 1
     },
@@ -85,7 +85,7 @@ val newXShowPollResultsPatch =
             val params = method.parameterDescriptors()
             val indexParam = requireExactlyOne(
                 "NewX poll binding-value int index parameter in ${match.originalMethod}",
-                params.indices.filter { params[it] == "I" },
+                params.indices.filter { params[it] == "I" && match.originalMethod.readsParameter(it) },
             )
             val keyParam = params.indexOf(STRING_DESCRIPTOR)
             val mapParam = params.indexOf(MAP_DESCRIPTOR)

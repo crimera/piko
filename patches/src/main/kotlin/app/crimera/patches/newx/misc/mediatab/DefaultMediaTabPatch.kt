@@ -6,6 +6,9 @@
 
 package app.crimera.patches.newx.misc.mediatab
 
+import app.morphe.patcher.patch.classDefByOrNull
+import com.android.tools.smali.dexlib2.iface.Method
+import app.morphe.patcher.fieldAccess
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.featureflags.featureFlagPatch
 import app.crimera.patches.newx.settings.Categories
@@ -27,7 +30,6 @@ import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -55,16 +57,17 @@ private const val MEDIA_TAB_RESOLVER_METHOD_DESCRIPTOR =
  * configured default also wins on the deferred path.
  */
 
-/** True when [classDef] is a combined timeline component (implements the combined-timeline contract). */
-private fun isCombinedTimelineComponent(classDef: ClassDef) =
-    classDef.interfaces.any { it.startsWith("Lcom/x/profile/timeline/") }
-
-/** True when the refactored component takes `(tabTypes, initialSubTab, ...)`. */
-private fun hasTabTypesAndInitialSubTab(parameterTypes: List<CharSequence>) =
-    parameterTypes.size >= 3 &&
-        parameterTypes[0].toString() == "Ljava/util/List;" &&
-        parameterTypes[1].toString().startsWith("Lcom/x/profile/") &&
-        parameterTypes[1].toString().endsWith(";")
+/**
+ * True for the profile timeline component's constructor `(tabTypes, initialSubTab, ...)`, the only one
+ * that takes a list and a selection of it, seeds a post-sorting Boolean and keeps the selection.
+ */
+internal fun Method.isProfileTimelineConstructor(): Boolean {
+    if (name != "<init>" || parameterTypes.size < 3 || parameterTypes[0].toString() != "Ljava/util/List;") return false
+    val tabType = parameterTypes[1].toString()
+    if (!tabType.startsWith("L") || classDefByOrNull(tabType) == null) return false
+    val instructions = implementation?.instructions?.toList() ?: return false
+    return instructions.any(::isBooleanFalse) && instructions.any { isPendingSubTabStore(it, tabType) }
+}
 
 /** True when [instruction] is the `MutableStateFlow(seedValue)` factory call. */
 private fun isFlowSeed(instruction: Instruction) =
@@ -116,11 +119,12 @@ private fun resolverInvoke(register: Int) =
 
 /** The combined component seeds its selected-sub-tab flow from the initial-sub-tab parameter. */
 private object NewXCombinedProfileTimelineInitialSubTabFingerprint : Fingerprint(
-    definingClass = "Lcom/x/profile/timeline/",
-    custom = { method, classDef ->
-        method.name == "<init>" &&
-            isCombinedTimelineComponent(classDef) &&
-            hasTabTypesAndInitialSubTab(method.parameterTypes) &&
+    name = "<init>",
+    filters = listOf(
+        fieldAccess(opcode = Opcode.SGET_OBJECT, smali = "Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;"),
+    ),
+    custom = { method, _ ->
+        method.isProfileTimelineConstructor() &&
             method.implementation?.let { implementation ->
                 val instructions = implementation.instructions.toList()
                 instructions.indices.any { index -> isInitialSubTabSeed(instructions, index) }

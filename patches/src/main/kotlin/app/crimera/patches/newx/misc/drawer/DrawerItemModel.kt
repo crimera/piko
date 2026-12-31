@@ -1,5 +1,10 @@
 package app.crimera.patches.newx.misc.drawer
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import app.crimera.patches.common.scopedMatchAllOrNull
+import app.morphe.patcher.literal
+import app.morphe.patcher.Fingerprint
 import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.requireAtMostOne
@@ -35,13 +40,13 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference
 
-private const val DRAWER_SCOPE = "Lcom/x/main/drawer/"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val INTRINSICS_ARE_EQUAL =
     "Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z"
 private const val PROFILE_TITLE_RESOURCE = "drawer_profile_title"
+private const val SETTINGS_TITLE_RESOURCE = "drawer_settings_title"
 
 /** One item class dispatched by the title and icon mappers. */
 internal data class DrawerItemBranch(
@@ -112,30 +117,45 @@ internal data class DrawerItemModel(
 /** Resolves the drawer item model and fails closed when no item title mapper is present. */
 internal fun requireDrawerItemModel(): DrawerItemModel {
     val profileTitleId = resourceId(ResourceType.STRING, PROFILE_TITLE_RESOURCE).toInt()
-    val drawerClasses = buildList { classDefForEach { if (it.type.startsWith(DRAWER_SCOPE)) add(it) } }
-    return resolveDrawerItemModel(drawerClasses, profileTitleId)
+    val settingsTitleId = resourceId(ResourceType.STRING, SETTINGS_TITLE_RESOURCE).toInt()
+    val iconType = resolveNewXIconDescriptor()
+    // The title mapper names the package that holds the drawer composables in this release.
+    val titleMapper =
+        requireExactlyOne(
+            "NewX drawer item title mapper",
+            Fingerprint(
+                returnType = STRING_DESCRIPTOR,
+                filters = listOf(literal(profileTitleId)),
+                // The large-screen rail also titles Profile, but only the drawer has a settings item.
+                custom = { method, _ ->
+                    method.isDrawerTitleMapper() && method.code().any { it.narrowLiteralOrNull() == settingsTitleId }
+                },
+            ).scopedMatchAllOrNull().orEmpty(),
+        ) { it.originalMethod.toSmaliDescriptor() }
+    val drawerScope = titleMapper.originalClassDef.type.substringBeforeLast('/') + "/"
+    val drawerClasses = buildList { classDefForEach { if (it.type.startsWith(drawerScope)) add(it) } }
+    return resolveDrawerItemModel(iconType, drawerScope, drawerClasses, titleMapper.originalMethod, profileTitleId)
 }
 
+private fun Method.isDrawerTitleMapper(): Boolean =
+    isStaticMethod() &&
+        parameterDescriptors().count { it == COMPOSER_DESCRIPTOR } == 1
+
 private fun resolveDrawerItemModel(
+    iconType: String,
+    drawerScope: String,
     drawerClasses: List<com.android.tools.smali.dexlib2.iface.ClassDef>,
+    titleMapper: Method,
     profileTitleId: Int,
 ): DrawerItemModel {
-    val iconType = resolveNewXIconDescriptor()
     val stringNamespace = profileTitleId ushr 16
     val drawerMethods = drawerClasses.flatMap { classDef -> classDef.methods.map { classDef to it } }
     val methodsByDescriptor = drawerMethods.map { it.second }.associateBy { it.toSmaliDescriptor() }
 
-    val titleMappers =
-        drawerMethods.mapNotNull { (classDef, method) ->
-            if (!method.isStaticMethod() ||
-                method.returnType != STRING_DESCRIPTOR ||
-                method.parameterDescriptors().count { it == COMPOSER_DESCRIPTOR } != 1 ||
-                method.code().none { it.narrowLiteralOrNull() == profileTitleId }
-            ) return@mapNotNull null
-            method.dispatchedItemParameterIndex()?.let { Triple(classDef, method, it) }
-        }
-    val (ownerClassDef, titleMapper, titleItemIndex) =
-        requireExactlyOne("NewX drawer item title mapper", titleMappers) { it.second.toSmaliDescriptor() }
+    val ownerClassDef = drawerClasses.single { it.type == titleMapper.definingClass }
+    val titleItemIndex =
+        titleMapper.dispatchedItemParameterIndex()
+            ?: throw PatchException("NewX drawer item title mapper dispatches on no item: ${titleMapper.toSmaliDescriptor()}")
     val itemBaseType = titleMapper.parameterDescriptors()[titleItemIndex]
 
     val iconMappers =
@@ -212,7 +232,7 @@ private fun resolveDrawerItemModel(
             }
         }.distinctBy { it.toSmaliDescriptor() }
             .filter { callee ->
-                callee.definingClass.startsWith(DRAWER_SCOPE) &&
+                callee.definingClass.startsWith(drawerScope) &&
                     callee.returnType == "V" &&
                     callee.parameterTypes.count { it.toString() == STRING_DESCRIPTOR } == 1
             }
@@ -253,7 +273,7 @@ private fun resolveDrawerItemModel(
                     val instruction = code[index]
                     if (!instruction.isStaticInvoke()) return@mapNotNull null
                     val renderer = instruction.getReference<MethodReference>() ?: return@mapNotNull null
-                    if (!renderer.definingClass.startsWith(DRAWER_SCOPE) || renderer.returnType != "V") {
+                    if (!renderer.definingClass.startsWith(drawerScope) || renderer.returnType != "V") {
                         return@mapNotNull null
                     }
                     val rendererParameters = renderer.parameterDescriptorList()
@@ -394,7 +414,6 @@ internal fun String.toJavaClassName(): String = removePrefix("L").removeSuffix("
 internal fun MethodReference.isSnapshotRowRenderer(iconType: String): Boolean {
     val parameters = parameterTypes.map(CharSequence::toString)
     return returnType == "V" &&
-        definingClass.startsWith(DRAWER_SCOPE) &&
         parameters.count { it == STRING_DESCRIPTOR } == 1 &&
         parameters.count { it == iconType } == 1 &&
         parameters.count { it == FUNCTION0_DESCRIPTOR } == 1 &&
@@ -550,14 +569,16 @@ private fun CodeLayout.isNullFallbackOf(
     targetRegister: Int,
     method: Method,
 ): Boolean {
-    val nullCheckIndex = moveIndex + 1
-    val fallbackIndex = moveIndex + 2
-    val nullCheck = instructions.getOrNull(nullCheckIndex) ?: return false
-    val fallback = instructions.getOrNull(fallbackIndex) ?: return false
+    val nullCheckIndex = method.nextUseOf(register, moveIndex) ?: return false
+    val nullCheck = instructions[nullCheckIndex]
+    if (nullCheck.opcode != Opcode.IF_NEZ) return false
+    val joinIndex = branchTargetIndex(nullCheckIndex) ?: return false
+    // The null arm only loads the fallback before it joins.
+    val fallbackIndex =
+        (nullCheckIndex + 1 until joinIndex).singleOrNull { instructions[it].destinationRegisterOrNull() != null } ?: return false
+    val fallback = instructions[fallbackIndex]
     val isShape =
-        nullCheck.opcode == Opcode.IF_NEZ &&
-            (nullCheck as OneRegisterInstruction).registerA == register &&
-            branchTargetIndex(nullCheckIndex) == fallbackIndex + 1 &&
+        (nullCheckIndex + 1 until joinIndex).none { instructions[it] is OffsetInstruction } &&
             fallback.opcode == Opcode.SGET_OBJECT &&
             (fallback as OneRegisterInstruction).registerA == register &&
             fallback.getReference<FieldReference>() != null

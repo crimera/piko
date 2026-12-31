@@ -52,7 +52,6 @@ private object TimelineItemsImmutableListConverterFingerprint : Fingerprint(
 )
 
 private object TimelinePostModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -60,7 +59,6 @@ private object TimelinePostModelFingerprint : Fingerprint(
 )
 
 private object TimelineModuleModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -68,7 +66,6 @@ private object TimelineModuleModelFingerprint : Fingerprint(
 )
 
 private object TimelineModuleItemModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -76,20 +73,15 @@ private object TimelineModuleItemModelFingerprint : Fingerprint(
 )
 
 private object VerticalConversationModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelinemodule/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
     filters = listOf(string("VerticalConversation(allTweetIds=")),
 )
 
-private object ClientEventInfoModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
-    name = "toString",
-    returnType = STRING_DESCRIPTOR,
-    parameters = emptyList(),
-    filters = listOf(string("ClientEventInfo(component=")),
-)
+// The onboarding thrift model shares the class name but has no entity token.
+private val clientEventInfoModelFingerprint
+    get() = toStringModelFingerprint("ClientEventInfo", "component", "entityToken")
 
 internal data class ModuleConstructorParam(
     val slotOffset: Int,
@@ -154,7 +146,7 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
     val moduleItemMatch = TimelineModuleItemModelFingerprint.requireSingle("timeline module-item model")
     val verticalConversationMatch =
         VerticalConversationModelFingerprint.requireSingle("vertical-conversation display model")
-    val clientEventInfoMatch = ClientEventInfoModelFingerprint.requireSingle("client-event-info model")
+    val clientEventInfoMatch = clientEventInfoModelFingerprint.requireSingle("client-event-info model")
 
     val postClass = postMatch.originalClassDef
     val moduleClass = moduleMatch.originalClassDef

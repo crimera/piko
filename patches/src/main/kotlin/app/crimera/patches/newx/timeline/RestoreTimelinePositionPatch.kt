@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.SettingReadRegisterConstraint
@@ -157,7 +158,6 @@ private const val RESTORE_ANCHOR_NOT_FOUND_LABEL = "piko_newx_restore_anchor_not
 private const val RESTORE_ANCHOR_CONSUME_LABEL = "piko_newx_restore_anchor_consume"
 
 private object NewXUserIdentifierSerializerFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "<clinit>",
     strings = listOf("com.x.models.UserIdentifier"),
 )
@@ -294,7 +294,6 @@ private fun requireSafeSaveEntryInitialization(method: MutableMethod) {
 }
 
 private object NewXHomeStartTrimFingerprint : Fingerprint(
-    definingClass = "Lcom/x/repositories/urt/",
     filters =
         listOf(
             string(HOME_START_TRIM_MIN_ENTRIES_SWITCH),
@@ -309,7 +308,6 @@ private object NewXHomeStartTrimFingerprint : Fingerprint(
 )
 
 private object NewXScrollPositionHolderFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/",
     name = "toString",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
@@ -322,7 +320,6 @@ private object NewXScrollPositionHolderFingerprint : Fingerprint(
 
 private fun scrollPositionGetterFingerprint(holderDescriptor: String) =
     Fingerprint(
-        definingClass = "Lcom/x/urt/",
         parameters = emptyList(),
         returnType = holderDescriptor,
         filters =
@@ -582,7 +579,7 @@ val restoreTimelinePositionPatch =
                                 val ref = insn.getReference<MethodReference>() ?: return@filter false
                                 val params = ref.parameterTypes.map(CharSequence::toString)
                                 params.size == 1 &&
-                                    params[0].startsWith("Lcom/x/models/timelines/") &&
+                                    params[0].startsWith("L") &&
                                     ref.returnType == "Z"
                             },
                         )
@@ -953,9 +950,12 @@ val restoreTimelinePositionPatch =
                     val holderRegister =
                         (indexedInstruction.value as? OneRegisterInstruction)?.registerA
                         ?: return@filter false
-                    val constructor = getterMethod.instructions.getOrNull(indexedInstruction.index + 1)
-                    val returnedHolder = getterMethod.instructions.getOrNull(indexedInstruction.index + 2)
-                    constructor?.opcode == Opcode.INVOKE_DIRECT &&
+                    val constructorIndex =
+                        getterMethod.nextUseOf(holderRegister, indexedInstruction.index) ?: return@filter false
+                    val constructor = getterMethod.instructions[constructorIndex]
+                    val returnedHolder =
+                        getterMethod.nextUseOf(holderRegister, constructorIndex)?.let(getterMethod.instructions::get)
+                    constructor.opcode == Opcode.INVOKE_DIRECT &&
                         constructor.getReference<MethodReference>()?.toString() == holderConstructorReference &&
                         returnedHolder?.opcode == Opcode.RETURN_OBJECT &&
                         (returnedHolder as? OneRegisterInstruction)?.registerA == holderRegister
@@ -1155,7 +1155,9 @@ val restoreTimelinePositionPatch =
                                 ?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) }
                                 ?: (getValue.opcode == Opcode.INVOKE_INTERFACE)
                         val stateType = stateCast.getReference<TypeReference>()?.type ?: return@mapNotNull null
-                        if (!stateType.startsWith("Lcom/x/urt/")) return@mapNotNull null
+                        if (classDefByOrNull(stateType)?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) } != true) {
+                            return@mapNotNull null
+                        }
                         Triple(flowField, getValueReference, stateType) to ownerIsInterface
                     }.distinctBy { (read, _) -> "${read.first}|${read.second}|${read.third}" },
                 )
@@ -1198,7 +1200,6 @@ val restoreTimelinePositionPatch =
                 requireAtMostOne(
                     "NewX TimelineResumePosition class",
                     Fingerprint(
-                        definingClass = "Lcom/x/urt/",
                         name = "toString",
                         parameters = emptyList(),
                         returnType = STRING_DESCRIPTOR,
@@ -1489,7 +1490,6 @@ val restoreTimelinePositionPatch =
                 requireExactlyOne(
                     "NewX RegularItem row-key class",
                     Fingerprint(
-                        definingClass = "Lcom/x/urt/",
                         name = "toString",
                         parameters = emptyList(),
                         returnType = STRING_DESCRIPTOR,
@@ -1801,7 +1801,6 @@ val restoreTimelinePositionPatch =
                         val params = method.parameterTypes.map(CharSequence::toString)
                         if (params.size != 2 || params[0] != "I") return@mapNotNull null
                         val candidateType = params[1]
-                        if (!candidateType.startsWith("Lcom/x/models/timelines/items/")) return@mapNotNull null
                         val candidateDef = classDefByOrNull(candidateType) ?: return@mapNotNull null
                         candidateType.takeIf { AccessFlags.INTERFACE.isSet(candidateDef.accessFlags) }
                     }.distinct()

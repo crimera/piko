@@ -1,5 +1,7 @@
 package app.crimera.patches.newx.misc.bookmarks
 
+import app.crimera.patches.common.isObjectDescriptor
+import app.crimera.patches.common.isAssignableTo
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
@@ -114,7 +116,6 @@ private const val DID_LONG_CLICK_INLINE_ACTION_LABEL = "DidLongClickInlineAction
 private const val DID_CLICK_INLINE_ACTION_LABEL = "DidClickInlineActionEntry(inlineActionEntry="
 
 private object DidLongClickInlineActionEntryFingerprint : Fingerprint(
-    definingClass = "Lcom/x/inlineactionbar/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -122,7 +123,6 @@ private object DidLongClickInlineActionEntryFingerprint : Fingerprint(
 )
 
 private object DidClickInlineActionEntryFingerprint : Fingerprint(
-    definingClass = "Lcom/x/inlineactionbar/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -154,7 +154,6 @@ private object MediaGalleryReferrerSerializerFingerprint : Fingerprint(
 
 /** The root component's trace label for its child factory; the per-tab stacks use other args. */
 private object RootChildFactoryFingerprint : Fingerprint(
-    definingClass = "Lcom/x/",
     filters = listOf(string(ROOT_NAVIGATION_ARGS_DESCRIPTOR, comparison = StringComparisonType.CONTAINS)),
 )
 
@@ -163,7 +162,6 @@ private object PostDetailRepositoryFingerprint : Fingerprint(
 )
 
 private object NotePostContentFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -171,7 +169,6 @@ private object NotePostContentFingerprint : Fingerprint(
 )
 
 private object MinimalUserFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -280,9 +277,14 @@ val newXBookmarkFoldersPatch =
             )
 
             val safeNavigateTo = resolveSafeNavigateTo()
-            val navigatorInterface = safeNavigateTo.parameterTypes[0].toString()
-            val navArgsInterface = safeNavigateTo.parameterTypes[1].toString()
             val postDetailFromIdCtor = resolvePostDetailFromIdConstructor()
+            // The route argument is the one a concrete route can be passed as; the other is the navigator.
+            val (navArgsTypes, navigatorTypes) =
+                safeNavigateTo.parameterTypes.map(CharSequence::toString).filter(String::isObjectDescriptor)
+                    .partition { type -> isAssignableTo(postDetailFromIdCtor.definingClass, type) }
+            val navArgsInterface = requireExactlyOne("NewX safeNavigateTo route parameter in $safeNavigateTo", navArgsTypes)
+            val navigatorInterface =
+                requireExactlyOne("NewX safeNavigateTo navigator parameter in $safeNavigateTo", navigatorTypes)
             patchNavigateToPostBridge(
                 bridgeClass = bridgeClass,
                 safeNavigateTo = safeNavigateTo,
@@ -574,8 +576,9 @@ private fun resolveSafeNavigateTo(): MethodReference {
         SafeNavigateToFingerprint.scopedMatchAll(),
     )
     val method = match.originalMethod
-    val params = method.parameterDescriptors()
-    if (!AccessFlags.STATIC.isSet(method.accessFlags) || params.size != 3 || params[2] != "Z") {
+    // The bridges call this method themselves, so a parameter without a known role fails closed.
+    val (objects, flags) = method.parameterDescriptors().partition(String::isObjectDescriptor)
+    if (!AccessFlags.STATIC.isSet(method.accessFlags) || objects.size != 2 || flags != listOf("Z")) {
         throw PatchException("NewX safeNavigateTo has unexpected signature: $method")
     }
     return ImmutableMethodReference.of(method)
@@ -629,7 +632,8 @@ private fun Block.emitSafeNavigateTo(
     checkCast(1, navigatorInterface)
     checkCast(0, navArgsInterface)
     constInt(2, 0)
-    invokeStatic(safeNavigateTo, 1, 0, 2)
+    val arguments = mapOf(navigatorInterface to 1, navArgsInterface to 0, "Z" to 2)
+    invokeStatic(safeNavigateTo, *safeNavigateTo.parameterTypes.map { arguments.getValue(it.toString()) }.toIntArray())
     returnVoid()
 }
 
@@ -1268,7 +1272,7 @@ private fun resolvePostDetailArgsDescriptors(fromIdDescriptor: String, navArgsIn
     val fromIdClass = classDefByOrNull(fromIdDescriptor)
         ?: throw PatchException("NewX PostDetailArgs.FromId class not found: $fromIdDescriptor")
     return (listOfNotNull(fromIdDescriptor, fromIdClass.superclass) + fromIdClass.interfaces)
-        .filter { it.startsWith("Lcom/x/navigation/") && it != navArgsInterface }
+        .filter { it != navArgsInterface && classDefByOrNull(it) != null }
         .toSet()
 }
 
@@ -1278,7 +1282,6 @@ private fun resolveScreenFactory(
     navigatorInterface: String,
 ): ResolvedScreenFactory {
     val candidates = Fingerprint(
-        definingClass = "Lcom/x/",
         custom = { method, _ ->
             if (AccessFlags.STATIC.isSet(method.accessFlags)) return@Fingerprint false
             if (method.name == "<init>" || method.returnType == "V") return@Fingerprint false
@@ -1541,7 +1544,6 @@ private fun patchSubscribeComponentLifecycleBridge(
 private fun resolveInlineActionEventHandler(longClickEventDescriptor: String): MutableMethod {
     val matches =
         Fingerprint(
-            definingClass = "Lcom/x/inlineactionbar/",
             returnType = "V",
             custom = { method, _ ->
                 AccessFlags.STATIC.isSet(method.accessFlags) &&

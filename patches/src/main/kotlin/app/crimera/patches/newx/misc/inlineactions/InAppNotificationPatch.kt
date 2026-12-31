@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.inlineactions
 
+import app.morphe.patcher.patch.PatchException
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.models.requireSingle
@@ -27,9 +28,6 @@ private const val BRIDGE_DESCRIPTOR =
     "Lapp/morphe/extension/newx/misc/NewXInAppNotification;"
 private const val BRIDGE_FACADE_FIELD =
     "$BRIDGE_DESCRIPTOR->facade:Ljava/lang/Object;"
-private const val API_SCOPE = "Lcom/x/inappnotification/api/"
-private const val IMPL_SCOPE = "Lcom/x/inappnotification/impl/"
-private const val MODEL_SCOPE = "Lcom/x/models/"
 private const val COROUTINE_SCOPE = "Lkotlinx/coroutines/"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
@@ -68,7 +66,6 @@ private data class ResolvedNotificationRuntime(
  * fallback, so a notification facade that is not ready at runtime cannot lose a status message.
  */
 private object InAppNotificationApiModelFingerprint : Fingerprint(
-    definingClass = API_SCOPE,
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -97,7 +94,6 @@ private fun resolveNotificationRuntime(): ResolvedNotificationRuntime {
     val baseDescriptor = apiConstructor.parameterTypes[0].toString()
 
     val literalClass = Fingerprint(
-        definingClass = MODEL_SCOPE,
         name = "toString",
         returnType = STRING_DESCRIPTOR,
         parameters = emptyList(),
@@ -143,12 +139,9 @@ private fun resolveNotificationRuntime(): ResolvedNotificationRuntime {
 private fun isApiConstructorShape(parameters: List<String>): Boolean {
     if (parameters.size < 10) return false
     val last = parameters.lastIndex
-    return parameters[0].startsWith(MODEL_SCOPE) &&
-        parameters[1].startsWith(API_SCOPE) &&
-        parameters[2].startsWith(API_SCOPE) &&
-        parameters[3] == LIST_DESCRIPTOR &&
-        parameters[4].startsWith(MODEL_SCOPE) &&
-        (5 until last - 1).all { index -> parameters[index].startsWith(API_SCOPE) } &&
+    fun isModel(type: String) = type.startsWith("L") && type != LIST_DESCRIPTOR && type != STRING_DESCRIPTOR
+    return parameters[3] == LIST_DESCRIPTOR &&
+        (0 until last - 1).all { index -> index == 3 || isModel(parameters[index]) } &&
         parameters[last - 1] == STRING_DESCRIPTOR &&
         parameters[last] == INT_DESCRIPTOR
 }
@@ -168,14 +161,20 @@ private fun resolveApiConstructor(apiClass: ClassDef): Method {
 private fun resolveFacade(apiDescriptor: String): FacadeCandidate {
     val candidates = mutableListOf<FacadeCandidate>()
     classDefForEach { classDef ->
-        if (!classDef.type.startsWith(IMPL_SCOPE)) return@classDefForEach
+        // The static sender takes the facade and the resolved API model, which no other class does.
+        val senders = classDef.methods.filter { method ->
+            AccessFlags.PUBLIC.isSet(method.accessFlags) &&
+                AccessFlags.STATIC.isSet(method.accessFlags) &&
+                method.returnType == VOID_DESCRIPTOR &&
+                method.parameterTypes.map(CharSequence::toString) == listOf(classDef.type, apiDescriptor)
+        }
+        if (senders.isEmpty()) return@classDefForEach
 
         val constructors = classDef.methods.filter { method ->
             val parameters = method.parameterTypes.map(CharSequence::toString)
             method.name == "<init>" &&
                 method.returnType == VOID_DESCRIPTOR &&
                 parameters.size == 2 &&
-                parameters[0].startsWith(API_SCOPE) &&
                 parameters[1].startsWith(COROUTINE_SCOPE) &&
                 classDef.fields.count { field ->
                     !AccessFlags.STATIC.isSet(field.accessFlags) && field.type == parameters[0]
@@ -184,14 +183,7 @@ private fun resolveFacade(apiDescriptor: String): FacadeCandidate {
                     !AccessFlags.STATIC.isSet(field.accessFlags) && field.type == parameters[1]
                 } == 1
         }
-        val senders = classDef.methods.filter { method ->
-            val parameters = method.parameterTypes.map(CharSequence::toString)
-            AccessFlags.PUBLIC.isSet(method.accessFlags) &&
-                AccessFlags.STATIC.isSet(method.accessFlags) &&
-                method.returnType == VOID_DESCRIPTOR &&
-                parameters == listOf(classDef.type, apiDescriptor)
-        }
-        if (constructors.isNotEmpty() && senders.isNotEmpty()) {
+        if (constructors.isNotEmpty()) {
             candidates += FacadeCandidate(classDef, constructors, senders)
         }
     }
@@ -209,13 +201,15 @@ private fun patchFacadeConstructor(runtime: ResolvedNotificationRuntime) {
             index.takeIf { instruction.opcode == Opcode.RETURN_VOID }
         },
     )
+    val facadeRegister = constructor.findLiveParameterRegister(exitIndex, constructor.p0Register)
+        ?: throw PatchException("NewX in-app notification facade is not live at its constructor return: $constructor")
     constructor.insertHook(
         index = exitIndex,
         relocateBranchTargets = false,
     ) {
         invokeStatic(
             methodReference("$BRIDGE_DESCRIPTOR->capture($OBJECT_DESCRIPTOR)V"),
-            constructor.p0Register,
+            facadeRegister,
         )
     }
 }

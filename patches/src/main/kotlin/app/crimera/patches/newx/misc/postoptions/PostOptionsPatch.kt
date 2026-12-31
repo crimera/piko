@@ -1,5 +1,8 @@
 package app.crimera.patches.newx.misc.postoptions
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
+import app.crimera.patches.newx.models.resolvedNewXTimelineModels
+import app.crimera.patches.newx.models.resolveNewXIconDescriptor
 import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.newx.misc.extension.newXInitHook
@@ -116,7 +119,8 @@ private object PostOptionsStateFingerprint : Fingerprint(
         ),
 )
 
-private object PostOptionsPresenterFingerprint : Fingerprint(
+/** The presenter keeps the timeline post it was opened for, a Context and an event channel. */
+private fun postOptionsPresenterFingerprint(timelinePostType: String) = Fingerprint(
     name = "<init>",
     returnType = "V",
     filters =
@@ -124,7 +128,7 @@ private object PostOptionsPresenterFingerprint : Fingerprint(
             fieldAccess(
                 opcode = Opcode.IPUT_OBJECT,
                 definingClass = "this",
-                type = "Lcom/x/models/timelines/items/",
+                type = timelinePostType,
             ),
             fieldAccess(
                 opcode = Opcode.IPUT_OBJECT,
@@ -481,6 +485,7 @@ private fun resolveIconConsumer(
     label: String,
     matchCall: (Int, Instruction, MethodReference, List<String>, List<Int>) -> Int?,
 ): PostOptionsRowIconConsumer {
+    val nativeIconType = resolveNewXIconDescriptor()
     val code = method.instructions.toList()
     val consumers = (startIndex until code.size).mapNotNull { index ->
         val call = code[index]
@@ -489,7 +494,7 @@ private fun resolveIconConsumer(
         val parameters = reference.parameterTypes.map(CharSequence::toString)
         val iconSlot = requireAtMostOne(
             "$label icon parameter in $reference",
-            parameters.indices.filter { parameters[it].startsWith("Lcom/x/icons/") },
+            parameters.indices.filter { parameters[it] == nativeIconType },
         ) ?: return@mapNotNull null
         val slots = parameters.indices.map { call.argumentRegister(reference, it) ?: return@mapNotNull null }
         val actionRegister = matchCall(index, call, reference, parameters, slots) ?: return@mapNotNull null
@@ -555,9 +560,7 @@ private fun injectDelegatedRowIcons(row: MethodReference, contributions: List<Po
         requiredOpcode = { it == Opcode.INVOKE_DIRECT || it == Opcode.INVOKE_DIRECT_RANGE },
         label = "NewX post-options row icon consumer",
         matchCall = { index, _, reference, parameters, slots ->
-            if (reference.name != "<init>" || !reference.definingClass.startsWith("Lcom/x/ui/common/sheets/") ||
-                STRING_DESCRIPTOR !in parameters
-            ) null else {
+            if (reference.name != "<init>" || STRING_DESCRIPTOR !in parameters) null else {
                 val actionSlot = requireAtMostOne(
                     "NewX post-options row action parameter in $reference",
                     parameters.indices.filter { slot ->
@@ -586,7 +589,7 @@ private fun injectDelegatedRowIcons(row: MethodReference, contributions: List<Po
 private fun iconContinuationLabel(index: Int): String = "piko_newx_post_option_icon_$index"
 
 private fun injectActionHandlers(contributions: List<PostOptionContribution>) {
-    val presenter = requireExactlyOne("NewX post-options presenter", PostOptionsPresenterFingerprint.matchAll())
+    val presenter = requireExactlyOne("NewX post-options presenter", postOptionsPresenterFingerprint(resolvedNewXTimelineModels().postDescriptor).matchAll())
     val eventHandlerClass =
         requireExactlyOne(
             "NewX post-options event handler class",
@@ -641,7 +644,8 @@ private fun injectActionHandlers(contributions: List<PostOptionContribution>) {
         ?: throw PatchException("NewX confirmed post-option action has no register")
     val unitField = resolveKotlinUnitField()
     val handler = eventHandler.method
-    val receiverRegister = handler.p0Register
+    val receiverRegister = handler.findLiveParameterRegister(ordinalIndex, handler.p0Register)
+        ?: throw PatchException("NewX post-options event handler is not live at its action dispatch: $handler")
 
     handler.insertHook(
         index = ordinalIndex,

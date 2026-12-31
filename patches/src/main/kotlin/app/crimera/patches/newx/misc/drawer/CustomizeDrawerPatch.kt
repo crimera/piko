@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.drawer
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.MultiChoiceSettingDefinition
@@ -553,7 +554,6 @@ private fun resolveItemDrawerTabNavigation(
         "NewX drawer Communities item", model.branchesWithTitle(communitiesTitle),
     ).itemType
     val legacyMatches = Fingerprint(
-        definingClass = "Lcom/x/main/landing/",
         parameters = listOf(itemType),
         returnType = "V",
         isStatic = false,
@@ -582,7 +582,6 @@ private fun resolveItemDrawerTabNavigation(
         // the Communities item guard, and types the tab callback as its concrete Function1 class.
         val dispatchCandidates =
             Fingerprint(
-                definingClass = "Lcom/x/main/landing/",
                 parameters = listOf(itemType),
                 returnType = "V",
                 isStatic = false,
@@ -708,15 +707,18 @@ private fun hookDrawerTabComponent(componentClass: String) {
         ),
     ).matchAll().forEach { match ->
         val constructor = match.method
+        val hookIndex = match.instructionMatches.first().index + 1
+        val componentRegister = constructor.findLiveParameterRegister(hookIndex, constructor.p0Register)
+            ?: throw PatchException("NewX landing component is not live after its super constructor: $constructor")
         constructor.insertHook(
-            index = match.instructionMatches.first().index + 1,
+            index = hookIndex,
             // Every path that reaches the end of the super call must capture the component. The
-            // block only reads p0, so relocating a branch onto it cannot run with undefined state.
+            // block only reads the component, so relocating a branch onto it cannot run with undefined state.
             relocateBranchTargets = true,
         ) {
             invokeStatic(
                 methodReference("$DRAWER_TAB_OPENER_DESCRIPTOR->setComponent($OBJECT_DESCRIPTOR)V"),
-                constructor.p0Register,
+                componentRegister,
             )
         }
     }

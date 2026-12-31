@@ -85,7 +85,6 @@ private const val MAP_DESCRIPTOR = "Ljava/util/Map;"
 private const val UNIT_DESCRIPTOR = "Lkotlin/Unit;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
-private const val GROK_PACKAGE = "Lcom/x/urt/items/post/translate/grok/"
 
 private const val TRANSLATE_METHOD = "translate(Ljava/lang/Object;Ljava/lang/Object;)Z"
 private const val SHOULD_ENABLE_FEATURE_METHOD = "shouldEnableFeature(Z)Z"
@@ -116,7 +115,6 @@ private val FIELD_READ_OPCODES =
     )
 
 private object TranslatedPostFingerprint : Fingerprint(
-    definingClass = "Lcom/x/groktranslate/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -124,7 +122,6 @@ private object TranslatedPostFingerprint : Fingerprint(
 )
 
 private object PostEntityListFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -132,7 +129,6 @@ private object PostEntityListFingerprint : Fingerprint(
 )
 
 private object DisplayTextRangeFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -140,7 +136,6 @@ private object DisplayTextRangeFingerprint : Fingerprint(
 )
 
 private object UrlEntityFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -148,7 +143,6 @@ private object UrlEntityFingerprint : Fingerprint(
 )
 
 private object NotePostFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/notes/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -159,7 +153,6 @@ private object NotePostFingerprint : Fingerprint(
 )
 
 private object NotePostBodyFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/notes/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -170,7 +163,6 @@ private object NotePostBodyFingerprint : Fingerprint(
 )
 
 private object GrokTranslateRequestFingerprint : Fingerprint(
-    definingClass = "Lcom/x/ai/grok/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -178,7 +170,6 @@ private object GrokTranslateRequestFingerprint : Fingerprint(
 )
 
 private object LegacyCardFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/cards/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -186,7 +177,6 @@ private object LegacyCardFingerprint : Fingerprint(
 )
 
 private object StringValueFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/cards/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -194,7 +184,6 @@ private object StringValueFingerprint : Fingerprint(
 )
 
 internal object GrokPostStateFingerprint : Fingerprint(
-    definingClass = GROK_PACKAGE,
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -500,6 +489,16 @@ private fun Method.resolveNotePostBodyTextField(): FieldReference {
     return requireExactlyOne("NewX note post body text field in $this", candidates)
 }
 
+/** Fields holding a post model, which exposes both its text and its legacy card. */
+private fun ClassDef.presenterModelFields(legacyCardDescriptor: String) =
+    fields.filter { field ->
+        if (AccessFlags.STATIC.isSet(field.accessFlags)) return@filter false
+        val methods = methodsForModel(field.type)
+        methods.any { method ->
+            method.name == "getText" && method.parameterTypes.isEmpty() && method.returnType == STRING_DESCRIPTOR
+        } && methods.any { method -> method.parameterTypes.isEmpty() && method.returnType == legacyCardDescriptor }
+    }
+
 private fun resolveTranslationPath(): ResolvedTranslationPath {
     val requestClass = GrokTranslateRequestFingerprint.requireSingle("Grok translation request model").originalClassDef
     val requestConstructor = requireExactlyOne(
@@ -510,17 +509,20 @@ private fun resolveTranslationPath(): ResolvedTranslationPath {
                 listOf(STRING_DESCRIPTOR, STRING_DESCRIPTOR, STRING_DESCRIPTOR)
         },
     )
+    val legacyCardClass = LegacyCardFingerprint.requireSingle("legacy card model").originalClassDef
     val fetchMatches = Fingerprint(
-        definingClass = "Lcom/x/repositories/",
         filters = listOf(string("POST"), methodCall(smali = requestConstructor.toString())),
     ).scopedMatchAllOrNull().orEmpty().flatMap { repoMatch ->
         Fingerprint(
-            definingClass = GROK_PACKAGE,
             returnType = OBJECT_DESCRIPTOR,
             filters = listOf(methodCall(smali = repoMatch.originalMethod.toString())),
         ).scopedMatchAllOrNull().orEmpty()
     }.distinctBy { it.originalMethod.toString() }
-    val fetchMethod = requireExactlyOne("NewX post-specific Grok translation request handler", fetchMatches).method
+    // Sharing also requests translations; the handler belongs to the presenter of the displayed post.
+    val fetchMethod = requireExactlyOne(
+        "NewX post-specific Grok translation request handler",
+        fetchMatches.filter { match -> match.originalClassDef.presenterModelFields(legacyCardClass.type).isNotEmpty() },
+    ).method
     if (AccessFlags.STATIC.isSet(fetchMethod.accessFlags)) {
         throw PatchException("NewX Grok translation request handler must be an instance method: $fetchMethod")
     }
@@ -528,17 +530,10 @@ private fun resolveTranslationPath(): ResolvedTranslationPath {
     val presenterClass = mutableClassDefBy(presenterDescriptor)
     val presenterParameterRegister = fetchMethod.p0Register
 
-    val legacyCardClass = LegacyCardFingerprint.requireSingle("legacy card model").originalClassDef
     val presenterModelField =
         requireExactlyOne(
             "NewX Grok post presenter model field",
-            presenterClass.fields.filter { field ->
-                if (AccessFlags.STATIC.isSet(field.accessFlags)) return@filter false
-                val methods = methodsForModel(field.type)
-                methods.any { method ->
-                    method.name == "getText" && method.parameterTypes.isEmpty() && method.returnType == STRING_DESCRIPTOR
-                } && methods.any { method -> method.parameterTypes.isEmpty() && method.returnType == legacyCardClass.type }
-            },
+            presenterClass.presenterModelFields(legacyCardClass.type),
         )
     val modelMethods = methodsForModel(presenterModelField.type)
     val modelMethodOwners = modelMethods.map { it.definingClass }.toSet()

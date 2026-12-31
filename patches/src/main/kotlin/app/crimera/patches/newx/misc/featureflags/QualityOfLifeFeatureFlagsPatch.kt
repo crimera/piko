@@ -21,7 +21,6 @@ import app.morphe.patcher.util.returnEarly
  * opens the home timeline with the post injected into it.
  */
 private object PostInjectionOptOutFingerprint : Fingerprint(
-    definingClass = "Lcom/x/postdetail/deeplink/",
     returnType = "Z",
     parameters = emptyList(),
     filters = listOf(string("android_home_timeline_status_injections_opt_out_setting_enabled")),

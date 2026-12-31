@@ -118,10 +118,11 @@ private fun Method.matchCapturedRendererCore(
                 return@mapIndexedNotNull null
             }
             val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-            if (reference.returnType != "V" ||
-                reference.parameterTypes.firstOrNull()?.toString() != models.postActionTypeDescriptor
-            ) return@mapIndexedNotNull null
-            val actionTypeRegister = instruction.argumentRegister(reference, 0)
+            if (reference.returnType != "V") return@mapIndexedNotNull null
+            val actionTypeParameter = reference.parameterTypes.indices.singleOrNull { parameter ->
+                reference.parameterTypes[parameter].toString() == models.postActionTypeDescriptor
+            } ?: return@mapIndexedNotNull null
+            val actionTypeRegister = instruction.argumentRegister(reference, actionTypeParameter)
                 ?: if (failClosed) {
                     throw PatchException("NewX captured inline-action renderer has no action-type argument: $instruction")
                 } else {
@@ -712,18 +713,15 @@ internal fun Method.originProvesRegister(
 
 /**
  * Returns a register proven to still hold [origin] at [targetIndex], preferring [preferredRegister]
- * and falling back to the original parameter register if R8 clobbered a local copy before a call.
+ * and falling back to any other copy of the parameter if R8 clobbered that one before a call.
  */
 internal fun Method.resolveLiveRegisterForOrigin(
     origin: ValueOrigin,
     preferredRegister: Int,
     targetIndex: Int,
 ): Int? {
-    val candidates = when (origin) {
-        is ValueOrigin.Parameter -> listOf(preferredRegister, origin.register).distinct()
-        is ValueOrigin.Definition -> listOf(preferredRegister)
-    }
-    return candidates.firstOrNull { candidate -> originProvesRegister(origin, targetIndex, candidate) }
+    if (originProvesRegister(origin, targetIndex, preferredRegister)) return preferredRegister
+    return (origin as? ValueOrigin.Parameter)?.let { findLiveParameterRegister(targetIndex, it.register) }
 }
 
 /**
@@ -801,4 +799,39 @@ internal fun Method.valueReachesOnSomePath(
         }
     }
     return false
+}
+
+/**
+ * The next instruction that reads or writes [register] after [index], following unconditional gotos.
+ * Instructions that leave the register alone may sit in between, so callers do not depend on
+ * distance. Null when control splits or ends first.
+ */
+internal fun Method.nextUseOf(register: Int, index: Int): Int? {
+    val code = implementation?.instructions?.toList() ?: return null
+    val successors = normalControlFlowSuccessors() ?: return null
+    val visited = mutableSetOf(index)
+    var current = successors.getOrNull(index)?.singleOrNull() ?: return null
+    while (visited.add(current)) {
+        val instruction = code[current]
+        val destination = instruction.destinationRegisterOrNull()
+        val overwritesHigh = destination != null && instruction.opcode.setsWideRegister() && destination + 1 == register
+        if (register in instruction.registersUsed || overwritesHigh) return current
+        current = successors[current].singleOrNull() ?: return null
+    }
+    return null
+}
+
+/** True when some instruction reads the entry value of parameter [parameterIndex], not counting copies of it. */
+internal fun Method.readsParameter(parameterIndex: Int): Boolean {
+    val parameter = parameterRegister(parameterIndex)
+    return implementation?.instructions?.withIndex()?.any { (index, instruction) ->
+        // An instruction that only writes the register, such as a constant load, does not read the parameter.
+        val writtenOnly =
+            instruction.destinationRegisterOrNull()
+                ?.takeUnless { instruction.opcode == Opcode.CHECK_CAST || instruction.opcode.name.endsWith("_2ADDR") }
+        instruction.opcode !in MOVE_OPCODES &&
+            instruction.registersUsed.any { register ->
+                register != writtenOnly && provesParameterValue(index, register, parameter)
+            }
+    } == true
 }

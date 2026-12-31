@@ -71,7 +71,6 @@ private const val SOURCE_HELPER = "getAiDetectionSource"
 private const val NO_CONTEXTUAL_POST_RESULT_LABEL = "piko_newx_no_contextual_post_result"
 
 private object ContentDisclosureModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),

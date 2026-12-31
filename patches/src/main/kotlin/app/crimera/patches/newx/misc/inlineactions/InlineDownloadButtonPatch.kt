@@ -448,11 +448,10 @@ val newXInlineDownloadButtonPatch =
                 val iconRegister =
                     (iconAccess.instruction as? OneRegisterInstruction)?.registerA
                         ?: throw PatchException("NewX TwitterShare icon access has no register")
-                if (!provesParameterValue(iconAccess.index, p0Register, p0Register)) {
-                    throw PatchException(
+                val lambdaRegister = findLiveParameterRegister(iconAccess.index, p0Register)
+                    ?: throw PatchException(
                         "NewX TwitterShare icon lambda receiver is overwritten before icon selection in $this",
                     )
-                }
                 val parameterRegisterStart = p0Register
                 val parameterRegisters =
                     parameterRegisterStart until
@@ -461,13 +460,13 @@ val newXInlineDownloadButtonPatch =
                 // Mutate from the higher index first so the earlier size-modifier index remains valid.
                 insertHook(
                     index = iconAccess.index + 1,
-                    excludedRegisters = parameterRegisters + iconRegister,
+                    excludedRegisters = parameterRegisters + iconRegister + lambdaRegister,
                     relocateBranchTargets = false,
                 ) {
                     val receiverRegister = scratchRegister(RegisterLimit.FOUR_BIT)
                     val markedSizeRegister = scratchRegister(RegisterLimit.FOUR_BIT)
                     val incomingIconRegister = scratchRegister()
-                    move(receiverRegister, p0Register, OBJECT_DESCRIPTOR)
+                    move(receiverRegister, lambdaRegister, OBJECT_DESCRIPTOR)
                     iget(markedSizeRegister, receiverRegister, sizeField)
                     sget(incomingIconRegister, incomingIconField)
                     invokeStatic(
@@ -794,15 +793,19 @@ private fun resolveInlineLongPressEventType(
         throw PatchException("NewX inline-action long-press payload is not an action entry: $entryField")
     }
     val entryGetters = eventClass.methods.filter { method ->
+        if (method.parameterTypes.isNotEmpty() || method.returnType != actionEntryDescriptor ||
+            AccessFlags.STATIC.isSet(method.accessFlags)
+        ) return@filter false
         val code = method.implementation?.instructions?.toList().orEmpty()
-        val read = code.getOrNull(0) as? TwoRegisterInstruction
-        val returned = code.getOrNull(1) as? OneRegisterInstruction
-        method.parameterTypes.isEmpty() && method.returnType == actionEntryDescriptor &&
-            !AccessFlags.STATIC.isSet(method.accessFlags) && code.size == 2 &&
-            code[0].opcode == Opcode.IGET_OBJECT && code[1].opcode == Opcode.RETURN_OBJECT &&
-            code[0].getReference<FieldReference>()?.toString() == entryField.toString() &&
-            read != null && read.registerB == method.implementation!!.registerCount - 1 &&
-            read.registerA == returned?.registerA
+        val returned = code.indices.singleOrNull { code[it].opcode == Opcode.RETURN_OBJECT } ?: return@filter false
+        val returnRegister = (code[returned] as OneRegisterInstruction).registerA
+        code.withIndex().any { (index, instruction) ->
+            val read = instruction as? TwoRegisterInstruction
+            instruction.opcode == Opcode.IGET_OBJECT && read != null &&
+                instruction.getReference<FieldReference>()?.toString() == entryField.toString() &&
+                method.provesParameterValue(index, read.registerB, method.p0Register) &&
+                method.provesValueFromInstruction(index, read.registerA, returned, returnRegister)
+        }
     }.map { it.toString() }.toSet()
     requireExactlyOne(
         "NewX inline-action long-press payload consumer in $eventHandler",

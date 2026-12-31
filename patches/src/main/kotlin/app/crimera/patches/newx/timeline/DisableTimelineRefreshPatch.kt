@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.SettingReadRegisterConstraint
@@ -13,10 +14,10 @@ import app.crimera.bytecode.Target
 import app.crimera.bytecode.fieldReference
 import app.crimera.bytecode.insertHook
 import app.crimera.bytecode.methodReference
-import app.crimera.patches.common.classDefFlatMap
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
+import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.morphe.patcher.Fingerprint
@@ -31,6 +32,7 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
+import app.morphe.patcher.util.registersUsed
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
@@ -43,12 +45,12 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import app.crimera.patches.newx.misc.inlineactions.controlFlowSuccessors
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 
 private const val ENUM_DESCRIPTOR = "Ljava/lang/Enum;"
-private const val URT_REPOSITORY_PACKAGE = "Lcom/x/repositories/urt/"
 private const val TIMELINE_POSITION_STORE_DESCRIPTOR =
     "Lapp/morphe/extension/newx/timeline/TimelineScrollPositionStore;"
 private const val TIMELINE_REFRESH_GATE_DESCRIPTOR =
@@ -57,7 +59,6 @@ private const val INTENT_DESCRIPTOR = "Landroid/content/Intent;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
-private const val TIMELINE_MODEL_PACKAGE = "Lcom/x/models/timelines/"
 // Home tabs keyed by their enum alone.
 private val HOME_TIMELINE_NAMES = listOf("FOR_YOU", "FOLLOWING", "RANKED_FOLLOWING")
 // Pinnable tabs keyed by a per-id identity, matching TimelineScrollPositionStore.isPerIdTimeline.
@@ -104,15 +105,29 @@ private object NewXMainActivityOnNewIntentFingerprint : Fingerprint(
 
 private fun newXUrtRepositoryRequestFingerprint(requestCall: MethodReference) =
     Fingerprint(
-        definingClass = URT_REPOSITORY_PACKAGE,
         name = requestCall.name,
         parameters = requestCall.parameterTypes.map(CharSequence::toString),
         returnType = requestCall.returnType,
-        custom = { method, _ -> method.implementation != null },
+        // Feature repositories forward the request to the URT repository, which launches a coroutine
+        // that carries itself and both arguments.
+        custom = { method, _ -> method.launchesRequest(requestCall) },
     )
 
+private fun Method.launchesRequest(requestCall: MethodReference): Boolean =
+    implementation?.instructions?.withIndex()?.any { (index, instruction) ->
+        if (instruction.opcode != Opcode.INVOKE_DIRECT && instruction.opcode != Opcode.INVOKE_DIRECT_RANGE) {
+            return@any false
+        }
+        val constructor = instruction.getReference<MethodReference>()?.takeIf { it.name == "<init>" } ?: return@any false
+        // R8 may merge the coroutine into a class whose captures are plain objects, so follow the values.
+        val captures = listOf(p0Register) + requestCall.parameterTypes.indices.map(::parameterRegister)
+        constructor.parameterTypes.any { it.toString() == "Lkotlin/coroutines/Continuation;" } &&
+            captures.all { capture ->
+                instruction.registersUsed.drop(1).any { register -> provesParameterValue(index, register, capture) }
+            }
+    } == true
+
 private object NewXUrtAutoRefreshEventFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/",
     parameters = listOf("L"),
     returnType = "V",
     filters =
@@ -124,25 +139,25 @@ private object NewXUrtAutoRefreshEventFingerprint : Fingerprint(
             ),
             methodCall(
                 opcode = Opcode.INVOKE_INTERFACE,
-                definingClass = URT_REPOSITORY_PACKAGE,
                 parameters = listOf("L", "L"),
                 returnType = "V",
             ),
         ),
     custom = { method, _ ->
         val instructions = method.implementation?.instructions?.toList().orEmpty()
-        val autoRefreshFieldReads = instructions.count { instruction ->
-            instruction.opcode == Opcode.SGET_OBJECT &&
-                instruction.getReference<FieldReference>()?.let { reference ->
-                    reference.name == "AUTO_REFRESH" && reference.type.startsWith("L")
-                } == true
+        val autoRefreshFields = instructions.mapNotNull { instruction ->
+            if (instruction.opcode != Opcode.SGET_OBJECT) return@mapNotNull null
+            instruction.getReference<FieldReference>()?.takeIf { reference ->
+                reference.name == "AUTO_REFRESH" && reference.type.startsWith("L")
+            }
         }
+        val autoRefreshFieldReads = autoRefreshFields.size
         val refreshRequestCalls = instructions.count { instruction ->
             instruction.opcode == Opcode.INVOKE_INTERFACE &&
                 instruction.getReference<MethodReference>()?.let { reference ->
-                    reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
-                        reference.parameterTypes.size == 2 &&
-                        reference.parameterTypes.all { it.toString().startsWith("L") } &&
+                    reference.parameterTypes.size == 2 &&
+                        autoRefreshFields.any { it.type == reference.parameterTypes[0].toString() } &&
+                        reference.parameterTypes[1].toString().startsWith("L") &&
                         reference.returnType == "V"
                 } == true
         }
@@ -172,11 +187,19 @@ private fun newXUrtResumeRefreshFingerprint(requestCall: MethodReference) =
             ),
     )
 
-// The Apollo type object for the URT TimelineClearCache instruction; its <clinit> names it.
+// The Apollo type object for the URT TimelineClearCache instruction; its <clinit> names it. Query
+// selections also mention the name, but only store lists.
 private object NewXTimelineClearCacheTypeFingerprint : Fingerprint(
-    definingClass = "Lcom/x/android/type/",
     name = "<clinit>",
     strings = listOf(CLEAR_CACHE_INSTRUCTION_TYPE_NAME),
+    custom = { method, classDef ->
+        method.implementation?.instructions?.any { instruction ->
+            val constructor = instruction.getReference<MethodReference>()
+            constructor?.name == "<init>" &&
+                constructor.parameterTypes.any { it.toString() == STRING_DESCRIPTOR } &&
+                classDef.staticFields.any { field -> field.type == constructor.definingClass }
+        } == true
+    },
 )
 
 internal data class TimelineIdentity(
@@ -194,7 +217,7 @@ internal fun resolveTimelineIdentity(
         repositoryClass.methods.filter { method ->
             val returnType = method.returnType
             method.parameterTypes.isEmpty() &&
-                returnType.startsWith(TIMELINE_MODEL_PACKAGE) &&
+                returnType.startsWith("L") &&
                 returnType != timelineEnumDescriptor &&
                 classDefByOrNull(returnType)?.fields?.count { field ->
                     field.type == STRING_DESCRIPTOR
@@ -280,13 +303,13 @@ val disableTimelineRefreshPatch =
             val autoRefreshRegister = autoRefreshFieldInstruction.registerA
             // The request must consume the selected read directly.
             val requestCallInstruction =
-                autoRefreshEventMethod.instructions.getOrNull(autoRefreshFieldCandidate.index + 1)
+                autoRefreshEventMethod.nextUseOf(autoRefreshRegister, autoRefreshFieldCandidate.index)
+                    ?.let(autoRefreshEventMethod.instructions::get)
                     ?.takeIf { next ->
                         next.opcode == Opcode.INVOKE_INTERFACE &&
                             (next as? FiveRegisterInstruction)?.registerD == autoRefreshRegister &&
                             next.getReference<MethodReference>()?.let { reference ->
-                                reference.definingClass.startsWith(URT_REPOSITORY_PACKAGE) &&
-                                    reference.parameterTypes.size == 2 &&
+                                reference.parameterTypes.size == 2 &&
                                     reference.parameterTypes[0].toString() == autoRefreshTypeDescriptor &&
                                     reference.parameterTypes[1].toString().startsWith("L") &&
                                     reference.returnType == "V"
@@ -598,17 +621,14 @@ val disableTimelineRefreshPatch =
                     }
             val clearCacheTypeField =
                 requireExactlyOne("NewX URT TimelineClearCache type field", clearCacheTypeFieldCandidates)
-            // Scan immutably and by package: mutable proxies for every APK class exhaust patch-time memory.
+            // The response parsers also read the type; only the URT reader keeps the request type it serves.
             val clearCacheReaderCandidates =
-                classDefFlatMap { classDef ->
-                    if (!classDef.type.startsWith(URT_REPOSITORY_PACKAGE)) return@classDefFlatMap emptyList()
-                    classDef.methods.filter { method ->
-                        method.implementation?.instructions?.any { instruction ->
-                            instruction.opcode == Opcode.SGET_OBJECT &&
-                                instruction.getReference<FieldReference>()?.isSameField(clearCacheTypeField) == true
-                        } == true
-                    }
-                }
+                Fingerprint(
+                    filters = listOf(fieldAccess(opcode = Opcode.SGET_OBJECT, reference = clearCacheTypeField)),
+                    custom = { _, classDef ->
+                        classDef.instanceFields.any { field -> field.type == requestTypeDescriptor }
+                    },
+                ).scopedMatchAllOrNull().orEmpty().map { match -> match.originalMethod }
             val clearCacheReader =
                 requireExactlyOne("NewX URT ClearCache instruction reader", clearCacheReaderCandidates)
             val (_, clearCacheReaderMethod) =
@@ -679,7 +699,6 @@ val disableTimelineRefreshPatch =
 
 private const val RESUME_REFRESH_CALL_WINDOW = 6
 private const val REFRESH_TIMELINE_EVENT_NAME = "RefreshTimeline"
-private val CONSTANT_LOAD_OPCODES = setOf(Opcode.CONST_4, Opcode.CONST_16, Opcode.CONST, Opcode.CONST_HIGH16)
 private const val INTRINSICS_ARE_EQUAL_DESCRIPTOR =
     "Lkotlin/jvm/internal/Intrinsics;->areEqual(Ljava/lang/Object;Ljava/lang/Object;)Z"
 
@@ -734,10 +753,7 @@ private fun resolveRefreshTimelineAutoRefreshRead(
                 val result = instructions.getOrNull(index + 1)
                     ?.takeIf { it.opcode == Opcode.MOVE_RESULT } as? OneRegisterInstruction
                     ?: return@mapNotNull null
-                // Constant loads may sit between the result and its branch.
-                val branchIndex = (index + 2 until instructions.size).firstOrNull { candidate ->
-                    instructions[candidate].opcode !in CONSTANT_LOAD_OPCODES
-                } ?: return@mapNotNull null
+                val branchIndex = method.nextUseOf(result.registerA, index + 1) ?: return@mapNotNull null
                 branchIndex.takeIf {
                     instructions[it].opcode == Opcode.IF_EQZ &&
                         (instructions[it] as OneRegisterInstruction).registerA == result.registerA &&

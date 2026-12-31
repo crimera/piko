@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.premium
 
+import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.models.resolveCurrentMethod
@@ -34,14 +35,21 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private fun Method.subscriptionCalls(): List<Int> =
-    implementation!!.instructions.toList().mapIndexedNotNull { index, instruction ->
-        val reference = instruction.getReference<MethodReference>()
-        index.takeIf {
-            reference?.definingClass?.startsWith("Lcom/x/subscriptions/") == true &&
-                reference.returnType == "Z"
-        }
+/** Classes answering "does this account have premium feature X", found through their feature names. */
+private val subscriptionFeatureOwners =
+    ApkScoped {
+        listOf(SubscriptionsFeaturesHasAnyPremiumFingerprint, SubscriptionsFeaturesOfflinePremiumFingerprint)
+            .flatMap { it.scopedMatchAll() }
+            .mapTo(mutableSetOf()) { it.originalClassDef.type }
     }
+
+private fun Method.subscriptionCalls(): List<Int> {
+    val owners = subscriptionFeatureOwners.get()
+    return implementation!!.instructions.toList().mapIndexedNotNull { index, instruction ->
+        val reference = instruction.getReference<MethodReference>()
+        index.takeIf { reference?.definingClass in owners && reference?.returnType == "Z" }
+    }
+}
 
 private fun MutableMethod.subscriptionResults(): List<Int> = subscriptionCalls().map { index ->
     if (instructions.getOrNull(index + 1)?.opcode != Opcode.MOVE_RESULT) {

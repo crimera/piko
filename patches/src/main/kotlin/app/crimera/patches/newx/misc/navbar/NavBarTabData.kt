@@ -1,5 +1,7 @@
 package app.crimera.patches.newx.misc.navbar
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
+import app.crimera.patches.newx.misc.inlineactions.readsParameter
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
@@ -81,7 +83,6 @@ internal data class NewXNavBarTabData(
 
 /** Filters NewX navigation state before the landing component consumes it. */
 internal object NewXTabDataFingerprint : Fingerprint(
-    definingClass = "Lcom/x/main/",
     name = "<init>",
     returnType = "V",
     filters =
@@ -524,7 +525,7 @@ private fun MutableMethod.resolveReturnedTabIcons(navigationType: String, iconTy
         val loadIndex = defaultIconLoadIndex(case.startIndex, name)
         val load = code.getOrNull(loadIndex) as? OneRegisterInstruction
         val icon = load?.getReference<FieldReference>()
-        val result = code.returnObjectReachedFrom(loadIndex + 1)
+        val result = load?.let { nextUseOf(it.registerA, loadIndex) }?.let(code::returnObjectReachedFrom)
         if (load?.opcode != Opcode.SGET_OBJECT || icon?.type != iconType ||
             result == null || result.registerA != load.registerA
         ) throw PatchException("NewX direct navigation icon case for $name does not return an icon field")
@@ -540,13 +541,15 @@ private fun MutableMethod.resolveReturnedTabIcons(navigationType: String, iconTy
 private fun MutableMethod.defaultIconLoadIndex(caseStart: Int, name: String): Int {
     val branch = instructions.getOrNull(caseStart) ?: return caseStart
     if (branch.opcode != Opcode.IF_EQZ && branch.opcode != Opcode.IF_NEZ) return caseStart
-    val flagParameter = requireExactlyOne(
+    // A Boolean parameter the mapper never reads is not a flag, so only a tested one can be the variant.
+    requireExactlyOne(
         "NewX direct navigation icon variant flag in $this",
-        parameterTypes.indices.filter { parameterTypes[it].toString() == "Z" },
-    )
-    val condition = (branch as OneRegisterInstruction).registerA
-    if (!provesParameterValue(caseStart, condition, parameterRegister(flagParameter))) {
-        throw PatchException("NewX direct navigation icon case for $name does not branch on the variant flag in $this")
+        parameterTypes.indices.filter { parameterTypes[it].toString() == "Z" && readsParameter(it) },
+    ).also { flagParameter ->
+        val condition = (branch as OneRegisterInstruction).registerA
+        if (!provesParameterValue(caseStart, condition, parameterRegister(flagParameter))) {
+            throw PatchException("NewX direct navigation icon case for $name does not branch on the variant flag in $this")
+        }
     }
     if (branch.opcode == Opcode.IF_NEZ) return caseStart + 1
     return (branch as? BuilderOffsetInstruction)?.target?.location?.index

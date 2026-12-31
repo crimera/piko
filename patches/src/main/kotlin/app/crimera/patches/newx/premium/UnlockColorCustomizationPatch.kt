@@ -118,7 +118,6 @@ private fun isDisplaySettingsStateCombiner(method: Method, classDef: ClassDef): 
 }
 
 private object NewXDisplaySettingsPremiumStateFingerprint : Fingerprint(
-    definingClass = "Lcom/x/",
     returnType = OBJECT_DESCRIPTOR,
     custom = { method, classDef -> isDisplaySettingsStateCombiner(method, classDef) },
 )

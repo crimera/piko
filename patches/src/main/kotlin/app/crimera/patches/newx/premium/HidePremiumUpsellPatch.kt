@@ -18,17 +18,18 @@ import app.crimera.bytecode.insertHook
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.string
+import app.morphe.patcher.patch.classDefByOrNull
+import com.android.tools.smali.dexlib2.AccessFlags
 
-private const val HOME_STATE_SCOPE = "Lcom/x/home/"
-private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
+private const val COMPOSE_PREFIX = "Landroidx/compose/"
 private const val FUNCTION_PREFIX = "Lkotlin/jvm/functions/Function"
 private const val FUNCTION0_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 
 /**
  * The home-nav header's nullable state is both the sibling discriminator and the value the hook
  * nulls to skip the upsell chip. Its position is not stable (12.32 inserted a refresh-state
- * parameter before it), so it is resolved by role: the only parameter owned by the home package
- * outside its tabbed UI package. The header takes only `Function0` callbacks, which separates it
+ * parameter before it), so it is resolved by role: the only parameter that is an app-defined sealed
+ * interface; the header's other models are concrete classes. The header takes only `Function0` callbacks, which separates it
  * from the scaffold siblings that also carry the state but take `Function1`/`Function2` callbacks.
  */
 private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
@@ -38,8 +39,9 @@ private fun homeNavStateParameterIndex(parameters: List<String>): Int? {
         label = "NewX home-nav state parameter",
         candidates =
             parameters.indices.filter { index ->
-                parameters[index].startsWith(HOME_STATE_SCOPE) &&
-                    !parameters[index].startsWith(HOME_TABBED_SCOPE)
+                !parameters[index].startsWith(FUNCTION_PREFIX) &&
+                    !parameters[index].startsWith(COMPOSE_PREFIX) &&
+                    classDefByOrNull(parameters[index])?.let { AccessFlags.INTERFACE.isSet(it.accessFlags) } == true
             },
     )
 }
@@ -64,7 +66,6 @@ private object NewXHomeNavUpsellComposableFingerprint : Fingerprint(
                     "Landroidx/compose/runtime/Composer;",
                 ),
             last = "I",
-            objectFirst = true,
         ) &&
             homeNavStateParameterIndex(parameters) != null
     },

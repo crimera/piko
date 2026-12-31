@@ -6,7 +6,6 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.string
 
 private object NewXTimelineSuccessClassFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/",
     filters =
         listOf(
             string("Success(timelineType="),

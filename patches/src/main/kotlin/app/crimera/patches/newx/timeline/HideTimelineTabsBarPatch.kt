@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
@@ -24,7 +25,7 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
-private const val NEWX_PACKAGE_SCOPE = "Lcom/x/"
+private const val COMPOSE_PACKAGE_SCOPE = "Landroidx/compose/"
 private const val FUNCTION_ZERO_DESCRIPTOR = "Lkotlin/jvm/functions/Function0;"
 private const val FUNCTION_ONE_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
@@ -47,12 +48,8 @@ private const val TIMELINE_TABS_MIN_FLAGS = 1
 /** The two renderer variants: a static strip, and the one driven by the home pager state. */
 private enum class TimelineTabsVariant { STATIC, PAGER }
 
-private val TIMELINE_ADD_TAB_PARAMETERS =
-    listOf(
-        FUNCTION_ZERO_DESCRIPTOR,
-        COMPOSER_DESCRIPTOR,
-        INTEGER_DESCRIPTOR,
-    )
+/** The button takes only its click callback; flags and change masks around it are auxiliary. */
+private val TIMELINE_ADD_TAB_OBJECTS = setOf(FUNCTION_ZERO_DESCRIPTOR, COMPOSER_DESCRIPTOR)
 
 private object NewXTimelineTabsBarFingerprint : Fingerprint(
     returnType = "V",
@@ -120,7 +117,9 @@ val newXHideTimelineTabsBarPatch =
 
 private fun Method.isTimelineAddTabButton(): Boolean {
     if (!AccessFlags.STATIC.isSet(accessFlags)) return false
-    return parameterTypes.map(CharSequence::toString) == TIMELINE_ADD_TAB_PARAMETERS
+    val (auxiliary, objects) =
+        parameterDescriptors().partition { it == INTEGER_DESCRIPTOR || it == BOOLEAN_DESCRIPTOR }
+    return objects.size == 2 && objects.toSet() == TIMELINE_ADD_TAB_OBJECTS && INTEGER_DESCRIPTOR in auxiliary
 }
 
 private fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != null
@@ -128,9 +127,9 @@ private fun Method.isTimelineTabsRenderer(): Boolean = timelineTabsVariant() != 
 /**
  * Returns the renderer variant when this method is a timeline tabs renderer, or null.
  *
- * A renderer is a static `@Composable` whose first parameter is the pages model, which takes
+ * A renderer is a static `@Composable` that takes the pages model,
  * the page-select callbacks, at least one flag, an action callback and a `Modifier`, and which
- * draws exactly one `com/x/ui/common/tabs/` composable. The pager variant is the one taking a
+ * draws exactly one app-owned tabs composable. The pager variant is the one taking a
  * Compose pager state that it forwards to that composable.
  */
 private fun Method.timelineTabsVariant(): TimelineTabsVariant? {
@@ -155,9 +154,17 @@ private fun Method.timelineTabsVariant(): TimelineTabsVariant? {
     }
 }
 
+/** The app models a renderer takes: the pages model, and tab styling in some releases. */
+private fun List<String>.modelDescriptors(): List<String> =
+    filter { type ->
+        type.isObjectDescriptor() && !type.startsWith(COMPOSE_PAGER_SCOPE) && type !in RENDERER_SLOT_DESCRIPTORS
+    }
+
+private val RENDERER_SLOT_DESCRIPTORS =
+    setOf(FUNCTION_ZERO_DESCRIPTOR, FUNCTION_ONE_DESCRIPTOR, MODIFIER_DESCRIPTOR, COMPOSER_DESCRIPTOR)
+
 private fun List<String>.hasTimelineTabsParameters(): Boolean {
-    if (firstOrNull()?.isObjectDescriptor() != true) return false
-    if (this[0].startsWith(COMPOSE_PAGER_SCOPE)) return false
+    if (modelDescriptors().isEmpty()) return false
 
     // Composer followed only by change masks closes every lowered composable.
     val composerIndex = indexOf(COMPOSER_DESCRIPTOR)
@@ -176,7 +183,8 @@ private fun Instruction.timelineTabsComposeCall(): MethodReference? {
     if (opcode != Opcode.INVOKE_STATIC && opcode != Opcode.INVOKE_STATIC_RANGE) return null
 
     val reference = getReference<MethodReference>() ?: return null
-    if (!reference.definingClass.startsWith(NEWX_PACKAGE_SCOPE)) return null
+    // The tabs composable is the app's own; Compose layouts share its parameter roles.
+    if (reference.definingClass.startsWith(COMPOSE_PACKAGE_SCOPE)) return null
     if (reference.returnType != "V") return null
 
     val parameters = reference.parameterTypes.map(CharSequence::toString)
@@ -200,13 +208,15 @@ private fun List<Match>.requireTimelineTabsRenderers() {
     val actualVariantCounts = variants.groupingBy { it }.eachCount()
     val expectedVariantCounts = TimelineTabsVariant.entries.associateWith { 1 }
     val owners = map { it.originalMethod.definingClass }.distinct()
-    val pagesDescriptors = map { it.originalMethod.parameterTypes[0].toString() }.distinct()
+    // Both variants draw the same pages model; styling models may belong to one of them only.
+    val pagesDescriptors =
+        map { it.originalMethod.parameterDescriptors().modelDescriptors().toSet() }.reduceOrNull(Set<String>::intersect).orEmpty()
 
     if (
         size == expectedVariantCounts.values.sum() &&
         actualVariantCounts == expectedVariantCounts &&
         owners.size == 1 &&
-        pagesDescriptors.size == 1
+        pagesDescriptors.isNotEmpty()
     ) {
         return
     }

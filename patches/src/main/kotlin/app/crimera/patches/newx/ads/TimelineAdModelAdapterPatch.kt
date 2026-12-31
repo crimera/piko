@@ -23,7 +23,6 @@ private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val NULL_RESULT_LABEL = "cond_null"
 
 private object TimelineRtbImageAdModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -31,7 +30,6 @@ private object TimelineRtbImageAdModelFingerprint : Fingerprint(
 )
 
 private object UrtTimelineTrendModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -39,7 +37,6 @@ private object UrtTimelineTrendModelFingerprint : Fingerprint(
 )
 
 private object TimelineTrendModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -47,7 +44,6 @@ private object TimelineTrendModelFingerprint : Fingerprint(
 )
 
 private object UrtTimelineEventSummaryModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -55,7 +51,6 @@ private object UrtTimelineEventSummaryModelFingerprint : Fingerprint(
 )
 
 private object EventSummaryModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),

@@ -1,5 +1,10 @@
 package app.crimera.patches.newx.timeline
 
+import app.morphe.patcher.util.registersUsed
+import app.crimera.patches.newx.misc.inlineactions.resolveValueOriginAt
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
+import app.crimera.patches.newx.misc.inlineactions.ValueOrigin
+import app.morphe.patcher.patch.classDefByOrNull
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
@@ -50,7 +55,6 @@ private const val NOT_PINNED_LABEL = "piko_newx_pinned_tab_key_not_pinned"
 
 /** HomeTabbedComponent's constructor: the only home pager that saves the custom-timeline-tag state. */
 private object NewXHomeTabbedComponentFingerprint : Fingerprint(
-    definingClass = "Lcom/x/home/tabbed/",
     name = "<init>",
     returnType = "V",
     strings = listOf("custom_timeline_tag_consumed"),
@@ -58,7 +62,6 @@ private object NewXHomeTabbedComponentFingerprint : Fingerprint(
 
 /** PinnedTimeline's tab id (`c_`/`l_`/`g_`/`t_` + community, list, generic or topic id). */
 private object NewXPinnedTimelineTabIdFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/pinnedtimelines/",
     parameters = emptyList(),
     returnType = STRING_DESCRIPTOR,
     strings = listOf("c_", "l_", "g_", "t_"),
@@ -202,7 +205,8 @@ val restorePinnedHomeTabPatch =
                 moveResult(indexRegister, "I")
                 ifLtz(indexRegister, Target.Original)
                 iget(navigationRegister, restoreMethod.p0Register, select.navigationField)
-                invokeStatic(select.select, navigationRegister, indexRegister)
+                val indices = IntArray(select.select.parameterTypes.size - 1) { indexRegister }
+                invokeStatic(select.select, navigationRegister, *indices)
             }
 
             // Insert after the route cast first, so the entry hook below does not shift its index.
@@ -225,7 +229,6 @@ private fun pinnedTabConfigFingerprint(
     pinnedTimelineType: String,
 ) = Fingerprint(
     superclass = tabConfigType,
-    definingClass = tabConfigType.substringBeforeLast('/') + "/",
     name = "<init>",
     parameters = listOf(pinnedTimelineType),
     returnType = "V"
@@ -244,17 +247,19 @@ private fun Method.tabSelectCalls(componentType: String): List<TabSelectCall> {
         if (invoke.opcode != Opcode.INVOKE_STATIC) return@mapNotNull null
         val select = invoke.getReference<MethodReference>() ?: return@mapNotNull null
         val parameterTypes = select.parameterTypes.map(CharSequence::toString)
-        if (select.returnType != "V" || parameterTypes.size != 2 || parameterTypes[1] != "I") {
+        if (select.returnType != "V" || parameterTypes.size < 2 || parameterTypes.drop(1).any { it != "I" }) {
             return@mapNotNull null
         }
-        val navigationRead = methodInstructions.getOrNull(index - 1) ?: return@mapNotNull null
+        // The restore hook repeats this call, so an extra Int is only known when it is the index again.
+        if (invoke.registersUsed.drop(1).distinct().size != 1) return@mapNotNull null
+        val navigationRegister = (invoke as FiveRegisterInstruction).registerC
+        val navigationRead = (resolveValueOriginAt(index, navigationRegister) as? ValueOrigin.Definition)
+            ?.let { origin -> methodInstructions[origin.index] } ?: return@mapNotNull null
         if (navigationRead.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
         val navigationField = navigationRead.getReference<FieldReference>() ?: return@mapNotNull null
         if (navigationField.definingClass != componentType || navigationField.type != parameterTypes[0]) {
             return@mapNotNull null
         }
-        val navigationRegister = (navigationRead as TwoRegisterInstruction).registerA
-        if ((invoke as FiveRegisterInstruction).registerC != navigationRegister) return@mapNotNull null
         TabSelectCall(navigationField, select)
     }
 }
@@ -266,9 +271,8 @@ private fun Method.tabRouteReads(): List<TabRouteRead> {
         val cast = methodInstructions[index]
         if (cast.opcode != Opcode.CHECK_CAST) return@mapNotNull null
         val routeType = cast.getReference<TypeReference>()?.type ?: return@mapNotNull null
-        if (!routeType.startsWith("Lcom/x/home/")) return@mapNotNull null
         val routeRegister = (cast as OneRegisterInstruction).registerA
-        val configRead = methodInstructions.getOrNull(index + 1) ?: return@mapNotNull null
+        val configRead = nextUseOf(routeRegister, index)?.let(methodInstructions::get) ?: return@mapNotNull null
         if (configRead.opcode != Opcode.IGET_OBJECT) return@mapNotNull null
         val configField = configRead.getReference<FieldReference>() ?: return@mapNotNull null
         if (configField.definingClass != routeType ||
@@ -276,6 +280,9 @@ private fun Method.tabRouteReads(): List<TabRouteRead> {
         ) {
             return@mapNotNull null
         }
+        // The route wraps the sealed tab config, not a concrete model.
+        val configFlags = classDefByOrNull(configField.type)?.accessFlags ?: return@mapNotNull null
+        if (!AccessFlags.ABSTRACT.isSet(configFlags) || AccessFlags.INTERFACE.isSet(configFlags)) return@mapNotNull null
         TabRouteRead(index, routeRegister, configField)
     }
 }

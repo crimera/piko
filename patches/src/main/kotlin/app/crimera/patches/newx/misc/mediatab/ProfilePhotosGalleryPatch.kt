@@ -1,5 +1,9 @@
 package app.crimera.patches.newx.misc.mediatab
 
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
+import app.crimera.patches.newx.models.resolvedNewXPostModels
+import app.crimera.patches.newx.models.resolvedNewXTimelineModels
+import app.crimera.patches.newx.premium.NewXDownloadEventHandlerFingerprint
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.classDefByOrNull
 import app.morphe.patcher.patch.classDefForEach
@@ -57,15 +61,9 @@ import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
-private const val URT_UI_SCOPE = "Lcom/x/urt/ui/"
-private const val URT_POST_SCOPE = "Lcom/x/urt/items/post/"
-private const val MODELS_SCOPE = "Lcom/x/models/"
-private const val TIMELINE_MODEL_SCOPE = "Lcom/x/models/timelines/"
 private const val IMMUTABLE_LIST_SCOPE = "Lkotlinx/collections/immutable/"
 private const val COMPOSE_LAYOUT_SCOPE = "Landroidx/compose/foundation/layout/"
 private const val VIEW_INTEROP_SCOPE = "Landroidx/compose/ui/viewinterop/"
-private const val PAGING_SCOPE = "Lcom/x/urt/paging/"
-private const val BOTTOM_PAGING_SCOPE = "${PAGING_SCOPE}bottom/"
 private const val PAGING_EVENT_HELPER = "createPagingEvent"
 private const val PAGING_STATE_HELPER = "readPagingState"
 private const val PAGINATOR_TYPE_HELPER = "createBottomPaginatorClassName"
@@ -141,7 +139,6 @@ private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: Str
     return instructions.withIndex().mapNotNull { (index, instruction) ->
         if (instruction.opcode != Opcode.NEW_INSTANCE) return@mapNotNull null
         val lambdaType = instruction.getReference<TypeReference>()?.type ?: return@mapNotNull null
-        if (!lambdaType.startsWith(URT_UI_SCOPE)) return@mapNotNull null
         instructions.drop(index + 1).firstNotNullOfOrNull { constructorInstruction ->
             if (constructorInstruction.opcode != Opcode.INVOKE_DIRECT &&
                 constructorInstruction.opcode != Opcode.INVOKE_DIRECT_RANGE
@@ -155,7 +152,6 @@ private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: Str
                     constructorParameters.any { it == FUNCTION3 } &&
                     constructorParameters.count { it == timelineListDescriptor } == 1 &&
                     constructorParameters.none { it == MODIFIER } &&
-                    constructorParameters.any { it.startsWith(PAGING_SCOPE) } &&
                     constructorParameters.any { it == FUNCTION1 }
             }
         }
@@ -164,19 +160,15 @@ private fun Method.findTimelineStateConstructorCalls(timelineListDescriptor: Str
 
 private fun isNewXTimelineBody(
     method: Method,
-    classType: String,
 ): Boolean {
     if (!AccessFlags.STATIC.isSet(method.accessFlags)) return false
-    if (!classType.startsWith(URT_UI_SCOPE)) return false
 
     val parameters = method.parameterDescriptors()
     val timelineListDescriptor =
         parameters.singleOrNull { isDirectDescriptorInScope(it, IMMUTABLE_LIST_SCOPE) }
             ?: return false
     if (parameters.count { it == timelineListDescriptor } != 1) return false
-    if (parameters.count { isDirectDescriptorInScope(it, TIMELINE_MODEL_SCOPE) } != 1) {
-        return false
-    }
+    if (parameters.count { classDefByOrNull(it)?.isTimelineTypeEnum() == true } != 1) return false
     if (parameters.count { it == MODIFIER } != 1) return false
     if (parameters.count { it == COMPOSER } != 1) return false
     val composerIndex = parameters.indexOf(COMPOSER)
@@ -187,10 +179,16 @@ private fun isNewXTimelineBody(
 
 /** The URT timeline body. Owner and method names are release-specific. */
 private object NewXTimelineBodyFingerprint : Fingerprint(
-    definingClass = URT_UI_SCOPE,
     returnType = VOID_DESCRIPTOR,
-    custom = { method, classDef -> isNewXTimelineBody(method, classDef.type) },
+    custom = { method, _ -> isNewXTimelineBody(method) },
 )
+
+/** The timeline type enum is the only one with a profile Photos constant. */
+private fun ClassDef.isTimelineTypeEnum(): Boolean =
+    superclass == ENUM_DESCRIPTOR &&
+        fields.any { field ->
+            field.name == PHOTOS_ENUM_NAME && AccessFlags.STATIC.isSet(field.accessFlags) && field.type == type
+        }
 
 private fun allClassDefs(): List<ClassDef> =
     buildList {
@@ -200,10 +198,7 @@ private fun allClassDefs(): List<ClassDef> =
 private fun resolveTimelineType(classDefs: List<ClassDef>): ResolvedTimelineType {
     val candidates = buildList {
         classDefs
-            .filter { classDef ->
-                isDirectDescriptorInScope(classDef.type, TIMELINE_MODEL_SCOPE) &&
-                    classDef.superclass == ENUM_DESCRIPTOR
-            }
+            .filter { classDef -> classDef.isTimelineTypeEnum() }
             .forEach { classDef ->
                 classDef.fields
                     .filter { field ->
@@ -297,11 +292,11 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
     val receiverRegister = implementation.registerCount - constructor.parameterTypes.size - 1
     val fieldsByParameter = (0 until PADDING_SIDE_COUNT).associateWith { parameterIndex ->
         val parameterRegister = receiverRegister + parameterIndex + 1
-        val writes = implementation.instructions.mapNotNull { instruction ->
+        val writes = implementation.instructions.withIndex().mapNotNull { (index, instruction) ->
             if (instruction.opcode != Opcode.IPUT) return@mapNotNull null
             val registers = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
-            if (registers.registerA != parameterRegister ||
-                registers.registerB != receiverRegister
+            if (!constructor.provesParameterValue(index, registers.registerA, parameterRegister) ||
+                !constructor.provesParameterValue(index, registers.registerB, receiverRegister)
             ) {
                 return@mapNotNull null
             }
@@ -376,17 +371,41 @@ private fun resolveComposeContracts(classDefs: List<ClassDef>): ResolvedComposeC
 }
 
 
+private const val SCROLL_EVENT_KIND_NAME = "LAZY_LIST_SCROLL"
+
+private fun Method.isPagingRequestConstructor(): Boolean {
+    if (name != "<init>" || returnType != VOID_DESCRIPTOR || parameterTypes.size != 3) return false
+    val parameters = parameterDescriptors()
+    return parameters[0].startsWith("L") && parameters.drop(1).all { it == INT_DESCRIPTOR }
+}
+
 private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
+    // Walk from the scroll constant of the event kind to the event that carries it, then to the
+    // paginator that dispatches on that event.
+    val eventKindTypes = classDefs.filter { classDef ->
+        classDef.fields.any { it.name == SCROLL_EVENT_KIND_NAME && it.type == classDef.type }
+    }.map { it.type }
+    val requestEvents = classDefs.filter { classDef ->
+        classDef.methods.any { it.isPagingRequestConstructor() && it.parameterDescriptors().first() in eventKindTypes }
+    }
+    val requestEventTypes = requestEvents.map { it.type }.toSet()
+    val requestEventInterfaces = requestEvents.flatMap { it.interfaces }.toSet()
     val dispatchCandidates = classDefs.flatMap { classDef ->
-        if (!classDef.type.startsWith(BOTTOM_PAGING_SCOPE)) {
-            emptyList()
-        } else {
-            classDef.methods.filter { method ->
-                !AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.returnType == VOID_DESCRIPTOR &&
-                    method.parameterDescriptors().size == 1 &&
-                    method.parameterDescriptors().single().startsWith(PAGING_SCOPE)
-            }
+        classDef.methods.filter { method ->
+            !AccessFlags.STATIC.isSet(method.accessFlags) &&
+                method.returnType == VOID_DESCRIPTOR &&
+                method.implementation != null &&
+                method.parameterTypes.size == 1 &&
+                method.parameterDescriptors().single() in requestEventInterfaces &&
+                method.instructions.any { instruction ->
+                    instruction.opcode == Opcode.INSTANCE_OF &&
+                        instruction.getReference<TypeReference>()?.type in requestEventTypes
+                } &&
+                // The top paginator handles the same event and reports itself as TOP.
+                method.instructions.any { instruction ->
+                    instruction.opcode == Opcode.SGET_OBJECT &&
+                        instruction.getReference<FieldReference>()?.let { it.name == "BOTTOM" && it.type == it.definingClass } == true
+                }
         }
     }
     val dispatch =
@@ -402,15 +421,6 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
         dispatch.implementation?.instructions?.toList()
             ?: throw PatchException("NewX bottom paginator dispatch has no implementation: $dispatch")
 
-    fun isRequestEventConstructor(method: Method): Boolean {
-        val parameters = method.parameterDescriptors()
-        return method.name == "<init>" &&
-            method.returnType == VOID_DESCRIPTOR &&
-            parameters.size == 3 &&
-            parameters[0].startsWith("L") &&
-            parameters.drop(1).all { it == INT_DESCRIPTOR }
-    }
-
     val requestEventType =
         requireExactlyOne(
             "NewX bottom pagination request event class",
@@ -421,9 +431,8 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
                         ?: return@mapNotNull null
                 val classDef = classDefByOrNull(type) ?: return@mapNotNull null
                 type.takeIf {
-                    isDirectDescriptorInScope(type, PAGING_SCOPE) &&
-                        classDef.interfaces.any { it.toString() == eventInterface } &&
-                        classDef.methods.any(::isRequestEventConstructor)
+                    classDef.interfaces.any { it.toString() == eventInterface } &&
+                        classDef.methods.any { it.isPagingRequestConstructor() }
                 }
             }.distinct(),
         )
@@ -433,7 +442,7 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
     val requestConstructor =
         requireExactlyOne(
             "NewX bottom pagination request event constructor",
-            requestEventClass.methods.filter(::isRequestEventConstructor),
+            requestEventClass.methods.filter { it.isPagingRequestConstructor() },
         )
 
     val eventKindType = requestConstructor.parameterDescriptors().first()
@@ -441,7 +450,7 @@ private fun resolvePagingEvent(classDefs: List<ClassDef>): ResolvedPagingEvent {
         classDefByOrNull(eventKindType)
             ?: throw PatchException("NewX bottom pagination event kind is missing: $eventKindType")
     val eventKindFields = eventKindClass.fields.filter { field ->
-        field.name == "LAZY_LIST_SCROLL" &&
+        field.name == SCROLL_EVENT_KIND_NAME &&
             AccessFlags.STATIC.isSet(field.accessFlags) &&
             field.type == eventKindType
     }
@@ -806,39 +815,22 @@ private fun resolveNativePhotoViewerTarget(
     classDefs: List<ClassDef>,
     timelineListDescriptor: String,
 ): NativePhotoViewerTarget {
-    // Read-only discovery over the shared snapshot: mutable proxies are materialized
-    // only for the resolved winners below, not for every class in URT_POST_SCOPE.
-    val dispatchCandidates = buildList {
-        classDefs.forEach { classDef ->
-            if (!classDef.type.startsWith(URT_POST_SCOPE)) return@forEach
-            classDef.methods
-                .filter {
-                    it.name == "invoke" &&
-                        it.returnType == OBJECT &&
-                        it.parameterTypes.map(CharSequence::toString) == listOf(OBJECT) &&
-                        it.implementation != null
+    // The timeline's media-action handler hands card taps and media taps to its host together with
+    // the post and a coroutine scope.
+    val contextualPostType = resolvedNewXPostModels().contextualPostDescriptor
+    val dispatchCandidates =
+        NewXDownloadEventHandlerFingerprint.scopedMatchAll().map { it.originalMethod }.flatMap { method ->
+            method.instructions.mapNotNull { instruction ->
+                val reference = instruction.getReference<MethodReference>() ?: return@mapNotNull null
+                val params = reference.parameterTypes.map(CharSequence::toString)
+                (method to reference).takeIf {
+                    instruction.opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
+                        reference.returnType == "V" &&
+                        params.count { it == contextualPostType } == 1 &&
+                        params.any { it.startsWith("Lkotlinx/coroutines/") }
                 }
-                .forEach { method ->
-                    method.instructions.forEach { instruction ->
-                        val reference = instruction.getReference<MethodReference>() ?: return@forEach
-                        if (
-                            reference.returnType == "V" &&
-                            reference.definingClass.startsWith(URT_POST_SCOPE)
-                        ) {
-                            val params = reference.parameterTypes.map(CharSequence::toString)
-                            if (
-                                params.count { it.startsWith(MODELS_SCOPE) } == 1 &&
-                                params.any { it.startsWith("Lkotlinx/coroutines/") } &&
-                                params.any { it.startsWith("Lcom/x/scribing/post/") } &&
-                                params.any { it.startsWith("Lcom/x/cards/api/") }
-                            ) {
-                                add(method to reference)
-                            }
-                        }
-                    }
-                }
+            }
         }
-    }
     val dispatch = requireExactlyOne(
         label = "NewX post action dispatcher",
         candidates = dispatchCandidates.distinctBy { (method, reference) ->
@@ -855,10 +847,7 @@ private fun resolveNativePhotoViewerTarget(
                 it.returnType == dispatch.second.returnType
         },
     )
-    val postType = requireExactlyOne(
-        "NewX post action dispatcher model parameter",
-        dispatch.second.parameterTypes.map(CharSequence::toString).filter { it.startsWith(MODELS_SCOPE) },
-    )
+    val postType = contextualPostType
 
     val newInstanceTypes = hostMethod.implementation?.instructions?.toList().orEmpty()
         .mapNotNull { instruction ->
@@ -1188,6 +1177,7 @@ private fun resolveItemClickViewerTargets(
     data class ItemEvent(val field: FieldReference, val eventType: String, val itemType: String)
     // The structural prefilter is pure and runs in parallel; the closure checks below use the
     // memoized (single-threaded) closure map, so they stay serial over the few survivors.
+    val timelineItemInterfaces = classDefBy(resolvedNewXTimelineModels().postDescriptor).interfaces.toSet()
     val itemEventShapes = classDefs.flatMapParallel { classDef ->
         if (!AccessFlags.FINAL.isSet(classDef.accessFlags)) return@flatMapParallel emptyList()
         if (AccessFlags.INTERFACE.isSet(classDef.accessFlags)) return@flatMapParallel emptyList()
@@ -1197,9 +1187,9 @@ private fun resolveItemClickViewerTargets(
         val field = instanceFields[0]
         val itemType = field.type
         if (!itemType.startsWith("L")) return@flatMapParallel emptyList()
-        // The gallery tap wraps a timeline item model (o0 in the timelines scope),
-        // not a bare media holder (o6 is also wrapped elsewhere, e.g. NFL events).
-        if (!itemType.startsWith(TIMELINE_MODEL_SCOPE)) return@flatMapParallel emptyList()
+        // The gallery tap wraps the timeline item interface, not a bare media holder (which is
+        // also wrapped elsewhere, e.g. NFL events).
+        if (itemType !in timelineItemInterfaces) return@flatMapParallel emptyList()
         listOf(Triple(classDef.type, field, itemType))
     }
     val itemEvents = itemEventShapes.mapNotNull { (type, field, itemType) ->
@@ -1429,7 +1419,6 @@ private fun resolveLabeledField(
     val match = requireExactlyOne(
         semanticLabel,
         Fingerprint(
-            definingClass = TIMELINE_MODEL_SCOPE,
             name = "toString",
             returnType = STRING,
             parameters = emptyList(),

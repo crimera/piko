@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.postdetails
 
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
@@ -49,6 +50,13 @@ private const val STATIC_REPLY_BAR_FLAG = "x_android_performance_defer_transitio
 private const val QUICK_REPLY_BAR_FLAG = "x_android_conversation_quick_reply_bar_enabled"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 
+// Function references the two slot hosts pass to their children; their names survive obfuscation.
+private const val POST_DETAIL_CALLBACK = "setRepliesInSideColumn"
+private const val MEDIA_VIEWER_CALLBACK = "updateReplyBarVisibility"
+
+private fun ClassDef.usesString(value: String): Boolean =
+    methods.any { method -> method.implementation?.instructions?.toList()?.stringIndices(value)?.isNotEmpty() == true }
+
 private val inlineComposerSlotFingerprint =
     Fingerprint(
         name = "<init>",
@@ -62,10 +70,9 @@ private val inlineComposerSlotFingerprint =
 private val staticReplyBarFingerprint =
     Fingerprint(
         filters = listOf(string(REPLY_TEXT_FIELD_TAG)),
-        custom = { method, classDef ->
+        custom = { method, _ ->
             val parameters = method.parameterTypes.map { it.toString() }
-            classDef.type.startsWith(COMPOSER_PACKAGE_PREFIX) &&
-                "Ljava/lang/String;" in parameters &&
+            "Ljava/lang/String;" in parameters &&
                 COMPOSER_DESCRIPTOR in parameters
         },
     )
@@ -401,7 +408,7 @@ private fun MutableMethod.forceClassicReplyBarStyle(ownerType: String, settingRe
         instructions.drop(flagIndex)
             .filter { it.opcode == Opcode.SGET_OBJECT }
             .mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
-            .filter { it.type == it.definingClass && it.type.startsWith(COMPOSER_PACKAGE_PREFIX) }
+            .filter { it.type == it.definingClass }
             .distinct()
     val quick = requireExactlyOne("NewX Quick reply bar style", styles.filter { it.name == "Quick" })
     val classic =
@@ -459,7 +466,7 @@ val newXHidePostReplyBarPatch =
             val postDetailInit =
                 requireExactlyOne(
                     "NewX PostDetail inline-composer-slot constructor",
-                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/postdetail/") },
+                    slotMatches.filter { it.originalClassDef.usesString(POST_DETAIL_CALLBACK) },
                 ) { it.originalClassDef.type }
             val slotNavField = resolvePostDetailSlotNavigationField(postDetailInit)
             val activationReaders =
@@ -493,7 +500,7 @@ val newXHidePostReplyBarPatch =
             val mediaInit =
                 requireExactlyOne(
                     "NewX Media inline-composer-slot constructor",
-                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/media/") },
+                    slotMatches.filter { it.originalClassDef.usesString(MEDIA_VIEWER_CALLBACK) },
                 ) { it.originalClassDef.type }
             val mediaOwner = mutableClassDefBy(mediaInit.originalClassDef.type)
             val (expandedMediaInit, mediaSettingRegister) =
