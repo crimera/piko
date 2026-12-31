@@ -48,6 +48,7 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Hides the Follow and Message buttons shown for post authors on post details</string>
     <string name="piko_newx_native_text_selection_menu_title">Native text selection menu</string>
     <string name="piko_newx_native_text_selection_menu_summary">Uses Android\'s native floating text selection menu with system and third-party text actions</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Show Screenshot first in share sheet</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Hide AI-labeled posts</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">Piko only uses X\'s labels and does not detect AI itself. AI-generated posts without a label from the author or X will still appear. Select all options to hide every labeled post.</string>
     <string name="piko_newx_hide_grok_title">Hide Grok buttons</string>
