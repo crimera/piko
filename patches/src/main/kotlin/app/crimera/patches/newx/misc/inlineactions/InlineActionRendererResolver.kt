@@ -2,6 +2,7 @@ package app.crimera.patches.newx.misc.inlineactions
 
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.common.callArgumentRegister
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
@@ -117,10 +118,11 @@ private fun Method.matchCapturedRendererCore(
                 return@mapIndexedNotNull null
             }
             val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
-            if (reference.returnType != "V" ||
-                reference.parameterTypes.firstOrNull()?.toString() != models.postActionTypeDescriptor
-            ) return@mapIndexedNotNull null
-            val actionTypeRegister = instruction.argumentRegister(reference, 0)
+            if (reference.returnType != "V") return@mapIndexedNotNull null
+            val actionTypeParameter = reference.parameterTypes.indices.singleOrNull { parameter ->
+                reference.parameterTypes[parameter].toString() == models.postActionTypeDescriptor
+            } ?: return@mapIndexedNotNull null
+            val actionTypeRegister = instruction.argumentRegister(reference, actionTypeParameter)
                 ?: if (failClosed) {
                     throw PatchException("NewX captured inline-action renderer has no action-type argument: $instruction")
                 } else {
@@ -670,14 +672,72 @@ internal fun Method.switchEntries(switchIndex: Int): SwitchEntries? {
     return SwitchEntries(byKey, fallthrough)
 }
 
-internal fun Instruction.argumentRegister(reference: MethodReference, parameterIndex: Int): Int? {
-    if (parameterIndex !in reference.parameterTypes.indices) return null
-    val registers = registersUsed
-    var word = if (opcode == Opcode.INVOKE_STATIC || opcode == Opcode.INVOKE_STATIC_RANGE) 0 else 1
-    reference.parameterTypes.take(parameterIndex).forEach { parameter ->
-        word += if (parameter.toString() == "J" || parameter.toString() == "D") 2 else 1
+internal fun Instruction.argumentRegister(reference: MethodReference, parameterIndex: Int): Int? =
+    callArgumentRegister(reference, parameterIndex)
+
+internal sealed interface ValueOrigin {
+    data class Definition(val index: Int, val register: Int) : ValueOrigin
+    data class Parameter(val register: Int) : ValueOrigin
+}
+
+/**
+ * Resolves the single proven origin of [register] at [index], tracing through hoisted parameter
+ * copies (`move-object vX, pN`) back to the originating parameter register when possible.
+ */
+internal fun Method.resolveValueOriginAt(index: Int, register: Int): ValueOrigin? {
+    val impl = implementation ?: return null
+    val parameterOrigins = (p0Register until impl.registerCount).filter { paramReg ->
+        provesParameterValue(index, register, paramReg)
+    }.map { ValueOrigin.Parameter(it) }
+    if (parameterOrigins.isNotEmpty()) {
+        return parameterOrigins.singleOrNull()
     }
-    return registers.getOrNull(word)
+    val code = impl.instructions.toList()
+    return code.indices.filter { definition ->
+        definition < index &&
+            code[definition].opcode != Opcode.CHECK_CAST &&
+            code[definition].destinationRegisterOrNull() == register &&
+            provesValueFromInstructionOnSourcePaths(definition, register, index, register)
+    }.map { ValueOrigin.Definition(it, register) }.singleOrNull()
+}
+
+internal fun Method.originProvesRegister(
+    origin: ValueOrigin,
+    targetIndex: Int,
+    targetRegister: Int,
+): Boolean = when (origin) {
+    is ValueOrigin.Definition ->
+        provesValueFromInstructionOnSourcePaths(origin.index, origin.register, targetIndex, targetRegister)
+    is ValueOrigin.Parameter -> provesParameterValue(targetIndex, targetRegister, origin.register)
+}
+
+/**
+ * Returns a register proven to still hold [origin] at [targetIndex], preferring [preferredRegister]
+ * and falling back to any other copy of the parameter if R8 clobbered that one before a call.
+ */
+internal fun Method.resolveLiveRegisterForOrigin(
+    origin: ValueOrigin,
+    preferredRegister: Int,
+    targetIndex: Int,
+): Int? {
+    if (originProvesRegister(origin, targetIndex, preferredRegister)) return preferredRegister
+    return (origin as? ValueOrigin.Parameter)?.let { findLiveParameterRegister(targetIndex, it.register) }
+}
+
+/**
+ * Returns a register proven to hold [paramRegister]'s entry value at [atIndex], preferring
+ * [paramRegister] itself and falling back to a hoisted local copy if R8 overwrote the parameter
+ * register earlier in the method. Returns `null` if no register can be proven live.
+ */
+internal fun Method.findLiveParameterRegister(
+    atIndex: Int,
+    paramRegister: Int,
+): Int? {
+    val impl = implementation ?: return null
+    if (provesParameterValue(atIndex, paramRegister, paramRegister)) return paramRegister
+    return (0 until impl.registerCount).firstOrNull { reg ->
+        reg != paramRegister && provesParameterValue(atIndex, reg, paramRegister)
+    }
 }
 
 /**
@@ -739,4 +799,39 @@ internal fun Method.valueReachesOnSomePath(
         }
     }
     return false
+}
+
+/**
+ * The next instruction that reads or writes [register] after [index], following unconditional gotos.
+ * Instructions that leave the register alone may sit in between, so callers do not depend on
+ * distance. Null when control splits or ends first.
+ */
+internal fun Method.nextUseOf(register: Int, index: Int): Int? {
+    val code = implementation?.instructions?.toList() ?: return null
+    val successors = normalControlFlowSuccessors() ?: return null
+    val visited = mutableSetOf(index)
+    var current = successors.getOrNull(index)?.singleOrNull() ?: return null
+    while (visited.add(current)) {
+        val instruction = code[current]
+        val destination = instruction.destinationRegisterOrNull()
+        val overwritesHigh = destination != null && instruction.opcode.setsWideRegister() && destination + 1 == register
+        if (register in instruction.registersUsed || overwritesHigh) return current
+        current = successors[current].singleOrNull() ?: return null
+    }
+    return null
+}
+
+/** True when some instruction reads the entry value of parameter [parameterIndex], not counting copies of it. */
+internal fun Method.readsParameter(parameterIndex: Int): Boolean {
+    val parameter = parameterRegister(parameterIndex)
+    return implementation?.instructions?.withIndex()?.any { (index, instruction) ->
+        // An instruction that only writes the register, such as a constant load, does not read the parameter.
+        val writtenOnly =
+            instruction.destinationRegisterOrNull()
+                ?.takeUnless { instruction.opcode == Opcode.CHECK_CAST || instruction.opcode.name.endsWith("_2ADDR") }
+        instruction.opcode !in MOVE_OPCODES &&
+            instruction.registersUsed.any { register ->
+                register != writtenOnly && provesParameterValue(index, register, parameter)
+            }
+    } == true
 }

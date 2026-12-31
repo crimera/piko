@@ -117,6 +117,9 @@ public final class NewXTimelineFilter {
             return NewXTimelineFilter.getPostAuthorId(post);
         }
         @Override Object getContentDisclosure(Object post) { return NewXTimelineFilter.getContentDisclosure(post); }
+        @Override boolean hasPaidPromotionDisclosure(Object disclosure) {
+            return NewXTimelineFilter.hasPaidPromotionDisclosure(disclosure);
+        }
         @Override boolean hasAiGeneratedDisclosure(Object disclosure) {
             return NewXTimelineFilter.hasAiGeneratedDisclosure(disclosure);
         }
@@ -134,6 +137,10 @@ public final class NewXTimelineFilter {
 
         boolean filterPromotedItems = readBooleanSetting(
                 "newx.content.filter_promoted_posts",
+                false
+        );
+        boolean hidePaidPartnerships = readBooleanSetting(
+                "newx.content.hide_paid_partnerships",
                 false
         );
         boolean hideWhoToFollow = readBooleanSetting(
@@ -188,6 +195,7 @@ public final class NewXTimelineFilter {
         return filterTimelineItems(
                 timelineItems,
                 filterPromotedItems,
+                hidePaidPartnerships,
                 hideWhoToFollow,
                 ruleSnapshot,
                 aiSourcesToHide,
@@ -205,7 +213,7 @@ public final class NewXTimelineFilter {
 
     /**
      * The opened post and its parents are top-level items of a conversation timeline. X shows an
-     * opened post missing from the list as deleted, so only the ad filter may remove them there.
+     * opened post missing from the list as deleted, so keep it even if it discloses a partnership.
      */
     static boolean isConversationTimeline(Object timelineType) {
         return timelineType instanceof Enum<?> type && CONVERSATION_TIMELINE.equals(type.name());
@@ -537,6 +545,7 @@ private static Object filterTimelineItems(
         return filterTimelineItems(
                 timelineItems,
                 filterPromotedItems,
+                false,
                 hideWhoToFollow,
                 ruleSnapshot,
                 aiSourcesToHide,
@@ -569,6 +578,7 @@ private static Object filterTimelineItems(
         return filterTimelineItems(
                 timelineItems,
                 filterPromotedItems,
+                false,
                 hideWhoToFollow,
                 ruleSnapshot,
                 aiSourcesToHide,
@@ -587,6 +597,7 @@ private static Object filterTimelineItems(
     static Object filterTimelineItems(
             Object timelineItems,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
@@ -602,6 +613,7 @@ private static Object filterTimelineItems(
     ) {
         if (timelineItems == null) return null;
         if (!filterPromotedItems
+                && !hidePaidPartnerships
                 && !hideWhoToFollow
                 && (ruleSnapshot == null || !ruleSnapshot.hasEnabledRules())
                 && (aiSourcesToHide == null || aiSourcesToHide.isEmpty())
@@ -615,6 +627,7 @@ private static Object filterTimelineItems(
         if (memo != null) {
             memo.beginPass(new FilterConfig(
                     filterPromotedItems,
+                    hidePaidPartnerships,
                     hideWhoToFollow,
                     ruleSnapshot,
                     aiSourcesToHide,
@@ -637,6 +650,7 @@ private static Object filterTimelineItems(
                 FilterResult result = evaluateTopLevel(original, memo, () -> filterObject(
                         original,
                         filterPromotedItems,
+                        hidePaidPartnerships,
                         hideWhoToFollow,
                         ruleSnapshot,
                         aiSourcesToHide,
@@ -748,6 +762,7 @@ private static Object filterTimelineItems(
     /** Inputs a memoized result was computed under; any change invalidates the memo. */
     private static final class FilterConfig {
         private final boolean filterPromotedItems;
+        private final boolean hidePaidPartnerships;
         private final boolean hideWhoToFollow;
         private final PostFilterRuleStore.Snapshot ruleSnapshot;
         private final Set<String> aiSourcesToHide;
@@ -762,6 +777,7 @@ private static Object filterTimelineItems(
 
         private FilterConfig(
                 boolean filterPromotedItems,
+                boolean hidePaidPartnerships,
                 boolean hideWhoToFollow,
                 PostFilterRuleStore.Snapshot ruleSnapshot,
                 Set<String> aiSourcesToHide,
@@ -775,6 +791,7 @@ private static Object filterTimelineItems(
                 TimelineModelAccess modelAccess
         ) {
             this.filterPromotedItems = filterPromotedItems;
+            this.hidePaidPartnerships = hidePaidPartnerships;
             this.hideWhoToFollow = hideWhoToFollow;
             this.ruleSnapshot = ruleSnapshot;
             this.aiSourcesToHide = aiSourcesToHide;
@@ -792,6 +809,7 @@ private static Object filterTimelineItems(
             // The rule store caches its snapshot, so identity tracks rule edits.
             return other != null
                     && filterPromotedItems == other.filterPromotedItems
+                    && hidePaidPartnerships == other.hidePaidPartnerships
                     && hideWhoToFollow == other.hideWhoToFollow
                     && ruleSnapshot == other.ruleSnapshot
                     && Objects.equals(aiSourcesToHide, other.aiSourcesToHide)
@@ -856,6 +874,7 @@ private static Object filterTimelineItems(
     private static FilterResult filterObject(
             Object original,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
@@ -874,6 +893,7 @@ private static Object filterTimelineItems(
                 return filterModuleItem(
                         original,
                         filterPromotedItems,
+                        hidePaidPartnerships,
                         hideWhoToFollow,
                         ruleSnapshot,
                         aiSourcesToHide,
@@ -887,20 +907,21 @@ private static Object filterTimelineItems(
                         modelAccess
                 );
             }
-            boolean openedPost = conversationTimeline && modelAccess.isPost(original);
             return filterItem(
                     original,
                     filterPromotedItems,
+                    hidePaidPartnerships,
                     hideWhoToFollow,
-                    openedPost ? null : ruleSnapshot,
-                    openedPost ? Collections.emptySet() : aiSourcesToHide,
+                    ruleSnapshot,
+                    aiSourcesToHide,
                     hideDiscoverMore,
                     hideVideosForYou,
                     verifiedTypesToHide,
                     whitelist,
-                    filterTimeline && !openedPost,
+                    filterTimeline,
                     filterTimeline,
                     filterThread,
+                    conversationTimeline,
                     false,
                     modelAccess
             );
@@ -914,6 +935,7 @@ private static Object filterTimelineItems(
     private static FilterResult filterModuleItem(
             Object wrapper,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
@@ -927,20 +949,21 @@ private static Object filterTimelineItems(
             TimelineModelAccess modelAccess
     ) {
         Object originalItem = modelAccess.getModuleItem(wrapper);
-        boolean openedPost = conversationTimeline && modelAccess.isPost(originalItem);
         FilterResult result = filterItem(
                 originalItem,
                 filterPromotedItems,
+                hidePaidPartnerships,
                 hideWhoToFollow,
-                openedPost ? null : ruleSnapshot,
-                openedPost ? Collections.emptySet() : aiSourcesToHide,
+                ruleSnapshot,
+                aiSourcesToHide,
                 hideDiscoverMore,
                 hideVideosForYou,
                 verifiedTypesToHide,
                 whitelist,
-                filterTimeline && !openedPost,
+                filterTimeline,
                 filterTimeline,
                 filterThread,
+                conversationTimeline,
                 false,
                 modelAccess
         );
@@ -956,6 +979,7 @@ private static Object filterTimelineItems(
     private static FilterResult filterItem(
             Object item,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
@@ -966,6 +990,7 @@ private static Object filterTimelineItems(
             boolean filterVerified,
             boolean filterTimeline,
             boolean filterThread,
+            boolean conversationTopLevel,
             boolean authorshipAlreadyRecorded,
             TimelineModelAccess modelAccess
     ) {
@@ -986,6 +1011,7 @@ private static Object filterTimelineItems(
                     && (filterTimeline || filterThread)) {
                 notePostAuthorship(item, modelAccess);
             }
+            if (conversationTopLevel) return FilterResult.keep(item);
             boolean needContentKeyword = ruleSnapshot != null && ruleSnapshot.hasContentRules();
             boolean needUsernameKeyword = ruleSnapshot != null && ruleSnapshot.hasUsernameRules();
             boolean needKeyword = needContentKeyword || needUsernameKeyword;
@@ -1010,12 +1036,15 @@ private static Object filterTimelineItems(
                     throw exception;
                 }
             }
-            if (isAiGenerated(item, aiSourcesToHide, modelAccess)) return FilterResult.remove();
+            if (shouldHideByDisclosure(item, hidePaidPartnerships, aiSourcesToHide, modelAccess)) {
+                return FilterResult.remove();
+            }
         }
         if (modelAccess.isModule(item)) {
             return filterModule(
                     item,
                     filterPromotedItems,
+                    hidePaidPartnerships,
                     hideWhoToFollow,
                     ruleSnapshot,
                     aiSourcesToHide,
@@ -1079,25 +1108,28 @@ private static Object filterTimelineItems(
         return false;
     }
 
-    private static boolean isAiGenerated(
+    private static boolean shouldHideByDisclosure(
             Object post,
+            boolean hidePaidPartnerships,
             Set<String> aiSourcesToHide,
             TimelineModelAccess modelAccess
     ) {
-        if (aiSourcesToHide == null || aiSourcesToHide.isEmpty()) return false;
+        boolean filterAi = aiSourcesToHide != null && !aiSourcesToHide.isEmpty();
+        if (!hidePaidPartnerships && !filterAi) return false;
         Object disclosure;
         try {
             disclosure = modelAccess.getContentDisclosure(post);
         } catch (RuntimeException exception) {
             if (NewXLogger.isLoggingEnabled()) {
-                logDiagnostic("AI disclosure read", exception, "post=" + describeValue(post));
+                logDiagnostic("content disclosure read", exception, "post=" + describeValue(post));
             }
             throw exception;
         }
         if (disclosure == null) return false;
 
         try {
-            if (!modelAccess.hasAiGeneratedDisclosure(disclosure)) return false;
+            if (hidePaidPartnerships && modelAccess.hasPaidPromotionDisclosure(disclosure)) return true;
+            if (!filterAi || !modelAccess.hasAiGeneratedDisclosure(disclosure)) return false;
             Object source = modelAccess.getAiDetectionSource(disclosure);
             if (source == null) return aiSourcesToHide.contains(AI_SOURCE_NOT_IDENTIFIED);
             if (!(source instanceof Enum<?> enumSource)) return false;
@@ -1105,7 +1137,7 @@ private static Object filterTimelineItems(
         } catch (RuntimeException exception) {
             if (NewXLogger.isLoggingEnabled()) {
                 logDiagnostic(
-                        "AI disclosure classification",
+                        "content disclosure classification",
                         exception,
                         "post=" + describeValue(post),
                         "disclosure=" + describeValue(disclosure)
@@ -1119,6 +1151,10 @@ private static Object filterTimelineItems(
         return null;
     }
 
+    private static boolean hasPaidPromotionDisclosure(Object disclosure) {
+        return false;
+    }
+
     private static boolean hasAiGeneratedDisclosure(Object disclosure) {
         return false;
     }
@@ -1130,6 +1166,7 @@ private static Object filterTimelineItems(
     private static FilterResult filterModule(
             Object module,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide,
@@ -1186,6 +1223,7 @@ private static Object filterTimelineItems(
                 result = filterItem(
                         originalItem,
                         filterPromotedItems,
+                        hidePaidPartnerships,
                         hideWhoToFollow,
                         ruleSnapshot,
                         aiSourcesToHide,
@@ -1196,6 +1234,7 @@ private static Object filterTimelineItems(
                         filterVerified,
                         filterTimeline,
                         filterThread,
+                        false,
                         authorshipPrepassComplete,
                         modelAccess
                 );
@@ -1211,6 +1250,7 @@ private static Object filterTimelineItems(
                                     originalChild,
                                     originalItem,
                                     filterPromotedItems,
+                                    hidePaidPartnerships,
                                     hideWhoToFollow,
                                     ruleSnapshot,
                                     aiSourcesToHide
@@ -1274,6 +1314,7 @@ private static Object filterTimelineItems(
                                     originalChild,
                                     result.item,
                                     filterPromotedItems,
+                                    hidePaidPartnerships,
                                     hideWhoToFollow,
                                     ruleSnapshot,
                                     aiSourcesToHide
@@ -1679,6 +1720,7 @@ private static Object filterTimelineItems(
             Object child,
             Object item,
             boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
             boolean hideWhoToFollow,
             PostFilterRuleStore.Snapshot ruleSnapshot,
             Set<String> aiSourcesToHide
@@ -1688,6 +1730,7 @@ private static Object filterTimelineItems(
                 + ", child=" + describeValue(child)
                 + ", item=" + describeValue(item)
                 + ", filters={promoted=" + filterPromotedItems
+                + ", paidPartnerships=" + hidePaidPartnerships
                 + ", whoToFollow=" + hideWhoToFollow
                 + ", keywordRules=" + hasEnabledRules(ruleSnapshot)
                 + ", aiSources=" + aiSourcesToHide + "}";

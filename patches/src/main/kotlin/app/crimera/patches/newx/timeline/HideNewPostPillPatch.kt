@@ -15,7 +15,6 @@ import app.morphe.patcher.string
 import app.morphe.patcher.patch.patch
 
 private object NewXNewPostsPillFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/instructions/",
     returnType = "V",
     filters = listOf(string("ntp")),
     custom = { method, _ ->
@@ -39,7 +38,6 @@ val hideNewPostPillPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val hideNewPostPill =
             newXToggle(

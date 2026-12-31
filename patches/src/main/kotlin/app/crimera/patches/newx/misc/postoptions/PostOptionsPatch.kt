@@ -1,12 +1,17 @@
 package app.crimera.patches.newx.misc.postoptions
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
+import app.crimera.patches.newx.models.resolvedNewXTimelineModels
+import app.crimera.patches.newx.models.resolveNewXIconDescriptor
 import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
-import app.crimera.patches.newx.misc.inlineactions.destinationRegisterOrNull
+import app.crimera.patches.newx.misc.inlineactions.originProvesRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstructionOnSourcePaths
+import app.crimera.patches.newx.misc.inlineactions.resolveLiveRegisterForOrigin
+import app.crimera.patches.newx.misc.inlineactions.resolveValueOriginAt
 import app.crimera.patches.newx.misc.inlineactions.valueReachesOnSomePath
 import app.crimera.patches.newx.models.resolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
@@ -114,7 +119,8 @@ private object PostOptionsStateFingerprint : Fingerprint(
         ),
 )
 
-private object PostOptionsPresenterFingerprint : Fingerprint(
+/** The presenter keeps the timeline post it was opened for, a Context and an event channel. */
+private fun postOptionsPresenterFingerprint(timelinePostType: String) = Fingerprint(
     name = "<init>",
     returnType = "V",
     filters =
@@ -122,7 +128,7 @@ private object PostOptionsPresenterFingerprint : Fingerprint(
             fieldAccess(
                 opcode = Opcode.IPUT_OBJECT,
                 definingClass = "this",
-                type = "Lcom/x/models/timelines/items/",
+                type = timelinePostType,
             ),
             fieldAccess(
                 opcode = Opcode.IPUT_OBJECT,
@@ -398,13 +404,11 @@ private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
                     },
                 ) != null
                 if (!hasLabelSlot) null else {
-                    val actionOrigin = renderer.method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
+                    val actionOrigin = renderer.method.resolveValueOriginAt(lookup.callIndex, lookup.actionRegister)
                         ?: throw PatchException(
                             "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
                         )
-                    lookup.actionRegister.takeIf {
-                        renderer.method.originProvesRegister(actionOrigin, lookup.actionRegister, index, lookup.actionRegister)
-                    }
+                    renderer.method.resolveLiveRegisterForOrigin(actionOrigin, lookup.actionRegister, index)
                 }
             },
         )
@@ -432,7 +436,7 @@ private fun resolvePostOptionsRowDelegateCandidates(
     postActionType: String,
 ): List<MethodReference> {
     val code = method.instructions.toList()
-    val actionOrigin = method.registerOriginAt(lookup.callIndex, lookup.actionRegister)
+    val actionOrigin = method.resolveValueOriginAt(lookup.callIndex, lookup.actionRegister)
         ?: throw PatchException(
             "NewX post-options action v${lookup.actionRegister} has no single proven source at the feedback lookup",
         )
@@ -446,7 +450,7 @@ private fun resolvePostOptionsRowDelegateCandidates(
             "NewX post-options row action slot in $reference",
             parameters.indices.filter { slot ->
                 parameters[slot] == postActionType &&
-                    method.originProvesRegister(actionOrigin, lookup.actionRegister, index, slots[slot])
+                    method.originProvesRegister(actionOrigin, index, slots[slot])
             },
         ) != null
         val hasLabelSlot = requireAtMostOne(
@@ -466,38 +470,6 @@ private fun resolvePostOptionsRowDelegateCandidates(
     }.distinctBy(MethodReference::toString)
 }
 
-private sealed interface RegisterOrigin {
-    data class Definition(val index: Int) : RegisterOrigin
-    data object Parameter : RegisterOrigin
-}
-
-private fun Method.registerOriginAt(index: Int, register: Int): RegisterOrigin? {
-    val code = implementation?.instructions?.toList() ?: return null
-    val definitions = code.indices.filter { definition ->
-        definition < index &&
-            code[definition].opcode != Opcode.CHECK_CAST &&
-            code[definition].destinationRegisterOrNull() == register &&
-            provesValueFromInstructionOnSourcePaths(definition, register, index, register)
-    }.map { RegisterOrigin.Definition(it) }
-    val parameter = if (register >= p0Register && provesParameterValue(index, register, register)) {
-        listOf(RegisterOrigin.Parameter)
-    } else {
-        emptyList()
-    }
-    return (definitions + parameter).singleOrNull()
-}
-
-private fun Method.originProvesRegister(
-    origin: RegisterOrigin,
-    originRegister: Int,
-    targetIndex: Int,
-    targetRegister: Int,
-): Boolean = when (origin) {
-    is RegisterOrigin.Definition ->
-        provesValueFromInstructionOnSourcePaths(origin.index, originRegister, targetIndex, targetRegister)
-    RegisterOrigin.Parameter -> provesParameterValue(targetIndex, targetRegister, originRegister)
-}
-
 private data class PostOptionsRowIconConsumer(
     val index: Int,
     val reference: String,
@@ -513,6 +485,7 @@ private fun resolveIconConsumer(
     label: String,
     matchCall: (Int, Instruction, MethodReference, List<String>, List<Int>) -> Int?,
 ): PostOptionsRowIconConsumer {
+    val nativeIconType = resolveNewXIconDescriptor()
     val code = method.instructions.toList()
     val consumers = (startIndex until code.size).mapNotNull { index ->
         val call = code[index]
@@ -521,7 +494,7 @@ private fun resolveIconConsumer(
         val parameters = reference.parameterTypes.map(CharSequence::toString)
         val iconSlot = requireAtMostOne(
             "$label icon parameter in $reference",
-            parameters.indices.filter { parameters[it].startsWith("Lcom/x/icons/") },
+            parameters.indices.filter { parameters[it] == nativeIconType },
         ) ?: return@mapNotNull null
         val slots = parameters.indices.map { call.argumentRegister(reference, it) ?: return@mapNotNull null }
         val actionRegister = matchCall(index, call, reference, parameters, slots) ?: return@mapNotNull null
@@ -587,9 +560,7 @@ private fun injectDelegatedRowIcons(row: MethodReference, contributions: List<Po
         requiredOpcode = { it == Opcode.INVOKE_DIRECT || it == Opcode.INVOKE_DIRECT_RANGE },
         label = "NewX post-options row icon consumer",
         matchCall = { index, _, reference, parameters, slots ->
-            if (reference.name != "<init>" || !reference.definingClass.startsWith("Lcom/x/ui/common/sheets/") ||
-                STRING_DESCRIPTOR !in parameters
-            ) null else {
+            if (reference.name != "<init>" || STRING_DESCRIPTOR !in parameters) null else {
                 val actionSlot = requireAtMostOne(
                     "NewX post-options row action parameter in $reference",
                     parameters.indices.filter { slot ->
@@ -618,7 +589,7 @@ private fun injectDelegatedRowIcons(row: MethodReference, contributions: List<Po
 private fun iconContinuationLabel(index: Int): String = "piko_newx_post_option_icon_$index"
 
 private fun injectActionHandlers(contributions: List<PostOptionContribution>) {
-    val presenter = requireExactlyOne("NewX post-options presenter", PostOptionsPresenterFingerprint.matchAll())
+    val presenter = requireExactlyOne("NewX post-options presenter", postOptionsPresenterFingerprint(resolvedNewXTimelineModels().postDescriptor).matchAll())
     val eventHandlerClass =
         requireExactlyOne(
             "NewX post-options event handler class",
@@ -673,7 +644,8 @@ private fun injectActionHandlers(contributions: List<PostOptionContribution>) {
         ?: throw PatchException("NewX confirmed post-option action has no register")
     val unitField = resolveKotlinUnitField()
     val handler = eventHandler.method
-    val receiverRegister = handler.p0Register
+    val receiverRegister = handler.findLiveParameterRegister(ordinalIndex, handler.p0Register)
+        ?: throw PatchException("NewX post-options event handler is not live at its action dispatch: $handler")
 
     handler.insertHook(
         index = ordinalIndex,

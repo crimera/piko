@@ -26,16 +26,12 @@ import app.morphe.patcher.methodCall
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.crimera.patches.newx.misc.mediatab.isProfileTimelineConstructor
 import com.android.tools.smali.dexlib2.Opcode
-import com.android.tools.smali.dexlib2.iface.ClassDef
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
-
-private fun isProfileTimelineComponent(classDef: ClassDef) =
-    classDef.interfaces.any { it.startsWith("Lcom/x/profile/timeline/") }
 
 /** Targets the profile timeline component's Boolean state that selects latest versus popular posts. */
 private object NewXProfilePostSortingStateFingerprint : Fingerprint(
-    definingClass = "Lcom/x/profile/timeline/",
     name = "<init>",
     filters = listOf(
         fieldAccess(opcode = Opcode.SGET_OBJECT, smali = "Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;"),
@@ -46,11 +42,7 @@ private object NewXProfilePostSortingStateFingerprint : Fingerprint(
             location = MatchAfterImmediately(),
         ),
     ),
-    custom = { method, classDef ->
-        isProfileTimelineComponent(classDef) &&
-            method.parameterTypes.firstOrNull() == "Ljava/util/List;" &&
-            method.parameterTypes.getOrNull(1).toString().startsWith("Lcom/x/profile/")
-    },
+    custom = { method, _ -> method.isProfileTimelineConstructor() },
 )
 
 @Suppress("unused")
@@ -61,7 +53,6 @@ val newXDefaultProfilePostSortingPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(featureFlagPatch)
 
         newXSingleChoice(

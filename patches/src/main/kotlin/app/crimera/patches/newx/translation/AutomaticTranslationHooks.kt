@@ -6,6 +6,13 @@
 
 package app.crimera.patches.newx.translation
 
+import app.crimera.patches.common.INTEGER_LITERAL_OPCODES
+import app.crimera.patches.newx.misc.inlineactions.destinationRegisterOrNull
+import com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.common.isObjectDescriptor
+import app.crimera.patches.common.parameterDescriptors
+import app.morphe.patcher.patch.classDefByOrNull
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
@@ -31,7 +38,6 @@ import app.morphe.patcher.string
 import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.numberOfParameterRegisters
 import app.morphe.patcher.util.p0Register
-import app.morphe.patcher.util.registersUsed
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import com.android.tools.smali.dexlib2.AccessFlags
@@ -48,7 +54,6 @@ private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
-private const val GROK_PACKAGE = "Lcom/x/urt/items/post/translate/grok/"
 private const val POST_AUTO_TRANSLATION_FEATURE_FLAG = "grok_translations_post_auto_translation_is_enabled"
 private const val AUTO_TRANSLATOR_DESCRIPTOR = "Lapp/morphe/extension/newx/translation/AutoTranslate;"
 
@@ -80,7 +85,7 @@ internal fun resolveAutomaticTranslationPath(path: ResolvedTranslationPath): Res
     val uiState = compose.returnType
     val quote = requireExactlyOne(
         "NewX read-only translation presenter Compose path",
-        Fingerprint(definingClass = GROK_PACKAGE, returnType = uiState,
+        Fingerprint(returnType = uiState,
             filters = listOf(string(POST_AUTO_TRANSLATION_FEATURE_FLAG))).scopedMatchAllOrNull().orEmpty()
             .map { it.method }.filter { method ->
                 method.definingClass != path.presenterDescriptor &&
@@ -119,10 +124,10 @@ internal fun resolveAutomaticTranslationPath(path: ResolvedTranslationPath): Res
     val nativeAdapter = requireExactlyOne("NewX native translated-post adapter", constructors.flatMap { ctor ->
         ctor.instructions.mapNotNull { ins -> ins.getReference<MethodReference>()?.takeIf { ref ->
             ins.opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) && ref.returnType == translatedType &&
-                ref.parameterTypes.size == 1
+                ref.parameterTypes.map(CharSequence::toString).count(String::isObjectDescriptor) == 1
         } }
     }.distinctBy { it.toString() })
-    val nativeType = nativeAdapter.parameterTypes.single().toString()
+    val nativeType = nativeAdapter.parameterTypes.map(CharSequence::toString).single(String::isObjectDescriptor)
     val nativeGetter = requireExactlyOne("NewX original translation model read", constructors.flatMap { ctor ->
         val instructions = ctor.instructions.toList()
         instructions.withIndex().mapNotNull { (index, ins) ->
@@ -166,27 +171,41 @@ internal fun resolveAutomaticTranslationPath(path: ResolvedTranslationPath): Res
         }
     }.distinctBy { it.toString() })
     val publishParams = publishContent.parameterTypes.map(CharSequence::toString)
-    if (publishParams.size != 5 || publishParams[2] != translatedType || publishParams[3] != COMPOSER_DESCRIPTOR || publishParams[4] != "I") {
+    // The bridge makes this call itself, so every parameter needs a known role: only extra change masks may be added.
+    val modelOwners = methodsForModel(path.presenterModelField.type).map { it.definingClass }.toSet()
+    val idType = publishParams.singleOrNull { type -> type.isObjectDescriptor() && ins.any { instruction ->
+        instruction.getReference<MethodReference>()?.let { ref ->
+            ref.returnType == type && ref.parameterTypes.isEmpty() && ref.definingClass in modelOwners
+        } == true
+    } }
+    val repositoryType = publishParams.singleOrNull {
+        it.isObjectDescriptor() && it != idType && it != translatedType && it != COMPOSER_DESCRIPTOR
+    }
+    if (idType == null || repositoryType == null || "I" !in publishParams ||
+        publishParams.any { !it.isObjectDescriptor() && it != "I" } || publishParams.toSet().size != 5
+    ) {
         throw PatchException("NewX translation content publication contract changed: $publishContent")
     }
+    val repositoryParameter = publishParams.indexOf(repositoryType)
     fun repository(owner: MutableClass, method: Method): FieldReference {
         val code = method.instructions.toList()
         val call = requireExactlyOne("NewX translated content publication call in $method", code.withIndex().filter {
             it.value.getReference<MethodReference>()?.toString() == publishContent.toString()
         })
-        val argument = call.value.registersUsed[0]
+        val argument = call.value.argumentRegister(publishContent, repositoryParameter)
+            ?: throw PatchException("NewX translated content publication has no repository argument in $method")
         return requireExactlyOne("NewX translation repository flowing to publication in $method", code.withIndex().mapNotNull { (index, instruction) ->
             val field = instruction.getReference<FieldReference>() ?: return@mapNotNull null
             val read = instruction as? TwoRegisterInstruction ?: return@mapNotNull null
             field.takeIf {
                 instruction.opcode == Opcode.IGET_OBJECT && field.definingClass == owner.type &&
-                    field.type == publishParams[0] && method.provesParameterValue(index, read.registerB, method.p0Register) &&
+                    field.type == repositoryType && method.provesParameterValue(index, read.registerB, method.p0Register) &&
                     method.provesValueFromInstruction(index, read.registerA, call.index, argument)
             }
         }.distinctBy { it.toString() }).also { exposeField(it) }
     }
     val idGetter = requireExactlyOne("NewX translated-post id getter", ins.mapNotNull { it.getReference<MethodReference>() }.filter {
-        it.returnType == publishParams[1] && it.parameterTypes.isEmpty() &&
+        it.returnType == idType && it.parameterTypes.isEmpty() &&
             it.definingClass in methodsForModel(path.presenterModelField.type).map { model -> model.definingClass }
     }.distinctBy { it.toString() }).toResolvedGetter().also { exposeGetter(it) }
     val completedClass = mutableClassDefBy(path.completedConstructor.definingClass)
@@ -201,9 +220,16 @@ internal fun resolveAutomaticTranslationPath(path: ResolvedTranslationPath): Res
             }, FUNCTION1_DESCRIPTOR,
         )
     }).toReference().also { exposeMethod(it) }
+    // Other translate surfaces name their events alike; these are the ones this presenter's sink handles.
+    val handledTypes = ins.asSequence().filter { it.opcode == Opcode.NEW_INSTANCE }
+        .mapNotNull { it.getReference<TypeReference>()?.type }.distinct()
+        .mapNotNull(::classDefByOrNull).flatMap { it.methods }
+        .flatMap { it.implementation?.instructions?.toList().orEmpty() }
+        .mapNotNull { it.getReference<TypeReference>()?.type ?: it.getReference<FieldReference>()?.type }.toSet()
     fun event(label: String) = requireExactlyOne("NewX translation '$label' event",
-        Fingerprint(definingClass = GROK_PACKAGE, name = "toString", returnType = STRING_DESCRIPTOR,
-            parameters = emptyList(), filters = listOf(string(label))).scopedMatchAllOrNull().orEmpty()).originalClassDef.type
+        Fingerprint(name = "toString", returnType = STRING_DESCRIPTOR,
+            parameters = emptyList(), filters = listOf(string(label)),
+            custom = { _, classDef -> classDef.type in handledTypes }).scopedMatchAllOrNull().orEmpty()).originalClassDef.type
     return ResolvedAutomaticTranslationPath(quoteCompose, quoteModel, stateFactory, stateGetter, stateSetter, initial,
         nativeGetter, nativeType, start, end, publishContent, idGetter, repository(presenter, compose), repository(quoteClass, quoteCompose),
         completedContent, uiConstructor, event("HideTranslation"), event("RequestTranslation"))
@@ -327,7 +353,17 @@ internal fun patchAutomaticTranslation(path: ResolvedTranslationPath, automatic:
         iget(0, 0, automatic.quoteRepository)
         label("repo_ready")
         constInt(4, 0)
-        invokeStatic(automatic.publishContent, 0, 1, 2, 3, 4)
+        val publishArguments = mapOf(
+            automatic.postRepository.type to 0,
+            automatic.postIdGetter.reference.returnType to 1,
+            path.translatedPostConstructor.definingClass to 2,
+            COMPOSER_DESCRIPTOR to 3,
+            "I" to 4,
+        )
+        invokeStatic(
+            automatic.publishContent,
+            *automatic.publishContent.parameterTypes.map { publishArguments.getValue(it.toString()) }.toIntArray(),
+        )
         invokeVirtual(automatic.endGroup, 3, 4)
         // Native UI state retains the app's loading/error/toggle behavior.
         newInstance(0, automatic.uiConstructor.definingClass)
@@ -362,17 +398,45 @@ internal fun patchAutomaticTranslation(path: ResolvedTranslationPath, automatic:
     patchAutomaticQuoteHeader(path)
 }
 
+/** True for a composable taking exactly these objects; change masks around them are auxiliary. */
+private fun Method.hasObjectParameters(vararg expected: String): Boolean {
+    val (objects, auxiliary) = parameterDescriptors().partition(String::isObjectDescriptor)
+    return objects.size == expected.size && objects.toSet() == expected.toSet() &&
+        "I" in auxiliary && auxiliary.all { it == "I" || it == "Z" }
+}
+
+/** Distinct literals the app passes for [parameter] of [callee]; null stands for a value that is not a literal. */
+private fun constantArguments(callee: Method, parameter: Int): List<Int?> =
+    Fingerprint(filters = listOf(methodCall(smali = callee.toString()))).scopedMatchAllOrNull().orEmpty()
+        .flatMap { match ->
+            val caller = match.originalMethod
+            val code = caller.implementation?.instructions?.toList().orEmpty()
+            code.withIndex().filter { it.value.getReference<MethodReference>()?.toString() == callee.toString() }
+                .map { (callIndex, call) ->
+                    val argument = call.argumentRegister(callee, parameter) ?: return@map null
+                    // One literal must reach the call on every path; a value chosen by a branch is no constant.
+                    code.withIndex().firstNotNullOfOrNull { (index, load) ->
+                        val literal = (load as? NarrowLiteralInstruction)?.narrowLiteral ?: return@firstNotNullOfOrNull null
+                        val register = load.destinationRegisterOrNull() ?: return@firstNotNullOfOrNull null
+                        literal.takeIf {
+                            load.opcode in INTEGER_LITERAL_OPCODES &&
+                                caller.provesValueFromInstruction(index, register, callIndex, argument)
+                        }
+                    }
+                }
+        }.distinct()
+
 private fun patchAutomaticQuoteHeader(path: ResolvedTranslationPath) {
     val stateType = path.presenterComposeMethod.returnType
     val modifier = "Landroidx/compose/ui/Modifier;"
     // The full renderer consumes the same semantic UI state plus Modifier. The read-only renderer
     // lacks Modifier and only emits TranslatedReadOnly; redirect it only for our own states.
     val readOnly = requireExactlyOne("NewX read-only translation header",
-        Fingerprint(definingClass = "Lcom/x/", returnType = "V",
+        Fingerprint(returnType = "V",
             filters = listOf(fieldAccess(name = "TranslatedReadOnly"))).scopedMatchAllOrNull().orEmpty()
             .map { it.method }.filter { method ->
                 AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.parameterTypes.map(CharSequence::toString) == listOf(stateType, COMPOSER_DESCRIPTOR, "I")
+                    method.hasObjectParameters(stateType, COMPOSER_DESCRIPTOR)
             })
     val header = requireExactlyOne("NewX common translation header call", readOnly.instructions.mapNotNull { ins ->
         ins.getReference<MethodReference>()?.takeIf { ref ->
@@ -383,15 +447,25 @@ private fun patchAutomaticQuoteHeader(path: ResolvedTranslationPath) {
         }
     }.distinctBy { it.toString() })
     val full = requireExactlyOne("NewX interactive translation header",
-        Fingerprint(definingClass = "Lcom/x/", returnType = "V",
+        Fingerprint(returnType = "V",
             filters = listOf(methodCall(smali = header.toString()))).scopedMatchAllOrNull().orEmpty()
             .map { it.method }.filter { method ->
                 AccessFlags.STATIC.isSet(method.accessFlags) &&
-                    method.parameterTypes.map(CharSequence::toString) == listOf(stateType, modifier, COMPOSER_DESCRIPTOR, "I")
+                    method.hasObjectParameters(stateType, modifier, COMPOSER_DESCRIPTOR)
             })
     val modifierSingleton = requireExactlyOne("NewX translation header empty Modifier", full.instructions.mapNotNull {
         it.getReference<FieldReference>()?.takeIf { ref -> ref.type == modifier || isAssignableTo(ref.type, modifier) }
     }.distinctBy { it.toString() })
+    // The bridge calls the interactive header itself, so a flag needs a value every app call agrees on.
+    val flags = full.parameterTypes.indices.filter { full.parameterTypes[it].toString() == "Z" }.map { parameter ->
+        requireExactlyOne(
+            "NewX interactive translation header flag $parameter passed to $full",
+            constantArguments(full, parameter),
+        ) ?: throw PatchException("NewX interactive translation header flag $parameter is not constant: $full")
+    }.distinct()
+    if (flags.size > 1) throw PatchException("NewX interactive translation header flags differ: $full")
+    val stateParameter = readOnly.parameterRegister(readOnly.parameterDescriptors().indexOf(stateType))
+    val composerParameter = readOnly.parameterRegister(readOnly.parameterDescriptors().indexOf(COMPOSER_DESCRIPTOR))
     val owner = mutableClassDefBy(readOnly.definingClass)
     val method = requireExactlyOne("NewX mutable read-only translation header", owner.methods.filter { it.toString() == readOnly.toString() })
     method.insertHook(0, excludedRegisters = (method.p0Register until method.p0Register + method.numberOfParameterRegisters).toSet(),
@@ -400,14 +474,21 @@ private fun patchAutomaticQuoteHeader(path: ResolvedTranslationPath) {
         val handled = scratchRegister(RegisterLimit.FOUR_BIT)
         val frame = scratchRegister(RegisterLimit.FOUR_BIT)
         val mod = scratchRegister(RegisterLimit.FOUR_BIT)
-        move(state, method.p0Register, OBJECT_DESCRIPTOR)
+        move(state, stateParameter, OBJECT_DESCRIPTOR)
         invokeStatic(methodReference("$AUTO_TRANSLATOR_DESCRIPTOR->ownsState($OBJECT_DESCRIPTOR)Z"), state)
         moveResult(handled, "Z")
         ifEqz(handled, Target.Original)
-        move(frame, method.p0Register + 1, OBJECT_DESCRIPTOR)
+        move(frame, composerParameter, OBJECT_DESCRIPTOR)
         sget(mod, modifierSingleton)
         constInt(handled, 0)
-        invokeStatic(full.toReference(), state, mod, frame, handled)
+        // The change mask is 0, so the flag shares its register unless the app passes true.
+        val flag = if (flags.singleOrNull() == 1) scratchRegister(RegisterLimit.FOUR_BIT).also { constInt(it, 1) } else handled
+        val headerArguments =
+            mapOf(stateType to state, modifier to mod, COMPOSER_DESCRIPTOR to frame, "I" to handled, "Z" to flag)
+        invokeStatic(
+            full.toReference(),
+            *full.parameterDescriptors().map(headerArguments::getValue).toIntArray(),
+        )
         returnVoid()
     }
 }

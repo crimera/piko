@@ -1,8 +1,10 @@
 package app.crimera.patches.newx.misc.canonicalurls
 
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.models.resolvedNewXPostModels
+import app.crimera.patches.newx.models.toStringModelFingerprint
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.settings.SettingReadRegisterConstraint
@@ -54,7 +56,7 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
-private const val PROFILE_HEADER_SCOPE = "Lcom/x/profile/header/"
+private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val URI = "Landroid/net/Uri;"
 private const val CANONICAL_URL_RESOLVER =
     "Lapp/morphe/extension/newx/misc/CanonicalUrlResolver;"
@@ -69,7 +71,6 @@ private const val PROFILE_LINK_DISPLAY_URL_FIELD_FILTER_INDEX = 0
 private const val PROFILE_LINK_OPEN_URL_FIELD_FILTER_INDEX = 1
 
 private object UrlEntityModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -77,20 +78,15 @@ private object UrlEntityModelFingerprint : Fingerprint(
 )
 
 private object MentionEntityModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
     filters = listOf(string("MentionEntity(userId="), string(", startIdx=")),
 )
 
-private object CardUrlActionModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/cards/api/",
-    name = "toString",
-    returnType = STRING_DESCRIPTOR,
-    parameters = emptyList(),
-    filters = listOf(string("Url(url=")),
-)
+// Many models are named Url; only the card action carries a carousel slide.
+private val cardUrlActionModelFingerprint
+    get() = toStringModelFingerprint("Url", "url", "slideIndex")
 
 internal data class UrlEntityFields(
     val type: String,
@@ -121,7 +117,6 @@ val newXCanonicalUrlsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXPostModelResolutionPatch, newXExtensionPatch)
 
         val useCanonicalUrls =
@@ -140,11 +135,10 @@ val newXCanonicalUrlsPatch =
             )
             val mentionType = MentionEntityModelFingerprint.requireSingle("mention entity model").originalClassDef.type
             val textEntityNavigation = Fingerprint(
-                definingClass = "Lcom/x/navigation/",
                 returnType = "V",
                 custom = { method, _ ->
-                    val parameters = method.parameterDescriptors()
-                    parameters.size in 2..3 && parameters.all(String::isObjectDescriptor)
+                    val (objects, auxiliary) = method.parameterDescriptors().partition(String::isObjectDescriptor)
+                    objects.size in 2..3 && auxiliary.all { it == "Z" }
                 },
                 filters = listOf(
                     instanceOf(mentionType),
@@ -157,12 +151,11 @@ val newXCanonicalUrlsPatch =
             ).requireSingle("text-entity navigation")
             val urlPicker = resolveUrlPickerMatch(textEntityNavigation.originalClassDef.type)
             val postLinkClick = Fingerprint(
-                definingClass = "Lcom/x/urt/items/post/",
                 returnType = "V",
                 custom = { method, _ ->
                     val parameters = method.parameterDescriptors()
-                    parameters.getOrNull(1) == postModels.contextualPostDescriptor &&
-                        parameters.all(String::isObjectDescriptor)
+                    postModels.contextualPostDescriptor in parameters &&
+                        parameters.all { it.isObjectDescriptor() || it == "Z" }
                 },
                 filters = listOf(
                     fieldAccess(opcode = Opcode.IGET_OBJECT, reference = urlEntityFields.expandedUrl),
@@ -389,8 +382,10 @@ private fun resolveInlinedUrlPickerSite(
             reference.name == "getClass" &&
             arguments == listOf(selectedRegister)) ||
             (instruction.opcode == Opcode.INVOKE_STATIC &&
-                reference.parameterTypes.firstOrNull()?.toString() == "Ljava/lang/Object;" &&
-                arguments.firstOrNull() == selectedRegister)
+                reference.parameterTypes.indices.any { parameter ->
+                    reference.parameterTypes[parameter].toString() == "Ljava/lang/Object;" &&
+                        instruction.argumentRegister(reference, parameter) == selectedRegister
+                })
     }
     if (!provesBaseNonNull) return null
 
@@ -419,9 +414,11 @@ private fun resolveInlinedUrlPickerSite(
     if (
         consumer.opcode != Opcode.INVOKE_STATIC ||
         consumerReference.definingClass != navigationOwner ||
-        consumerReference.parameterTypes.firstOrNull()?.toString() != STRING_DESCRIPTOR ||
         consumerReference.returnType != STRING_DESCRIPTOR ||
-        consumer.registersUsed.firstOrNull() != selectedRegister
+        consumerReference.parameterTypes.indices.none { parameter ->
+            consumerReference.parameterTypes[parameter].toString() == STRING_DESCRIPTOR &&
+                consumer.argumentRegister(consumerReference, parameter) == selectedRegister
+        }
     ) return null
 
     return InlinedUrlPickerSite(gateIndex, selectedRegister, expandedRegister, continuationIndex)
@@ -588,7 +585,7 @@ private fun patchProfileLinkValues(
                     reference = urlEntityFields.url,
                 ),
                 // The URL entity values feed a profile header entry.
-                newInstance(PROFILE_HEADER_SCOPE),
+                newInstance("L"),
             ),
         ).requireSingle("profile link values")
 
@@ -614,7 +611,8 @@ private fun patchRichTextUrlDisplay(
 ) {
     val match =
         Fingerprint(
-            definingClass = "Lcom/x/ui/common/text/",
+            // The rich-text renderer is a composable; other display-URL readers format plain text.
+            custom = { method, _ -> COMPOSER_DESCRIPTOR in method.parameterDescriptors() },
             filters = listOf(
                 instanceOf(urlEntityFields.type),
                 checkCast(urlEntityFields.type),
@@ -634,7 +632,7 @@ private fun patchRichTextUrlDisplay(
 }
 
 private fun resolveCardUrlActionType(): String =
-    CardUrlActionModelFingerprint.requireSingle("card URL action model")
+    cardUrlActionModelFingerprint.requireSingle("card URL action model")
         .originalClassDef.type
 
 private fun patchCardUrl(
@@ -690,7 +688,6 @@ private fun patchCardNavigation(
         listOf(
             methodCall(
                 opcode = Opcode.INVOKE_STATIC,
-                definingClass = "Lcom/x/navigation/",
                 returnType = STRING_DESCRIPTOR,
             ),
             methodCall(
@@ -701,7 +698,6 @@ private fun patchCardNavigation(
             ),
             fieldAccess(opcode = Opcode.IGET_WIDE, type = "J"),
             methodCall(
-                definingClass = "Lcom/x/urt/items/post/",
                 parameters = listOf(STRING_DESCRIPTOR, "J", "L", STRING_DESCRIPTOR),
                 returnType = "L",
             ),
@@ -734,7 +730,10 @@ private fun patchCardNavigation(
     val urlRegister = (read as? TwoRegisterInstruction)?.registerA
         ?: throw PatchException("Card URL field read has no destination register")
     val navigationIndex = match.instructionMatches[2].index
-    val consumed = instructions.getOrNull(navigationIndex)?.registersUsed?.firstOrNull()
+    val navigationCall = instructions[navigationIndex]
+    val consumed = navigationCall.getReference<MethodReference>()?.let { reference ->
+        navigationCall.argumentRegister(reference, reference.parameterTypes.indexOfFirst { it.toString() == STRING_DESCRIPTOR })
+    }
     if (consumed != urlRegister) {
         throw PatchException("Card navigation call consumes v$consumed; expected the URL register v$urlRegister")
     }

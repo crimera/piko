@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.models
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
@@ -49,6 +50,22 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
+private const val NEWX_ICON_TO_STRING_PREFIX = "Icon(drawableRes="
+
+private object NewXIconModelFingerprint : Fingerprint(
+    name = "toString",
+    returnType = "Ljava/lang/String;",
+    parameters = emptyList(),
+    filters = listOf(string(NEWX_ICON_TO_STRING_PREFIX)),
+)
+
+/**
+ * Resolves the obfuscated NewX `Icon(drawableRes=..., autoMirror=...)` data class descriptor
+ * semantically from its `toString()` contract instead of hardcoding `Lcom/x/icons/b;` or
+ * filtering by the `Lcom/x/icons/` package prefix.
+ */
+internal fun resolveNewXIconDescriptor(): String =
+    NewXIconModelFingerprint.requireSingle("Icon model toString").originalClassDef.type
 
 internal typealias ModelFieldAccessor = SharedModelFieldAccessor
 
@@ -234,22 +251,17 @@ internal fun MutableClass.clearFieldsInConstructorWhenEnabled(
     }
     val thisRegister = constructor.p0Register
     val constructorInstructions = constructor.instructions.toList()
-    if (constructorInstructions.any { insn ->
-            val dst = insn.destinationRegisterOrNull() ?: return@any false
-            dst == thisRegister || (insn.opcode.setsWideRegister() && dst + 1 == thisRegister)
-        }
-    ) {
-        throw PatchException("$label constructor overwrites receiver register v$thisRegister: $constructor")
-    }
     val returnIndices = constructorInstructions.indices
         .filter { constructorInstructions[it].opcode == Opcode.RETURN_VOID }
         .sortedDescending()
     if (returnIndices.isEmpty()) {
         throw PatchException("$label constructor has no return-void instruction: $constructor")
     }
-    val receiverReg = if (thisRegister <= 15) thisRegister else 0
-    val scratchReg = if (thisRegister <= 15) (if (thisRegister == 0) 1 else 0) else 1
     returnIndices.forEach { returnIndex ->
+        val liveReceiver = constructor.findLiveParameterRegister(returnIndex, thisRegister)
+            ?: throw PatchException("$label constructor overwrites receiver register v$thisRegister: $constructor")
+        val receiverReg = if (liveReceiver <= 15) liveReceiver else 0
+        val scratchReg = if (receiverReg == 0) 1 else 0
         constructor.insertHook(index = returnIndex, relocateBranchTargets = true) {
             constString(scratchReg, settingId)
             invokeStatic(
@@ -258,7 +270,7 @@ internal fun MutableClass.clearFieldsInConstructorWhenEnabled(
             )
             moveResult(scratchReg, "Z")
             ifEqz(scratchReg, Target.Original)
-            if (thisRegister > 15) move(receiverReg, thisRegister, type)
+            if (liveReceiver > 15) move(receiverReg, liveReceiver, type)
             constInt(scratchReg, 0)
             fields.forEach { field -> iput(scratchReg, receiverReg, field) }
         }

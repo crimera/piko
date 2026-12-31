@@ -69,11 +69,10 @@ private val KOTLIN_UNIT_FIELD = fieldReference("Lkotlin/Unit;->a:Lkotlin/Unit;")
 
 /**
  * The photo/video resolver maps a media URL to its content type. It is the semantic anchor for
- * the downloader class: the only `(String)String` mapper in the package whose switch returns
- * image MIME types.
+ * the downloader class: the only `(String)String` mapper to image MIME types that lives beside the
+ * watermarked-video download.
  */
 private object DownloadMimeResolverFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/items/post/",
     returnType = STRING_DESCRIPTOR,
     parameters = listOf(STRING_DESCRIPTOR),
     filters =
@@ -84,7 +83,12 @@ private object DownloadMimeResolverFingerprint : Fingerprint(
             string("image/jpeg"),
             string("image/bmp"),
         ),
-    custom = { method, _ -> AccessFlags.STATIC.isSet(method.accessFlags) },
+    custom = { method, classDef ->
+        AccessFlags.STATIC.isSet(method.accessFlags) &&
+            classDef.methods.any { candidate ->
+                candidate.isDownloaderCoroutine(classDef.type) && candidate.hasString(WATERMARKED_DOWNLOAD_FLAG)
+            }
+    },
 )
 
 /**
@@ -130,6 +134,11 @@ private data class HandlerPostSource(
     override val field: FieldReference get() = accessor.field
 }
 
+/** A static call building the download payload, with the parameter that may take the canonical post. */
+private data class PostMetadataCall(val index: Int, val reference: MethodReference, val postParameter: Int) {
+    val postType: String get() = reference.parameterTypes[postParameter].toString()
+}
+
 private data class ResolvedVideoTabPostTuple(
     val containerField: FieldReference,
     val postField: FieldReference,
@@ -156,7 +165,6 @@ val newXNativeDownloadRedirectPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(
             newXInlineDownloadButtonPatch,
             newXTimelineModelResolutionPatch,
@@ -352,7 +360,7 @@ private fun resolvePhotoDownloadHook(
     return NativeDownloadHook(
         method = method,
         insertionIndex = mimeCallIndex + 2,
-        post = DirectPostSource(method.receiverRegister(), downloader.postField),
+        post = DirectPostSource(method.liveReceiverRegister(mimeCallIndex + 2), downloader.postField),
         urlRegister = urlRegister,
         mimeRegister = mimeRegister,
         returnsObject = true,
@@ -375,10 +383,11 @@ private fun resolveVideoDownloadHook(
     val mimeRegister =
         method.traceRegisterBackward(downloader.nativeDispatchIndex, dispatchRegisters[2])
 
+    val insertionIndex = downloadBranchStart(instructions, urlRegister, downloader.nativeDispatchIndex, method)
     return NativeDownloadHook(
         method = method,
-        insertionIndex = downloadBranchStart(instructions, urlRegister, downloader.nativeDispatchIndex, method),
-        post = DirectPostSource(method.receiverRegister(), downloader.postField),
+        insertionIndex = insertionIndex,
+        post = DirectPostSource(method.liveReceiverRegister(insertionIndex), downloader.postField),
         urlRegister = urlRegister,
         mimeRegister = mimeRegister,
         returnsObject = true,
@@ -503,14 +512,15 @@ private fun resolveVideoTabPost(
         tuple.postField,
         "video-tab timeline post",
     )
-    for (dispatchIndex in listOf(nativeDispatchIndex, watermarkedDispatchIndex)) {
-        if (!method.provesParameterValue(dispatchIndex, method.p0Register, method.p0Register)) {
-            throw PatchException(
-                "NewX video-tab handler receiver is not live at download dispatch $dispatchIndex in $method",
-            )
-        }
-    }
-    return HandlerPostSource(method.p0Register, tuple.containerField, postAccessor)
+    val dispatchIndices = listOf(nativeDispatchIndex, watermarkedDispatchIndex)
+    val receiverRegister =
+        dispatchIndices.mapNotNull { index -> method.findLiveParameterRegister(index, method.p0Register) }
+            .firstOrNull { register ->
+                dispatchIndices.all { index -> method.provesParameterValue(index, register, method.p0Register) }
+            } ?: throw PatchException(
+            "NewX video-tab handler receiver is not live at the download dispatches $dispatchIndices in $method",
+        )
+    return HandlerPostSource(receiverRegister, tuple.containerField, postAccessor)
 }
 
 /**
@@ -567,11 +577,13 @@ private fun resolveVideoTabPostTuple(
         val reference = instruction.getReference<MethodReference>() ?: return@mapIndexedNotNull null
         val arguments = instruction.registersUsed
         (index to reference).takeIf {
-            reference.returnType == payloadType &&
-                reference.parameterTypes.size > 1 &&
-                arguments.size == reference.parameterTypes.size &&
-                reference.parameterTypes[1].toString().startsWith("L")
+            reference.returnType == payloadType && arguments.size == reference.parameterTypes.size
         }
+    }.flatMap { (index, reference) ->
+        // Which argument is the post is proven by the accessor and parameter types below.
+        reference.parameterTypes.indices
+            .filter { reference.parameterTypes[it].toString().startsWith("L") }
+            .map { postParameter -> PostMetadataCall(index, reference, postParameter) }
     }
     val containerReads = instructions.mapIndexedNotNull { index, instruction ->
         if (index >= watermarkedDispatchIndex || instruction.opcode != Opcode.IGET_OBJECT) {
@@ -588,8 +600,8 @@ private fun resolveVideoTabPostTuple(
         for ((containerField, containerReadIndex) in containerReads) {
             val wrapperPostField = resolveProgressEventPostField(containerField.type, postDescriptor) ?: continue
             val wrapperClass = classDefByOrNull(containerField.type) ?: continue
-            for ((metadataCallIndex, metadataCall) in postMetadataCalls) {
-                val metadataPostType = metadataCall.parameterTypes[1].toString()
+            for (metadataCall in postMetadataCalls) {
+                val metadataPostType = metadataCall.postType
                 val postAccessors = wrapperClass.methods.filter { candidate ->
                     isCanonicalPostAccessor(candidate, wrapperPostField, postResultField, metadataPostType)
                 }
@@ -603,7 +615,6 @@ private fun resolveVideoTabPostTuple(
                         canonicalAccessors = postAccessors,
                         metadataCall = metadataCall,
                         containerReadIndex = containerReadIndex,
-                        metadataCallIndex = metadataCallIndex,
                         watermarkedDispatchIndex = watermarkedDispatchIndex,
                     ),
                 )
@@ -637,13 +648,14 @@ private fun resolveExtractedVideoTabPostTuple(
     handlerMethods: Iterable<Method>,
     postDescriptor: String,
     postResultField: FieldReference,
-    postMetadataCalls: List<Pair<Int, MethodReference>>,
+    postMetadataCalls: List<PostMetadataCall>,
     watermarkedDispatchIndex: Int,
 ): ResolvedVideoTabPostTuple {
     val paramTypes = method.parameterTypes.map(CharSequence::toString)
-    val metadataParamTuples = postMetadataCalls.flatMap { (metadataCallIndex, metadataCall) ->
-        val metadataPostType = metadataCall.parameterTypes[1].toString()
-        val metadataPostReg = instructions[metadataCallIndex].registersUsed[1]
+    val metadataParamTuples = postMetadataCalls.flatMap { metadataCall ->
+        val metadataCallIndex = metadataCall.index
+        val metadataPostType = metadataCall.postType
+        val metadataPostReg = instructions[metadataCallIndex].registersUsed[metadataCall.postParameter]
         val metadataResultIndex = metadataCallIndex + 1
         if (instructions.getOrNull(metadataResultIndex)?.opcode != Opcode.MOVE_RESULT_OBJECT) {
             return@flatMap emptyList()
@@ -855,14 +867,15 @@ private fun resolveVideoTabPostPaths(
     containerField: FieldReference,
     wrapperPostField: FieldReference,
     canonicalAccessors: List<Method>,
-    metadataCall: MethodReference,
+    metadataCall: PostMetadataCall,
     containerReadIndex: Int,
-    metadataCallIndex: Int,
     watermarkedDispatchIndex: Int,
 ): List<ResolvedVideoTabPostTuple> {
     val containerRead = instructions[containerReadIndex] as? TwoRegisterInstruction ?: return emptyList()
     val containerRegister = containerRead.registerA
-    val metadataPostRegister = instructions[metadataCallIndex].registersUsed.getOrNull(1) ?: return emptyList()
+    val metadataCallIndex = metadataCall.index
+    val metadataPostRegister =
+        instructions[metadataCallIndex].registersUsed.getOrNull(metadataCall.postParameter) ?: return emptyList()
 
     // The merge is the goto's target, not necessarily the metadata call itself: 12.41 loads the
     // downloader field between the merge and the call. Walk back from the call over harmless
@@ -933,7 +946,7 @@ private fun resolveVideoTabPostPaths(
                     gotoIndex = gotoIndex,
                     metadataPostRegister = postRegister,
                     accessors = canonicalAccessors,
-                    canonicalPostType = metadataCall.parameterTypes[1].toString(),
+                    canonicalPostType = metadataCall.postType,
                 )
             ) continue
             if (!branchTargets.isIsolatedNullableMerge(
@@ -1093,13 +1106,15 @@ private fun Method.traceRegisterBackward(
     return tracked
 }
 
-private fun MutableMethod.receiverRegister(): Int {
-    for (instruction in instructions) {
-        if (instruction.opcode !in OBJECT_MOVE_OPCODES) continue
-        val move = instruction as? TwoRegisterInstruction ?: continue
-        if (move.registerB == p0Register) return move.registerA
+/** A register proven to hold the receiver at [index], preferring the local the method copies it to. */
+private fun MutableMethod.liveReceiverRegister(index: Int): Int {
+    val copies = instructions.mapNotNull { instruction ->
+        (instruction as? TwoRegisterInstruction)
+            ?.takeIf { instruction.opcode in OBJECT_MOVE_OPCODES && it.registerB == p0Register }?.registerA
     }
-    return p0Register
+    return copies.firstOrNull { register -> provesParameterValue(index, register, p0Register) }
+        ?: findLiveParameterRegister(index, p0Register)
+        ?: throw PatchException("NewX downloader receiver is not live at $index in $this")
 }
 
 private fun NativeDownloadHook.install() {
@@ -1109,7 +1124,7 @@ private fun NativeDownloadHook.install() {
         val postRegister = scratchRegister()
         val workRegister = scratchRegister()
         when (val source = post) {
-            is DirectPostSource -> iget(postRegister, source.thisRegister, source.field)
+            is DirectPostSource -> iget(postRegister, moveToScratchIfHigh(source.thisRegister), source.field)
             is HandlerPostSource -> {
                 move(workRegister, source.thisRegister, OBJECT_DESCRIPTOR)
                 iget(postRegister, workRegister, source.containerField)

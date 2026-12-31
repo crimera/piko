@@ -27,6 +27,7 @@ public class OpenedPostFilterTest {
         final String text;
         boolean verified;
         boolean aiGenerated;
+        boolean paidPartnership;
         boolean promoted;
 
         Post(String id, String text) {
@@ -62,8 +63,12 @@ public class OpenedPostFilterTest {
             return ((Post) post).verified ? VerifiedType.User : null;
         }
         @Override Object getPostPromotedMetadata(Object post) { return ((Post) post).promoted ? "ad" : null; }
-        @Override Object getContentDisclosure(Object post) { return ((Post) post).aiGenerated ? "ai" : null; }
-        @Override boolean hasAiGeneratedDisclosure(Object disclosure) { return true; }
+        @Override Object getContentDisclosure(Object post) {
+            Post item = (Post) post;
+            return item.aiGenerated || item.paidPartnership ? item : null;
+        }
+        @Override boolean hasPaidPromotionDisclosure(Object disclosure) { return ((Post) disclosure).paidPartnership; }
+        @Override boolean hasAiGeneratedDisclosure(Object disclosure) { return ((Post) disclosure).aiGenerated; }
         @Override Object getAiDetectionSource(Object disclosure) { return AiSource.AutoDetected; }
     };
 
@@ -73,7 +78,7 @@ public class OpenedPostFilterTest {
     private static List<?> filter(boolean conversation, boolean filterThread, Object... items) {
         Set<String> verified = Collections.singleton("User");
         return (List<?>) NewXTimelineFilter.filterTimelineItems(
-                Arrays.asList(items), true, false, RULES, Collections.singleton("AutoDetected"),
+                Arrays.asList(items), true, true, false, RULES, Collections.singleton("AutoDetected"),
                 false, false, verified, Collections.emptySet(), true, filterThread, conversation, MODELS, null);
     }
 
@@ -83,7 +88,9 @@ public class OpenedPostFilterTest {
         ai.aiGenerated = true;
         Post verified = new Post("3", "verified");
         verified.verified = true;
-        return new Post[] {keyword, ai, verified};
+        Post paid = new Post("4", "sponsored");
+        paid.paidPartnership = true;
+        return new Post[] {keyword, ai, verified, paid};
     }
 
     @Test public void opensPostsThatEachFilterHidesInFeeds() {
@@ -109,6 +116,22 @@ public class OpenedPostFilterTest {
         Post ad = new Post("5", "buy");
         ad.promoted = true;
         assertEquals(Collections.singletonList(opened), filter(true, false, opened, ad));
+    }
+
+    @Test public void filtersPaidPartnershipsIndependentlyOfAdsAndAiDisclosures() {
+        Post paid = new Post("1", "sponsored");
+        paid.paidPartnership = true;
+        Post ai = new Post("2", "generated");
+        ai.aiGenerated = true;
+        Post plain = new Post("3", "What does paid partnership mean?");
+        List<Post> posts = Arrays.asList(paid, ai, plain);
+
+        assertEquals(Arrays.asList(ai, plain), NewXTimelineFilter.filterTimelineItems(
+                posts, false, true, false, null, Collections.emptySet(), false, false, Collections.emptySet(),
+                Collections.emptySet(), false, false, false, MODELS, null));
+        assertEquals(posts, NewXTimelineFilter.filterPromotedItems(posts, true, MODELS));
+        assertEquals(Arrays.asList(paid, plain),
+                NewXTimelineFilter.filterAiGeneratedPosts(posts, Collections.singleton("AutoDetected"), MODELS));
     }
 
     @Test public void recognizesOnlyTheConversationTimeline() {
