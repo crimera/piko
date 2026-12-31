@@ -2942,7 +2942,42 @@ private fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolve
         }
     }
     val colorLoad =
-        requireExactlyOne("NewX activated-like tint load in the active branch of $this", colorCandidates)
+        if (colorCandidates.isNotEmpty()) {
+            requireExactlyOne("NewX activated-like tint load in the active branch of $this", colorCandidates)
+        } else {
+            // 12.57+ inserts an override check (e.g. state.isForcedActive) between the Unfavorite
+            // boolean and IF_EQZ, and splits the active branch between theme color (IGET_WIDE)
+            // and the hardcoded pink literal (CONST_WIDE).
+            val fallbackLoads =
+                resolveSplitActivatedLikeTints(methodInstructions, comparisons).ifEmpty {
+                    requireExactlyOne("NewX activated-like tint load in the active branch of $this", colorCandidates)
+                    emptyList()
+                }
+            val literalLoad =
+                requireExactlyOne(
+                    "NewX activated-like literal tint in $this",
+                    fallbackLoads.filter { it.value.wideColorLiteralOrNull() != null },
+                )
+            val literalReg = (literalLoad.value as? OneRegisterInstruction)?.registerA
+                ?: throw PatchException("NewX activated-like tint is not a one-register wide load: $this")
+            val rendererCallIndex = requireExactlyOne(
+                "NewX activated-like tint Compose renderer call",
+                composeRendererCallsForWideValue(literalLoad.index, literalReg),
+            ).index
+            fallbackLoads
+                .sortedByDescending { it.index }
+                .forEach { load ->
+                    val reg = (load.value as? OneRegisterInstruction)?.registerA
+                        ?: throw PatchException("NewX activated-like tint is not a one-register wide load: $this")
+                    hookWideColorAt(
+                        index = load.index + 1,
+                        methodDescriptor = INLINE_ACTION_ACTIVE_TINT_METHOD,
+                        colorRegister = reg,
+                        relocateBranchTargets = false,
+                    )
+                }
+            return ResolvedActivatedLikeTint(null, literalLoad.value.wideColorLiteralOrNull(), rendererCallIndex)
+        }
     val activeLikeField = colorLoad.value.takeIf { it.opcode == Opcode.SGET_WIDE }
         ?.getReference<FieldReference>()
     val activeLikeLiteral = colorLoad.value.wideColorLiteralOrNull()
@@ -2959,6 +2994,75 @@ private fun MutableMethod.injectActivatedLikeTint(unfavoriteIndex: Int): Resolve
         relocateBranchTargets = false,
     )
     return ResolvedActivatedLikeTint(activeLikeField, activeLikeLiteral, rendererCallIndex)
+}
+
+private fun MutableMethod.resolveSplitActivatedLikeTints(
+    methodInstructions: List<Instruction>,
+    comparisons: List<Pair<Int, Int>>,
+): List<IndexedValue<Instruction>> {
+    val candidates = comparisons.flatMap { (comparisonIndex, comparisonTarget) ->
+        methodInstructions.withIndex().mapNotNull { unary ->
+            if (unary.index <= comparisonTarget || unary.value.opcode != Opcode.IF_EQZ) {
+                return@mapNotNull null
+            }
+            val unaryBranch = unary.value as? BuilderOffsetInstruction ?: return@mapNotNull null
+            val activeEnd = unaryBranch.target.location.index
+            if (activeEnd <= unary.index) return@mapNotNull null
+            val booleanRegister = unary.value.registersUsed.singleOrNull() ?: return@mapNotNull null
+
+            val mergeGotos = methodInstructions.withIndex().filter { indexed ->
+                if (indexed.index !in (comparisonIndex + 1) until unary.index ||
+                    indexed.value.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32)
+                ) return@filter false
+                val join = (indexed.value as? BuilderOffsetInstruction)?.target?.location?.index
+                    ?: return@filter false
+                join in (comparisonTarget + 1)..unary.index &&
+                    (unary.index - join) in 1..12 &&
+                    methodInstructions.subList(join, unary.index).none {
+                        !it.opcode.canContinue() && it.opcode !in setOf(Opcode.GOTO, Opcode.GOTO_16, Opcode.GOTO_32) ||
+                            it.writesRegister(booleanRegister)
+                    }
+            }
+            if (mergeGotos.size != 1) return@mapNotNull null
+            val mergeGotoIndex = mergeGotos.single().index
+            val fallthroughEnd = minOf(comparisonTarget, mergeGotoIndex)
+            val targetEnd = if (comparisonTarget < mergeGotoIndex) mergeGotoIndex else unary.index
+            if (fallthroughEnd <= comparisonIndex + 1 || targetEnd <= comparisonTarget) {
+                return@mapNotNull null
+            }
+            val fallthroughWrites = methodInstructions.withIndex().filter { indexed ->
+                indexed.index in (comparisonIndex + 1) until fallthroughEnd &&
+                    indexed.value.opcode in BOOLEAN_NORMALIZATION_OPCODES &&
+                    (indexed.value as? OneRegisterInstruction)?.registerA == booleanRegister
+            }
+            val targetWrites = methodInstructions.withIndex().filter { indexed ->
+                indexed.index in comparisonTarget until targetEnd &&
+                    indexed.value.opcode in BOOLEAN_NORMALIZATION_OPCODES &&
+                    (indexed.value as? OneRegisterInstruction)?.registerA == booleanRegister
+            }
+            if (fallthroughWrites.size != 1 || targetWrites.size != 1) return@mapNotNull null
+            val comparison = methodInstructions[comparisonIndex]
+            val equalWrites = if (comparison.opcode == Opcode.IF_NE) fallthroughWrites else targetWrites
+            val nonEqualWrites = if (comparison.opcode == Opcode.IF_NE) targetWrites else fallthroughWrites
+            if (methodInstructions.resolveBooleanNormalizationValue(equalWrites[0]) != 1 ||
+                methodInstructions.resolveBooleanNormalizationValue(nonEqualWrites[0]) != 0
+            ) {
+                return@mapNotNull null
+            }
+
+            val loads = methodInstructions.withIndex().filter { indexed ->
+                indexed.index in (unary.index + 1) until activeEnd &&
+                    (indexed.value.isActiveLikeColorLoad() ||
+                        (indexed.value.opcode == Opcode.IGET_WIDE &&
+                            indexed.value.getReference<FieldReference>()?.type == "J"))
+            }.filter { indexed ->
+                val colorRegister = (indexed.value as? OneRegisterInstruction)?.registerA ?: return@filter false
+                composeRendererCallsForWideValue(indexed.index, colorRegister).isNotEmpty()
+            }
+            loads.takeIf { it.isNotEmpty() && it.any { l -> l.value.wideColorLiteralOrNull() != null } }
+        }
+    }
+    return if (candidates.size == 1) candidates.single() else emptyList()
 }
 
 private fun List<Instruction>.resolveBooleanNormalizationValue(
