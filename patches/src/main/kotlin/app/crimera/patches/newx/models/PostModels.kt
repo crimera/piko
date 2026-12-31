@@ -99,6 +99,7 @@ private object InlineMediaVariantModelFingerprint : Fingerprint(
 internal data class ResolvedNewXPostModels(
     val contextualPostDescriptor: String,
     val contextualCanonicalPostField: FieldReference,
+    val contextualQuotedPostField: FieldReference,
     val contextualRepostedPostField: FieldReference,
     val repostedCanonicalPostField: FieldReference,
     val canonicalPostDescriptor: String,
@@ -312,6 +313,18 @@ private fun resolvePostModels(): ResolvedNewXPostModels {
     val contextualPostMethod = anchors.contextualPostToStringMethod.resolveCurrentMethod(
         "contextual post toString",
     )
+    val contextualQuotedPostReference =
+        contextualPostMethod.fieldForToStringLabel(", quotedPost=")
+    val contextualQuotedPostField = contextualPostClass.fields.singleOrNull { field ->
+        field.toString() == contextualQuotedPostReference.toString()
+    } ?: throw PatchException(
+        "NewX contextual quoted-post field was not found in $contextualPostClass",
+    )
+    if (AccessFlags.STATIC.isSet(contextualQuotedPostField.accessFlags)) {
+        throw PatchException(
+            "NewX contextual quoted-post field is static: $contextualQuotedPostField",
+        )
+    }
     val contextualRepostedPostReference =
         contextualPostMethod.fieldForToStringLabel(", rePostedPost=")
     val contextualRepostedPostField = contextualPostClass.fields.singleOrNull { field ->
@@ -337,6 +350,7 @@ private fun resolvePostModels(): ResolvedNewXPostModels {
     return ResolvedNewXPostModels(
         contextualPostDescriptor = anchors.contextualPostDescriptor,
         contextualCanonicalPostField = contextualCanonicalPostField,
+        contextualQuotedPostField = contextualQuotedPostField,
         contextualRepostedPostField = contextualRepostedPostField,
         repostedCanonicalPostField = repostedCanonicalPostField,
         canonicalPostDescriptor = canonicalPostDescriptor,

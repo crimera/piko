@@ -69,6 +69,7 @@ private data class ResolvedPostTextModels(
     val postResultField: FieldReference,
     val contextualPostDescriptor: String,
     val contextualCanonicalPost: ModelFieldAccessor,
+    val contextualQuotedPost: ModelFieldAccessor,
     val canonicalPostDescriptor: String,
     val repliedPostIdField: FieldReference,
     val entityListField: FieldReference,
@@ -113,6 +114,11 @@ private fun resolvePostTextModels(
         contextualPostClass.resolveFieldAccessor(
             postModels.contextualCanonicalPostField,
             "contextual canonical post",
+        )
+    val contextualQuotedPostAccessor =
+        contextualPostClass.resolveFieldAccessor(
+            postModels.contextualQuotedPostField,
+            "contextual quoted post",
         )
     postClass.requirePublicFields(listOf(postResultField))
 
@@ -181,6 +187,7 @@ private fun resolvePostTextModels(
         postResultField = postResultField,
         contextualPostDescriptor = postModels.contextualPostDescriptor,
         contextualCanonicalPost = contextualCanonicalPostAccessor,
+        contextualQuotedPost = contextualQuotedPostAccessor,
         canonicalPostDescriptor = canonicalPostDescriptor,
         repliedPostIdField = repliedPostIdField,
         entityListField = entityListField,
@@ -315,6 +322,7 @@ private fun patchPostTextBridges(
     fun patchContextualBridge(
         name: String,
         returnType: String,
+        followQuotedPost: Boolean = false,
         body: Block.(workRegister: Int) -> Unit,
     ) {
         filterClass.replaceBridge(
@@ -330,6 +338,12 @@ private fun patchPostTextBridges(
             instanceOf(1, work, postTextModels.contextualPostDescriptor)
             ifEqz(1, Target.Local(NO_CONTEXTUAL_LABEL))
             checkCast(work, postTextModels.contextualPostDescriptor)
+            if (followQuotedPost) {
+                readModelAccessor(postTextModels.contextualQuotedPost, work)
+                instanceOf(1, work, postTextModels.contextualPostDescriptor)
+                ifEqz(1, Target.Local(NO_CONTEXTUAL_LABEL))
+                checkCast(work, postTextModels.contextualPostDescriptor)
+            }
             readModelAccessor(postTextModels.contextualCanonicalPost, work)
             checkCast(work, postTextModels.canonicalPostDescriptor)
             body(work)
@@ -365,6 +379,30 @@ private fun patchPostTextBridges(
         moveResult(work, OBJECT_DESCRIPTOR)
     }
     patchContextualBridge("getPostAuthorId", STRING_DESCRIPTOR) { work ->
+        iget(work, work, postTextModels.authorField)
+        ifEqz(work, Target.Local(NULL_VALUE_LABEL))
+        checkCast(work, postTextModels.authorField.type)
+        invokeInterface(postTextModels.authorIdGetter, work)
+        moveResult(work, OBJECT_DESCRIPTOR)
+        ifEqz(work, Target.Local(NULL_VALUE_LABEL))
+        invokeVirtual(methodReference(OBJECT_TO_STRING_DESCRIPTOR), work)
+        moveResult(work, STRING_DESCRIPTOR)
+    }
+    patchContextualBridge("getPostQuotedAuthorScreenName", STRING_DESCRIPTOR, followQuotedPost = true) { work ->
+        iget(work, work, postTextModels.authorField)
+        ifEqz(work, Target.Local(NULL_VALUE_LABEL))
+        checkCast(work, postTextModels.authorField.type)
+        invokeInterface(postTextModels.authorScreenNameGetter, work)
+        moveResult(work, STRING_DESCRIPTOR)
+    }
+    patchContextualBridge("getPostQuotedAuthorVerifiedType", OBJECT_DESCRIPTOR, followQuotedPost = true) { work ->
+        iget(work, work, postTextModels.authorField)
+        ifEqz(work, Target.Local(NULL_VALUE_LABEL))
+        checkCast(work, postTextModels.authorField.type)
+        invokeInterface(postTextModels.authorVerifiedTypeGetter, work)
+        moveResult(work, OBJECT_DESCRIPTOR)
+    }
+    patchContextualBridge("getPostQuotedAuthorId", STRING_DESCRIPTOR, followQuotedPost = true) { work ->
         iget(work, work, postTextModels.authorField)
         ifEqz(work, Target.Local(NULL_VALUE_LABEL))
         checkCast(work, postTextModels.authorField.type)

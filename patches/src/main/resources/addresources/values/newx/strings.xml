@@ -46,6 +46,10 @@
     <string name="piko_newx_hide_post_reply_bar_summary">Hides the persistent reply bar in post details while keeping the compose button available</string>
     <string name="piko_newx_hide_post_detail_author_actions_title">Hide post author actions</string>
     <string name="piko_newx_hide_post_detail_author_actions_summary">Hides the Follow and Message buttons shown for post authors on post details</string>
+    <string name="piko_newx_hide_post_detail_subscribe_button_title">Hide Subscribe button</string>
+    <string name="piko_newx_hide_post_detail_subscribe_button_summary">Hides the Subscribe button on eligible post detail pages</string>
+    <string name="piko_newx_hide_boost_button_title">Hide Boost button</string>
+    <string name="piko_newx_hide_boost_button_summary">Hides the Boost promotion button on your posts</string>
     <string name="piko_newx_native_text_selection_menu_title">Native text selection menu</string>
     <string name="piko_newx_native_text_selection_menu_summary">Uses Android\'s native floating text selection menu with system and third-party text actions</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Hide AI-generated posts</string>
@@ -54,6 +58,8 @@
     <string name="piko_newx_hide_grok_summary">Removes Grok buttons from posts, post details, and profile headers</string>
     <string name="piko_newx_hide_profile_grok_button_title">Hide profile Grok button</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Removes the Grok button from profile headers</string>
+    <string name="piko_newx_hide_post_grok_button_title">Hide post Grok button</string>
+    <string name="piko_newx_hide_post_grok_button_summary">Removes the Ask Grok button from posts and post headers</string>
     <string name="piko_newx_hide_ai_generated_posts_user_marked">User-marked</string>
     <string name="piko_newx_hide_ai_generated_posts_auto_detected">Automatically detected</string>
     <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI source not identified</string>
@@ -142,7 +148,7 @@
     <string name="piko_newx_profile_post_sort_latest">Most recent</string>
     <string name="piko_newx_profile_post_sort_popular">Popular</string>
     <string name="piko_newx_disable_video_scrolling_title">Disable video player scrolling</string>
-    <string name="piko_newx_disable_video_scrolling_summary">Prevents vertical swipes from advancing to the next video in the NewX player</string>
+    <string name="piko_newx_disable_video_scrolling_summary">Prevents vertical swiping to the next video in the NewX player. To stop videos from advancing automatically when playback ends, turn off Auto-advance in the video player menu</string>
     <string name="piko_newx_media_tab_photos">Photos</string>
     <string name="piko_newx_media_tab_videos">Videos</string>
     <string name="piko_newx_hide_premium_upsell_title">Hide premium upsell</string>
@@ -390,6 +396,8 @@
     <string name="piko_newx_verified_account_timeline_filter_summary">Hides selected verified account types from regular timelines</string>
     <string name="piko_newx_verified_account_thread_filter_title">Enable thread filtering</string>
     <string name="piko_newx_verified_account_thread_filter_summary">Hides selected verified account types from conversation threads</string>
+    <string name="piko_newx_verified_account_include_quotes_title">Also hide quote posts</string>
+    <string name="piko_newx_verified_account_include_quotes_summary">Hides posts that quote selected verified account types when timeline or thread filtering is enabled</string>
     <string name="piko_newx_verified_account_filtered_replies_menu_title">Show Filtered replies menu</string>
     <string name="piko_newx_verified_account_filtered_replies_menu_summary">Adds a Filtered replies option to the post menu when thread filtering is on</string>
     <string name="piko_newx_hide_verified_account_types_title">Hide posts by verified account type</string>

@@ -157,6 +157,18 @@ abstract class TimelineModelAccess {
         return null;
     }
 
+    String getPostQuotedAuthorScreenName(Object post) {
+        return null;
+    }
+
+    Object getPostQuotedAuthorVerifiedType(Object post) {
+        return null;
+    }
+
+    String getPostQuotedAuthorId(Object post) {
+        return null;
+    }
+
     String getPostTextForFilter(Object post) {
         String text = getPostText(post);
         if (text == null || text.isEmpty()) return text;

@@ -16,6 +16,7 @@ import app.morphe.patcher.string
 
 private const val FOCAL_POST_STATE_PREFIX = "FocalPostState(timelinePostState="
 private const val FOLLOW_BUTTON_STATE_LABEL = ", followButtonState="
+private const val IS_SUBSCRIBE_ELIGIBLE_LABEL = ", isSubscribeEligible="
 private const val SHOW_MESSAGE_BUTTON_LABEL = ", showMessageButton="
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 
@@ -45,6 +46,14 @@ val newXHidePostDetailAuthorActionsPatch =
                 order = 110,
                 defaultValue = false,
             )
+        val hidePostDetailSubscribeButton =
+            newXToggle(
+                id = "newx.post_actions_media.hide_post_detail_subscribe_button",
+                category = Categories.POST_ACTIONS_MEDIA,
+                strings = settingStrings("piko_newx_hide_post_detail_subscribe_button_title", summary = "piko_newx_hide_post_detail_subscribe_button_summary"),
+                order = 115,
+                defaultValue = false,
+            )
 
         execute {
             val stateMatch =
@@ -66,10 +75,23 @@ val newXHidePostDetailAuthorActionsPatch =
                     "Expected boolean field for '$SHOW_MESSAGE_BUTTON_LABEL', got $showMessageButtonField",
                 )
             }
-            mutableClassDefBy(stateMatch.originalClassDef.type).clearFieldsInConstructorWhenEnabled(
+            val isSubscribeEligibleField =
+                stateMatch.originalMethod.fieldForOutlinedToStringLabel(IS_SUBSCRIBE_ELIGIBLE_LABEL)
+            if (isSubscribeEligibleField.type != "Z") {
+                throw PatchException(
+                    "Expected boolean field for '$IS_SUBSCRIBE_ELIGIBLE_LABEL', got $isSubscribeEligibleField",
+                )
+            }
+            val stateClass = mutableClassDefBy(stateMatch.originalClassDef.type)
+            stateClass.clearFieldsInConstructorWhenEnabled(
                 settingId = hidePostDetailAuthorActions.id,
                 fields = listOf(followButtonStateField, showMessageButtonField),
                 label = "NewX FocalPostState",
+            )
+            stateClass.clearFieldsInConstructorWhenEnabled(
+                settingId = hidePostDetailSubscribeButton.id,
+                fields = listOf(isSubscribeEligibleField),
+                label = "NewX FocalPostState subscribe button",
             )
         }
     }
