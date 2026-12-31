@@ -15,7 +15,7 @@ import app.crimera.patches.newx.misc.inlineactions.resolveValueOriginAt
 import app.crimera.patches.newx.misc.inlineactions.valueReachesOnSomePath
 import app.crimera.patches.newx.models.resolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
-import app.crimera.patches.newx.models.fieldForToStringLabel
+import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.settings.newXSettingsPatch
 import app.crimera.patches.newx.utils.Constants.POST_OPTIONS_FILTER_DESCRIPTOR
 import app.crimera.bytecode.Target
@@ -246,7 +246,7 @@ internal data class PostOptionsStateConstructor(
 
 internal fun resolvePostOptionsStateConstructor(): PostOptionsStateConstructor {
     val stateMatch = requireExactlyOne("NewX post-options state", PostOptionsStateFingerprint.matchAll())
-    val optionsField = stateMatch.fieldForToStringLabel(POST_OPTIONS_LIST_PREFIX)
+    val optionsField = stateMatch.originalMethod.fieldForOutlinedToStringLabel(POST_OPTIONS_LIST_PREFIX)
     // The hooks replace this field's value with a List, not an arbitrary concrete collection.
     if (optionsField.type != LIST_DESCRIPTOR) {
         throw PatchException("NewX post-options field no longer accepts List: $optionsField")
@@ -360,7 +360,7 @@ private fun postOptionsFeedbackLookups(
 
 private fun injectLabelsAndIcons(contributions: List<PostOptionContribution>) {
     val state = requireExactlyOne("NewX post-options state", PostOptionsStateFingerprint.matchAll()) { it.originalMethod.toString() }
-    val feedbackField = state.fieldForToStringLabel(", feedbackPrompts=")
+    val feedbackField = state.originalMethod.fieldForOutlinedToStringLabel(", feedbackPrompts=")
     if (!isAssignableTo(feedbackField.type, "Ljava/util/Map;")) {
         throw PatchException("NewX post-options feedback prompts are not a Map: $feedbackField")
     }
