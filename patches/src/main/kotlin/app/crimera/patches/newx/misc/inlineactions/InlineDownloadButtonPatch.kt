@@ -756,7 +756,7 @@ private fun resolveInlineActionKindRenderCall(
  * Press-state events can carry the same entry as long clicks. Resolve the semantic long-click
  * payload, its consumption by this handler, and its construction/dispatch through Function1.
  */
-private fun resolveInlineLongPressEventType(
+internal fun resolveInlineLongPressEventType(
     eventHandler: Method,
     actionEntryDescriptor: String,
 ): String {
