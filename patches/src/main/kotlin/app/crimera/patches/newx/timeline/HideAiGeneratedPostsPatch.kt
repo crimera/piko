@@ -1,7 +1,8 @@
 package app.crimera.patches.newx.timeline
 
 import app.crimera.bytecode.Target
-import app.crimera.patches.newx.models.ModelFieldAccessor
+import app.crimera.patches.common.ApkScoped
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelAdapterPatch
 import app.crimera.patches.newx.models.patchBooleanAccessorGetter
@@ -32,6 +33,15 @@ import app.morphe.patcher.util.p0Register
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
+internal val newXContentDisclosureModelAdapterPatch =
+    patch(default = false) {
+        dependsOn(newXTimelineModelAdapterPatch, newXPostModelResolutionPatch)
+
+        execute {
+            patchContentDisclosureAccessor()
+        }
+    }
+
 @Suppress("unused")
 val newXHideAiGeneratedPostsPatch =
     patch(
@@ -40,7 +50,7 @@ val newXHideAiGeneratedPostsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        dependsOn(newXTimelineModelAdapterPatch, newXPostModelResolutionPatch, newXTimelineFilterPatch)
+        dependsOn(newXContentDisclosureModelAdapterPatch, newXTimelineFilterPatch)
 
         newXSettings {
             category(Categories.CONTENT) {
@@ -60,12 +70,13 @@ val newXHideAiGeneratedPostsPatch =
         }
 
         execute {
-            patchAiDisclosureAccessors(resolveAiDisclosureAccessors())
+            patchAiDisclosureAccessors()
         }
     }
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val CONTENT_DISCLOSURE_HELPER = "getContentDisclosure"
+private const val PAID_PROMOTION_LABEL = "ContentDisclosure(hasPaidPromotionDisclosure="
 private const val HAS_AI_DISCLOSURE_HELPER = "hasAiGeneratedDisclosure"
 private const val SOURCE_HELPER = "getAiDetectionSource"
 private const val NO_CONTEXTUAL_POST_RESULT_LABEL = "piko_newx_no_contextual_post_result"
@@ -74,22 +85,29 @@ private object ContentDisclosureModelFingerprint : Fingerprint(
     name = "toString",
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),
-    filters = listOf(string("ContentDisclosure(hasPaidPromotionDisclosure=")),
+    filters = listOf(string(PAID_PROMOTION_LABEL)),
 )
 
-private data class AiDisclosureAccessors(
-    val timelinePostDescriptor: String,
-    val timelinePostResult: ModelFieldAccessor,
-    val contextualPostDescriptor: String,
-    val contextualCanonicalPost: ModelFieldAccessor,
-    val canonicalContentDisclosure: ModelFieldAccessor,
-    val contentDisclosureDescriptor: String,
-    val hasAiDisclosure: ModelFieldAccessor,
-    val source: ModelFieldAccessor,
-)
+private val contentDisclosureModel = ApkScoped {
+    ContentDisclosureModelFingerprint.requireSingle("content disclosure model")
+}
 
-private fun resolveAiDisclosureAccessors(): AiDisclosureAccessors {
-    val contentDisclosureMatch = ContentDisclosureModelFingerprint.requireSingle("content disclosure model")
+internal fun patchPaidPromotionDisclosureAccessor() {
+    val match = contentDisclosureModel.get()
+    val field = match.fieldForToStringLabel(PAID_PROMOTION_LABEL)
+    if (field.type != "Z") {
+        throw PatchException("NewX paid promotion disclosure is not a boolean: $field")
+    }
+    val disclosureClass = mutableClassDefBy(match.originalClassDef.type)
+    mutableClassDefBy(TIMELINE_FILTER_DESCRIPTOR).patchBooleanAccessorGetter(
+        "hasPaidPromotionDisclosure",
+        disclosureClass.type,
+        disclosureClass.resolveFieldAccessor(field, "paid promotion disclosure"),
+    )
+}
+
+private fun patchAiDisclosureAccessors() {
+    val contentDisclosureMatch = contentDisclosureModel.get()
     val contentDisclosureDescriptor = contentDisclosureMatch.originalClassDef.type
     val contentDisclosureClass = mutableClassDefBy(contentDisclosureDescriptor)
     val disclosureBooleanFields = contentDisclosureMatch.instanceFieldsRead("Z")
@@ -108,28 +126,34 @@ private fun resolveAiDisclosureAccessors(): AiDisclosureAccessors {
         },
     )
 
+    val filterClass = mutableClassDefBy(TIMELINE_FILTER_DESCRIPTOR)
+    filterClass.patchBooleanAccessorGetter(
+        HAS_AI_DISCLOSURE_HELPER,
+        contentDisclosureDescriptor,
+        contentDisclosureClass.resolveFieldAccessor(hasAiDisclosureField, "AI disclosure"),
+    )
+    filterClass.patchObjectAccessorGetter(
+        SOURCE_HELPER,
+        contentDisclosureDescriptor,
+        contentDisclosureClass.resolveFieldAccessor(sourceField, "AI disclosure source"),
+    )
+}
+
+private fun patchContentDisclosureAccessor() {
+    val contentDisclosureDescriptor = contentDisclosureModel.get().originalClassDef.type
     val timelineModels = resolvedNewXTimelineModels()
     val postModels = resolvedNewXPostModels()
     val canonicalPostClass = mutableClassDefBy(postModels.canonicalPostDescriptor)
     val canonicalContentDisclosureField =
         canonicalPostClass.requireSingleInstanceField(contentDisclosureDescriptor, "canonical-post content disclosure")
 
-    return AiDisclosureAccessors(
-        timelinePostDescriptor = timelineModels.postDescriptor,
-        timelinePostResult = mutableClassDefBy(timelineModels.postDescriptor)
-            .resolveFieldAccessor(timelineModels.postResultField, "timeline post result"),
-        contextualPostDescriptor = postModels.contextualPostDescriptor,
-        contextualCanonicalPost = mutableClassDefBy(postModels.contextualPostDescriptor)
-            .resolveFieldAccessor(postModels.contextualCanonicalPostField, "contextual canonical post"),
-        canonicalContentDisclosure = canonicalPostClass
-            .resolveFieldAccessor(canonicalContentDisclosureField, "canonical content disclosure"),
-        contentDisclosureDescriptor = contentDisclosureDescriptor,
-        hasAiDisclosure = contentDisclosureClass.resolveFieldAccessor(hasAiDisclosureField, "AI disclosure"),
-        source = contentDisclosureClass.resolveFieldAccessor(sourceField, "AI disclosure source"),
-    )
-}
+    val timelinePostResult = mutableClassDefBy(timelineModels.postDescriptor)
+        .resolveFieldAccessor(timelineModels.postResultField, "timeline post result")
+    val contextualCanonicalPost = mutableClassDefBy(postModels.contextualPostDescriptor)
+        .resolveFieldAccessor(postModels.contextualCanonicalPostField, "contextual canonical post")
+    val canonicalContentDisclosure = canonicalPostClass
+        .resolveFieldAccessor(canonicalContentDisclosureField, "canonical content disclosure")
 
-private fun patchAiDisclosureAccessors(accessors: AiDisclosureAccessors) {
     val filterClass = mutableClassDefBy(TIMELINE_FILTER_DESCRIPTOR)
     filterClass.replaceBridge(
         name = CONTENT_DISCLOSURE_HELPER,
@@ -140,28 +164,18 @@ private fun patchAiDisclosureAccessors(accessors: AiDisclosureAccessors) {
         val workRegister = 0
         val typeCheckRegister = 1
         move(workRegister, method.p0Register, OBJECT_DESCRIPTOR)
-        checkCast(workRegister, accessors.timelinePostDescriptor)
-        readModelAccessor(accessors.timelinePostResult, workRegister)
-        instanceOf(typeCheckRegister, workRegister, accessors.contextualPostDescriptor)
+        checkCast(workRegister, timelineModels.postDescriptor)
+        readModelAccessor(timelinePostResult, workRegister)
+        instanceOf(typeCheckRegister, workRegister, postModels.contextualPostDescriptor)
         ifEqz(typeCheckRegister, Target.Local(NO_CONTEXTUAL_POST_RESULT_LABEL))
-        checkCast(workRegister, accessors.contextualPostDescriptor)
-        readModelAccessor(accessors.contextualCanonicalPost, workRegister)
-        readModelAccessor(accessors.canonicalContentDisclosure, workRegister)
+        checkCast(workRegister, postModels.contextualPostDescriptor)
+        readModelAccessor(contextualCanonicalPost, workRegister)
+        readModelAccessor(canonicalContentDisclosure, workRegister)
         returnObject(workRegister)
         label(NO_CONTEXTUAL_POST_RESULT_LABEL)
         constInt(workRegister, 0)
         returnObject(workRegister)
     }
-    filterClass.patchBooleanAccessorGetter(
-        HAS_AI_DISCLOSURE_HELPER,
-        accessors.contentDisclosureDescriptor,
-        accessors.hasAiDisclosure,
-    )
-    filterClass.patchObjectAccessorGetter(
-        SOURCE_HELPER,
-        accessors.contentDisclosureDescriptor,
-        accessors.source,
-    )
 }
 
 private fun Match.instanceFieldsRead(type: String): List<FieldReference> =
