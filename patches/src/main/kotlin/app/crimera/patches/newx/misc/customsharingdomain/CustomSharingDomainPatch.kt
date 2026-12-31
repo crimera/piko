@@ -501,11 +501,11 @@ private fun Block.rewriteSharedUrl(register: Int) {
 }
 
 /**
- * Rewrites the URL in front of [instructionIndex] keeping every incoming branch on the original
- * instruction, which is what the plain `addInstructions` this replaces did.
+ * Rewrites the URL in front of the call at [instructionIndex]. A post share that already carries its
+ * link branches straight to the call, so incoming branches have to run the rewrite too.
  */
 private fun MutableMethod.addSharedUrlRewrite(instructionIndex: Int, register: Int) {
-    insertHook(index = instructionIndex, relocateBranchTargets = false) { rewriteSharedUrl(register) }
+    insertHook(index = instructionIndex, relocateBranchTargets = true) { rewriteSharedUrl(register) }
 }
 
 /**
