@@ -2,7 +2,8 @@ package app.crimera.patches.newx.timeline
 
 import app.crimera.bytecode.Target
 import app.crimera.patches.common.ApkScoped
-import app.crimera.patches.newx.models.fieldForToStringLabel
+import app.crimera.patches.newx.models.fieldForOutlinedToStringField
+import app.crimera.patches.newx.models.toStringModelFingerprint
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelAdapterPatch
 import app.crimera.patches.newx.models.patchBooleanAccessorGetter
@@ -22,15 +23,10 @@ import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.settings.choice
 import app.crimera.patches.settings.multiChoice
 import app.crimera.patches.settings.settingStrings
-import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.Match
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
-import app.morphe.patcher.string
-import app.morphe.patcher.util.getReference
 import app.morphe.patcher.util.p0Register
-import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
 internal val newXContentDisclosureModelAdapterPatch =
@@ -76,29 +72,30 @@ val newXHideAiGeneratedPostsPatch =
 
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val CONTENT_DISCLOSURE_HELPER = "getContentDisclosure"
-private const val PAID_PROMOTION_LABEL = "ContentDisclosure(hasPaidPromotionDisclosure="
+private const val PAID_PROMOTION_FIELD = "hasPaidPromotionDisclosure"
+private const val AI_DISCLOSURE_FIELD = "hasAIGeneratedDisclosure"
+private const val AI_SOURCE_FIELD = "aiGeneratedDetectionSource"
 private const val HAS_AI_DISCLOSURE_HELPER = "hasAiGeneratedDisclosure"
 private const val SOURCE_HELPER = "getAiDetectionSource"
 private const val NO_CONTEXTUAL_POST_RESULT_LABEL = "piko_newx_no_contextual_post_result"
 
-private object ContentDisclosureModelFingerprint : Fingerprint(
-    name = "toString",
-    returnType = "Ljava/lang/String;",
-    parameters = emptyList(),
-    filters = listOf(string(PAID_PROMOTION_LABEL)),
-)
-
 private val contentDisclosureModel = ApkScoped {
-    ContentDisclosureModelFingerprint.requireSingle("content disclosure model")
+    toStringModelFingerprint("ContentDisclosure", PAID_PROMOTION_FIELD, AI_DISCLOSURE_FIELD, AI_SOURCE_FIELD)
+        .requireSingle("content disclosure model")
+}
+
+/** The model field printed as [name], whose type starts with [type]; R8 outlines parts of this `toString()`. */
+private fun disclosureField(name: String, type: String): FieldReference {
+    val field = contentDisclosureModel.get().originalMethod.fieldForOutlinedToStringField(name)
+    if (!field.type.startsWith(type)) {
+        throw PatchException("NewX content-disclosure field $name has an unexpected type: $field")
+    }
+    return field
 }
 
 internal fun patchPaidPromotionDisclosureAccessor() {
-    val match = contentDisclosureModel.get()
-    val field = match.fieldForToStringLabel(PAID_PROMOTION_LABEL)
-    if (field.type != "Z") {
-        throw PatchException("NewX paid promotion disclosure is not a boolean: $field")
-    }
-    val disclosureClass = mutableClassDefBy(match.originalClassDef.type)
+    val field = disclosureField(PAID_PROMOTION_FIELD, "Z")
+    val disclosureClass = mutableClassDefBy(contentDisclosureModel.get().originalClassDef.type)
     mutableClassDefBy(TIMELINE_FILTER_DESCRIPTOR).patchBooleanAccessorGetter(
         "hasPaidPromotionDisclosure",
         disclosureClass.type,
@@ -107,24 +104,10 @@ internal fun patchPaidPromotionDisclosureAccessor() {
 }
 
 private fun patchAiDisclosureAccessors() {
-    val contentDisclosureMatch = contentDisclosureModel.get()
-    val contentDisclosureDescriptor = contentDisclosureMatch.originalClassDef.type
+    val contentDisclosureDescriptor = contentDisclosureModel.get().originalClassDef.type
     val contentDisclosureClass = mutableClassDefBy(contentDisclosureDescriptor)
-    val disclosureBooleanFields = contentDisclosureMatch.instanceFieldsRead("Z")
-    if (disclosureBooleanFields.size != 3) {
-        throw PatchException(
-            "Expected three ordered NewX content-disclosure booleans, found " +
-                "${disclosureBooleanFields.size}: ${disclosureBooleanFields.joinToString()}",
-        )
-    }
-    val hasAiDisclosureField = disclosureBooleanFields[1]
-    val sourceField = app.crimera.patches.common.requireExactlyOne(
-        "NewX content-disclosure source field",
-        contentDisclosureClass.fields.filter { field ->
-            !AccessFlags.STATIC.isSet(field.accessFlags) &&
-                field.type.startsWith("L") && field.type.endsWith(";")
-        },
-    )
+    val hasAiDisclosureField = disclosureField(AI_DISCLOSURE_FIELD, "Z")
+    val sourceField = disclosureField(AI_SOURCE_FIELD, "L")
 
     val filterClass = mutableClassDefBy(TIMELINE_FILTER_DESCRIPTOR)
     filterClass.patchBooleanAccessorGetter(
@@ -177,10 +160,3 @@ private fun patchContentDisclosureAccessor() {
         returnObject(workRegister)
     }
 }
-
-private fun Match.instanceFieldsRead(type: String): List<FieldReference> =
-    originalMethod.implementation?.instructions?.toList().orEmpty().mapNotNull { instruction ->
-        instruction.getReference<FieldReference>()?.takeIf { field ->
-            field.definingClass == originalMethod.definingClass && field.type == type
-        }
-    }.distinctBy(FieldReference::toString)
