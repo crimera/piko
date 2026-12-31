@@ -43,7 +43,7 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.14.0-dev.2](https://github.com/crimera/piko/releases/tag/v3.14.0-dev.2)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;130 patches total
+> **[v3.14.0-dev.3](https://github.com/crimera/piko/releases/tag/v3.14.0-dev.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;130 patches total
 <details>
 <summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;57 patches</summary>
 <br>
@@ -97,7 +97,7 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 | [NewX: Open canonical URLs](#newx-open-canonical-urls) | Opens the expanded (canonical) URL directly when clicking links instead of the shortened t.co link. |  |
 | [NewX: Permanent share links](#newx-permanent-share-links) | Uses stable account and post IDs in shared links when enabled. |  |
 | [NewX: Redirect downloads to chosen folder](#newx-redirect-downloads-to-chosen-folder) | Saves media downloaded with NewX's own download buttons, including the gallery viewer's Save button, into the folders chosen for the download feature, using the configured filename template. |  |
-| [NewX: Remove ads](#newx-remove-ads) | Filters promoted posts and modules from NewX timelines. |  |
+| [NewX: Remove ads](#newx-remove-ads) | Filters promoted posts and modules from NewX timelines, with an option to hide paid partnerships. |  |
 | [NewX: Remove share tracking parameters](#newx-remove-share-tracking-parameters) | Adds a Links setting to remove tracking parameters from shared X URLs. |  |
 | [NewX: Restore Twitter branding](#newx-restore-twitter-branding) | Bring back old Twitter icons and name |  |
 | [NewX: Restore pinned home tab](#newx-restore-pinned-home-tab) | Reopens the pinned list, topic or community tab you last viewed when the app starts. |  |

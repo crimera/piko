@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "3.14.0-dev.2",
+  "version": "3.14.0-dev.3",
   "patches": [
     {
       "name": "Add settings",
@@ -4591,7 +4591,7 @@
     },
     {
       "name": "NewX: Remove ads",
-      "description": "Filters promoted posts and modules from NewX timelines.",
+      "description": "Filters promoted posts and modules from NewX timelines, with an option to hide paid partnerships.",
       "default": true,
       "category": null,
       "compatiblePackages": [

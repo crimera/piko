@@ -1,3 +1,26 @@
+## [3.14.0-dev.3](https://github.com/crimera/piko/compare/v3.14.0-dev.2...v3.14.0-dev.3) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **NewX:** apply link settings to shares that carry their own URL ([5471296](https://github.com/crimera/piko/commit/54712969256604c6b2d187c2481edb4e8281f563))
+* **NewX:** Filter posts marked as paid partnerships ([90d0ff1](https://github.com/crimera/piko/commit/90d0ff1d5450bfad0da924b8ad778254b667a123))
+* **NewX:** hide post dividers on 12.57 alpha ([6dc16d6](https://github.com/crimera/piko/commit/6dc16d692a1e223bf4c251539837928586754be6))
+* **newx:** remove post from local bookmark folders on inline unbookmark ([6b953ea](https://github.com/crimera/piko/commit/6b953eaa45988d2bb8360f925b0845dfd36bd648))
+* **NewX:** resolve paid partnership disclosures on supported versions ([15094f2](https://github.com/crimera/piko/commit/15094f2b608b0ba6e811b9d23d470a7dc2fcc15d))
+* **NewX:** stop treating paid promotions as AI-generated posts ([b50387f](https://github.com/crimera/piko/commit/b50387f69627702b3c4e075ed9e6f87f40f8630b))
+* **NewX:** Use URI input for the sharing domain and handle Backspace ([#2675](https://github.com/crimera/piko/issues/2675)) ([9955791](https://github.com/crimera/piko/commit/9955791956a7d3fafd2f06486595593929c45fb6))
+* **Twitter:** hide the static reply bar shown in place of the hidden post reply bar ([440c9cc](https://github.com/crimera/piko/commit/440c9ccc434dac54b21b41ee9ef316c271f9da31))
+
+### ✨ New Features
+
+* **NewX:** add a download button to the new video player ([7fbd02d](https://github.com/crimera/piko/commit/7fbd02d7ef4bdd8afecd7183593d57b9b3c54d8a))
+* **NewX:** add a toggle to hide paid partnerships ([4144ee5](https://github.com/crimera/piko/commit/4144ee58027eafed4ec4ace4525cde0919dc41e9))
+
+### 🔧 Improvements
+
+* **NewX:** harden resolvers against R8 churn ([e5fdf68](https://github.com/crimera/piko/commit/e5fdf68f0d461904b8b5c381e66ad7183f059a80))
+* **NewX:** rename bookmark sync setting, gate inline unbookmark, and harden provider hook ([e03dbc0](https://github.com/crimera/piko/commit/e03dbc04ed4839ce2c8e28afe9d6c5527fde3ca2))
+
 ## [3.14.0-dev.2](https://github.com/crimera/piko/compare/v3.14.0-dev.1...v3.14.0-dev.2) (2026-12-30)
 
 ### 🐛 Bug Fixes
