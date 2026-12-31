@@ -264,23 +264,25 @@ private fun hookShareAttributionUrlBuilder() {
     ShareAttributionUrlBuilderFingerprint
         .requireSingleMatch("NewX share attribution URL builder")
         .method
-        .rewriteSingleReturnedUrl("attribution URL", relocateBranchTargets = true)
+        .rewriteReturnedUrls("attribution URL", relocateBranchTargets = true)
 }
 
-private fun MutableMethod.rewriteSingleReturnedUrl(
+private fun MutableMethod.rewriteReturnedUrls(
     label: String,
     relocateBranchTargets: Boolean,
 ) {
-    val returnIndex = requireExactlyOne(
-        "returned $label in $this",
-        instructions.mapIndexedNotNull { index, instruction ->
-            index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
-        },
-    )
-    val returnRegister = (instructions[returnIndex] as? OneRegisterInstruction)?.registerA
-        ?: throw PatchException("Expected one returned $label register in $this")
-    insertHook(index = returnIndex, relocateBranchTargets = relocateBranchTargets) {
-        rewriteSharedUrl(returnRegister)
+    val returnIndices = instructions.mapIndexedNotNull { index, instruction ->
+        index.takeIf { instruction.opcode == Opcode.RETURN_OBJECT }
+    }
+    if (returnIndices.isEmpty()) {
+        throw PatchException("Expected at least one returned $label in $this")
+    }
+    returnIndices.asReversed().forEach { returnIndex ->
+        val returnRegister = (instructions[returnIndex] as? OneRegisterInstruction)?.registerA
+            ?: throw PatchException("Expected a one-register returned $label in $this at instruction $returnIndex")
+        insertHook(index = returnIndex, relocateBranchTargets = relocateBranchTargets) {
+            rewriteSharedUrl(returnRegister)
+        }
     }
 }
 
@@ -322,7 +324,7 @@ private fun hookPostNavigationUrls() {
                 matches.joinToString { it.originalMethod.toString() },
         )
     }
-    matches.forEach { it.method.rewriteSingleReturnedUrl("URL", relocateBranchTargets = false) }
+    matches.forEach { it.method.rewriteReturnedUrls("URL", relocateBranchTargets = true) }
 }
 
 private fun hookProfileUrlWithSnapshot(

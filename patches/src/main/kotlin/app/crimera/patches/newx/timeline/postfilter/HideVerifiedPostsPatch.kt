@@ -45,6 +45,12 @@ val newXHideVerifiedPostsPatch =
                         defaultValue = false,
                     )
                     toggle(
+                        id = "newx.content.verified_account_filtering.include_quotes",
+                        strings = settingStrings("piko_newx_verified_account_include_quotes_title", summary = "piko_newx_verified_account_include_quotes_summary"),
+                        order = 225,
+                        defaultValue = false,
+                    )
+                    toggle(
                         id = "newx.content.verified_account_filtering.filtered_replies_menu",
                         strings = settingStrings("piko_newx_verified_account_filtered_replies_menu_title", summary = "piko_newx_verified_account_filtered_replies_menu_summary"),
                         order = 250,

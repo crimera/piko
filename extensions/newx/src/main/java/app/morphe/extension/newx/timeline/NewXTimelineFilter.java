@@ -116,6 +116,15 @@ public final class NewXTimelineFilter {
         @Override String getPostAuthorId(Object post) {
             return NewXTimelineFilter.getPostAuthorId(post);
         }
+        @Override String getPostQuotedAuthorScreenName(Object post) {
+            return NewXTimelineFilter.getPostQuotedAuthorScreenName(post);
+        }
+        @Override Object getPostQuotedAuthorVerifiedType(Object post) {
+            return NewXTimelineFilter.getPostQuotedAuthorVerifiedType(post);
+        }
+        @Override String getPostQuotedAuthorId(Object post) {
+            return NewXTimelineFilter.getPostQuotedAuthorId(post);
+        }
         @Override Object getContentDisclosure(Object post) { return NewXTimelineFilter.getContentDisclosure(post); }
         @Override boolean hasPaidPromotionDisclosure(Object disclosure) {
             return NewXTimelineFilter.hasPaidPromotionDisclosure(disclosure);
@@ -177,6 +186,10 @@ public final class NewXTimelineFilter {
                 "newx.content.verified_account_filtering.thread",
                 false
         );
+        boolean hideVerifiedQuotes = (filterTimeline || filterThread) && readBooleanSetting(
+                "newx.content.verified_account_filtering.include_quotes",
+                false
+        );
         Set<String> verifiedTypesToHide = Collections.emptySet();
         if (filterTimeline || filterThread) {
             verifiedTypesToHide = parseVerifiedTypes(readStringSetSetting(
@@ -205,6 +218,7 @@ public final class NewXTimelineFilter {
                 whitelist,
                 filterTimeline,
                 filterThread,
+                hideVerifiedQuotes,
                 isConversationTimeline(timelineType),
                 PRODUCTION_MODEL_ACCESS,
                 RESULT_MEMO
@@ -611,6 +625,44 @@ private static Object filterTimelineItems(
             TimelineModelAccess modelAccess,
             ResultMemo memo
     ) {
+        return filterTimelineItems(
+                timelineItems,
+                filterPromotedItems,
+                hidePaidPartnerships,
+                hideWhoToFollow,
+                ruleSnapshot,
+                aiSourcesToHide,
+                hideDiscoverMore,
+                hideVideosForYou,
+                verifiedTypesToHide,
+                whitelist,
+                filterTimeline,
+                filterThread,
+                false,
+                conversationTimeline,
+                modelAccess,
+                memo
+        );
+    }
+
+    static Object filterTimelineItems(
+            Object timelineItems,
+            boolean filterPromotedItems,
+            boolean hidePaidPartnerships,
+            boolean hideWhoToFollow,
+            PostFilterRuleStore.Snapshot ruleSnapshot,
+            Set<String> aiSourcesToHide,
+            boolean hideDiscoverMore,
+            boolean hideVideosForYou,
+            Set<String> verifiedTypesToHide,
+            Set<String> whitelist,
+            boolean filterTimeline,
+            boolean filterThread,
+            boolean hideVerifiedQuotes,
+            boolean conversationTimeline,
+            TimelineModelAccess modelAccess,
+            ResultMemo memo
+    ) {
         if (timelineItems == null) return null;
         if (!filterPromotedItems
                 && !hidePaidPartnerships
@@ -637,6 +689,7 @@ private static Object filterTimelineItems(
                     whitelist,
                     filterTimeline,
                     filterThread,
+                    hideVerifiedQuotes,
                     conversationTimeline,
                     modelAccess
             ));
@@ -660,6 +713,7 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
+                        hideVerifiedQuotes,
                         conversationTimeline,
                         modelAccess
                 ));
@@ -772,6 +826,7 @@ private static Object filterTimelineItems(
         private final Set<String> whitelist;
         private final boolean filterTimeline;
         private final boolean filterThread;
+        private final boolean hideVerifiedQuotes;
         private final boolean conversationTimeline;
         private final TimelineModelAccess modelAccess;
 
@@ -787,6 +842,7 @@ private static Object filterTimelineItems(
                 Set<String> whitelist,
                 boolean filterTimeline,
                 boolean filterThread,
+                boolean hideVerifiedQuotes,
                 boolean conversationTimeline,
                 TimelineModelAccess modelAccess
         ) {
@@ -801,6 +857,7 @@ private static Object filterTimelineItems(
             this.whitelist = whitelist;
             this.filterTimeline = filterTimeline;
             this.filterThread = filterThread;
+            this.hideVerifiedQuotes = hideVerifiedQuotes;
             this.conversationTimeline = conversationTimeline;
             this.modelAccess = modelAccess;
         }
@@ -819,6 +876,7 @@ private static Object filterTimelineItems(
                     && Objects.equals(whitelist, other.whitelist)
                     && filterTimeline == other.filterTimeline
                     && filterThread == other.filterThread
+                    && hideVerifiedQuotes == other.hideVerifiedQuotes
                     && conversationTimeline == other.conversationTimeline
                     && modelAccess == other.modelAccess;
         }
@@ -884,6 +942,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean hideVerifiedQuotes,
             boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
@@ -903,6 +962,7 @@ private static Object filterTimelineItems(
                         whitelist,
                         filterTimeline,
                         filterThread,
+                        hideVerifiedQuotes,
                         conversationTimeline,
                         modelAccess
                 );
@@ -921,6 +981,7 @@ private static Object filterTimelineItems(
                     filterTimeline,
                     filterTimeline,
                     filterThread,
+                    hideVerifiedQuotes,
                     conversationTimeline,
                     false,
                     modelAccess
@@ -945,6 +1006,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean hideVerifiedQuotes,
             boolean conversationTimeline,
             TimelineModelAccess modelAccess
     ) {
@@ -963,6 +1025,7 @@ private static Object filterTimelineItems(
                 filterTimeline,
                 filterTimeline,
                 filterThread,
+                hideVerifiedQuotes,
                 conversationTimeline,
                 false,
                 modelAccess
@@ -990,6 +1053,7 @@ private static Object filterTimelineItems(
             boolean filterVerified,
             boolean filterTimeline,
             boolean filterThread,
+            boolean hideVerifiedQuotes,
             boolean conversationTopLevel,
             boolean authorshipAlreadyRecorded,
             TimelineModelAccess modelAccess
@@ -1021,6 +1085,10 @@ private static Object filterTimelineItems(
                 try {
                     if (needVerifiedAuthor && isVerifiedAuthorToHide(item, verifiedTypesToHide, whitelist, modelAccess)) {
                         return FilterResult.removeVerified();
+                    }
+                    if (needVerifiedAuthor && hideVerifiedQuotes
+                            && isVerifiedQuotedAuthorToHide(item, verifiedTypesToHide, whitelist, modelAccess)) {
+                        return FilterResult.remove();
                     }
                     String textForFilter = needContentKeyword ? modelAccess.getPostTextForFilter(item) : null;
                     String authorScreenName = needUsernameKeyword
@@ -1054,6 +1122,7 @@ private static Object filterTimelineItems(
                     whitelist,
                     filterTimeline,
                     filterThread,
+                    hideVerifiedQuotes,
                     modelAccess
             );
         }
@@ -1066,18 +1135,45 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             TimelineModelAccess modelAccess
     ) {
+        return matchesVerifiedFilter(
+                modelAccess.getPostAuthorVerifiedType(post),
+                modelAccess.getPostAuthorId(post),
+                modelAccess.getPostAuthorScreenName(post),
+                verifiedTypesToHide,
+                whitelist
+        ) && !isOwnThreadReply(post, modelAccess);
+    }
+
+    private static boolean isVerifiedQuotedAuthorToHide(
+            Object post,
+            Set<String> verifiedTypesToHide,
+            Set<String> whitelist,
+            TimelineModelAccess modelAccess
+    ) {
+        return matchesVerifiedFilter(
+                modelAccess.getPostQuotedAuthorVerifiedType(post),
+                modelAccess.getPostQuotedAuthorId(post),
+                modelAccess.getPostQuotedAuthorScreenName(post),
+                verifiedTypesToHide,
+                whitelist
+        ) && !isOwnThreadReply(post, modelAccess);
+    }
+
+    private static boolean matchesVerifiedFilter(
+            Object verifiedType,
+            String authorId,
+            String authorScreenName,
+            Set<String> verifiedTypesToHide,
+            Set<String> whitelist
+    ) {
         if (verifiedTypesToHide == null || verifiedTypesToHide.isEmpty()) return false;
-        Object verifiedType = modelAccess.getPostAuthorVerifiedType(post);
         if (!(verifiedType instanceof Enum<?> enumType)) return false;
         if (!verifiedTypesToHide.contains(enumType.name())) return false;
-        if (whitelist != null && !whitelist.isEmpty()) {
-            String authorId = modelAccess.getPostAuthorId(post);
-            String authorScreenName = modelAccess.getPostAuthorScreenName(post);
-            if (VerifiedAccountWhitelistStore.matches(whitelist, authorId, authorScreenName)) {
-                return false;
-            }
+        if (whitelist != null && !whitelist.isEmpty()
+                && VerifiedAccountWhitelistStore.matches(whitelist, authorId, authorScreenName)) {
+            return false;
         }
-        return !isOwnThreadReply(post, modelAccess);
+        return true;
     }
 
     /**
@@ -1176,6 +1272,7 @@ private static Object filterTimelineItems(
             Set<String> whitelist,
             boolean filterTimeline,
             boolean filterThread,
+            boolean hideVerifiedQuotes,
             TimelineModelAccess modelAccess
     ) {
         boolean needEntryId = hideWhoToFollow || hideDiscoverMore || hideVideosForYou
@@ -1234,6 +1331,7 @@ private static Object filterTimelineItems(
                         filterVerified,
                         filterTimeline,
                         filterThread,
+                        hideVerifiedQuotes,
                         false,
                         authorshipPrepassComplete,
                         modelAccess
@@ -1690,6 +1788,18 @@ private static Object filterTimelineItems(
     }
 
     private static String getPostAuthorId(Object post) {
+        return null;
+    }
+
+    private static String getPostQuotedAuthorScreenName(Object post) {
+        return null;
+    }
+
+    private static Object getPostQuotedAuthorVerifiedType(Object post) {
+        return null;
+    }
+
+    private static String getPostQuotedAuthorId(Object post) {
         return null;
     }
 

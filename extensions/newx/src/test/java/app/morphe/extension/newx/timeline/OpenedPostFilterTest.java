@@ -29,6 +29,7 @@ public class OpenedPostFilterTest {
         boolean aiGenerated;
         boolean paidPartnership;
         boolean promoted;
+        Post quoted;
 
         Post(String id, String text) {
             this.id = id;
@@ -61,6 +62,18 @@ public class OpenedPostFilterTest {
         @Override String getPostAuthorScreenName(Object post) { return "user" + ((Post) post).id; }
         @Override Object getPostAuthorVerifiedType(Object post) {
             return ((Post) post).verified ? VerifiedType.User : null;
+        }
+        @Override String getPostQuotedAuthorId(Object post) {
+            Post q = ((Post) post).quoted;
+            return q == null ? null : "author-" + q.id;
+        }
+        @Override String getPostQuotedAuthorScreenName(Object post) {
+            Post q = ((Post) post).quoted;
+            return q == null ? null : "user" + q.id;
+        }
+        @Override Object getPostQuotedAuthorVerifiedType(Object post) {
+            Post q = ((Post) post).quoted;
+            return q != null && q.verified ? VerifiedType.User : null;
         }
         @Override Object getPostPromotedMetadata(Object post) { return ((Post) post).promoted ? "ad" : null; }
         @Override Object getContentDisclosure(Object post) {
@@ -138,5 +151,37 @@ public class OpenedPostFilterTest {
         assertTrue(NewXTimelineFilter.isConversationTimeline(TimelineType.CONVERSATION));
         assertFalse(NewXTimelineFilter.isConversationTimeline(TimelineType.HOME));
         assertFalse(NewXTimelineFilter.isConversationTimeline(null));
+    }
+
+    @Test public void hidesQuotePostsOfFilteredVerifiedAccountsWhenEnabled() {
+        Post verifiedQuoted = new Post("10", "quoted verified");
+        verifiedQuoted.verified = true;
+        Post unverifiedQuoted = new Post("11", "quoted plain");
+
+        Post quotingVerified = new Post("12", "look at this");
+        quotingVerified.quoted = verifiedQuoted;
+        Post quotingUnverified = new Post("13", "plain quote");
+        quotingUnverified.quoted = unverifiedQuoted;
+        Post plain = new Post("14", "plain post");
+
+        List<Post> items = Arrays.asList(quotingVerified, quotingUnverified, plain);
+        Set<String> verified = Collections.singleton("User");
+        NewXTimelineFilter.ResultMemo memo = new NewXTimelineFilter.ResultMemo();
+
+        assertEquals(items, NewXTimelineFilter.filterTimelineItems(
+                items, false, false, false, null, Collections.emptySet(),
+                false, false, verified, Collections.emptySet(), true, false, false, false, MODELS, memo));
+
+        assertEquals(Arrays.asList(quotingUnverified, plain), NewXTimelineFilter.filterTimelineItems(
+                items, false, false, false, null, Collections.emptySet(),
+                false, false, verified, Collections.emptySet(), true, false, true, false, MODELS, memo));
+
+        assertEquals(items, NewXTimelineFilter.filterTimelineItems(
+                items, false, false, false, null, Collections.emptySet(),
+                false, false, verified, Collections.singleton("author-10"), true, false, true, false, MODELS, memo));
+
+        assertEquals(Collections.singletonList(quotingVerified), NewXTimelineFilter.filterTimelineItems(
+                Collections.singletonList(quotingVerified), false, false, false, null, Collections.emptySet(),
+                false, false, verified, Collections.emptySet(), true, true, true, true, MODELS, memo));
     }
 }

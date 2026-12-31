@@ -2,6 +2,7 @@ package app.morphe.extension.newx.misc;
 
 import java.net.URI;
 import java.net.URL;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -145,7 +146,12 @@ public final class ShareUrlResolver {
     }
 
     private static boolean isXHost(String host) {
-        return host.equalsIgnoreCase("x.com") || host.equalsIgnoreCase("twitter.com");
+        return host != null && (host.equalsIgnoreCase("x.com")
+                || host.equalsIgnoreCase("twitter.com")
+                || host.equalsIgnoreCase("www.x.com")
+                || host.equalsIgnoreCase("mobile.x.com")
+                || host.equalsIgnoreCase("www.twitter.com")
+                || host.equalsIgnoreCase("mobile.twitter.com"));
     }
 
     private static String permanentUrl(String path, String query) throws Exception {
@@ -210,11 +216,14 @@ public final class ShareUrlResolver {
 
     private static String normalizeCustomDomain(String input) {
         String normalized = input.trim();
-        if (normalized.startsWith("https://")) {
-            return normalized.substring("https://".length());
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("https://")) {
+            normalized = normalized.substring("https://".length());
+        } else if (lower.startsWith("http://")) {
+            normalized = normalized.substring("http://".length());
         }
-        if (normalized.startsWith("http://")) {
-            return normalized.substring("http://".length());
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
         }
         return normalized;
     }
