@@ -44,6 +44,14 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Скрывает кнопки «Читать» и «Сообщение» рядом с автором на экране поста</string>
     <string name="piko_newx_native_text_selection_menu_title">Системное меню выделения текста</string>
     <string name="piko_newx_native_text_selection_menu_summary">Использует стандартное всплывающее меню выделения текста Android с действиями системы и сторонних приложений</string>
+    <string name="piko_newx_check_promotion_title">Проверить на рекламу</string>
+    <string name="piko_newx_check_promotion_summary">Проверяет выделенный русский или английский текст на признаки рекламы без подключения к сети. Требуется системное меню выделения текста.</string>
+    <string name="piko_newx_check_promotion_disclosure">Возможно, в тексте есть рекламная маркировка или упоминание спонсора.</string>
+    <string name="piko_newx_check_promotion_affiliate">Возможно, автор предлагает партнёрскую ссылку, реферальный код или получает комиссию.</string>
+    <string name="piko_newx_check_promotion_offer">Есть предложение скидки или призыв к покупке. Само по себе это не подтверждает спонсорство.</string>
+    <string name="piko_newx_check_promotion_self">Возможно, автор продвигает собственный проект.</string>
+    <string name="piko_newx_check_promotion_none">Типичные рекламные фразы не найдены. В тексте всё же может быть реклама.</string>
+    <string name="piko_newx_check_promotion_too_long">Выделено слишком много текста. Выберите отрывок покороче.</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Скрыть посты, созданные ИИ</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">Скрывает из лент NewX выбранные категории постов, созданных ИИ</string>
     <string name="piko_newx_hide_grok_title">Скрыть кнопки Grok</string>

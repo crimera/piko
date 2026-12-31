@@ -27,7 +27,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.morphe.extension.crimera.settings.SettingsRegistry;
+import app.morphe.extension.crimera.settings.SettingsUi;
+import app.morphe.extension.crimera.ui.ButtonView;
+import app.morphe.extension.crimera.ui.DialogView;
+import app.morphe.extension.newx.postfilter.CreatorFilter;
 import app.morphe.extension.newx.settings.NewXLogger;
+import app.morphe.extension.shared.StringRef;
+import app.morphe.extension.shared.Utils;
 
 /**
  * Enhances Jetpack Compose's native floating {@link ActionMode} text selection menu to match
@@ -47,9 +53,11 @@ import app.morphe.extension.newx.settings.NewXLogger;
 public final class NativeTextSelectionMenu {
     private static final String NATIVE_TEXT_SELECTION_MENU =
             "newx.post_actions_media.native_text_selection_menu";
+    private static final String CHECK_PROMOTION = "newx.post_actions_media.check_promotion";
     private static final String TEXT_PLAIN_MIME_TYPE = "text/plain";
     private static final int MENU_ITEM_ORDER_SHARE = 5;
     private static final int MENU_ITEM_ORDER_SAMSUNG_TRANSLATE = 16;
+    private static final int MENU_ITEM_ORDER_CHECK_PROMOTION = 90;
     private static final int MENU_ITEM_ORDER_PROCESS_TEXT_START = 100;
     private static final int MENU_ITEM_ORDER_MANAGE_APPS = 1000;
     private static final String SAMSUNG_PROCESS_TEXT_MANAGER_SETTING = "process_text_manager_apps";
@@ -141,6 +149,7 @@ public final class NativeTextSelectionMenu {
                     addManageAppsMenuItem(context, pm, mode, menu);
                 }
             }
+            if (canCheckPromotion(snapshot)) addPromotionCheck(mode, menu);
         } catch (Exception exception) {
             NewXLogger.printException(
                     () -> "Failed to populate native text selection menu items",
@@ -223,6 +232,55 @@ public final class NativeTextSelectionMenu {
         });
     }
 
+    private static boolean canCheckPromotion(SelectionSnapshot selection) {
+        return selection != null && !selection.editable
+                && SettingsRegistry.getBooleanOrDefault(CHECK_PROMOTION, false) && isEnabled();
+    }
+
+    private static void addPromotionCheck(ActionMode mode, Menu menu) {
+        String title = StringRef.str("piko_newx_check_promotion_title");
+        if (hasMenuItem(menu, Menu.NONE, MENU_ITEM_ORDER_CHECK_PROMOTION, title)) return;
+
+        MenuItem check = menu.add(Menu.NONE, Menu.NONE, MENU_ITEM_ORDER_CHECK_PROMOTION, title);
+        check.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM);
+        check.setOnMenuItemClickListener(item -> {
+            // Compose can change the selection without recreating the action mode.
+            SelectionSnapshot selection = currentSelection;
+            if (!canCheckPromotion(selection)) return true;
+            Utils.runOnBackgroundThread(() -> {
+                String message = promotionMessage(selection.selectedText);
+                Utils.runOnMainThread(() -> showPromotionResult(mode, selection, message));
+            });
+            return true;
+        });
+    }
+
+    private static void showPromotionResult(ActionMode mode, SelectionSnapshot selection, String message) {
+        // Closing the menu or changing the selection makes this result obsolete.
+        if (currentSelection != selection || !canCheckPromotion(selection)) return;
+        Activity activity = findActivity(selection.contextRef.get());
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || !activity.hasWindowFocus()) return;
+        mode.finish();
+        DialogView dialog = new DialogView(activity)
+                .setTitle(StringRef.str("piko_newx_check_promotion_title"))
+                .setSubtitle(StringRef.str(message));
+        ButtonView ok = SettingsUi.dialogButton(activity, StringRef.str("piko_newx_settings_ok"));
+        ok.setOnClickListener(ignored -> dialog.dismiss());
+        dialog.addButton(ok).show();
+    }
+
+    private static String promotionMessage(String text) {
+        if (text.length() > CreatorFilter.MAX_TEXT_LENGTH) return "piko_newx_check_promotion_too_long";
+        return switch (CreatorFilter.detect(text)) {
+            case DISCLOSURE -> "piko_newx_check_promotion_disclosure";
+            case AFFILIATE -> "piko_newx_check_promotion_affiliate";
+            case OFFER -> "piko_newx_check_promotion_offer";
+            case SELF_PROMOTION -> "piko_newx_check_promotion_self";
+            case KEEP -> "piko_newx_check_promotion_none";
+        };
+    }
+
     private static void addManageAppsMenuItem(
             Context context,
             PackageManager pm,
@@ -231,7 +289,7 @@ public final class NativeTextSelectionMenu {
     ) {
         int manageAppsId = resolveSystemId("manage_apps");
         CharSequence manageAppsTitle = resolveSystemString(context, "manage_apps", "Manage apps");
-        if (hasManageAppsMenuItem(menu, manageAppsId, manageAppsTitle)) return;
+        if (hasMenuItem(menu, manageAppsId, MENU_ITEM_ORDER_MANAGE_APPS, manageAppsTitle)) return;
 
         MenuItem manageItem = menu.add(
                 Menu.NONE,
@@ -256,14 +314,14 @@ public final class NativeTextSelectionMenu {
         });
     }
 
-    private static boolean hasManageAppsMenuItem(Menu menu, int manageAppsId, CharSequence title) {
-        if (manageAppsId != Menu.NONE && menu.findItem(manageAppsId) != null) {
+    private static boolean hasMenuItem(Menu menu, int id, int order, CharSequence title) {
+        if (id != Menu.NONE && menu.findItem(id) != null) {
             return true;
         }
         int size = menu.size();
         for (int i = 0; i < size; i++) {
             MenuItem item = menu.getItem(i);
-            if (item != null && item.getOrder() == MENU_ITEM_ORDER_MANAGE_APPS
+            if (item != null && item.getOrder() == order
                     && TextUtils.equals(title, item.getTitle())) {
                 return true;
             }
