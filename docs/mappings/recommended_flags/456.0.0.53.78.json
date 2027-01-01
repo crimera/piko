@@ -47,6 +47,7 @@
     {"category":"feed","name":"Favorites option in the post menu","desc":"","code":"40597::31"},
     {"category":"reels","name":"Fullscreen option in the redesigned reels menu","desc":"","code":"72006::9"},
     {"category":"reels","name":"Reels auto-scroll","desc":"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll","code":"83371::0"},
+    {"category":"reels","name":"Tap to pause reels","desc":"Disable to mute or unmute reels with a tap and pause them by pressing and holding","code":"64066::0,70865::3"},
     {"category":"messages","name":"Simplified DM inbox navigation","desc":"Replaces the search bar with a header search icon","code":"94528::0"},
     {"category":"messages","name":"DM inbox suggestions","desc":"Set to 9000000000 to hide suggestions in the DM inbox","code":"75196::8","type":"long"},
     {"category":"navigation","name":"Swipeable tab layout","desc":"Select Enable to swipe left or right between the main tabs. Select Disable to use the classic layout with the messages button at the top right of the home feed","code":"79665::16"},
