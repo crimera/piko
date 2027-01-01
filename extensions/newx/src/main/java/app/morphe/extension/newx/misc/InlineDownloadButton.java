@@ -1114,9 +1114,14 @@ public final class InlineDownloadButton {
     ) {
         if (!NewXUtils.isHttpUrl(download.url)) return EnqueueState.FAILED;
 
+        // X GIFs arrive as MP4; with "Save GIFs as GIF files" they are queued as image/gif.
+        boolean saveAsGif = GifDownloadMode.savesAsGif(download.url, download.mimeType);
+        String mimeType = saveAsGif ? GifDownloadMode.GIF_MIME_TYPE : download.mimeType;
+        String extension = saveAsGif ? GifDownloadMode.GIF_EXTENSION : download.extension;
+
         final NewXDownloadFolders.MediaKind kind;
         try {
-            kind = NewXDownloadFolders.mediaKindFor(download.mimeType);
+            kind = NewXDownloadFolders.mediaKindFor(mimeType);
         } catch (IllegalArgumentException exception) {
             NewXLogger.printException(
                     () -> "Unsupported NewX download media type: " + download.mimeType,
@@ -1131,7 +1136,7 @@ public final class InlineDownloadButton {
                 postContext,
                 index,
                 mediaCount,
-                download.extension,
+                extension,
                 download.resolution
         );
         // Only a chooser pick gets the automatic suffix; auto-selected preferences keep the plain
@@ -1160,7 +1165,7 @@ public final class InlineDownloadButton {
                     destinationTree,
                     Collections.emptyList(),
                     resolvedFileName,
-                    download.mimeType,
+                    mimeType,
                     policy,
                     username
             );
@@ -1273,7 +1278,9 @@ public final class InlineDownloadButton {
         for (DownloadItem item : downloads) {
             NewXDownloadFolders.MediaKind kind;
             try {
-                kind = NewXDownloadFolders.mediaKindFor(item.mimeType);
+                kind = NewXDownloadFolders.mediaKindFor(GifDownloadMode.savesAsGif(item.url, item.mimeType)
+                        ? GifDownloadMode.GIF_MIME_TYPE
+                        : item.mimeType);
             } catch (IllegalArgumentException exception) {
                 // Unsupported media is reported per item; it must not block the whole action.
                 continue;

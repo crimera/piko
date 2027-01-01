@@ -191,6 +191,13 @@
     <string name="piko_newx_inline_download_image_resolution_summary">不透過選擇器下載相片時使用的解析度</string>
     <string name="piko_newx_inline_download_video_quality_title">影片 &amp; GIF 畫質</string>
     <string name="piko_newx_inline_download_video_quality_summary">不透過選擇器下載影片或 GIF 時使用的畫質</string>
+    <string name="piko_newx_inline_download_gif_as_gif_title">將 GIF 儲存為 .gif 檔案</string>
+    <string name="piko_newx_inline_download_gif_as_gif_summary">X 的 GIF 實為 MP4 影片，開啟後在手機上轉成 .gif 存入圖片資料夾。檔案會變大；轉換失敗時保留 MP4</string>
+    <string name="piko_newx_inline_download_gif_size_title">GIF 尺寸</string>
+    <string name="piko_newx_inline_download_gif_size_summary">儲存為 .gif 時的尺寸，尺寸越小檔案越小</string>
+    <string name="piko_newx_inline_download_gif_size_original">原始（檔案最大）</string>
+    <string name="piko_newx_inline_download_gif_size_medium">中（480 像素，15 幀/秒）</string>
+    <string name="piko_newx_inline_download_gif_size_small">小（320 像素，12 幀/秒）</string>
     <string name="piko_newx_inline_download_quality_ask">每次詢問</string>
     <string name="piko_newx_inline_download_quality_original">原始</string>
     <string name="piko_newx_inline_download_quality_4096">4096px</string>
