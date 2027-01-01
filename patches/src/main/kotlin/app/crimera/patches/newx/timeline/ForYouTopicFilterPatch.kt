@@ -1,10 +1,12 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.misc.extension.newXInitHook
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
 import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.misc.inlineactions.provesValueFromInstruction
@@ -75,8 +77,6 @@ private val STRAIGHT_COPY_OPCODES =
     )
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val ARRAY_LIST_DESCRIPTOR = "Ljava/util/ArrayList;"
-private const val HOME_TIMELINE_PACKAGE = "Lcom/x/android/main/"
-private const val HOME_MODELS_PACKAGE = "Lcom/x/models/"
 private const val HOME_FILTER_GROUP_FILTER_TYPE_LABEL = "HomeFilterGroup(filterType="
 private const val HOME_FILTER_GROUP_OPTIONS_LABEL = ", options="
 private const val INTRINSICS_DESCRIPTOR = "Lkotlin/jvm/internal/Intrinsics;"
@@ -106,7 +106,6 @@ private const val COLLECTIONS_GET_OR_NULL_DESCRIPTOR =
     "Lkotlin/collections/CollectionsKt;->getOrNull($LIST_DESCRIPTOR$INTEGER_DESCRIPTOR)$OBJECT_DESCRIPTOR"
 
 private object HomeFilterGroupFingerprint : Fingerprint(
-    definingClass = HOME_MODELS_PACKAGE,
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -114,7 +113,6 @@ private object HomeFilterGroupFingerprint : Fingerprint(
 )
 
 private object HomeTimelineQueryFingerprint : Fingerprint(
-    definingClass = HOME_TIMELINE_PACKAGE,
     name = "name",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -175,7 +173,6 @@ val newXForYouTopicFilterPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         val forYouTabHookEnabled =
@@ -427,22 +424,23 @@ private fun Method.resolveModernForYouTabHook(
             val eventType = instanceOfInstruction.getReference<TypeReference>()?.type
                 ?: return@mapNotNull null
             if (eventType != reselectedEventType) return@mapNotNull null
-            val branchInstruction = instructions.getOrNull(instanceOfIndex + 1)
-                ?: return@mapNotNull null
+            val branchIndex = nextUseOf(instanceOf.registerA, instanceOfIndex) ?: return@mapNotNull null
+            val branchInstruction = instructions[branchIndex]
             if (branchInstruction.opcode != Opcode.IF_EQZ ||
                 (branchInstruction as? OneRegisterInstruction)?.registerA != instanceOf.registerA
             ) {
                 return@mapNotNull null
             }
-            val branchIndex = instanceOfIndex + 1
-            val eventCastInstruction = instructions.getOrNull(branchIndex + 1)
-                ?: return@mapNotNull null
+            // The matching arm casts the event before anything else touches it.
+            val eventCastIndex = (branchIndex + 1 until instructions.size).firstOrNull { index ->
+                instanceOf.registerB in instructions[index].registersUsed
+            } ?: return@mapNotNull null
+            val eventCastInstruction = instructions[eventCastIndex]
             if (eventCastInstruction.opcode != Opcode.CHECK_CAST ||
                 eventCastInstruction.getReference<TypeReference>()?.type != eventType
             ) {
                 return@mapNotNull null
             }
-            val eventCastIndex = branchIndex + 1
             Triple(instanceOfIndex, branchIndex, eventCastIndex)
         }
     if (eventBranches.isEmpty()) return null
@@ -463,10 +461,10 @@ private fun Method.resolveModernForYouTabHook(
 
         val resultIndex = pageLookupIndex + 1
         if (resultIndex >= instructions.size) continue
-        val componentCastIndex = resultIndex + 1
-        if (componentCastIndex >= instructions.size ||
-            instructions[resultIndex].opcode != Opcode.MOVE_RESULT_OBJECT ||
-            instructions[componentCastIndex].opcode != Opcode.CHECK_CAST
+        if (instructions[resultIndex].opcode != Opcode.MOVE_RESULT_OBJECT) continue
+        val componentCastIndex =
+            nextUseOf((instructions[resultIndex] as OneRegisterInstruction).registerA, resultIndex) ?: continue
+        if (instructions[componentCastIndex].opcode != Opcode.CHECK_CAST
         ) {
             continue
         }
@@ -490,10 +488,10 @@ private fun Method.resolveModernForYouTabHook(
             }
 
             val modelResultIndex = modelGetterIndex + 1
-            val modelCastIndex = modelResultIndex + 1
-            if (modelCastIndex >= instructions.size ||
-                instructions[modelResultIndex].opcode != Opcode.MOVE_RESULT_OBJECT ||
-                instructions[modelCastIndex].opcode != Opcode.CHECK_CAST
+            if (instructions.getOrNull(modelResultIndex)?.opcode != Opcode.MOVE_RESULT_OBJECT) continue
+            val modelCastIndex =
+                nextUseOf((instructions[modelResultIndex] as OneRegisterInstruction).registerA, modelResultIndex) ?: continue
+            if (instructions[modelCastIndex].opcode != Opcode.CHECK_CAST
             ) {
                 continue
             }
@@ -502,9 +500,8 @@ private fun Method.resolveModernForYouTabHook(
             val modelType = instructions[modelCastIndex]
                 .getReference<TypeReference>()?.type
                 ?: continue
-            val modelFieldIndex = modelCastIndex + 1
-            if (modelFieldIndex >= instructions.size ||
-                instructions[modelFieldIndex].opcode != Opcode.IGET_OBJECT
+            val modelFieldIndex = nextUseOf(modelCast.registerA, modelCastIndex) ?: continue
+            if (instructions[modelFieldIndex].opcode != Opcode.IGET_OBJECT
             ) {
                 continue
             }
@@ -917,7 +914,7 @@ private fun patchHomeFilterGroupConstructor() {
             method.name == "<init>" &&
                 method.returnType == "V" &&
                 parameters.size == 4 &&
-                parameters[0].startsWith(HOME_MODELS_PACKAGE) &&
+                parameters[0] == filterTypeField.type &&
                 parameters[1] == STRING_DESCRIPTOR &&
                 parameters[2] == "Z" &&
                 parameters[3] in listOf(LIST_DESCRIPTOR, ARRAY_LIST_DESCRIPTOR)
@@ -948,14 +945,19 @@ private fun patchHomeFilterGroupConstructor() {
     // constructor, so the slots are plain receiver offsets. The old insertion left incoming labels
     // on the instruction after the super call.
     val receiverRegister = constructor.p0Register
+    val hookIndex = superIndex + 1
+    val filterTypeReg = constructor.findLiveParameterRegister(hookIndex, receiverRegister + 1)
+        ?: throw PatchException("NewX HomeFilterGroup filterType parameter is not live after super call: $constructor")
+    val optionsReg = constructor.findLiveParameterRegister(hookIndex, receiverRegister + 4)
+        ?: throw PatchException("NewX HomeFilterGroup options parameter is not live after super call: $constructor")
     constructor.insertHook(
-        index = superIndex + 1,
+        index = hookIndex,
         relocateBranchTargets = false,
     ) {
         invokeStatic(
             methodReference(FOR_YOU_TOPIC_FILTER_CAPTURE_OPTIONS_DESCRIPTOR),
-            receiverRegister + 1,
-            receiverRegister + 4,
+            filterTypeReg,
+            optionsReg,
         )
     }
 }

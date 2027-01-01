@@ -1,3 +1,98 @@
+## [3.14.0-dev.4](https://github.com/crimera/piko/compare/v3.14.0-dev.3...v3.14.0-dev.4) (2027-01-01)
+
+### 🐛 Bug Fixes
+
+* **NewX:** correct minSdk for supported prod versions ([1497178](https://github.com/crimera/piko/commit/1497178f82f80541ad8dd9a20af315947dc047f3))
+* **NewX:** resolve like tint and post menu icons on 12.58 alpha ([2104f98](https://github.com/crimera/piko/commit/2104f9819f766f09fa3360042268ed09b7b3a8c3))
+* **NewX:** resolve model fields through outlined toString helpers ([1047bda](https://github.com/crimera/piko/commit/1047bda7c86783471609fcfe4dfafd771fb821cb))
+
+### ✨ New Features
+
+* **NewX:** show Screenshot first in share sheet ([7d66052](https://github.com/crimera/piko/commit/7d66052b940597cf098775b2e92f988a8fb41a1e))
+
+### 🚀 Updated App Support
+
+* **NewX:** Add experimental support for 12.58.0-alpha.01 ([3f7b4db](https://github.com/crimera/piko/commit/3f7b4db8d7574179f5c915c553bcc3f9bff13c85))
+* **NewX:** Add support for 12.54.4-prod.01 ([6f30d98](https://github.com/crimera/piko/commit/6f30d98aa7269813b17b39f50fb649982204e9fc))
+
+### 🔧 Improvements
+
+* **NewX:** clarify the AI-labeled posts filter ([1711fb6](https://github.com/crimera/piko/commit/1711fb6522d9a1ec099262a0fd7b671d36f471e4))
+
+## [3.14.0-dev.3](https://github.com/crimera/piko/compare/v3.14.0-dev.2...v3.14.0-dev.3) (2026-12-31)
+
+### 🐛 Bug Fixes
+
+* **NewX:** apply link settings to shares that carry their own URL ([5471296](https://github.com/crimera/piko/commit/54712969256604c6b2d187c2481edb4e8281f563))
+* **NewX:** Filter posts marked as paid partnerships ([90d0ff1](https://github.com/crimera/piko/commit/90d0ff1d5450bfad0da924b8ad778254b667a123))
+* **NewX:** hide post dividers on 12.57 alpha ([6dc16d6](https://github.com/crimera/piko/commit/6dc16d692a1e223bf4c251539837928586754be6))
+* **newx:** remove post from local bookmark folders on inline unbookmark ([6b953ea](https://github.com/crimera/piko/commit/6b953eaa45988d2bb8360f925b0845dfd36bd648))
+* **NewX:** resolve paid partnership disclosures on supported versions ([15094f2](https://github.com/crimera/piko/commit/15094f2b608b0ba6e811b9d23d470a7dc2fcc15d))
+* **NewX:** stop treating paid promotions as AI-generated posts ([b50387f](https://github.com/crimera/piko/commit/b50387f69627702b3c4e075ed9e6f87f40f8630b))
+* **NewX:** Use URI input for the sharing domain and handle Backspace ([#2675](https://github.com/crimera/piko/issues/2675)) ([9955791](https://github.com/crimera/piko/commit/9955791956a7d3fafd2f06486595593929c45fb6))
+* **Twitter:** hide the static reply bar shown in place of the hidden post reply bar ([440c9cc](https://github.com/crimera/piko/commit/440c9ccc434dac54b21b41ee9ef316c271f9da31))
+
+### ✨ New Features
+
+* **NewX:** add a download button to the new video player ([7fbd02d](https://github.com/crimera/piko/commit/7fbd02d7ef4bdd8afecd7183593d57b9b3c54d8a))
+* **NewX:** add a toggle to hide paid partnerships ([4144ee5](https://github.com/crimera/piko/commit/4144ee58027eafed4ec4ace4525cde0919dc41e9))
+
+### 🔧 Improvements
+
+* **NewX:** harden resolvers against R8 churn ([e5fdf68](https://github.com/crimera/piko/commit/e5fdf68f0d461904b8b5c381e66ad7183f059a80))
+* **NewX:** rename bookmark sync setting, gate inline unbookmark, and harden provider hook ([e03dbc0](https://github.com/crimera/piko/commit/e03dbc04ed4839ce2c8e28afe9d6c5527fde3ca2))
+
+## [3.14.0-dev.2](https://github.com/crimera/piko/compare/v3.14.0-dev.1...v3.14.0-dev.2) (2026-12-30)
+
+### 🐛 Bug Fixes
+
+* **NewX:** Add Robolectric to the unit test classpath ([#2696](https://github.com/crimera/piko/issues/2696)) ([a3e5df3](https://github.com/crimera/piko/commit/a3e5df3d2977ea5118f5ccb32955747060210669))
+* **NewX:** harden resolvers for 12.55.0 and R8 churn; bump piko-library to 0.11.0 ([19780e2](https://github.com/crimera/piko/commit/19780e2b2bb9e8b351b79393b0824fa2237a933d))
+* **NewX:** harden resolvers for 12.57.0-alpha.02 and add verification gate ([cc55f6e](https://github.com/crimera/piko/commit/cc55f6eaa15a9954ace05d8cf215d76650d5bfac))
+* **NewX:** harden the bookmark long-press hook for R8 churn ([e231086](https://github.com/crimera/piko/commit/e231086480434adeb90071ef66de68d64c09a442))
+* **NewX:** keep seen feature flags out of preferences and backups ([f86f339](https://github.com/crimera/piko/commit/f86f339d499f20913a3b1d243e5f553710304fba))
+* **NewX:** Morphe Manager requires Android 10 for NewX accidentally ([2566017](https://github.com/crimera/piko/commit/25660176d4014c8a2ea5cb5e1ce6c89d46482297))
+* **NewX:** open posts and media from bookmark folders after closing a post ([c2e49f7](https://github.com/crimera/piko/commit/c2e49f71522cb245f1037fe2826b1eb9f0056534))
+* **NewX:** Remove server-issued tracking parameters from shared post links ([c1ed2d6](https://github.com/crimera/piko/commit/c1ed2d66e634c12562d29c6953cc49155bbf2872))
+* **NewX:** Return to the bookmark folder after closing a post opened from it ([#2689](https://github.com/crimera/piko/issues/2689)) ([1c71281](https://github.com/crimera/piko/commit/1c712818788e7b50be3dea92d632c49d86d46ae1))
+
+### ✨ New Features
+
+* **NewX:** add Disable auto-return to Home patch ([55a0c8e](https://github.com/crimera/piko/commit/55a0c8e8d35c332a4946d8edb71557e62fb2809b))
+* **NewX:** add Grok to inline actions to hide ([1364a76](https://github.com/crimera/piko/commit/1364a76ee45d5b54bc8bb1b489b9409d4090d28a))
+* **NewX:** export and import bookmark folders as JSON files ([0e272c0](https://github.com/crimera/piko/commit/0e272c0552d42cb996f2fee96e8cc26f1a0c1ec8))
+
+### 🚀 Updated App Support
+
+* **NewX:** Add experimental support for 12.57.0-alpha.02 ([d9746fb](https://github.com/crimera/piko/commit/d9746fb565dee4c0dd4f71042d6aed0c8b74d345))
+
+### 🔧 Improvements
+
+* **NewX:** leave native post payloads out of bookmark folder exports ([f4b3b8f](https://github.com/crimera/piko/commit/f4b3b8f133e2ac01e1f72bf8e0ec0303f7f211d8))
+* **NewX:** store bookmark folders in SQLite ([7ccf8b4](https://github.com/crimera/piko/commit/7ccf8b46e3d19ab8b17e086efa517ff01a9843a2))
+* **NewX:** use SQLite-only bookmark backups and fetch live posts on demand ([767edc4](https://github.com/crimera/piko/commit/767edc4069356b592e25e897c67c968e09da3024))
+* **Twitter:** move the legacy Twitter patches to piko-org/twitter-legacy-patches ([ce73216](https://github.com/crimera/piko/commit/ce7321612b18209db266e454982ef24f4eed4e59))
+
+## [3.14.0-dev.1](https://github.com/crimera/piko/compare/v3.13.0...v3.14.0-dev.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **NewX:** don't force inline translate button when auto-translate skips a post ([fe079a6](https://github.com/crimera/piko/commit/fe079a69a28db10bf93556878f59c7fc31326e79))
+* **NewX:** harden resolvers and add 12.54.2-prod.01 compatibility ([cac83fc](https://github.com/crimera/piko/commit/cac83fc69d5d56550d335196716552fc1cbe737c))
+* **NewX:** Install the crash handler in the main process ([#2620](https://github.com/crimera/piko/issues/2620)) ([9920d6f](https://github.com/crimera/piko/commit/9920d6f9b1dc1f159577d597ccfa269501f6f07d))
+* **NewX:** use shared parameterRegister helper ([a755035](https://github.com/crimera/piko/commit/a7550358dffdc6c629eaf595e2bdd4c7dd0a87fb))
+* **Twitter:** Keep opened posts visible with NewX post filters ([#2617](https://github.com/crimera/piko/issues/2617)) ([68e7840](https://github.com/crimera/piko/commit/68e7840e059e44e50e0c33340defecb902f15eb0)), closes [#2574](https://github.com/crimera/piko/issues/2574)
+* **Twitter:** Keep the NewX timeline in place when returning from a post ([#2680](https://github.com/crimera/piko/issues/2680)) ([a9ef667](https://github.com/crimera/piko/commit/a9ef667d930bc050348474e8093a8bb21e1660e4))
+* **Twitter:** Open post links and notifications in the post on NewX ([#2613](https://github.com/crimera/piko/issues/2613)) ([38c7d46](https://github.com/crimera/piko/commit/38c7d465c0070c3f516304f1760345817aab106b))
+
+### ✨ New Features
+
+* **NewX:** automatically translate posts and quotes ([99bd046](https://github.com/crimera/piko/commit/99bd046330feb256a9d9677c54a818cd9887b950))
+
+### 🚀 Updated App Support
+
+* **NewX:** Add support for 12.54.3-prod.01 ([c0f1601](https://github.com/crimera/piko/commit/c0f16014823a22b6a65b7e8ec537129a4da720e8))
+
 ## [3.13.0](https://github.com/crimera/piko/compare/v3.12.0...v3.13.0) (2026-12-24)
 
 ### 🐛 Bug Fixes

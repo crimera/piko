@@ -50,7 +50,6 @@ val clonePatch = patch(
 ) {
     unsupportedOnMount(default = false)
     compatibleWith(COMPATIBILITY_NEW_X)
-    category("NewX patches")
 
     val packageName by stringOption(
         key = "packageName",

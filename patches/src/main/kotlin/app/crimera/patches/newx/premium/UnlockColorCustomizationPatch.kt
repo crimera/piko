@@ -118,7 +118,6 @@ private fun isDisplaySettingsStateCombiner(method: Method, classDef: ClassDef): 
 }
 
 private object NewXDisplaySettingsPremiumStateFingerprint : Fingerprint(
-    definingClass = "Lcom/x/",
     returnType = OBJECT_DESCRIPTOR,
     custom = { method, classDef -> isDisplaySettingsStateCombiner(method, classDef) },
 )
@@ -183,7 +182,6 @@ val newXUnlockColorCustomizationPatch =
         description = "Unlocks the built-in app color selector for non-Premium users.",
     ) {
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         execute {
             val match = requireExactlyOne(

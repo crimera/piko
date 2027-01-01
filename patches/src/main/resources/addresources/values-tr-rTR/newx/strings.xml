@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Gönderi ayrıntılarında gönderi yazarları için gösterilen Takip Et ve Mesaj Gönder düğmelerini gizler</string>
     <string name="piko_newx_native_text_selection_menu_title">Yerel metin seçimi menüsü</string>
     <string name="piko_newx_native_text_selection_menu_summary">Sistem ve üçüncü taraf metin eylemlerini içeren, Android\'in yerel kayan metin seçim menüsünü kullanır</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Yapay Zeka tarafından oluşturulan gönderileri gizle</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">NewX akışından seçilen, yapay zeka tarafından oluşturulan gönderileri gizler</string>
     <string name="piko_newx_hide_grok_title">Grok düğmelerini gizle</string>
     <string name="piko_newx_hide_grok_summary">Grok düğmelerini gönderilerden, gönderi ayrıntılarından ve profil başlıklarından kaldırır</string>
     <string name="piko_newx_hide_profile_grok_button_title">Profildeki Grok düğmesini gizle</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Profil başlıklarından Grok düğmesini kaldırır</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">Kullanıcı tarafından işaretlenmiş</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Otomatik olarak algılandı</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Yapay Zeka kaynağı belirlenemedi</string>
     <string name="piko_newx_show_sensitive_media_title">Hassas medyayı göster</string>
     <string name="piko_newx_show_sensitive_media_summary">Onay gerektirmeden hassas ve yaş sınırlamalı içerikleri gösterir</string>
     <string name="piko_newx_show_poll_results_title">Oy vermeden anket sonuçlarını görüntüle</string>
@@ -474,7 +469,7 @@
     <string name="piko_newx_permanent_share_links_title">Kalıcı bağlantıları kullan</string>
     <string name="piko_newx_permanent_share_links_summary">Paylaşılan URL’lerde kullanıcı adları yerine gönderi ve hesap kimliklerini kullanır. Varsayılan olarak devre dışıdır.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Paylaşım izleme parametresini kaldır</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Paylaşılan X bağlantılarından a= ve s= atama parametrelerini kaldırırken diğer sorgu parametrelerini korur</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Paylaşılan gönderi bağlantılarındaki tüm sorgu parametrelerini, diğer paylaşılan X bağlantılarındaki a= ve s= parametrelerini kaldırır</string>
     <string name="piko_newx_canonical_urls_title">Kanonik URL’leri kullan</string>
     <string name="piko_newx_canonical_urls_summary">Gönderilerde ve profillerde genişletilmiş URL adlarını gösterir ve kısaltılmış t.co URL’leri yerine bunları açar</string>
     <string name="piko_newx_restart_title">X\'i Yeniden Başlat?</string>
@@ -495,12 +490,12 @@
     <string name="piko_newx_translation_inline_summary">X’in satır içi çeviri düğmesi, Grok yerine seçtiğiniz çeviriciyi kullanır. FxTwitter ise bu durumda Google’a geri döner.</string>
     <string name="piko_newx_translation_translator_title">Çevirmen</string>
     <string name="piko_newx_translation_translator_summary">Ücretsiz veya özel bir çevirmen ve hedef dil seçin</string>
+    <string name="piko_newx_translation_automatic_title">Gönderileri otomatik olarak çevir</string>
+    <string name="piko_newx_translation_automatic_summary">Görüntülenen gönderileri ve alıntıları seçtiğin çeviri aracını ve hedef dili kullanarak çevirir. Gönderi metnini çeviri sağlayıcısına gönderir. FxTwitter, Google’ı yedek olarak kullanır.</string>
     <string name="piko_newx_group_bookmark_folders_title">Yer işareti klasörleri</string>
     <string name="piko_newx_group_bookmark_folders_summary">Gönderileri Premium olmadan yerel yer işareti klasörlerinde düzenleyin</string>
     <string name="piko_newx_bookmark_folders_title">Yer işareti klasörleri</string>
     <string name="piko_newx_bookmark_folders_summary">Herhangi bir gönderiyi yerel klasörde düzenlemek için yer işaretleri simgesine basılı tutun.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Otomatik olarak X\'te yer işareti ekle</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Gönderiyi bir yerel klasöre eklediğinizde aynı zamanda X\'te de yer işareti ekler.</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Kaydedilen medyayı otomatik indir</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Bir gönderi bir klasöre kaydedildiğinde medyayı otomatik olarak indirir veya birden fazla öğe varsa medya seçiciyi açar.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Gezinti çekmecesinde göster</string>
@@ -540,14 +535,6 @@
     <string name="piko_newx_bookmark_folders_has_media">Medya</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Gönderi %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Yedekle ve geri yükle</string>
-    <string name="piko_newx_bookmark_folders_export">Panoya dışa aktar</string>
-    <string name="piko_newx_bookmark_folders_export_summary">Tüm yerel klasörleri ve kaydedilen gönderileri JSON olarak kopyalar.</string>
-    <string name="piko_newx_bookmark_folders_exported">Yer işareti klasörleri panoya kopyalandı</string>
-    <string name="piko_newx_bookmark_folders_import">JSON\'dan içe aktar</string>
-    <string name="piko_newx_bookmark_folders_import_summary">Dışa aktarılan klasörleri ve gönderileri kütüphanenizde birleştirir.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">Dışa aktarılan JSON\'u yapıştırın</string>
-    <string name="piko_newx_bookmark_folders_import_action">İçe aktar</string>
-    <string name="piko_newx_bookmark_folders_import_failed">Yer işareti klasörleri JSON\'u okunamadı</string>
     <string name="piko_newx_bookmark_folders_imported">%1$d klasör ve %2$d gönderi içe aktarıldı</string>
     <string name="piko_newx_bookmark_folders_open_failed">Yer işareti klasörleri açılamadı</string>
     <string name="piko_newx_bookmark_folders_added_to">%1$s klasörüne kaydedildi</string>

@@ -1,1 +1,5 @@
 blank_issues_enabled: false
+contact_links:
+  - name: "Old Twitter (12.19.1)"
+    url: https://github.com/piko-org/twitter-legacy-patches/issues/new/choose
+    about: The patches for the old Twitter app have their own repository. Report bugs and request features there.

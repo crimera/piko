@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">يعيد كل تبويب في الملف الشخصيّ إلى موضعه المحفوظ الخاص به، معرّفًا حسب الملف الشخصيّ</string>
     <string name="piko_newx_restore_pinned_tab_title">إعادة فتح آخر علامة تبويب مثبتة</string>
     <string name="piko_newx_restore_pinned_tab_summary">يبدأ من القائمة المثبتة، تبويب الموضوعات أو المجتمعات الذي شاهدته آخر مرة بدلًا من تبويب الصفحة الرئيسية الافتراضي</string>
+    <string name="piko_newx_disable_auto_return_home_title">تعطيل الرجوع التلقائي إلى الصفحة الرئيسية</string>
     <string name="piko_newx_hide_spaces_bar_title">إخفاء شريط المساحات</string>
     <string name="piko_newx_hide_spaces_bar_summary">يخفي شريط المساحات الموجود فوق خطوطّ X الزمنيّة</string>
     <string name="piko_newx_hide_new_post_pill_title">إخفاء مؤشر منشورات جديدة</string>
@@ -31,6 +32,8 @@
     <string name="piko_newx_hide_post_dividers_summary">يزيل فواصل التقسيم بين المنشورات وردود المحادثات في خطوطّ X الزمنيّة</string>
     <string name="piko_newx_filter_promoted_posts_title">تصفية المنشورات المُروَّجة</string>
     <string name="piko_newx_filter_promoted_posts_summary">يزيل المنشورات المُروَّجة ووحدات الخطّ الزمنيّ</string>
+    <string name="piko_newx_hide_paid_partnerships_title">إخفاء الشراكات المدفوعة</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">يزيل المنشورات المصنفة كشراكات مدفوعة من الخطوطّ الزمنيّة والردود. ومع ذلك، فإن فتح منشور مباشرة يظهره</string>
     <string name="piko_newx_hide_who_to_follow_title">إخفاء من يجب متابعته</string>
     <string name="piko_newx_hide_who_to_follow_summary">يزيل أقسام المستخدمين الموصى بها من الخطوطّ الزمنيّة وصفحات الملفات الشخصيّة</string>
     <string name="piko_newx_hide_discover_more_title">إخفاء اكتشف المزيد</string>
@@ -43,15 +46,15 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">يخفي زري تابِع و رسالة اللذين يظهران بجانب أسماء كاتبي المنشورات في تفاصيل المنشور</string>
     <string name="piko_newx_native_text_selection_menu_title">قائمة تحديد النص الأصلية</string>
     <string name="piko_newx_native_text_selection_menu_summary">يستخدم قائمة تحديد النص العائمة الأصلية لـ Android مع إجراءات النظام والنص من طرف ثالث</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">إخفاء المنشورات المولّدة بالذكاء الاصطناعي</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">يخفي منشورات محددة مولّدة بالذكاء الاصطناعي من خطوطّ X الزمنيّة</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">إخفاء المنشورات المصنفة بواسطة الذكاء الاصطناعي</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">يستخدم Piko فقط تسميات X ولا يكتشف الذكاء الاصطناعي بنفسه. ستظل المنشورات التي تم إنشاؤها بواسطة الذكاء الاصطناعي والتي لا تحتوي على تسمية من المؤلف أو X ظاهرة. حدد جميع الخيارات لإخفاء كل منشور معنون.</string>
     <string name="piko_newx_hide_grok_title">إخفاء أزرار Grok</string>
     <string name="piko_newx_hide_grok_summary">يخفي أزرار Grok من المنشورات، تفاصيل المنشور، ورؤوس الملفات الشخصيّة</string>
     <string name="piko_newx_hide_profile_grok_button_title">إخفاء زر Grok الملف الشخصي</string>
     <string name="piko_newx_hide_profile_grok_button_summary">يزيل زر Grok من أعلى الملف الشخصي</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">محدّدة من المستخدم</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">مكتشَفة تلقائيًا</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">مصدر الذكاء الاصطناعي غير محدد</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">مصنّف من قبل المؤلف</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">اكتشفت من بيانات تعريف الوسائط</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">مصادر أخرى أو غير معروفة</string>
     <string name="piko_newx_show_sensitive_media_title">عرض المحتوى الحسّاس</string>
     <string name="piko_newx_show_sensitive_media_summary">يعرض المحتوى الحسّاس والمقيد بالسن دون طلب تأكيد</string>
     <string name="piko_newx_show_poll_results_title">عرض نتائج الاستطلاع دون تصويت</string>
@@ -249,6 +252,7 @@
     <string name="piko_newx_inline_action_like">إعجاب</string>
     <string name="piko_newx_inline_action_dislike">لا يعجبني</string>
     <string name="piko_newx_inline_action_view_count">عدد المشاهدات</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">علامة مرجعية</string>
     <string name="piko_newx_inline_action_share">مشاركة</string>
     <string name="piko_newx_nav_bar_home">الصفحة الرئيسية</string>
@@ -474,7 +478,7 @@
     <string name="piko_newx_permanent_share_links_title">استخدام الروابط الدائمة</string>
     <string name="piko_newx_permanent_share_links_summary">يستخدم معرفات النشر والحساب في عناوين URL المشتركة بدلًا من أسماء المستخدم. معطّل افتراضيًا.</string>
     <string name="piko_newx_remove_share_tracking_query_title">إزالة معلمة تتبع المشاركة</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">يزيل معلمات الإسناد a= و s= من روابط X المشتركة مع الاحتفاظ ببقية معلمات الاستعلام</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">يزيل جميع معلمات الاستعلام من روابط المنشور المُشَاركَة، ومعلمات a= و s= من روابط X المُشَاركَة الأخرى</string>
     <string name="piko_newx_canonical_urls_title">استخدام عناوين URL المثالية</string>
     <string name="piko_newx_canonical_urls_summary">يعرض أسماء عناوين URL الموسعة في المشاركات والملفات الشخصيّة وفتحها بدلًا من اختصار عناوين URLs t.co</string>
     <string name="piko_newx_restart_title">إعادة تشغيل X؟</string>
@@ -495,12 +499,13 @@
     <string name="piko_newx_translation_inline_summary">زر الترجمة المضمّن الخاص بـ X يستخدم المترجم الذي تختاره بدلًا من Grok. أما FxTwitter فيلجأ هنا إلى Google.</string>
     <string name="piko_newx_translation_translator_title">المترجم</string>
     <string name="piko_newx_translation_translator_summary">اختر مترجم مجاني أو مخصص واللغة المستهدفة</string>
+    <string name="piko_newx_translation_automatic_title">ترجمة المنشورات تلقائيًا</string>
+    <string name="piko_newx_translation_automatic_summary">يترجم المنشورات والاقتباسات المعروضة باستخدام المترجم واللغة المستهدفة التي اخترتها. يرسل نص المشاركة إلى مزوّد الترجمة. في حالة فشل ذلك، يستخدم FxTwitter خدمة Google.</string>
     <string name="piko_newx_group_bookmark_folders_title">مجلدات العلامات المرجعية</string>
     <string name="piko_newx_group_bookmark_folders_summary">تنظيم المنشورات في مجلدات العلامات المرجعية المحلية بدون Premium</string>
     <string name="piko_newx_bookmark_folders_title">مجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_summary">اضغط مطولًا على أيقونة العلامة المرجعية في أي منشور لتنظيمها في المجلدات المحلية.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">العلامات المرجعية التلقائية في X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">أيضًا علامة مرجعية على المنشور X عند إضافته إلى مجلد محلي.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">المزامنة مع علامات X المرجعية</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">التنزيل التلقائي للوسائط المحفوظة</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">يقوم بتنزيل الوسائط تلقائيًا بعد حفظ منشور في مجلد، أو يفتح محدّد الوسائط إذا كان لديه عناصر متعددة.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">عرض في القائمة الجانبية</string>
@@ -540,15 +545,17 @@
     <string name="piko_newx_bookmark_folders_has_media">الوسائط</string>
     <string name="piko_newx_bookmark_folders_post_fallback">منشور %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">النسخ الاحتياطي والإستعادة</string>
-    <string name="piko_newx_bookmark_folders_export">تصدير إلى الحافظة</string>
-    <string name="piko_newx_bookmark_folders_export_summary">نسخ جميع المجلدات المحلية والمنشورات المحفوظة كملف JSON.</string>
-    <string name="piko_newx_bookmark_folders_exported">تم نسخ مجلدات العلامات المرجعية إلى الحافظة</string>
-    <string name="piko_newx_bookmark_folders_import">استيراد من JSON</string>
-    <string name="piko_newx_bookmark_folders_import_summary">دمج المجلدات والمنشورات المصدرة في مكتبتك.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">لصق JSON المصّدر</string>
-    <string name="piko_newx_bookmark_folders_import_action">استيراد</string>
-    <string name="piko_newx_bookmark_folders_import_failed">تعذر قراءة مجلدات العلامات المرجعية بتنسيق JSON</string>
+    <string name="piko_newx_bookmark_folders_export_file">تصدير إلى ملف</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">حفظ كل المجلدات المحلية والمشنورات المحفوظة في ملف قاعدة البيانات.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">تم تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_bookmark_folders_export_failed">تعذر تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_bookmark_folders_import_file">استيراد من ملف</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">يدمج المجلدات والمنشورات من ملف قاعدة البيانات المصدرة.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">تعذر قراءة النسخ الاحتياطي لمجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_imported">تم استيراد %1$d مجلدات، %2$d منشورات</string>
+    <string name="piko_newx_export_bookmark_folders_title">تصدير مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_import_bookmark_folders_title">استيراد مجلدات العلامات المرجعية</string>
+    <string name="piko_newx_import_bookmark_folders_summary">دمج المجلدات والمنشورات من ملف قاعدة البيانات المصدرة</string>
     <string name="piko_newx_bookmark_folders_open_failed">تعذر فتح مجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_added_to">تم الحفظ في %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">تمت الإزالة من %1$s</string>

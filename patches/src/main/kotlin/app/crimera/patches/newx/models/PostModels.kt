@@ -28,7 +28,6 @@ import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 private const val STRING_DESCRIPTOR = "Ljava/lang/String;"
 private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
 private const val COMPOSE_MODIFIER_DESCRIPTOR = "Landroidx/compose/ui/Modifier;"
-private const val INLINE_ACTION_BAR_SCOPE = "Lcom/x/inlineactionbar/"
 private const val ITERABLE_DESCRIPTOR = "Ljava/lang/Iterable;"
 private const val LIST_DESCRIPTOR = "Ljava/util/List;"
 private const val ITERATOR_DESCRIPTOR = "Ljava/util/Iterator;"
@@ -41,7 +40,6 @@ private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
  * that actually consume them.
  */
 private object ContextualPostModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -52,7 +50,6 @@ private object ContextualPostModelFingerprint : Fingerprint(
 )
 
 private object CanonicalPostModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -61,7 +58,6 @@ private object CanonicalPostModelFingerprint : Fingerprint(
 
 // Current NewX releases retain the count field while obfuscating the model owner and action type.
 private object InlineActionEntryModelWithCountFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -73,7 +69,6 @@ private object InlineActionEntryModelWithCountFingerprint : Fingerprint(
 )
 
 private object InlineImageMediaModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -81,7 +76,6 @@ private object InlineImageMediaModelFingerprint : Fingerprint(
 )
 
 private object InlineGifMediaModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -89,7 +83,6 @@ private object InlineGifMediaModelFingerprint : Fingerprint(
 )
 
 private object InlineVideoMediaModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -97,7 +90,6 @@ private object InlineVideoMediaModelFingerprint : Fingerprint(
 )
 
 private object InlineMediaVariantModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -415,7 +407,6 @@ private fun resolveInlineActionBarModels(
         )
     }
     val inlineActionBarMatch = Fingerprint(
-        definingClass = INLINE_ACTION_BAR_SCOPE,
         filters = listOf(
             methodCall(
                 definingClass = canonicalPostInterfaceDescriptor,
@@ -650,9 +641,9 @@ private fun resolveNewXInlineMediaModels(): ResolvedNewXInlineMediaModels {
     val variantDescriptor = variantMatch.originalClassDef.type
     val imageUrlField = imageMatch.fieldForToStringLabel(", imageUrl=")
     val videoVariantsField = videoMatch.fieldForToStringLabel(", variants=")
-    val gifVariantsField = gifMatch.originalMethod.fieldForOutlinedToStringLabel(", variants=")
+    val gifVariantsField = gifMatch.originalMethod.fieldForToStringLabel(", variants=")
     val variantUrlField = variantMatch.fieldForToStringLabel("MediaVariant(url=")
-    val variantContentTypeField = variantMatch.originalMethod.fieldForOutlinedToStringLabel(", contentType=")
+    val variantContentTypeField = variantMatch.originalMethod.fieldForToStringLabel(", contentType=")
 
     requireInlineMediaField(imageDescriptor, imageUrlField, "image URL", STRING_DESCRIPTOR)
     requireInlineMediaField(gifDescriptor, gifVariantsField, "GIF variants")
@@ -710,7 +701,6 @@ private fun resolveInlineActionKindOverride(
     val layoutLambda = requireExactlyOne(
         "NewX inline-action kind layout lambda",
         Fingerprint(
-            definingClass = INLINE_ACTION_BAR_SCOPE,
             name = "invoke",
             returnType = OBJECT_DESCRIPTOR,
             filters = listOf(

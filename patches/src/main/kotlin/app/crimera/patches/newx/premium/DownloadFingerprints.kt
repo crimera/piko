@@ -2,7 +2,7 @@ package app.crimera.patches.newx.premium
 
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.methodCall
@@ -15,20 +15,19 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 
-// Shared URT/Compose timeline media-action handler.
+// Shared URT/Compose timeline media-action handler. The video tab logs the same offline save, but only
+// the timeline handler can also remove one.
 internal object NewXDownloadEventHandlerFingerprint : Fingerprint(
-    definingClass = "Lcom/x/urt/items/post/",
-    filters = listOf(string("download_video_to_offline")),
+    filters = listOf(string("download_video_to_offline"), string("remove_video_from_offline")),
 )
 
 /** Video-tab handler or extracted helper that runs the media download/save path. */
 internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
-    definingClass = "Lcom/x/video/tab/",
     filters = listOf(
         // Subscription check.
-        methodCall(definingClass = "Lcom/x/subscriptions/", returnType = "Z"),
+        methodCall(returnType = "Z"),
         // Media downloadable check.
-        methodCall(definingClass = "Lcom/x/models/", parameters = emptyList(), returnType = "Z"),
+        methodCall(parameters = emptyList(), returnType = "Z"),
         string("subscriptions_watermarked_video_download_enabled"),
     ),
     returnType = "V",
@@ -36,7 +35,6 @@ internal object NewXVideoTabDownloadHandlerFingerprint : Fingerprint(
 
 // All-tier premium gate used by media saving.
 internal object SubscriptionsFeaturesHasAnyPremiumFingerprint : Fingerprint(
-    definingClass = "Lcom/x/subscriptions/",
     returnType = "Z",
     strings =
         listOf(
@@ -48,7 +46,6 @@ internal object SubscriptionsFeaturesHasAnyPremiumFingerprint : Fingerprint(
 
 /** Two-tier premium gate used by offline-video and media-gallery downloads. */
 internal object SubscriptionsFeaturesOfflinePremiumFingerprint : Fingerprint(
-    definingClass = "Lcom/x/subscriptions/",
     returnType = "Z",
     parameters = emptyList(),
     filters =
@@ -111,7 +108,7 @@ internal fun resolveMediaDownloadability(
         throw PatchException("NewX media toString() $toStringMethod is not declared by ${classDef.type}")
     }
 
-    val field = toStringMethod.fieldForOutlinedToStringLabel(DOWNLOADABLE_TEXT)
+    val field = toStringMethod.fieldForToStringLabel(DOWNLOADABLE_TEXT)
     if (field.definingClass != classDef.type || field.type != "Z") {
         throw PatchException(
             "NewX '$DOWNLOADABLE_TEXT' resolved to an unexpected field in ${classDef.type}; " +

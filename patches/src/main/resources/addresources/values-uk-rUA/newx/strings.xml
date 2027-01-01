@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Приховує кнопки «Читати» та «Повідомлення», що відображаються для авторів під час перегляду допису</string>
     <string name="piko_newx_native_text_selection_menu_title">Системне меню виділення тексту</string>
     <string name="piko_newx_native_text_selection_menu_summary">Використовує стандартне плаваюче меню виділення тексту Android із системними та сторонніми діями з текстом</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Приховати дописи, створені ШІ</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">Приховує вибрані дописи, створені ШІ, зі стрічок NewX</string>
     <string name="piko_newx_hide_grok_title">Приховати кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Прибирає кнопки Grok із дописів, сторінок перегляду дописів і шапок профілів</string>
     <string name="piko_newx_hide_profile_grok_button_title">Приховати кнопку Grok у профілі</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Прибирає кнопку Grok із заголовків профілю</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">Позначені користувачами</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Виявлені автоматично</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Джерело ШІ не визначено</string>
     <string name="piko_newx_show_sensitive_media_title">Показувати чутливий медіавміст</string>
     <string name="piko_newx_show_sensitive_media_summary">Показує чутливий медіавміст і вміст із віковими обмеженнями без підтвердження</string>
     <string name="piko_newx_show_poll_results_title">Показувати результати опитувань без голосування</string>
@@ -474,7 +469,7 @@
     <string name="piko_newx_permanent_share_links_title">Використовувати постійні посилання</string>
     <string name="piko_newx_permanent_share_links_summary">Використовує ідентифікатори дописів та облікових записів у спільних URL-адресах замість імен користувачів. Вимкнено за замовчуванням.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Вилучати параметр відстеження під час поширення</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Вилучає параметри атрибуції t= та s= зі спільних посилань X, зберігаючи інші параметри запиту</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Видаляє всі параметри запиту з посилань на поширені дописи, а також параметри a= і s= з інших поширених посилань X</string>
     <string name="piko_newx_canonical_urls_title">Використовувати канонічні URL-адреси</string>
     <string name="piko_newx_canonical_urls_summary">Показує розгорнуті URL-адреси в дописах і профілях та відкриває їх замість скорочених URL-адрес t.co</string>
     <string name="piko_newx_restart_title">Перезапустити X?</string>
@@ -495,12 +490,12 @@
     <string name="piko_newx_translation_inline_summary">Вбудована кнопка перекладу X використовує вибраний вами перекладач замість Grok. FxTwitter у цьому разі використовує Google як резервний варіант.</string>
     <string name="piko_newx_translation_translator_title">Перекладач</string>
     <string name="piko_newx_translation_translator_summary">Виберіть безкоштовний або власний перекладач і цільову мову</string>
+    <string name="piko_newx_translation_automatic_title">Автоматично перекладати дописи</string>
+    <string name="piko_newx_translation_automatic_summary">Перекладає відображені дописи та цитати за допомогою вибраного перекладача й цільової мови. Надсилає текст допису постачальнику перекладу. FxTwitter за потреби перемикається на Google.</string>
     <string name="piko_newx_group_bookmark_folders_title">Папки закладок</string>
     <string name="piko_newx_group_bookmark_folders_summary">Упорядковуйте дописи в локальні папки закладок без підписки Premium</string>
     <string name="piko_newx_bookmark_folders_title">Папки закладок</string>
     <string name="piko_newx_bookmark_folders_summary">Натисніть і утримуйте значок закладки на будь-якому дописі, щоб додати його до локальних папок.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Автоматично додавати дописи в закладки X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Також додає допис у закладки в X, коли ви зберігаєте його до локальної папки.</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Автозавантаження збережених медіа</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Автоматично завантажує медіа після збереження допису в папку або відкриває вікно вибору медіа, якщо елементів кілька.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Показувати в бічному меню навігації</string>
@@ -540,14 +535,6 @@
     <string name="piko_newx_bookmark_folders_has_media">Медіа</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Допис %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Резервне копіювання та відновлення</string>
-    <string name="piko_newx_bookmark_folders_export">Експортувати в буфер обміну</string>
-    <string name="piko_newx_bookmark_folders_export_summary">Копіює всі локальні папки та збережені дописи у форматі JSON.</string>
-    <string name="piko_newx_bookmark_folders_exported">Папки закладок скопійовано в буфер обміну</string>
-    <string name="piko_newx_bookmark_folders_import">Імпортувати з JSON</string>
-    <string name="piko_newx_bookmark_folders_import_summary">Об\'єднує експортовані папки та дописи з вашою бібліотекою.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">Вставте експортований JSON</string>
-    <string name="piko_newx_bookmark_folders_import_action">Імпортувати</string>
-    <string name="piko_newx_bookmark_folders_import_failed">Не вдалося прочитати JSON папок закладок</string>
     <string name="piko_newx_bookmark_folders_imported">Імпортовано папок: %1$d, дописів: %2$d</string>
     <string name="piko_newx_bookmark_folders_open_failed">Не вдалося відкрити папки закладок</string>
     <string name="piko_newx_bookmark_folders_added_to">Збережено в «%1$s»</string>

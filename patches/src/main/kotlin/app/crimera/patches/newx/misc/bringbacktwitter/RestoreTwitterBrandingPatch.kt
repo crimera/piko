@@ -128,7 +128,7 @@ private fun hasObjectAndIntParameterShape(
     // a completion lambda; 12.48 alpha passes two style/color Ints); auxiliary types fail closed.
     return descriptors.size >= 2 &&
         descriptors.count { it == "I" } >= 1 &&
-        descriptors.all { it == "I" || it.startsWith("L") } &&
+        descriptors.all { it == "I" || it == "Z" || it.startsWith("L") } &&
         if (objectType == null) {
             descriptors.any { it.startsWith("L") }
         } else {
@@ -139,9 +139,9 @@ private fun hasObjectAndIntParameterShape(
 /** The normal-dismiss fallback: the callback object plus auxiliary objects, no Int. */
 private fun isLaunchRevealFallbackShape(parameterTypes: List<CharSequence>, callbackType: String): Boolean {
     val descriptors = parameterTypes.map(CharSequence::toString)
-    return descriptors.firstOrNull() == callbackType &&
+    return descriptors.count { it == callbackType } == 1 &&
         descriptors.none { it == "I" } &&
-        descriptors.all { it.startsWith("L") }
+        descriptors.all { it == "Z" || it.startsWith("L") }
 }
 
 private fun isLaunchRevealRenderer(method: Method): Boolean =
@@ -176,14 +176,11 @@ private object TwitterLaunchRevealMarkerFingerprint : Fingerprint(
 )
 
 private fun Method.launchRevealViewParameter(): String? {
-    val parameters = parameterTypes.map(CharSequence::toString)
+    val (flags, objects) = parameterTypes.map(CharSequence::toString).partition { it == "Z" }
+    if (objects.any { !it.startsWith("L") }) return null
     return when {
-        !AccessFlags.STATIC.isSet(accessFlags) && parameters.size == 1 ->
-            parameters[0].takeIf { it.startsWith("L") }
-        AccessFlags.STATIC.isSet(accessFlags) &&
-            parameters.size == 2 &&
-            parameters[0] == definingClass ->
-            parameters[1].takeIf { it.startsWith("L") }
+        !AccessFlags.STATIC.isSet(accessFlags) -> objects.singleOrNull().takeIf { flags.isEmpty() }
+        objects.size == 2 && definingClass in objects -> objects.singleOrNull { it != definingClass }
         else -> null
     }
 }
@@ -224,7 +221,6 @@ private val restoreTwitterLaunchRevealPatch =
     patch {
         unsupportedOnMount(default = false)
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         execute {
             val markerMethods = TwitterLaunchRevealMarkerFingerprint.scopedMatchAllOrNull().orEmpty()
@@ -344,13 +340,12 @@ val bringBackTwitterPatch =
     ) {
         unsupportedOnMount(default = false)
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         dependsOn(addResourcesPatch, restoreTwitterLaunchRevealPatch)
 
         execute {
             val hasPullToRefreshLogo = resourceFile("res/raw/x_refresh_logo.json").exists()
-            addAppResources("twitter-bring-back")
+            addAppResources("newx-bring-back")
             ensureBrandingColors(
                 "res/values-night/colors.xml",
                 listOf("twitter_splash_background" to "#000000"),
@@ -399,13 +394,13 @@ val bringBackTwitterPatch =
                         ResourceGroup(it, "ic_stat_twitter.webp")
                     }
                 }.forEach {
-                    copyResources("twitter/bringbacktwitter", it)
+                    copyResources("newx/bringbacktwitter", it)
                 }
 
             // NewX 12.34 renders the pull-to-refresh logo from this Lottie resource, bypassing the drawable overrides.
             if (hasPullToRefreshLogo) {
                 copyResources(
-                    "twitter/bringbacktwitter",
+                    "newx/bringbacktwitter",
                     ResourceGroup("raw", "x_refresh_logo.json"),
                 )
             }
@@ -420,7 +415,7 @@ val bringBackTwitterPatch =
                         ResourceGroup(it, *mipmapIcons)
                     }
                 }.forEach {
-                    copyResources("twitter/bringbacktwitter", it)
+                    copyResources("newx/bringbacktwitter", it)
                 }
 
             // Notification icons reuse the white bird vector under different names.

@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.postdetails
 
+import com.android.tools.smali.dexlib2.iface.ClassDef
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
@@ -44,10 +45,36 @@ private const val COMPOSER_PACKAGE_PREFIX = "Lcom/x/composer/"
 private const val FUNCTION1_DESCRIPTOR = "Lkotlin/jvm/functions/Function1;"
 private const val FUNCTION2_DESCRIPTOR = "Lkotlin/jvm/functions/Function2;"
 
+private const val REPLY_TEXT_FIELD_TAG = "post-detail-reply-text-field"
+private const val STATIC_REPLY_BAR_FLAG = "x_android_performance_defer_transition_reply_bar_and_haze_enabled"
+private const val QUICK_REPLY_BAR_FLAG = "x_android_conversation_quick_reply_bar_enabled"
+private const val COMPOSER_DESCRIPTOR = "Landroidx/compose/runtime/Composer;"
+
+// Function references the two slot hosts pass to their children; their names survive obfuscation.
+private const val POST_DETAIL_CALLBACK = "setRepliesInSideColumn"
+private const val MEDIA_VIEWER_CALLBACK = "updateReplyBarVisibility"
+
+private fun ClassDef.usesString(value: String): Boolean =
+    methods.any { method -> method.implementation?.instructions?.toList()?.stringIndices(value)?.isNotEmpty() == true }
+
 private val inlineComposerSlotFingerprint =
     Fingerprint(
         name = "<init>",
         filters = listOf(string(INLINE_COMPOSER_SLOT_TAG)),
+    )
+
+/**
+ * 12.53+ draws a static copy of the reply bar while the inline-composer slot is empty. Unlike the
+ * live text field, which takes a text input state, the static bar takes the draft as a String.
+ */
+private val staticReplyBarFingerprint =
+    Fingerprint(
+        filters = listOf(string(REPLY_TEXT_FIELD_TAG)),
+        custom = { method, _ ->
+            val parameters = method.parameterTypes.map { it.toString() }
+            "Ljava/lang/String;" in parameters &&
+                COMPOSER_DESCRIPTOR in parameters
+        },
     )
 
 private data class MediaInlineComposerFactoryGate(
@@ -56,14 +83,16 @@ private data class MediaInlineComposerFactoryGate(
 )
 
 private fun List<Instruction>.inlineComposerSlotStringIndex(label: String): Int =
-    requireExactlyOne(
-        "$label $INLINE_COMPOSER_SLOT_TAG string",
-        indices.filter { index ->
-            val insn = this[index]
-            (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
-                (insn as? ReferenceInstruction)?.reference?.toString() == INLINE_COMPOSER_SLOT_TAG
-        },
-    ) { "index=$it" }
+    requireExactlyOne("$label $INLINE_COMPOSER_SLOT_TAG string", stringIndices(INLINE_COMPOSER_SLOT_TAG)) {
+        "index=$it"
+    }
+
+private fun List<Instruction>.stringIndices(value: String): List<Int> =
+    indices.filter { index ->
+        val insn = this[index]
+        (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+            (insn as? ReferenceInstruction)?.reference?.toString() == value
+    }
 
 private fun List<Instruction>.codeUnitOffsets(): IntArray {
     val offsets = IntArray(size)
@@ -340,6 +369,70 @@ private fun MutableClass.expandWithReservedByteRegister(original: MutableMethod)
     return expanded to originalRegisterCount
 }
 
+/**
+ * Reads the flag that lets a host draw the static reply bar over an empty slot as disabled, so the
+ * host falls through to its own "no composer" arm.
+ */
+private fun MutableMethod.disableStaticReplyBar(label: String, settingRegister: Int, settingId: String) {
+    val instructions = instructions.toList()
+    val flagIndex =
+        requireExactlyOne("NewX $label static reply bar flag", instructions.stringIndices(STATIC_REPLY_BAR_FLAG)) {
+            "index=$it"
+        }
+    val flagRegister = (instructions[flagIndex] as OneRegisterInstruction).registerA
+    val call = instructions.getOrNull(flagIndex + 1)
+    val callee = (call as? ReferenceInstruction)?.reference as? MethodReference
+    val result = instructions.getOrNull(flagIndex + 2)
+    if (call == null || callee?.returnType != "Z" || flagRegister !in call.registersUsed ||
+        result?.opcode != Opcode.MOVE_RESULT
+    ) {
+        throw PatchException("NewX $label static reply bar flag read has changed shape: $callee")
+    }
+    val valueRegister = (result as OneRegisterInstruction).registerA
+    insertHook(index = flagIndex + 3, relocateBranchTargets = false) {
+        readToggle(settingRegister, settingId)
+        ifEqz(settingRegister, Target.Original)
+        constInt(valueRegister, 0)
+    }
+}
+
+/**
+ * The post-detail sheet draws the static bar over an empty slot whenever the reply bar style is
+ * Quick, without reading [STATIC_REPLY_BAR_FLAG]. The Classic style has no such arm.
+ */
+private fun MutableMethod.forceClassicReplyBarStyle(ownerType: String, settingRegister: Int, settingId: String) {
+    val instructions = instructions.toList()
+    val flagIndex =
+        requireExactlyOne("NewX quick reply bar flag", instructions.stringIndices(QUICK_REPLY_BAR_FLAG)) { "index=$it" }
+    val styles =
+        instructions.drop(flagIndex)
+            .filter { it.opcode == Opcode.SGET_OBJECT }
+            .mapNotNull { (it as? ReferenceInstruction)?.reference as? FieldReference }
+            .filter { it.type == it.definingClass }
+            .distinct()
+    val quick = requireExactlyOne("NewX Quick reply bar style", styles.filter { it.name == "Quick" })
+    val classic =
+        requireExactlyOne(
+            "NewX Classic reply bar style",
+            styles.filter { it.name == "Classic" && it.type == quick.type },
+        )
+    val storeIndex =
+        requireExactlyOne(
+            "NewX reply bar style store",
+            instructions.indices.filter { index ->
+                val field = (instructions[index] as? ReferenceInstruction)?.reference as? FieldReference
+                instructions[index].opcode == Opcode.IPUT_OBJECT &&
+                    field?.definingClass == ownerType && field.type == quick.type
+            },
+        ) { "index=$it" }
+    val styleRegister = (instructions[storeIndex] as TwoRegisterInstruction).registerA
+    insertHook(index = storeIndex, relocateBranchTargets = true) {
+        readToggle(settingRegister, settingId)
+        ifEqz(settingRegister, Target.Original)
+        sget(styleRegister, classic)
+    }
+}
+
 @Suppress("unused")
 val newXHidePostReplyBarPatch =
     patch(
@@ -348,7 +441,6 @@ val newXHidePostReplyBarPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val hidePostReplyBar =
             newXToggle(
@@ -374,7 +466,7 @@ val newXHidePostReplyBarPatch =
             val postDetailInit =
                 requireExactlyOne(
                     "NewX PostDetail inline-composer-slot constructor",
-                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/postdetail/") },
+                    slotMatches.filter { it.originalClassDef.usesString(POST_DETAIL_CALLBACK) },
                 ) { it.originalClassDef.type }
             val slotNavField = resolvePostDetailSlotNavigationField(postDetailInit)
             val activationReaders =
@@ -408,7 +500,7 @@ val newXHidePostReplyBarPatch =
             val mediaInit =
                 requireExactlyOne(
                     "NewX Media inline-composer-slot constructor",
-                    slotMatches.filter { it.originalClassDef.type.startsWith("Lcom/x/media/") },
+                    slotMatches.filter { it.originalClassDef.usesString(MEDIA_VIEWER_CALLBACK) },
                 ) { it.originalClassDef.type }
             val mediaOwner = mutableClassDefBy(mediaInit.originalClassDef.type)
             val (expandedMediaInit, mediaSettingRegister) =
@@ -438,6 +530,28 @@ val newXHidePostReplyBarPatch =
                     ifEqz(mediaSettingRegister, Target.Original)
                     constInt(gate.factoryRegister, 0)
                 }
+            }
+
+            // Part C: with the slot left empty, 12.53+ hosts draw a static copy of the bar in its
+            // place, so turn that off too. Older targets have no static bar and none of its flags.
+            val staticReplyBars = staticReplyBarFingerprint.matchAllOrNull().orEmpty()
+            val flagStrings =
+                listOf(postDetailInit to STATIC_REPLY_BAR_FLAG, mediaInit to STATIC_REPLY_BAR_FLAG, postDetailInit to QUICK_REPLY_BAR_FLAG)
+                    .filter { (init, flag) -> init.originalMethod.instructions.toList().stringIndices(flag).isNotEmpty() }
+            if (staticReplyBars.isNotEmpty() || flagStrings.isNotEmpty()) {
+                requireExactlyOne("NewX static reply bar", staticReplyBars) {
+                    "${it.originalClassDef.type}->${it.originalMethod.name}"
+                }
+                val postDetailOwner = mutableClassDefBy(postDetailInit.originalClassDef.type)
+                val (expandedPostDetailInit, postDetailSettingRegister) =
+                    postDetailOwner.expandWithReservedByteRegister(postDetailInit.method)
+                expandedPostDetailInit.disableStaticReplyBar("PostDetail", postDetailSettingRegister, hidePostReplyBar.id)
+                expandedPostDetailInit.forceClassicReplyBarStyle(
+                    postDetailInit.originalClassDef.type,
+                    postDetailSettingRegister,
+                    hidePostReplyBar.id,
+                )
+                expandedMediaInit.disableStaticReplyBar("Media", mediaSettingRegister, hidePostReplyBar.id)
             }
         }
     }

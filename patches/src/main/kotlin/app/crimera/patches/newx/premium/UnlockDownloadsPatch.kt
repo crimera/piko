@@ -1,10 +1,12 @@
 package app.crimera.patches.newx.premium
 
+import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.newx.misc.inlineactions.normalControlFlowSuccessors
 import app.crimera.patches.newx.misc.inlineactions.reachableIndicesFrom
 import app.crimera.patches.newx.models.resolveCurrentMethod
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
 import app.crimera.bytecode.insertHook
+import app.crimera.patches.common.argumentRegistersByType
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.OBJECT_MOVE_OPCODES
@@ -33,14 +35,21 @@ import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private fun Method.subscriptionCalls(): List<Int> =
-    implementation!!.instructions.toList().mapIndexedNotNull { index, instruction ->
-        val reference = instruction.getReference<MethodReference>()
-        index.takeIf {
-            reference?.definingClass?.startsWith("Lcom/x/subscriptions/") == true &&
-                reference.returnType == "Z"
-        }
+/** Classes answering "does this account have premium feature X", found through their feature names. */
+private val subscriptionFeatureOwners =
+    ApkScoped {
+        listOf(SubscriptionsFeaturesHasAnyPremiumFingerprint, SubscriptionsFeaturesOfflinePremiumFingerprint)
+            .flatMap { it.scopedMatchAll() }
+            .mapTo(mutableSetOf()) { it.originalClassDef.type }
     }
+
+private fun Method.subscriptionCalls(): List<Int> {
+    val owners = subscriptionFeatureOwners.get()
+    return implementation!!.instructions.toList().mapIndexedNotNull { index, instruction ->
+        val reference = instruction.getReference<MethodReference>()
+        index.takeIf { reference?.definingClass in owners && reference?.returnType == "Z" }
+    }
+}
 
 private fun MutableMethod.subscriptionResults(): List<Int> = subscriptionCalls().map { index ->
     if (instructions.getOrNull(index + 1)?.opcode != Opcode.MOVE_RESULT) {
@@ -156,8 +165,35 @@ private class DownloadFlow(
 
     fun fieldOrigin(index: Int, register: Int): Pair<Int, FieldReference>? {
         val source = origin(index, register)?.takeIf { it >= 0 } ?: return null
-        if (instructions[source].opcode !in setOf(Opcode.IGET_OBJECT, Opcode.IGET_BYTE, Opcode.IGET)) return null
-        return instructions[source].getReference<FieldReference>()?.let { source to it }
+        val instruction = instructions[source]
+        if (instruction.opcode in setOf(Opcode.IGET_OBJECT, Opcode.IGET_BYTE, Opcode.IGET)) {
+            return instruction.getReference<FieldReference>()?.let { source to it }
+        }
+        // Unwrap transparent DI/Lazy wrappers (e.g. `iget-object v, host, Lazy` -> `Lazy.getValue()` -> `check-cast`).
+        if (instruction.opcode == Opcode.MOVE_RESULT_OBJECT && source > 0) {
+            val invoke = instructions[source - 1]
+            val reference = invoke.getReference<MethodReference>()
+            if (
+                invoke.opcode in setOf(
+                    Opcode.INVOKE_INTERFACE,
+                    Opcode.INVOKE_INTERFACE_RANGE,
+                    Opcode.INVOKE_VIRTUAL,
+                    Opcode.INVOKE_VIRTUAL_RANGE,
+                ) &&
+                reference != null &&
+                reference.parameterTypes.isEmpty() &&
+                reference.returnType == "Ljava/lang/Object;" &&
+                (
+                    (reference.definingClass == "Lkotlin/Lazy;" && reference.name == "getValue") ||
+                        (reference.definingClass == "Ljavax/inject/Provider;" && reference.name == "get") ||
+                        (reference.definingClass == "Ldev/zacsweers/metro/Provider;" && reference.name == "invoke")
+                    )
+            ) {
+                val receiver = invoke.registersUsed.firstOrNull() ?: return null
+                return fieldOrigin(source - 1, receiver)
+            }
+        }
+        return null
     }
 
     fun readsReceiver(index: Int): Boolean =
@@ -453,11 +489,13 @@ private fun proveDownstreamOfflinePremium(
             val instruction = helperFlow.instructions[index]
             val reference = instruction.getReference<MethodReference>() ?: return@filter false
             if (hostField != null && instruction.opcode in setOf(Opcode.INVOKE_STATIC, Opcode.INVOKE_STATIC_RANGE) &&
-                reference.definingClass == hostType && reference.parameterTypes.firstOrNull()?.toString() == hostType &&
+                reference.definingClass == hostType &&
                 reference.returnType == "Ljava/lang/Object;" &&
                 reference.parameterTypes.lastOrNull()?.toString() == "Lkotlin/coroutines/jvm/internal/ContinuationImpl;"
             ) {
-                val host = helperFlow.fieldOrigin(index, instruction.registersUsed[0]) ?: return@filter false
+                val hostArg = instruction.argumentRegistersByType(reference, hostType).singleOrNull()
+                    ?: return@filter false
+                val host = helperFlow.fieldOrigin(index, hostArg) ?: return@filter false
                 return@filter host.second.toString() == captureField.toString() && helperFlow.readsReceiver(host.first) &&
                     reference.resolveCurrentMethod("NewX timeline policy $reference").hasTimelineOfflinePolicy(hostType, offlinePremium)
             }
@@ -616,7 +654,6 @@ val newXDownloadPatch =
         description = "Unlocks media downloads and offline video saving in NewX.",
     ) {
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         execute {
             val premium = requireExactlyOne(

@@ -180,6 +180,12 @@ public final class ShareUrlResolver {
         int queryIndex = withoutFragment.indexOf('?');
         if (queryIndex < 0) return urlString;
 
+        // The server issues the tracking token of post links and chooses its parameter name, so
+        // matching names is not enough. Post links have no query parameters worth keeping.
+        if (STATUS_PATH.matcher(url.getPath()).matches()) {
+            return withoutFragment.substring(0, queryIndex) + fragment;
+        }
+
         String query = withoutFragment.substring(queryIndex + 1);
         StringBuilder retainedParameters = new StringBuilder();
         boolean removedParameter = false;

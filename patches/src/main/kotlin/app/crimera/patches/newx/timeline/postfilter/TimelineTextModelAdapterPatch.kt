@@ -6,7 +6,6 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.newx.models.ModelFieldAccessor
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelAdapterPatch
@@ -44,7 +43,6 @@ private const val NO_CONTEXTUAL_LABEL = "piko_newx_no_contextual_result"
 private const val NULL_VALUE_LABEL = "piko_newx_null_value"
 
 private object PostEntityListModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -52,7 +50,6 @@ private object PostEntityListModelFingerprint : Fingerprint(
 )
 
 private object MentionEntityModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/text/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -60,7 +57,6 @@ private object MentionEntityModelFingerprint : Fingerprint(
 )
 
 private object MinimalUserModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -140,15 +136,15 @@ private fun resolvePostTextModels(
                 "field=$entityListField, model=${entityListMatch.originalClassDef.type}",
         )
     }
-    val mentionsField = entityListMatch.originalMethod.fieldForOutlinedToStringLabel("PostEntityList(mentions=")
+    val mentionsField = entityListMatch.originalMethod.fieldForToStringLabel("PostEntityList(mentions=")
     mentionsField.requireType(LIST_DESCRIPTOR, "post-entity-list mentions")
     mutableClassDefBy(entityListField.type).requirePublicFields(listOf(mentionsField))
 
     val mentionMatch = MentionEntityModelFingerprint.requireSingle("mention-entity model")
     val mentionDescriptor = mentionMatch.originalClassDef.type
     val mentionStartIdxField = mentionMatch.fieldForToStringLabel(", startIdx=")
-    val mentionEndIdxField = mentionMatch.originalMethod.fieldForOutlinedToStringLabel(", endIdx=")
-    val mentionScreenNameField = mentionMatch.originalMethod.fieldForOutlinedToStringLabel(", screenName=")
+    val mentionEndIdxField = mentionMatch.originalMethod.fieldForToStringLabel(", endIdx=")
+    val mentionScreenNameField = mentionMatch.originalMethod.fieldForToStringLabel(", screenName=")
     mentionStartIdxField.requireType(INTEGER_DESCRIPTOR, "mention start index")
     mentionEndIdxField.requireType(INTEGER_DESCRIPTOR, "mention end index")
     mentionScreenNameField.requireType(STRING_DESCRIPTOR, "mention screen name")
@@ -210,7 +206,7 @@ private fun resolveAuthorFieldGetter(
     expectedType: String?,
     semanticName: String,
 ): MethodReference {
-    val field = minimalUserMatch.originalMethod.fieldForOutlinedToStringLabel(fieldLabel)
+    val field = minimalUserMatch.originalMethod.fieldForToStringLabel(fieldLabel)
     if (expectedType != null) {
         field.requireType(expectedType, "minimal-user $semanticName")
     } else if (!field.type.startsWith("L") || !field.type.endsWith(";")) {

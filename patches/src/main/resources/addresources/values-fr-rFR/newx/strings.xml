@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Masque les boutons S\'abonner et Message affichés pour les auteurs de publications dans les détails d\'une publication</string>
     <string name="piko_newx_native_text_selection_menu_title">Menu de sélection de texte natif</string>
     <string name="piko_newx_native_text_selection_menu_summary">Utilise le menu flottant natif de sélection de texte d\'Android avec les actions de texte du système et de tiers</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Masquer les publications générées par l\'IA</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">Masque certaines publications générées par l\'IA dans les fils d\'actualité de NewX</string>
     <string name="piko_newx_hide_grok_title">Masquer les boutons Grok</string>
     <string name="piko_newx_hide_grok_summary">Supprime les boutons Grok des publications, des détails d\'une publication et des en-têtes de profil</string>
     <string name="piko_newx_hide_profile_grok_button_title">Masquer le bouton Grok du profil</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Supprime le bouton Grok des en-têtes de profil</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">Marqué par l\'utilisateur</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Détecté automatiquement</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Source de l\'IA non identifiée</string>
     <string name="piko_newx_show_sensitive_media_title">Afficher les médias sensibles</string>
     <string name="piko_newx_show_sensitive_media_summary">Affiche les médias sensibles et soumis à une restriction d\'âge sans confirmation</string>
     <string name="piko_newx_show_poll_results_title">Afficher les résultats des sondages sans voter</string>

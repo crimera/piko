@@ -2,7 +2,7 @@ package app.crimera.patches.newx.misc.postdetails
 
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.newx.models.clearFieldsInConstructorWhenEnabled
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
@@ -35,7 +35,6 @@ val newXHidePostDetailAuthorActionsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val hidePostDetailAuthorActions =
             newXToggle(
@@ -54,14 +53,14 @@ val newXHidePostDetailAuthorActionsPatch =
                     focalPostStateToStringFingerprint.matchAllOrNull().orEmpty(),
                 ) { it.originalClassDef.type }
             val followButtonStateField =
-                stateMatch.originalMethod.fieldForOutlinedToStringLabel(FOLLOW_BUTTON_STATE_LABEL)
+                stateMatch.originalMethod.fieldForToStringLabel(FOLLOW_BUTTON_STATE_LABEL)
             if (!followButtonStateField.type.startsWith("L")) {
                 throw PatchException(
                     "Expected object field for '$FOLLOW_BUTTON_STATE_LABEL', got $followButtonStateField",
                 )
             }
             val showMessageButtonField =
-                stateMatch.originalMethod.fieldForOutlinedToStringLabel(SHOW_MESSAGE_BUTTON_LABEL)
+                stateMatch.originalMethod.fieldForToStringLabel(SHOW_MESSAGE_BUTTON_LABEL)
             if (showMessageButtonField.type != "Z") {
                 throw PatchException(
                     "Expected boolean field for '$SHOW_MESSAGE_BUTTON_LABEL', got $showMessageButtonField",

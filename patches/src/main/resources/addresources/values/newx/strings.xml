@@ -23,6 +23,7 @@
     <string name="piko_newx_restore_profile_position_summary">Restores each profile tab to its own saved position, keyed by profile</string>
     <string name="piko_newx_restore_pinned_tab_title">Reopen last pinned tab</string>
     <string name="piko_newx_restore_pinned_tab_summary">Starts on the pinned list, topic or community tab you last viewed instead of the default home tab</string>
+    <string name="piko_newx_disable_auto_return_home_title">Disable auto-return to Home</string>
     <string name="piko_newx_hide_spaces_bar_title">Hide Spaces bar</string>
     <string name="piko_newx_hide_spaces_bar_summary">Hides the Spaces bar above NewX timelines</string>
     <string name="piko_newx_hide_new_post_pill_title">Hide new posts pill</string>
@@ -33,6 +34,8 @@
     <string name="piko_newx_hide_post_dividers_summary">Removes dividers between posts and thread replies in NewX timelines</string>
     <string name="piko_newx_filter_promoted_posts_title">Filter promoted posts</string>
     <string name="piko_newx_filter_promoted_posts_summary">Removes promoted posts and promoted timeline modules</string>
+    <string name="piko_newx_hide_paid_partnerships_title">Hide paid partnerships</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">Removes posts labeled as paid partnerships from timelines and replies. Opening one directly still shows it</string>
     <string name="piko_newx_hide_who_to_follow_title">Hide who to follow</string>
     <string name="piko_newx_hide_who_to_follow_summary">Removes recommended-user sections from timelines and profile pages</string>
     <string name="piko_newx_hide_discover_more_title">Hide Discover more</string>
@@ -45,15 +48,16 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Hides the Follow and Message buttons shown for post authors on post details</string>
     <string name="piko_newx_native_text_selection_menu_title">Native text selection menu</string>
     <string name="piko_newx_native_text_selection_menu_summary">Uses Android\'s native floating text selection menu with system and third-party text actions</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Hide AI-generated posts</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">Hides selected AI-generated posts from NewX timelines</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Show Screenshot first in share sheet</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">Hide AI-labeled posts</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">Piko only uses X\'s labels and does not detect AI itself. AI-generated posts without a label from the author or X will still appear. Select all options to hide every labeled post.</string>
     <string name="piko_newx_hide_grok_title">Hide Grok buttons</string>
     <string name="piko_newx_hide_grok_summary">Removes Grok buttons from posts, post details, and profile headers</string>
     <string name="piko_newx_hide_profile_grok_button_title">Hide profile Grok button</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Removes the Grok button from profile headers</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">User-marked</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Automatically detected</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI source not identified</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">Labeled by the author</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Detected from media metadata</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Other or unknown sources</string>
     <string name="piko_newx_show_sensitive_media_title">Show sensitive media</string>
     <string name="piko_newx_show_sensitive_media_summary">Shows sensitive and age-restricted media without confirmation</string>
     <string name="piko_newx_show_poll_results_title">Show poll results without voting</string>
@@ -257,6 +261,7 @@
     <string name="piko_newx_inline_action_like">Like</string>
     <string name="piko_newx_inline_action_dislike">Dislike</string>
     <string name="piko_newx_inline_action_view_count">View count</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">Bookmark</string>
     <string name="piko_newx_inline_action_share">Share</string>
 
@@ -494,7 +499,7 @@
     <string name="piko_newx_permanent_share_links_title">Use permanent links</string>
     <string name="piko_newx_permanent_share_links_summary">Uses post and account IDs in shared URLs instead of usernames. Disabled by default.</string>
     <string name="piko_newx_remove_share_tracking_query_title">Remove share tracking parameter</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">Removes the a= and s= attribution parameters from shared X links while preserving other query parameters</string>
+    <string name="piko_newx_remove_share_tracking_query_summary">Removes all query parameters from shared post links, and the a= and s= parameters from other shared X links</string>
     <string name="piko_newx_canonical_urls_title">Use canonical URLs</string>
     <string name="piko_newx_canonical_urls_summary">Shows expanded URL names in posts and profiles and opens them instead of shortened t.co URLs</string>
 
@@ -517,13 +522,14 @@
     <string name="piko_newx_translation_inline_summary">X\'s inline translate button uses your selected translator instead of Grok. FxTwitter falls back to Google here.</string>
     <string name="piko_newx_translation_translator_title">Translator</string>
     <string name="piko_newx_translation_translator_summary">Choose a free or custom translator and the target language</string>
+    <string name="piko_newx_translation_automatic_title">Automatically translate posts</string>
+    <string name="piko_newx_translation_automatic_summary">Translates displayed posts and quotes using your selected translator and target language. Sends post text to the translation provider. FxTwitter falls back to Google.</string>
 
     <string name="piko_newx_group_bookmark_folders_title">Bookmark folders</string>
     <string name="piko_newx_group_bookmark_folders_summary">Organize posts into local bookmark folders without Premium</string>
     <string name="piko_newx_bookmark_folders_title">Bookmark folders</string>
     <string name="piko_newx_bookmark_folders_summary">Long-press the bookmark icon on any post to organize it into local folders.</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Auto-bookmark posts on X</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">Also bookmarks the post on X when you add it to a local folder.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Sync with X bookmarks</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Auto-download saved media</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Automatically downloads media after saving a post to a folder, or opens the media picker if it has multiple items.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Show in navigation drawer</string>
@@ -563,15 +569,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Media</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Post %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Backup and restore</string>
-    <string name="piko_newx_bookmark_folders_export">Export to clipboard</string>
-    <string name="piko_newx_bookmark_folders_export_summary">Copies all local folders and saved posts as JSON.</string>
-    <string name="piko_newx_bookmark_folders_exported">Bookmark folders copied to clipboard</string>
-    <string name="piko_newx_bookmark_folders_import">Import from JSON</string>
-    <string name="piko_newx_bookmark_folders_import_summary">Merges exported folders and posts into your library.</string>
-    <string name="piko_newx_bookmark_folders_import_hint">Paste exported JSON</string>
-    <string name="piko_newx_bookmark_folders_import_action">Import</string>
-    <string name="piko_newx_bookmark_folders_import_failed">Could not read bookmark folders JSON</string>
+    <string name="piko_newx_bookmark_folders_export_file">Export to file</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Saves all local folders and saved posts to a database file.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Bookmark folders exported</string>
+    <string name="piko_newx_bookmark_folders_export_failed">Could not export bookmark folders</string>
+    <string name="piko_newx_bookmark_folders_import_file">Import from file</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Merges folders and posts from an exported database file.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">Could not read bookmark folders backup</string>
     <string name="piko_newx_bookmark_folders_imported">Imported %1$d folders, %2$d posts</string>
+    <string name="piko_newx_export_bookmark_folders_title">Export bookmark folders</string>
+    <string name="piko_newx_import_bookmark_folders_title">Import bookmark folders</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Merges folders and posts from an exported database file</string>
     <string name="piko_newx_bookmark_folders_open_failed">Could not open bookmark folders</string>
     <string name="piko_newx_bookmark_folders_added_to">Saved to %1$s</string>
     <string name="piko_newx_bookmark_folders_removed_from">Removed from %1$s</string>

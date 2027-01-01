@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.nextUseOf
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
@@ -35,7 +36,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private const val HOME_TABBED_SCOPE = "Lcom/x/home/tabbed/"
 private const val OBJECT_ARRAY_DESCRIPTOR = "[Ljava/lang/Object;"
 private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
 private const val TOPIC_FILTER_FLAG = "co_timeline_topic_filter_enabled"
@@ -43,7 +43,6 @@ private const val TIMELINE_TAB_FILTER_METHOD =
     "$TIMELINE_TAB_FILTER_DESCRIPTOR->filter($OBJECT_DESCRIPTOR)$OBJECT_DESCRIPTOR"
 
 private object HomeTabbedComponentFingerprint : Fingerprint(
-    definingClass = HOME_TABBED_SCOPE,
     name = "<init>",
     returnType = "V",
     filters = listOf(string(TOPIC_FILTER_FLAG)),
@@ -65,7 +64,6 @@ val customizeNewXTimelineTabsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         newXSettings {
@@ -113,7 +111,7 @@ private fun Method.hasHomeTabRouteCreation(): Boolean {
     val methodInstructions = implementation?.instructions?.toList() ?: return false
     return methodInstructions.indices.any { index ->
         methodInstructions.isHomeTabRouteArray(index) &&
-            methodInstructions.hasHomeTabListFactory(index, p0Register)
+            hasHomeTabListFactory(index, p0Register)
     }
 }
 private fun MutableMethod.resolveHomeTabRouteCreation(): HomeTabRouteCreation {
@@ -121,7 +119,7 @@ private fun MutableMethod.resolveHomeTabRouteCreation(): HomeTabRouteCreation {
         "NewX home tab route array in $this",
         instructions.indices.filter { index ->
             instructions.isHomeTabRouteArray(index) &&
-                instructions.hasHomeTabListFactory(index, p0Register)
+                hasHomeTabListFactory(index, p0Register)
         },
     )
     val result = instructions[arrayIndex + 1] as? OneRegisterInstruction
@@ -144,15 +142,17 @@ private fun List<Instruction>.isHomeTabRouteArray(index: Int): Boolean {
     return arrayType.startsWith("[L") && arrayType.endsWith(';')
 }
 
-private fun List<Instruction>.hasHomeTabListFactory(
+private fun Method.hasHomeTabListFactory(
     arrayIndex: Int,
     receiverRegister: Int,
 ): Boolean {
-    val arrayResult = getOrNull(arrayIndex + 1) ?: return false
+    val code = implementation?.instructions?.toList() ?: return false
+    val arrayResult = code.getOrNull(arrayIndex + 1) ?: return false
     if (arrayResult.opcode != Opcode.MOVE_RESULT_OBJECT) return false
     val arrayRegister = (arrayResult as? OneRegisterInstruction)?.registerA ?: return false
 
-    val factory = getOrNull(arrayIndex + 2) ?: return false
+    val factoryIndex = nextUseOf(arrayRegister, arrayIndex + 1) ?: return false
+    val factory = code[factoryIndex]
     if (factory.opcode != Opcode.INVOKE_STATIC &&
         factory.opcode != Opcode.INVOKE_STATIC_RANGE
     ) {
@@ -167,12 +167,12 @@ private fun List<Instruction>.hasHomeTabListFactory(
     if (!returnType.startsWith("L") || !returnType.endsWith(';') || returnType == OBJECT_DESCRIPTOR) {
         return false
     }
-    val resultInstruction = getOrNull(arrayIndex + 3) ?: return false
+    val resultInstruction = code.getOrNull(factoryIndex + 1) ?: return false
     if (resultInstruction.opcode != Opcode.MOVE_RESULT_OBJECT) return false
     val resultRegister = (resultInstruction as? OneRegisterInstruction)?.registerA ?: return false
 
-    return hasSingleHomeTabFieldConsumer(
-        startIndex = arrayIndex + 4,
+    return code.hasSingleHomeTabFieldConsumer(
+        startIndex = factoryIndex + 2,
         resultRegister = resultRegister,
         returnType = returnType,
         receiverRegister = receiverRegister,

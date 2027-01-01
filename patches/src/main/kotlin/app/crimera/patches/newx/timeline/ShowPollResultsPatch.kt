@@ -6,6 +6,7 @@
 
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.newx.misc.inlineactions.readsParameter
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
@@ -22,6 +23,8 @@ import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.patch
+import app.crimera.patches.common.parameterDescriptors
+import app.crimera.patches.newx.misc.inlineactions.parameterRegister
 import app.morphe.patcher.string
 import app.morphe.patcher.util.p0Register
 
@@ -34,10 +37,14 @@ private const val MAP_DESCRIPTOR = "Ljava/util/Map;"
  */
 private object PollBindingValueFingerprint : Fingerprint(
     isStatic = true,
-    definingClass = "Lcom/x/cards/impl/poll/",
-    parameters = listOf("I", STRING_DESCRIPTOR, MAP_DESCRIPTOR),
     returnType = STRING_DESCRIPTOR,
-    filters = listOf(string("choice"))
+    filters = listOf(string("choice")),
+    custom = { method, _ ->
+        val params = method.parameterDescriptors()
+        "I" in params &&
+            params.count { it == STRING_DESCRIPTOR } == 1 &&
+            params.count { it == MAP_DESCRIPTOR } == 1
+    },
 )
 
 @Suppress("unused")
@@ -48,7 +55,6 @@ val newXShowPollResultsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         newXToggle(
@@ -76,18 +82,22 @@ val newXShowPollResultsPatch =
                 )
             }
 
-            // v0 holds the formatted label, `p0..p2` are the three helper parameters. The old plain
-            // insert kept incoming labels on the original first instruction, so a path that branched
-            // to it still skipped the whole block.
+            val params = method.parameterDescriptors()
+            val indexParam = requireExactlyOne(
+                "NewX poll binding-value int index parameter in ${match.originalMethod}",
+                params.indices.filter { params[it] == "I" && match.originalMethod.readsParameter(it) },
+            )
+            val keyParam = params.indexOf(STRING_DESCRIPTOR)
+            val mapParam = params.indexOf(MAP_DESCRIPTOR)
             method.insertHook(
                 index = 0,
                 relocateBranchTargets = false,
             ) {
                 invokeStatic(
                     methodReference("$POLL_RESULTS_FORMATTER_DESCRIPTOR->formatLabel(ILjava/lang/String;Ljava/util/Map;)Ljava/lang/String;"),
-                    method.p0Register,
-                    method.p0Register + 1,
-                    method.p0Register + 2,
+                    method.parameterRegister(indexParam),
+                    method.parameterRegister(keyParam),
+                    method.parameterRegister(mapParam),
                 )
                 moveResult(0, STRING_DESCRIPTOR)
                 ifEqz(0, Target.Original)

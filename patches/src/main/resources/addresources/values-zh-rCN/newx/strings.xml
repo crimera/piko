@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">隐藏帖子详情页中用于关注作者或给作者发私信的按钮</string>
     <string name="piko_newx_native_text_selection_menu_title">原生文本选择菜单</string>
     <string name="piko_newx_native_text_selection_menu_summary">使用 Android 的原生浮动文本选择菜单和第三方文本操作</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">隐藏 AI 生成的帖子</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">在 NewX 时间线中隐藏符合所选条件的 AI 生成帖子</string>
     <string name="piko_newx_hide_grok_title">隐藏 Grok 按钮</string>
     <string name="piko_newx_hide_grok_summary">隐藏帖子、帖子详情页和个人资料页顶部的 Grok 按钮</string>
     <string name="piko_newx_hide_profile_grok_button_title">隐藏个人资料页面中的 Grok 按钮</string>
     <string name="piko_newx_hide_profile_grok_button_summary">从个人资料页面的标题栏中移除 Grok 按钮</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">用户标记</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">自动检测</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI 来源未识别</string>
     <string name="piko_newx_show_sensitive_media_title">显示敏感媒体</string>
     <string name="piko_newx_show_sensitive_media_summary">无需确认即可查看敏感媒体和有年龄限制的媒体</string>
     <string name="piko_newx_show_poll_results_title">无需投票即可查看结果</string>
@@ -474,7 +469,6 @@
     <string name="piko_newx_permanent_share_links_title">使用永久链接</string>
     <string name="piko_newx_permanent_share_links_summary">分享链接使用帖子和账号 ID 代替用户名。此选项默认关闭。</string>
     <string name="piko_newx_remove_share_tracking_query_title">移除分享链接的跟踪参数</string>
-    <string name="piko_newx_remove_share_tracking_query_summary">移除 X 分享链接中的跟踪参数 a= 和 s=，保留其他查询参数</string>
     <string name="piko_newx_canonical_urls_title">使用完整链接</string>
     <string name="piko_newx_canonical_urls_summary">在帖子和个人资料页显示展开后的网址，直接打开目标链接，跳过 t.co 短链接</string>
     <string name="piko_newx_restart_title">重启 X？</string>
@@ -495,12 +489,12 @@
     <string name="piko_newx_translation_inline_summary">X 帖子内的翻译按钮会用所选服务替代 Grok。选择 FxTwitter 时，此处改用 Google 翻译。</string>
     <string name="piko_newx_translation_translator_title">翻译服务</string>
     <string name="piko_newx_translation_translator_summary">选择免费或自定义的翻译服务及目标语言</string>
+    <string name="piko_newx_translation_automatic_title">自动翻译帖子</string>
+    <string name="piko_newx_translation_automatic_summary">使用您选择的翻译工具和目标语言翻译显示的帖子和引用内容。将帖子文本发送至翻译服务提供商。若无法连接，FxTwitter 将自动切换至 Google 翻译。</string>
     <string name="piko_newx_group_bookmark_folders_title">书签文件夹</string>
     <string name="piko_newx_group_bookmark_folders_summary">无需订阅 Premium，即可用本地书签文件夹整理帖子</string>
     <string name="piko_newx_bookmark_folders_title">书签文件夹</string>
     <string name="piko_newx_bookmark_folders_summary">长按书签图标，即可将帖子保存到本地文件夹。</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_title">自动添加到 X 书签</string>
-    <string name="piko_newx_bookmark_folders_auto_bookmark_summary">保存到本地文件夹时，也将帖子添加到 X 书签。</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">自动下载帖子中的媒体</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">将帖子保存到文件夹后，自动下载其中的媒体。如有多项媒体，则打开媒体选择器。</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">在侧边栏显示</string>
@@ -540,14 +534,6 @@
     <string name="piko_newx_bookmark_folders_has_media">媒体</string>
     <string name="piko_newx_bookmark_folders_post_fallback">帖子 %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">备份与恢复</string>
-    <string name="piko_newx_bookmark_folders_export">导出到剪贴板</string>
-    <string name="piko_newx_bookmark_folders_export_summary">将所有本地文件夹和已保存的帖子以 JSON 格式复制到剪贴板。</string>
-    <string name="piko_newx_bookmark_folders_exported">已将书签文件夹复制到剪贴板</string>
-    <string name="piko_newx_bookmark_folders_import">从 JSON 导入</string>
-    <string name="piko_newx_bookmark_folders_import_summary">将导出的文件夹和帖子合并到本地书签中。</string>
-    <string name="piko_newx_bookmark_folders_import_hint">粘贴导出的 JSON 数据</string>
-    <string name="piko_newx_bookmark_folders_import_action">导入</string>
-    <string name="piko_newx_bookmark_folders_import_failed">无法读取书签文件夹的 JSON 数据</string>
     <string name="piko_newx_bookmark_folders_imported">已导入 %1$d 个文件夹和 %2$d 条帖子</string>
     <string name="piko_newx_bookmark_folders_open_failed">无法打开书签文件夹</string>
     <string name="piko_newx_bookmark_folders_added_to">已保存到“%1$s”</string>

@@ -1,5 +1,6 @@
 package app.crimera.patches.newx.misc.serverlogging
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
 import app.crimera.patches.newx.settings.Categories
@@ -79,7 +80,6 @@ val newXServerLoggingPatch =
     ) {
         unsupportedOnMount(default = false)
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         newXSettings {
@@ -164,12 +164,14 @@ private fun patchServerErrorConstructors() {
             },
         )
 
-        // `p0` is the receiver; `insertHook` emits `invoke-static/range` itself when the
+        val errorRegister = constructor.findLiveParameterRegister(returnIndex, constructor.p0Register)
+            ?: throw PatchException("NewX ${target.className} is not live at its constructor return: $constructor")
+        // `insertHook` emits `invoke-static/range` itself when the
         // receiver does not fit the four-bit operand of `invoke-static`.
         constructor.insertHook(returnIndex, relocateBranchTargets = false) {
             invokeStatic(
                 methodReference("$LOGGER_DESCRIPTOR->captureServerError($THROWABLE_DESCRIPTOR)V"),
-                constructor.p0Register,
+                errorRegister,
             )
         }
     }

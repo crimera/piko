@@ -1,5 +1,8 @@
 package app.crimera.patches.newx.timeline
 
+import app.crimera.patches.common.isObjectDescriptor
+import app.crimera.patches.newx.misc.inlineactions.argumentRegister
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.utils.unsupportedOnMount
 import app.crimera.patches.newx.misc.navbar.packedSwitchCases
 import app.crimera.patches.newx.settings.Categories
@@ -48,7 +51,6 @@ import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 
-private const val URT_UI_SCOPE = "Lcom/x/urt/ui/"
 private const val COMPOSE_RUNTIME_INTERNAL_SCOPE = "Landroidx/compose/runtime/internal/"
 private const val MATERIAL3_SCOPE = "Landroidx/compose/material3/"
 private const val LAZY_PACKAGE = "Landroidx/compose/foundation/lazy/"
@@ -100,9 +102,7 @@ private fun Method.resolvePostDividerVisibilityParameterIndex(): Int? {
             call.name == "invoke" && call.parameterTypes.map(CharSequence::toString) ==
             listOf(OBJECT_DESCRIPTOR, OBJECT_DESCRIPTOR) && call.returnType == OBJECT_DESCRIPTOR &&
             code[index].opcode in setOf(Opcode.INVOKE_VIRTUAL, Opcode.INVOKE_VIRTUAL_RANGE) &&
-            code[index].registersUsed.firstOrNull()?.let {
-                code.valueReachesRegister(-1, contentRegister, index, it)
-            } == true
+            code[index].registersUsed.firstOrNull()?.let { provesParameterValue(index, it, contentRegister) } == true
     }.singleOrNull() ?: return null
     val dividerIndex = code.indices.filter { code[it].isMaterial3DividerCall() }.singleOrNull() ?: return null
     val addresses = code.runningFold(0) { offset, instruction -> offset + instruction.codeUnits }
@@ -112,8 +112,7 @@ private fun Method.resolvePostDividerVisibilityParameterIndex(): Int? {
         code.indices.count { index ->
             val branch = code[index]
             index > contentIndex && index < dividerIndex && branch.opcode == Opcode.IF_EQZ &&
-                (branch as? OneRegisterInstruction)?.registerA == visibleRegister &&
-                code.take(index).none { it.destinationRegisterOrNull() == visibleRegister } &&
+                provesParameterValue(index, (branch as OneRegisterInstruction).registerA, visibleRegister) &&
                 (branch as? OffsetInstruction)?.let {
                     val target = addresses[index] + it.codeOffset
                     target > addresses[dividerIndex] && target in addresses.dropLast(1)
@@ -155,12 +154,11 @@ private object NewXReplyFacepileDividerFingerprint : Fingerprint(
         // Draws the connector behind the avatars.
         methodCall(
             definingClass = "Landroidx/compose/ui/draw/",
-            parameters = listOf(MODIFIER_DESCRIPTOR, FUNCTION1_DESCRIPTOR),
             returnType = MODIFIER_DESCRIPTOR,
         ),
     ),
     custom = { method, _ ->
-        method.parameterDescriptors().hasComposeShape(
+        method.implementation?.instructions?.any { it.isDrawModifierCall() } == true && method.parameterDescriptors().hasComposeShape(
             required = listOf(MODIFIER_DESCRIPTOR, COMPOSER_DESCRIPTOR),
             last = INSETS_DESCRIPTOR,
         ) && method.readsOneArrayListFieldFromParameter()
@@ -169,7 +167,6 @@ private object NewXReplyFacepileDividerFingerprint : Fingerprint(
 
 /** The URT timeline content builder that adds timeline items and inter-module divider separators. */
 private object NewXTimelineModuleBuilderFingerprint : Fingerprint(
-    definingClass = URT_UI_SCOPE,
     name = "invoke",
     parameters = listOf(OBJECT_DESCRIPTOR),
     returnType = OBJECT_DESCRIPTOR,
@@ -181,9 +178,6 @@ private object NewXTimelineModuleBuilderFingerprint : Fingerprint(
             returnType = "V",
         ),
     ),
-    custom = { _, classDef ->
-        !classDef.type.removePrefix(URT_UI_SCOPE).contains('/')
-    },
 )
 
 private data class ReplyFacepileDrawCall(
@@ -197,8 +191,8 @@ private fun Instruction.isDrawModifierCall(): Boolean {
     val reference = getReference<MethodReference>() ?: return false
     return reference.definingClass.startsWith("Landroidx/compose/ui/draw/") &&
         reference.returnType == MODIFIER_DESCRIPTOR &&
-        reference.parameterTypes.map(CharSequence::toString) ==
-            listOf(MODIFIER_DESCRIPTOR, FUNCTION1_DESCRIPTOR)
+        reference.parameterTypes.map(CharSequence::toString).filter(String::isObjectDescriptor).sorted() ==
+            listOf(MODIFIER_DESCRIPTOR, FUNCTION1_DESCRIPTOR).sorted()
 }
 
 /**
@@ -249,6 +243,8 @@ private fun Method.readsOneArrayListFieldFromParameter(): Boolean {
 }
 
 
+private fun List<String>.lazyItemKeyIndex(): Int = indexOfFirst { it == OBJECT_DESCRIPTOR || it == STRING_DESCRIPTOR }
+
 /**
  * Returns the argument index of the `Function3` content parameter for a static
  * `LazyListScope.item$default` call (2 for the 4-param shape through 12.50, 3 for the 5-param
@@ -259,13 +255,16 @@ private fun Instruction.lazyListItemContentParameterIndex(): Int? {
     val reference = getReference<MethodReference>() ?: return null
     val parameters = reference.parameterTypes.map(CharSequence::toString)
     if (reference.returnType != "V" || parameters.size !in 4..5) return null
-    if (!parameters[0].startsWith(LAZY_PACKAGE)) return null
-    if (parameters[1] != OBJECT_DESCRIPTOR && parameters[1] != STRING_DESCRIPTOR) return null
+    if (parameters.count { it.startsWith(LAZY_PACKAGE) } != 1) return null
     if (parameters.last() != INSETS_DESCRIPTOR) return null
-    val contentIndex = parameters.size - 2
-    if (parameters[contentIndex] != FUNCTION3_DESCRIPTOR) return null
-    if (parameters.size == 5 && parameters[2] != OBJECT_DESCRIPTOR) return null
-    return contentIndex
+    if (parameters.count { it == FUNCTION3_DESCRIPTOR } != 1) return null
+    // The rest are the key and, since 12.52, the content type.
+    if (parameters.lazyItemKeyIndex() < 0 ||
+        parameters.dropLast(1).any {
+            !it.startsWith(LAZY_PACKAGE) && it != FUNCTION3_DESCRIPTOR && it != OBJECT_DESCRIPTOR && it != STRING_DESCRIPTOR
+        }
+    ) return null
+    return parameters.indexOf(FUNCTION3_DESCRIPTOR)
 }
 
 private fun MethodReference.isComposeLambdaWrapperConstructor(): Boolean =
@@ -288,7 +287,9 @@ private fun List<Instruction>.isZeroKeyLazyItem(
     instruction: Instruction,
 ): Boolean {
     if (instruction.lazyListItemContentParameterIndex() == null) return false
-    val keyRegister = instruction.registersUsed.getOrNull(1) ?: return false
+    val reference = instruction.getReference<MethodReference>() ?: return false
+    val keyIndex = reference.parameterTypes.map(CharSequence::toString).lazyItemKeyIndex()
+    val keyRegister = instruction.registersUsed.getOrNull(keyIndex) ?: return false
     return resolveConstantOnCurrentPath(index, keyRegister) == 0
 }
 
@@ -456,7 +457,9 @@ private fun resolveReplyFacepileDrawCall(method: Method): ReplyFacepileDrawCall 
 
     val drawCall = instructions[drawCallIndex]
     val inputModifierRegister =
-        drawCall.registersUsed.firstOrNull()
+        drawCall.getReference<MethodReference>()?.let { reference ->
+            drawCall.argumentRegister(reference, reference.parameterTypes.map(CharSequence::toString).indexOf(MODIFIER_DESCRIPTOR))
+        }
             ?: throw PatchException(
                 "NewX reply facepile draw modifier call has no input modifier register: " +
                     drawCall,
@@ -551,8 +554,8 @@ private fun Method.timelineModuleLazyHelpers(): List<Method> {
                 }
                 val reference = instruction.getReference<MethodReference>() ?: continue
                 if (reference.definingClass.startsWith(LAZY_PACKAGE)) continue
-                val firstParameter = reference.parameterTypes.firstOrNull()?.toString() ?: continue
-                if (!firstParameter.startsWith(LAZY_PACKAGE)) continue
+                // The lazy scope is not always the first parameter: 12.57 passes the timeline model first.
+                if (reference.parameterTypes.none { it.toString().startsWith(LAZY_PACKAGE) }) continue
                 val signature =
                     "${reference.definingClass}->${reference.name}" +
                         "(${reference.parameterTypes.joinToString("")})${reference.returnType}"
@@ -570,21 +573,14 @@ private fun Method.timelineModuleLazyHelpers(): List<Method> {
     }
 }
 
-private fun resolveTimelineModuleDividerTargets(builderMethod: Method): List<TimelineModuleDividerTarget> {
+private fun timelineModuleDividerTargets(builderMethod: Method): List<TimelineModuleDividerTarget> {
     val candidateMethods = listOf(builderMethod) + builderMethod.timelineModuleLazyHelpers()
-    val targets =
-        candidateMethods.flatMap { candidate ->
-            val instructions = candidate.implementation?.instructions?.toList() ?: return@flatMap emptyList()
-            instructions.timelineModuleDividerItemIndices().map { callIndex ->
-                TimelineModuleDividerTarget(method = candidate, callIndex = callIndex)
-            }
+    return candidateMethods.flatMap { candidate ->
+        val instructions = candidate.implementation?.instructions?.toList() ?: return@flatMap emptyList()
+        instructions.timelineModuleDividerItemIndices().map { callIndex ->
+            TimelineModuleDividerTarget(method = candidate, callIndex = callIndex)
         }
-    if (targets.isEmpty()) {
-        throw PatchException(
-            "Expected at least one NewX timeline module divider item in $builderMethod",
-        )
     }
-    return targets
 }
 
 private fun patchTimelineModuleDividers(
@@ -593,9 +589,11 @@ private fun patchTimelineModuleDividers(
     val builder =
         requireExactlyOne(
             label = "NewX timeline module builder",
-            candidates = NewXTimelineModuleBuilderFingerprint.scopedMatchAllOrNull().orEmpty(),
+            // Other screens reuse the header key; only the timeline builder separates modules.
+            candidates = NewXTimelineModuleBuilderFingerprint.scopedMatchAllOrNull().orEmpty()
+                .filter { match -> timelineModuleDividerTargets(match.originalMethod).isNotEmpty() },
         )
-    val targets = resolveTimelineModuleDividerTargets(builder.originalMethod)
+    val targets = timelineModuleDividerTargets(builder.originalMethod)
     targets
         .groupBy { target -> "${target.method.definingClass}->${target.method.name}(${target.method.parameterTypes.joinToString("")})${target.method.returnType}" }
         .values
@@ -647,7 +645,6 @@ val newXHidePostDividersPatch =
     ) {
         unsupportedOnMount(default = false)
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val hidePostDividers =
             newXToggle(

@@ -6,13 +6,13 @@
 
 package app.crimera.patches.newx.misc.blur
 
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.bytecode.Target
 import app.crimera.bytecode.insertHook
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
-import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
@@ -39,12 +39,10 @@ import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 
-private const val HAZE_SCOPE = "Ldev/chrisbanes/haze/"
 private const val BOOLEAN_DESCRIPTOR = "Z"
 private const val RESOLVED_HAZE_BLUR_STYLE_LABEL = "ResolvedHazeBlurStyle(blurEnabled="
 
 private object ResolvedHazeBlurStyleFingerprint : Fingerprint(
-    definingClass = HAZE_SCOPE,
     name = "toString",
     returnType = "Ljava/lang/String;",
     parameters = emptyList(),
@@ -71,12 +69,12 @@ private fun resolveHazeBlurEnabledConstructor(
                     val field = instruction.getReference<FieldReference>() ?: return@flatMap emptyList()
                     if (field.toString() != blurEnabledField.toString()) return@flatMap emptyList()
                     val twoReg = instruction as? TwoRegisterInstruction ?: return@flatMap emptyList()
-                    if (!instructions.valueReachesRegister(-1, p0, index, twoReg.registerB)) {
+                    if (!method.provesParameterValue(index, twoReg.registerB, p0)) {
                         return@flatMap emptyList()
                     }
                     paramTypes.indices.filter { paramIdx ->
                         paramTypes[paramIdx] == BOOLEAN_DESCRIPTOR &&
-                            instructions.valueReachesRegister(-1, method.parameterRegister(paramIdx), index, twoReg.registerA)
+                            method.provesParameterValue(index, twoReg.registerA, method.parameterRegister(paramIdx))
                     }
                 }.distinct()
             if (matchedParamIndices.isEmpty()) return@mapNotNull null
@@ -145,7 +143,6 @@ val newXDisableBlurPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val disableBlur =
             newXToggle(
@@ -163,7 +160,7 @@ val newXDisableBlurPatch =
                     "NewX Haze resolved blur style model",
                     ResolvedHazeBlurStyleFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            val blurEnabledField = styleMatch.originalMethod.fieldForOutlinedToStringLabel(RESOLVED_HAZE_BLUR_STYLE_LABEL)
+            val blurEnabledField = styleMatch.originalMethod.fieldForToStringLabel(RESOLVED_HAZE_BLUR_STYLE_LABEL)
             val (ctorDef, blurEnabledParamIndex) =
                 resolveHazeBlurEnabledConstructor(styleMatch.originalClassDef, blurEnabledField)
             val (styleClass, ctorMethod) = ctorDef.resolveMutableMethodOwner("NewX mutable Haze blur style constructor")

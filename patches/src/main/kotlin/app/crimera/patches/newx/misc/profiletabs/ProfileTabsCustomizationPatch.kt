@@ -99,7 +99,6 @@ val customizeNewXProfileTabsPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
         dependsOn(newXExtensionPatch)
 
         newXCustomScreen(
@@ -244,7 +243,7 @@ private fun resolveProfileTabListTarget(): ProfileTabListTarget {
         throw PatchException("NewX profile tab list result is not moved with move-result-object: $method")
     }
     val listRegister = (resultInstruction as OneRegisterInstruction).registerA
-    val searchEnd = minOf(instructions.lastIndex, callIndex + 6)
+    val searchEnd = instructions.lastIndex
     val stopOpcodes =
         setOf(Opcode.THROW, Opcode.RETURN_VOID, Opcode.RETURN, Opcode.RETURN_WIDE, Opcode.RETURN_OBJECT)
     var consumerIndex: Int? = null

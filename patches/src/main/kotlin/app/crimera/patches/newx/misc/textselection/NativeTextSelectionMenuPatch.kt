@@ -6,6 +6,7 @@
 
 package app.crimera.patches.newx.misc.textselection
 
+import app.crimera.patches.newx.misc.inlineactions.findLiveParameterRegister
 import app.crimera.bytecode.Block
 import app.crimera.bytecode.RegisterLimit
 import app.crimera.bytecode.Target
@@ -15,7 +16,6 @@ import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
-import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
 import app.crimera.patches.newx.utils.Constants.COMPATIBILITY_NEW_X
@@ -358,11 +358,9 @@ private fun MutableMethod.requireActionModeAndMenuLiveAt(
     index: Int,
     label: String,
 ): Pair<Int, Int> {
-    val modeRegister = p0Register + 1
-    val menuRegister = p0Register + 2
-    if (!provesParameterValue(index, modeRegister, modeRegister) ||
-        !provesParameterValue(index, menuRegister, menuRegister)
-    ) {
+    val modeRegister = findLiveParameterRegister(index, p0Register + 1)
+    val menuRegister = findLiveParameterRegister(index, p0Register + 2)
+    if (modeRegister == null || menuRegister == null) {
         throw PatchException("NewX Compose $label clobbers ActionMode/Menu parameter before hook")
     }
     return modeRegister to menuRegister
@@ -446,7 +444,6 @@ val newXNativeTextSelectionMenuPatch =
     ) {
         unsupportedOnMount()
         compatibleWith(COMPATIBILITY_NEW_X)
-        category("NewX patches")
 
         val nativeTextSelectionMenu =
             newXToggle(

@@ -193,6 +193,10 @@ abstract class TimelineModelAccess {
         return null;
     }
 
+    boolean hasPaidPromotionDisclosure(Object disclosure) {
+        return false;
+    }
+
     boolean hasAiGeneratedDisclosure(Object disclosure) {
         return false;
     }

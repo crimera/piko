@@ -4,8 +4,8 @@ import app.crimera.bytecode.methodReference
 import app.crimera.patches.common.ApkScoped
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAll
-import app.crimera.patches.common.valueReachesRegister
 import app.crimera.patches.newx.misc.extension.newXExtensionPatch
+import app.crimera.patches.newx.misc.inlineactions.provesParameterValue
 import app.crimera.patches.newx.utils.Constants.TIMELINE_FILTER_DESCRIPTOR
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
@@ -52,7 +52,6 @@ private object TimelineItemsImmutableListConverterFingerprint : Fingerprint(
 )
 
 private object TimelinePostModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -60,7 +59,6 @@ private object TimelinePostModelFingerprint : Fingerprint(
 )
 
 private object TimelineModuleModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -68,7 +66,6 @@ private object TimelineModuleModelFingerprint : Fingerprint(
 )
 
 private object TimelineModuleItemModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelines/items/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
@@ -76,20 +73,15 @@ private object TimelineModuleItemModelFingerprint : Fingerprint(
 )
 
 private object VerticalConversationModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/timelinemodule/",
     name = "toString",
     returnType = STRING_DESCRIPTOR,
     parameters = emptyList(),
     filters = listOf(string("VerticalConversation(allTweetIds=")),
 )
 
-private object ClientEventInfoModelFingerprint : Fingerprint(
-    definingClass = "Lcom/x/models/",
-    name = "toString",
-    returnType = STRING_DESCRIPTOR,
-    parameters = emptyList(),
-    filters = listOf(string("ClientEventInfo(component=")),
-)
+// The onboarding thrift model shares the class name but has no entity token.
+private val clientEventInfoModelFingerprint
+    get() = toStringModelFingerprint("ClientEventInfo", "component", "entityToken")
 
 internal data class ModuleConstructorParam(
     val slotOffset: Int,
@@ -154,7 +146,7 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
     val moduleItemMatch = TimelineModuleItemModelFingerprint.requireSingle("timeline module-item model")
     val verticalConversationMatch =
         VerticalConversationModelFingerprint.requireSingle("vertical-conversation display model")
-    val clientEventInfoMatch = ClientEventInfoModelFingerprint.requireSingle("client-event-info model")
+    val clientEventInfoMatch = clientEventInfoModelFingerprint.requireSingle("client-event-info model")
 
     val postClass = postMatch.originalClassDef
     val moduleClass = moduleMatch.originalClassDef
@@ -214,7 +206,7 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
     val moduleDisplayTypeField = moduleMatch.fieldForToStringLabel(", displayType=")
     val moduleSortIndexField = moduleClass.requireSingleInstanceField("J", "timeline module sort index")
     val moduleEntryIdField =
-        moduleMatch.originalMethod.fieldForOutlinedToStringLabel(", entryId=").also { field ->
+        moduleMatch.originalMethod.fieldForToStringLabel(", entryId=").also { field ->
             if (field.type != STRING_DESCRIPTOR) {
                 throw PatchException("NewX timeline module entry ID field is not a String: $field")
             }
@@ -259,10 +251,10 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
                             val insn = moduleCtorInstructions[index]
                             if (insn.opcode !in INSTANCE_FIELD_WRITE_OPCODES) return@filter false
                             val twoReg = insn as? TwoRegisterInstruction ?: return@filter false
-                            if (twoReg.registerB != moduleCtorThis) return@filter false
                             val ref = insn.getReference<FieldReference>() ?: return@filter false
                             ref.definingClass == moduleClass.type &&
-                                moduleCtorInstructions.valueReachesRegister(-1, paramReg, index, twoReg.registerA)
+                                moduleConstructor.provesParameterValue(index, twoReg.registerB, moduleCtorThis) &&
+                                moduleConstructor.provesParameterValue(index, twoReg.registerA, paramReg)
                         },
                 )
             val fieldRef = moduleCtorInstructions[writeIndex].getReference<FieldReference>()!!
