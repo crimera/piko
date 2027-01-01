@@ -11,15 +11,13 @@ import app.morphe.extension.crimera.PikoUtils;
 
 public class DeveloperOptionsItem {
 
-    private long mobileConfigSpecifier;
-    private String universalName;
-    private String paramName;
-    private String universalId;
-    private String paramId;
+    private final long mobileConfigSpecifier;
+    private final String universalName;
+    private final String paramName;
+    private final String universalId;
+    private final String paramId;
+    private final String configId;
 
-    // This class is instantiated for every single MobileConfig flag check hooked by HookFlags
-    // (every feature-flag/A-B-test read anywhere in the app), so Class.forName is cached here -
-    // the class name is fixed, so re-resolving it fresh on every check is pure waste.
     private static volatile Class<?> universalIdHelperClassCache;
 
     public DeveloperOptionsItem(long mobileConfigSpecifier, String universalName, String paramName) {
@@ -29,15 +27,11 @@ public class DeveloperOptionsItem {
 
         this.universalId = this.getUniversalId(mobileConfigSpecifier);
         this.paramId = this.getParamId(mobileConfigSpecifier);
+        this.configId = universalId + "::" + paramId;
     }
 
     public DeveloperOptionsItem(long mobileConfigSpecifier) {
-        this.mobileConfigSpecifier = mobileConfigSpecifier;
-        this.universalName = "";
-        this.paramName = "";
-
-        this.universalId = this.getUniversalId(mobileConfigSpecifier);
-        this.paramId = this.getParamId(mobileConfigSpecifier);
+        this(mobileConfigSpecifier, "", "");
     }
 
     private Class<?> getUniversalIdHelperClass() throws Exception {
@@ -76,44 +70,24 @@ public class DeveloperOptionsItem {
         return mobileConfigSpecifier;
     }
 
-    public void setMobileConfigSpecifier(long mobileConfigSpecifier) {
-        this.mobileConfigSpecifier = mobileConfigSpecifier;
-    }
-
     public String getUniversalName() {
         return universalName;
-    }
-
-    public void setUniversalName(String universalName) {
-        this.universalName = universalName;
     }
 
     public String getParamName() {
         return paramName;
     }
 
-    public void setParamName(String paramName) {
-        this.paramName = paramName;
-    }
-
     public String getUniversalId() {
         return universalId;
-    }
-
-    public void setUniversalId(String universalId) {
-        this.universalId = universalId;
     }
 
     public String getParamId() {
         return paramId;
     }
 
-    public void setParamId(String paramId) {
-        this.paramId = paramId;
-    }
-
     public String getConfigId(){
-        return this.getUniversalId() + "::" + this.getParamId();
+        return configId;
     }
 
     @java.lang.Override

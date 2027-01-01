@@ -14,9 +14,9 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import app.morphe.extension.crimera.PikoUtils;
-import app.morphe.extension.instagram.entity.DeveloperOptions;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.entity.DeveloperOptionsItem;
 import app.morphe.extension.instagram.utils.Pref;
@@ -31,7 +31,8 @@ public class HookFlags {
     private static Map<String, Boolean> BOOL_FLAGS = new HashMap<>();
     private static Map<String, Long> LONG_FLAGS = new HashMap<>();
     private static volatile Map<String, Object> extendedFlags = java.util.Collections.emptyMap();
-    private static DeveloperOptions developerOptions = new DeveloperOptions();
+    // Instagram maps a specifier to its ID through a table fixed at build time, so an ID never changes.
+    private static final Map<Long, DeveloperOptionsItem> FLAG_IDS = new ConcurrentHashMap<>();
 
     private static final String PROFILE_SUGGESTIONS = "33903::2"; // ig_account_discovery_launcher::self_profile_chaining_enabled
     private static final String SEARCH_SUGGESTIONS = "130063::0"; // ig_su_in_search_null_state_fbid::is_enabled
@@ -236,10 +237,14 @@ public class HookFlags {
         }
     }
 
+    private static DeveloperOptionsItem flagIds(long specifier) {
+        return FLAG_IDS.computeIfAbsent(specifier, DeveloperOptionsItem::new);
+    }
+
     private static Object extendedOverride(long specifier) {
         Map<String, Object> overrides = extendedFlags;
         if (overrides.isEmpty()) return null;
-        return overrides.get(new DeveloperOptionsItem(specifier).getConfigId());
+        return overrides.get(flagIds(specifier).getConfigId());
     }
 
     public static Double handleDoubleFlags(long specifier) {
@@ -254,7 +259,7 @@ public class HookFlags {
 
     public static Boolean handleBoolFlags(long mobileConfigSpecifier) {
         try {
-            DeveloperOptionsItem developerOptionsItem = new DeveloperOptionsItem(mobileConfigSpecifier);
+            DeveloperOptionsItem developerOptionsItem = flagIds(mobileConfigSpecifier);
             String configId = developerOptionsItem.getConfigId();
             // Focus Lock can expire while Instagram is running, so leave the saved overrides intact.
             if (CAPTION_COMMENT_SHEET_FLAGS.contains(configId) && Pref.hideCommentButtons()) return false;
@@ -270,8 +275,9 @@ public class HookFlags {
     // mobileConfig has no dedicated int type, hence the integer-valued flags (counts, limits) are stored and returned.
     // as long instead of boolean
     public static Long handleLongFlags(long mobileConfigSpecifier) {
+        if (LONG_FLAGS.isEmpty()) return null;
         try {
-            DeveloperOptionsItem developerOptionsItem = new DeveloperOptionsItem(mobileConfigSpecifier);
+            DeveloperOptionsItem developerOptionsItem = flagIds(mobileConfigSpecifier);
             String universalId = developerOptionsItem.getUniversalId();
             Long universalFlag = LONG_FLAGS.getOrDefault(universalId, null);
             if(universalFlag!=null) return universalFlag;

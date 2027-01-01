@@ -337,9 +337,26 @@ public class FeatureFlagsTest {
 
     // Stand in for Instagram's ID lookup, using the high word as the test flag's group ID.
     public static class TestFlagIds {
+        static int lookups;
+
         public static int A00(long specifier) {
+            lookups++;
             return (int) (specifier >>> 32);
         }
+    }
+
+    @Test
+    public void repeatedReadsOfAFlagLookItsIdUpOnce() {
+        createHost();
+        loadSavedChoices();
+        // Integer flags skip the ID lookup until one of them has an override.
+        ReflectionHelpers.setStaticField(HookFlags.class, "LONG_FLAGS", Map.of("111509::17", 25L)); // ig_search_ta_nullstate_suggestions::android_max_recent_count
+        TestFlagIds.lookups = 0;
+        for (int i = 0; i < 3; i++) {
+            assertNull(HookFlags.handleBoolFlags(id(4242, 7)));
+            assertNull(HookFlags.handleLongFlags(id(4242, 7)));
+        }
+        assertEquals(1, TestFlagIds.lookups);
     }
 
     @Test
