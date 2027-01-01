@@ -42,6 +42,7 @@
     {"category":"reels","name":"Interested option in the reels menu","desc":"Disable and set Reels interest option layout to 1 to hide both Interested and Not interested in the redesigned overflow menu","code":"55922::2"},
     {"category":"reels","name":"Reels interest option layout","desc":"Set to 1 and disable Interested option in the reels menu to hide both feedback options in the redesigned overflow menu","code":"84236::0","type":"long"},
     {"category":"other","name":"QR code sharing","desc":"Also controls the QR code option in the post menu","code":"45023::0"},
+    {"category":"other","name":"Open the Threads install screen from shared posts","desc":"Disable to open Threads links from messages, feed, Stories and Reels in the browser when the Threads app isn't installed","code":"91330::0,91330::1,91330::2,91330::3"},
     {"category":"reels","name":"Hide Remix and Sequence in the reels menu","desc":"","code":"97046::0"},
     {"category":"feed","name":"Hide the unfollow option in the post menu","desc":"","code":"31983::10"},
     {"category":"feed","name":"Favorites option in the post menu","desc":"","code":"40597::31"},
