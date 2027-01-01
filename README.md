@@ -43,15 +43,15 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 ## ⚙️ Patch Details
 
 <!-- PATCHES_START -->
-> **[v3.14.0-dev.3](https://github.com/crimera/piko/releases/tag/v3.14.0-dev.3)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;130 patches total
+> **[v3.14.0-dev.4](https://github.com/crimera/piko/releases/tag/v3.14.0-dev.4)**&nbsp;&nbsp;•&nbsp;&nbsp;`dev`&nbsp;&nbsp;•&nbsp;&nbsp;131 patches total
 <details>
-<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;57 patches</summary>
+<summary>📦 NewX&nbsp;&nbsp;•&nbsp;&nbsp;58 patches</summary>
 <br>
 
 **🎯 Supported versions:**
 
-| 12.48.1-prod.01 | 12.49.0-prod.01 | 12.50.0-prod.01 | 12.53.0-prod.01 | 12.54.2-prod.01 | 12.54.3-prod.01 | 🧪&nbsp;12.57.0-alpha.02 |
-| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 12.48.1-prod.01 | 12.49.0-prod.01 | 12.50.0-prod.01 | 12.53.0-prod.01 | 12.54.2-prod.01 | 12.54.3-prod.01 | 12.54.4-prod.01 | 🧪&nbsp;12.57.0-alpha.02 | 🧪&nbsp;12.58.0-alpha.01 |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 
 | 💊&nbsp;Patch | 📜&nbsp;Description | ⚙️&nbsp;Options |
 |----------|----------------|-----------|
@@ -106,6 +106,7 @@ java -jar cli.jar patch --patches piko.mpp input.apkm
 | [NewX: Set default media tab](#newx-set-default-media-tab) | Lets you choose the default sub-tab (Photos or Videos) for the NewX profile media tab. |  |
 | [NewX: Set default profile post sorting](#newx-set-default-profile-post-sorting) | Lets you choose whether profile posts open sorted by the most recent or popular posts. |  |
 | [NewX: Set default reply sorting](#newx-set-default-reply-sorting) | Lets you choose the default reply sorting order for NewX post detail. |  |
+| [NewX: Show Screenshot first in share sheet](#newx-show-screenshot-first-in-share-sheet) | Moves the Screenshot button to the start of the share sheet's action row. |  |
 | [NewX: Show poll results](#newx-show-poll-results) | Adds an option to show NewX poll results without voting. |  |
 | [NewX: Show sensitive media](#newx-show-sensitive-media) | Shows sensitive and age-restricted media without confirmation in NewX. |  |
 | [NewX: Theme](#newx-theme) | Chooses between the original NewX colors and the Material You, high-contrast, and Dim themes. |  |
