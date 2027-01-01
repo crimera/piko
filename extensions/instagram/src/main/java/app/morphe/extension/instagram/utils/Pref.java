@@ -423,6 +423,10 @@ public class Pref {
         return SharedPref.getBooleanPref(Settings.FOLLOW_LIST_NON_FOLLOWER_BADGE);
     }
 
+    public static boolean followListDiffTabs() {
+        return SettingsStatus.followListDiffTabs && SharedPref.getBooleanPref(Settings.FOLLOW_LIST_DIFF_TABS);
+    }
+
     public static boolean disableStoryFlipping() {
         return SharedPref.getBooleanPref(Settings.DISABLE_STORY_FLIPPING);
     }

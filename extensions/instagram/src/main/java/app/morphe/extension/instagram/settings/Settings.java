@@ -57,6 +57,7 @@ public class Settings {
     public static final BooleanSetting FOLLOW_BACK_INDICATOR = new BooleanSetting("follow_back_indicator", true, NOT_REQUIRED);
     public static final BooleanSetting FOLLOW_BACK_COLOR_INDICATOR = new BooleanSetting("follow_back_color_indicator", true, NOT_REQUIRED);
     public static final BooleanSetting FOLLOW_LIST_NON_FOLLOWER_BADGE = new BooleanSetting("follow_list_non_follower_badge", true, NOT_REQUIRED);
+    public static final BooleanSetting FOLLOW_LIST_DIFF_TABS = new BooleanSetting("follow_list_diff_tabs", true, NOT_REQUIRED);
     public static final BooleanSetting VIEW_STORY_MENTIONS = new BooleanSetting("view_story_mentions", true, REQUIRED);
     public static final BooleanSetting DISABLE_STORY_FLIPPING = new BooleanSetting("disable_story_flipping", false, NOT_REQUIRED);
     public static final BooleanSetting DISABLE_STORY_SWIPE_UP_REPLY = new BooleanSetting("disable_story_swipe_up_reply", false, NOT_REQUIRED);

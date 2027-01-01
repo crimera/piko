@@ -201,6 +201,12 @@ public class ScreenBuilder {
                     str("piko_follow_list_non_follower_badge_desc"),
                     Settings.FOLLOW_LIST_NON_FOLLOWER_BADGE));
         }
+        if (SettingsStatus.followListDiffTabs) {
+            screen.addPreference(helper.switchPreference(
+                    str("piko_follow_diff_tabs"),
+                    str("piko_follow_diff_tabs_desc"),
+                    Settings.FOLLOW_LIST_DIFF_TABS));
+        }
     }
 
     private void buildPostsSection() {
