@@ -42,6 +42,7 @@
     {"category":"other","name":"QR code sharing","desc":"Also controls the QR code option in the post menu","code":"45023::0"},
     {"category":"reels","name":"Hide Remix and Sequence in the reels menu","desc":"","code":"97046::0"},
     {"category":"feed","name":"Hide the unfollow option in the post menu","desc":"","code":"31983::10"},
+    {"category":"feed","name":"Tap a comment to reply","desc":"Disable to reply only with the Reply button","code":"98365::0"},
     {"category":"feed","name":"Favorites option in the post menu","desc":"","code":"40597::31"},
     {"category":"reels","name":"Reels auto-scroll","desc":"Disabling also hides the menu option unless clips_tab in ig_android_long_press is set to auto_scroll","code":"83371::0"},
     {"category":"messages","name":"Simplified DM inbox navigation","desc":"Replaces the search bar with a header search icon","code":"94528::0"},

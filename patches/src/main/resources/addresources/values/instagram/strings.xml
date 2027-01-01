@@ -663,6 +663,8 @@
     <string name="piko_rec_flag_45023_0_desc" formatted="false">"Also controls the QR code option in the post menu"</string>
     <string name="piko_rec_flag_97046_0_name" formatted="false">"Hide Remix and Sequence in the reels menu"</string>
     <string name="piko_rec_flag_31983_10_name" formatted="false">"Hide the unfollow option in the post menu"</string>
+    <string name="piko_rec_flag_98365_0_name" formatted="false">"Tap a comment to reply"</string>
+    <string name="piko_rec_flag_98365_0_desc" formatted="false">"Disable to reply only with the Reply button"</string>
     <string name="piko_rec_flag_40597_31_name" formatted="false">"Favorites option in the post menu"</string>
     <string name="piko_rec_flag_72006_9_name" formatted="false">"Fullscreen option in the redesigned reels menu"</string>
     <string name="piko_rec_flag_83371_0_name" formatted="false">"Reels auto-scroll"</string>
