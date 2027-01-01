@@ -8,7 +8,6 @@ package app.crimera.patches.instagram.misc.dm
 
 import app.crimera.patches.instagram.entity.decoder.USER_MODEL_CLASS_NAME
 import app.crimera.patches.instagram.entity.directItem.directItemEntity
-import app.crimera.patches.instagram.entity.userdata.userDataEntity
 import app.crimera.patches.instagram.misc.settings.settingsPatch
 import app.crimera.patches.instagram.utils.Constants.COMPATIBILITY_INSTAGRAM
 import app.crimera.patches.instagram.utils.Constants.PATCHES_DESCRIPTOR
@@ -17,6 +16,7 @@ import app.crimera.patches.instagram.utils.enableSettings
 import app.crimera.patches.instagram.utils.typeReference
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.InstructionLocation.MatchAfterImmediately
+import app.morphe.patcher.InstructionLocation.MatchAfterWithin
 import app.morphe.patcher.extensions.InstructionExtensions.addInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -75,7 +75,7 @@ val makeEphemeralPermanentPatch =
         default = true,
     ) {
         compatibleWith(COMPATIBILITY_INSTAGRAM)
-        dependsOn(settingsPatch, enableSaveOptionPatch, directItemEntity, userDataEntity)
+        dependsOn(settingsPatch, enableSaveOptionPatch, directItemEntity)
         execute {
 
             suppressEphemeralMediaReceipts()
@@ -152,6 +152,48 @@ private fun ephemeralMediaReceiptProducerFingerprint(eventType: String) = Finger
     ),
 )
 
+// Unread check of a photo or video message: not sent by the viewer, never seen, and with media.
+// Instagram inlines it into the chat's unread state, the inbox row and the message list.
+private fun ephemeralMediaUnreadFingerprint(itemType: String, mediaType: String) = Fingerprint(
+    filters = listOf(
+        // Whether the viewer sent the message.
+        methodCall(opcode = Opcode.INVOKE_STATIC, parameters = listOf(itemType, "Ljava/lang/String;"), returnType = "Z"),
+        opcode(Opcode.MOVE_RESULT, MatchAfterImmediately()),
+        opcode(Opcode.IF_NEZ, MatchAfterImmediately()),
+        // Seen count.
+        fieldAccess(opcode = Opcode.IGET, definingClass = mediaType, type = "I", location = MatchAfterWithin(3)),
+        opcode(Opcode.IF_NEZ, MatchAfterImmediately()),
+        fieldAccess(opcode = Opcode.IGET_OBJECT, definingClass = mediaType, location = MatchAfterImmediately()),
+    ),
+)
+
+private fun treatViewedEphemeralMediaAsRead(unseenReference: MethodReference) {
+    val mediaType = EphemeralMediaJsonParserFingerprint.instructionMatches[2].fieldReference.definingClass
+    val matches = ephemeralMediaUnreadFingerprint(unseenReference.definingClass, mediaType).matchAll()
+    if (matches.none {
+            it.originalMethod.definingClass == unseenReference.definingClass && it.originalMethod.name == unseenReference.name
+        }
+    ) {
+        throw PatchException("Unread predicate does not inspect the ephemeral seen count")
+    }
+
+    matches.forEach {
+        val (itemRegister, viewerIdRegister) = it.instructionMatches[0].instruction.registersUsed
+        val result = it.instructionMatches[1]
+        val sentRegister = result.instruction.registersUsed.single()
+        if (sentRegister > 15 || sentRegister == itemRegister || sentRegister == viewerIdRegister) {
+            throw PatchException("Unexpected registers in the ephemeral unread check")
+        }
+        it.method.addInstructions(
+            result.index + 1,
+            """
+            invoke-static {v$sentRegister, v$itemRegister, v$viewerIdRegister}, $EXTENSION->isSentOrViewed(ZLjava/lang/Object;Ljava/lang/String;)Z
+            move-result v$sentRegister
+            """.trimIndent(),
+        )
+    }
+}
+
 private fun suppressEphemeralMediaReceipts() {
     val eventType = EphemeralMediaSeenReceiptFingerprint.instructionMatches.first().typeReference
     val producerMatch = ephemeralMediaReceiptProducerFingerprint(eventType).match()
@@ -176,23 +218,7 @@ private fun suppressEphemeralMediaReceipts() {
     ).registersUsed.first()
     if (itemRegister > 15 || sessionRegister > 15) throw PatchException("Receipt arguments require range invoke")
 
-    val unseen = Fingerprint(
-        definingClass = unseenReference.definingClass,
-        name = unseenReference.name,
-        returnType = "Z",
-        parameters = listOf(USER_MODEL_CLASS_NAME),
-    ).method
-    unseen.addInstructions(
-        0,
-        """
-        invoke-static {p0, p1}, $EXTENSION->wasEphemeralMediaViewed(Ljava/lang/Object;Ljava/lang/Object;)Z
-        move-result t0
-        if-eqz t0, :piko_native_unread
-        const/4 t0, 0x0
-        return t0
-        """.trimIndent(),
-        ExternalLabel("piko_native_unread", unseen.getInstruction(0)),
-    )
+    treatViewedEphemeralMediaAsRead(unseenReference)
 
     // Stop before enqueueing: returning from the network handler would leave its queued task unfinished.
     producer.addInstructions(

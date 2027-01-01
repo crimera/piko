@@ -11,7 +11,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import app.morphe.extension.crimera.PikoUtils;
 import app.morphe.extension.instagram.entity.DirectItem;
-import app.morphe.extension.instagram.entity.UserData;
 import app.morphe.extension.instagram.utils.Pref;
 import app.morphe.extension.shared.Logger;
 import com.instagram.common.session.UserSession;
@@ -35,10 +34,11 @@ public class EphemeralMediaPatch {
         return true;
     }
 
-    public static boolean wasEphemeralMediaViewed(Object item, Object viewer) {
-        if (!MAKE_EPHEMERAL_MEDIA_PERMANENT) return false;
+    /** Replaces "sent by the viewer" in Instagram's unread checks, which skip the viewer's own messages. */
+    public static boolean isSentOrViewed(boolean sentByViewer, Object item, String viewerId) {
+        if (sentByViewer || !MAKE_EPHEMERAL_MEDIA_PERMANENT) return sentByViewer;
         try {
-            String key = localReadKey(new UserData(viewer).getUserId(), item);
+            String key = localReadKey(viewerId, item);
             SharedPreferences preferences = localReadPreferences();
             return key != null && preferences != null && preferences.getBoolean(key, false);
         } catch (Exception ignored) {
