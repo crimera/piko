@@ -71,6 +71,15 @@ internal object Groups {
             order = 160,
         )
 
+    val EXPLORE =
+        SettingsGroupMetadata(
+            id = "newx.timeline.explore",
+            titleResourceName = "piko_newx_group_explore_title",
+            summaryResourceName = "piko_newx_group_explore_summary",
+            iconResourceName = "ic_vector_search_stroke",
+            order = 170,
+        )
+
     val FOR_YOU_FILTERING =
         SettingsGroupMetadata(
             id = "newx.timeline.for_you_filtering",
