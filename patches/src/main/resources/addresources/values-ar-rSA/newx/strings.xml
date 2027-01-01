@@ -32,6 +32,8 @@
     <string name="piko_newx_hide_post_dividers_summary">يزيل فواصل التقسيم بين المنشورات وردود المحادثات في خطوطّ X الزمنيّة</string>
     <string name="piko_newx_filter_promoted_posts_title">تصفية المنشورات المُروَّجة</string>
     <string name="piko_newx_filter_promoted_posts_summary">يزيل المنشورات المُروَّجة ووحدات الخطّ الزمنيّ</string>
+    <string name="piko_newx_hide_paid_partnerships_title">إخفاء الشراكات المدفوعة</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">يزيل المنشورات المصنفة كشراكات مدفوعة من الخطوطّ الزمنيّة والردود. ومع ذلك، فإن فتح منشور مباشرة يظهره</string>
     <string name="piko_newx_hide_who_to_follow_title">إخفاء من يجب متابعته</string>
     <string name="piko_newx_hide_who_to_follow_summary">يزيل أقسام المستخدمين الموصى بها من الخطوطّ الزمنيّة وصفحات الملفات الشخصيّة</string>
     <string name="piko_newx_hide_discover_more_title">إخفاء اكتشف المزيد</string>
@@ -44,15 +46,15 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">يخفي زري تابِع و رسالة اللذين يظهران بجانب أسماء كاتبي المنشورات في تفاصيل المنشور</string>
     <string name="piko_newx_native_text_selection_menu_title">قائمة تحديد النص الأصلية</string>
     <string name="piko_newx_native_text_selection_menu_summary">يستخدم قائمة تحديد النص العائمة الأصلية لـ Android مع إجراءات النظام والنص من طرف ثالث</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">إخفاء المنشورات المولّدة بالذكاء الاصطناعي</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">يخفي منشورات محددة مولّدة بالذكاء الاصطناعي من خطوطّ X الزمنيّة</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">إخفاء المنشورات المصنفة بواسطة الذكاء الاصطناعي</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">يستخدم Piko فقط تسميات X ولا يكتشف الذكاء الاصطناعي بنفسه. ستظل المنشورات التي تم إنشاؤها بواسطة الذكاء الاصطناعي والتي لا تحتوي على تسمية من المؤلف أو X ظاهرة. حدد جميع الخيارات لإخفاء كل منشور معنون.</string>
     <string name="piko_newx_hide_grok_title">إخفاء أزرار Grok</string>
     <string name="piko_newx_hide_grok_summary">يخفي أزرار Grok من المنشورات، تفاصيل المنشور، ورؤوس الملفات الشخصيّة</string>
     <string name="piko_newx_hide_profile_grok_button_title">إخفاء زر Grok الملف الشخصي</string>
     <string name="piko_newx_hide_profile_grok_button_summary">يزيل زر Grok من أعلى الملف الشخصي</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">محدّدة من المستخدم</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">مكتشَفة تلقائيًا</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">مصدر الذكاء الاصطناعي غير محدد</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">مصنّف من قبل المؤلف</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">اكتشفت من بيانات تعريف الوسائط</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">مصادر أخرى أو غير معروفة</string>
     <string name="piko_newx_show_sensitive_media_title">عرض المحتوى الحسّاس</string>
     <string name="piko_newx_show_sensitive_media_summary">يعرض المحتوى الحسّاس والمقيد بالسن دون طلب تأكيد</string>
     <string name="piko_newx_show_poll_results_title">عرض نتائج الاستطلاع دون تصويت</string>
@@ -503,6 +505,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">تنظيم المنشورات في مجلدات العلامات المرجعية المحلية بدون Premium</string>
     <string name="piko_newx_bookmark_folders_title">مجلدات العلامات المرجعية</string>
     <string name="piko_newx_bookmark_folders_summary">اضغط مطولًا على أيقونة العلامة المرجعية في أي منشور لتنظيمها في المجلدات المحلية.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">المزامنة مع علامات X المرجعية</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">التنزيل التلقائي للوسائط المحفوظة</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">يقوم بتنزيل الوسائط تلقائيًا بعد حفظ منشور في مجلد، أو يفتح محدّد الوسائط إذا كان لديه عناصر متعددة.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">عرض في القائمة الجانبية</string>

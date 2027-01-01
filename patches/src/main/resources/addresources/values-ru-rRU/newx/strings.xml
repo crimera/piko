@@ -32,6 +32,8 @@
     <string name="piko_newx_hide_post_dividers_summary">Убирает в лентах NewX разделители между постами и между ответами в ветках</string>
     <string name="piko_newx_filter_promoted_posts_title">Фильтровать продвигаемые посты</string>
     <string name="piko_newx_filter_promoted_posts_summary">Убирает из ленты продвигаемые посты и блоки</string>
+    <string name="piko_newx_hide_paid_partnerships_title">Скрыть посты с платным сотрудничеством</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">Убирает из лент и ответов посты с пометкой о платном сотрудничестве, но показывает их, если открыть напрямую</string>
     <string name="piko_newx_hide_who_to_follow_title">Скрыть «Кого читать»</string>
     <string name="piko_newx_hide_who_to_follow_summary">Убирает блоки рекомендуемых пользователей из лент и со страниц профилей</string>
     <string name="piko_newx_hide_discover_more_title">Скрыть рекомендации под постом</string>
@@ -44,15 +46,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Скрывает кнопки «Читать» и «Сообщение» рядом с автором на экране поста</string>
     <string name="piko_newx_native_text_selection_menu_title">Системное меню выделения текста</string>
     <string name="piko_newx_native_text_selection_menu_summary">Использует стандартное всплывающее меню выделения текста Android с действиями системы и сторонних приложений</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Скрыть посты, созданные ИИ</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">Скрывает из лент NewX выбранные категории постов, созданных ИИ</string>
     <string name="piko_newx_hide_grok_title">Скрыть кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Убирает кнопки Grok из постов, с экрана поста и из шапки профиля</string>
     <string name="piko_newx_hide_profile_grok_button_title">Скрыть кнопку Grok в профиле</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Убирает кнопку Grok из шапки профиля</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">Отмеченные пользователями</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Определённые автоматически</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Источник ИИ не определён</string>
     <string name="piko_newx_show_sensitive_media_title">Показывать медиа деликатного характера</string>
     <string name="piko_newx_show_sensitive_media_summary">Показывает медиа деликатного характера и с возрастными ограничениями без подтверждения</string>
     <string name="piko_newx_show_poll_results_title">Показывать результаты опросов без голосования</string>

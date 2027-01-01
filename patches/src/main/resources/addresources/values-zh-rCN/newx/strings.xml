@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">隐藏帖子详情页中用于关注作者或给作者发私信的按钮</string>
     <string name="piko_newx_native_text_selection_menu_title">原生文本选择菜单</string>
     <string name="piko_newx_native_text_selection_menu_summary">使用 Android 的原生浮动文本选择菜单和第三方文本操作</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">隐藏 AI 生成的帖子</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">在 NewX 时间线中隐藏符合所选条件的 AI 生成帖子</string>
     <string name="piko_newx_hide_grok_title">隐藏 Grok 按钮</string>
     <string name="piko_newx_hide_grok_summary">隐藏帖子、帖子详情页和个人资料页顶部的 Grok 按钮</string>
     <string name="piko_newx_hide_profile_grok_button_title">隐藏个人资料页面中的 Grok 按钮</string>
     <string name="piko_newx_hide_profile_grok_button_summary">从个人资料页面的标题栏中移除 Grok 按钮</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">用户标记</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">自动检测</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">AI 来源未识别</string>
     <string name="piko_newx_show_sensitive_media_title">显示敏感媒体</string>
     <string name="piko_newx_show_sensitive_media_summary">无需确认即可查看敏感媒体和有年龄限制的媒体</string>
     <string name="piko_newx_show_poll_results_title">无需投票即可查看结果</string>

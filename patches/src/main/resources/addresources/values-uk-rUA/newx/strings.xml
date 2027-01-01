@@ -43,15 +43,10 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Приховує кнопки «Читати» та «Повідомлення», що відображаються для авторів під час перегляду допису</string>
     <string name="piko_newx_native_text_selection_menu_title">Системне меню виділення тексту</string>
     <string name="piko_newx_native_text_selection_menu_summary">Використовує стандартне плаваюче меню виділення тексту Android із системними та сторонніми діями з текстом</string>
-    <string name="piko_newx_hide_ai_generated_posts_title">Приховати дописи, створені ШІ</string>
-    <string name="piko_newx_hide_ai_generated_posts_summary">Приховує вибрані дописи, створені ШІ, зі стрічок NewX</string>
     <string name="piko_newx_hide_grok_title">Приховати кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Прибирає кнопки Grok із дописів, сторінок перегляду дописів і шапок профілів</string>
     <string name="piko_newx_hide_profile_grok_button_title">Приховати кнопку Grok у профілі</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Прибирає кнопку Grok із заголовків профілю</string>
-    <string name="piko_newx_hide_ai_generated_posts_user_marked">Позначені користувачами</string>
-    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Виявлені автоматично</string>
-    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Джерело ШІ не визначено</string>
     <string name="piko_newx_show_sensitive_media_title">Показувати чутливий медіавміст</string>
     <string name="piko_newx_show_sensitive_media_summary">Показує чутливий медіавміст і вміст із віковими обмеженнями без підтвердження</string>
     <string name="piko_newx_show_poll_results_title">Показувати результати опитувань без голосування</string>
