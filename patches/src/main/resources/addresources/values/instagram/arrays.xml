@@ -15,6 +15,20 @@
         <item>timeleft</item>
     </string-array>
 
+    <string-array name="piko_array_story_tray_order">
+        <item>@string/piko_array_default</item>
+        <item>@string/piko_array_newest_first</item>
+        <item>@string/piko_array_oldest_first</item>
+        <item>@string/piko_array_close_friends_first</item>
+    </string-array>
+
+    <string-array name="piko_array_story_tray_order_val">
+        <item>default</item>
+        <item>newest</item>
+        <item>oldest</item>
+        <item>close_friends</item>
+    </string-array>
+
     <string-array name="piko_array_focus_lock_duration">
         <item>@string/piko_focus_lock_duration_1_minute</item>
         <item>@string/piko_focus_lock_duration_5_minutes</item>

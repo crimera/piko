@@ -59,6 +59,16 @@ public class UserData extends Entity {
         return null;
     }
 
+    /** Waits for the response. */
+    public static UserData fetchByUsername(UserSession session, String username) throws Exception {
+        return new UserData(fetchProfileUserByUsername(session, username));
+    }
+
+    private static Object fetchProfileUserByUsername(UserSession session, String username) {
+        // Replaced with a copy of the same request that takes a username.
+        return null;
+    }
+
     public ImageUrl getLowResProfilePicture() throws Exception {
         String url = (String) modelValue("profile_pic_url");
         if (url == null || url.isEmpty()) return null;

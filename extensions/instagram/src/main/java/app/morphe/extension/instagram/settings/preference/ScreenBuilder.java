@@ -18,6 +18,7 @@ import app.morphe.extension.crimera.sharedPreference.SharedPref;
 import app.morphe.extension.instagram.constants.Constants;
 import app.morphe.extension.instagram.patches.Links;
 import app.morphe.extension.instagram.patches.devFlags.RecommendedFlags;
+import app.morphe.extension.instagram.patches.story.StoryTrayOrder;
 import app.morphe.extension.instagram.settings.BooleanSetting;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.SettingsStatus;
@@ -347,6 +348,16 @@ public class ScreenBuilder {
     private void buildStorySection() {
         if (!SettingsStatus.storySection()) return;
 
+        if (SettingsStatus.storyTrayOrder) {
+            screen.addPreference(helper.listPreference(
+                    str("piko_story_tray_order"),
+                    str("piko_story_tray_order_desc"),
+                    Settings.STORY_TRAY_ORDER));
+            screen.addPreference(helper.editTextPreference(
+                    str("piko_story_tray_pinned_accounts"),
+                    StoryTrayOrder.pinnedAccountsSummary(Pref.storyTrayPinnedAccounts()),
+                    Settings.STORY_TRAY_PINNED_ACCOUNTS));
+        }
         if (SettingsStatus.viewStoryMentions) {
             screen.addPreference(helper.switchPreference(
                     str("piko_view_story_mentions"), "", Settings.VIEW_STORY_MENTIONS));

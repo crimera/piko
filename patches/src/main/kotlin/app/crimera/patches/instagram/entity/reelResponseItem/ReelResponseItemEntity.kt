@@ -12,6 +12,8 @@ import app.crimera.utils.changeFirstString
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.patch
 
+internal const val REEL_RESPONSE_ITEM_INTF = "Lcom/instagram/model/reels/ReelResponseItemIntf;"
+
 val reelResponseItemEntity =
     patch(
         description = "This patch is used for decoding obfuscated code of ReelResponseItem class",
@@ -19,7 +21,7 @@ val reelResponseItemEntity =
         dependsOn(decoderEntity)
         execute {
             // The tray also accepts immutable Pando items, which store these values differently.
-            val methods = classDefBy("Lcom/instagram/model/reels/ReelResponseItemIntf;").methods
+            val methods = classDefBy(REEL_RESPONSE_ITEM_INTF).methods
             fun getter(returnType: String) = methods.single {
                 it.parameterTypes.isEmpty() && it.returnType == returnType
             }.name
@@ -30,5 +32,10 @@ val reelResponseItemEntity =
             GetMediaCountExtensionFingerprint.changeFirstString(
                 ReelMediaCountFingerprint.originalMethod.name,
             )
+            GetLatestReelMediaExtensionFingerprint.changeFirstString(LatestReelMediaFingerprint.originalMethod.name)
+            GetExpiringAtExtensionFingerprint.changeFirstString(ExpiringAtFingerprint.originalMethod.name)
+            GetMediaIdsExtensionFingerprint.changeFirstString(MediaIdsFingerprint.originalMethod.name)
+            GetSeenExtensionFingerprint.changeFirstString(SeenFingerprint.originalMethod.name)
+            HasBestiesMediaExtensionFingerprint.changeFirstString(HasBestiesMediaFingerprint.originalMethod.name)
         }
     }

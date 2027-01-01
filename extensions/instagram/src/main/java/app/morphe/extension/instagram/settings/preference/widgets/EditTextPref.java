@@ -17,6 +17,7 @@ import android.view.ViewGroup;
 import android.widget.EditText;
 import java.util.Arrays;
 import app.morphe.extension.instagram.patches.Links;
+import app.morphe.extension.instagram.patches.story.StoryTrayOrder;
 import app.morphe.extension.instagram.settings.Settings;
 import app.morphe.extension.instagram.settings.preference.PreferenceHelper;
 
@@ -81,6 +82,9 @@ public class EditTextPref extends EditTextPreference {
                 String summary = value;
                 if (Settings.CUSTOM_SHARING_DOMAIN.key.equals(preference.getKey())) {
                     summary = Links.customSharingDomainSummary(summary);
+                } else if (Settings.STORY_TRAY_PINNED_ACCOUNTS.key.equals(preference.getKey())) {
+                    summary = StoryTrayOrder.pinnedAccountsSummary(summary);
+                    StoryTrayOrder.onPinnedAccountsSaved();
                 }
                 preference.setSummary(summary);
                 return true;

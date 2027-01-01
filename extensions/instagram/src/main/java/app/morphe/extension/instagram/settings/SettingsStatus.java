@@ -122,11 +122,15 @@ public class SettingsStatus {
     }
     public static boolean customiseStoryRingSize = false;
     public static void customiseStoryRingSize() { customiseStoryRingSize = true; }
+    public static boolean storyTrayOrder = false;
+    public static void storyTrayOrder() {
+        storyTrayOrder = true;
+    }
 
     public static boolean storySection() {
         return customiseStoryTimestamp || viewStoryMentions
                 || disableStoryFlipping || disableStorySwipeUpReply
-                || loopStory || customiseStoryRingSize;
+                || loopStory || customiseStoryRingSize || storyTrayOrder;
     }
 
     //Links section.
@@ -366,6 +370,7 @@ public class SettingsStatus {
         PATCH_STATUS_BY_TITLE.put(str("piko_follow_back_indicator"), SettingsStatus.followBackIndicator);
         PATCH_STATUS_BY_TITLE.put(str("piko_disable_discover_people"), SettingsStatus.disableDiscoverPeople);
         PATCH_STATUS_BY_TITLE.put(str("piko_customise_story_ring_size"), SettingsStatus.customiseStoryRingSize);
+        PATCH_STATUS_BY_TITLE.put(str("piko_story_tray_order"), SettingsStatus.storyTrayOrder);
 
         PATCH_STATUS_BY_TITLE.put(str("piko_app_icon"), SettingsStatus.changeAppIcon);
         PATCH_STATUS_BY_TITLE.put(str("piko_change_like_animation"), SettingsStatus.changeLikeAnimation);

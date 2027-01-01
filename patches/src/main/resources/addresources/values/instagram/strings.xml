@@ -247,6 +247,10 @@
     <string name="piko_disable_story_swipe_up_reply">Disable swipe-up quick reactions</string>
     <string name="piko_loop_story">Loop story</string>
     <string name="piko_loop_story_desc">Replay the current story when it ends</string>
+    <string name="piko_story_tray_order">Story tray order</string>
+    <string name="piko_story_tray_order_desc">Your own story stays first and seen stories stay after unseen ones. Close friends first moves up accounts that shared a story with their close friends (green ring). It does not use your own close friends list. Refresh the feed to see a change.</string>
+    <string name="piko_story_tray_pinned_accounts">Pinned accounts</string>
+    <string name="piko_story_tray_pinned_accounts_desc">Usernames separated by commas. Their stories come right after your own, even when you have seen them. Muted accounts stay at the end.</string>
 
     <!-- Download Media Section -->
     <string name="piko_category_download_media">Download media</string>
@@ -408,6 +412,9 @@
     <string name="piko_array_detailed_timestamp">Detailed timestamp (Weekday/Month/Date/Hour/Minute/Second)</string>
     <string name="piko_array_post_time">Post time (Hour/Minute/Second)</string>
     <string name="piko_array_time_left">Time left (Hour/Minute/Second left)</string>
+    <string name="piko_array_newest_first">Newest first</string>
+    <string name="piko_array_oldest_first">Oldest first</string>
+    <string name="piko_array_close_friends_first">Close friends first</string>
 
     <string name="piko_array_recmd_flag_state_enable">Enable</string>
     <string name="piko_array_recmd_flag_state_disable">Disable</string>
