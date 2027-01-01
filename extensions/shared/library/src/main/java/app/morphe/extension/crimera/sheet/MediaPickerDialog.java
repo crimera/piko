@@ -513,6 +513,7 @@ public final class MediaPickerDialog {
         }
 
         downloadButton.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             SheetTheme.log(() ->
                     LOG_PREFIX + "download button tapped selectionMode=" + isSelectionMode[0] +
                             " selected=" + selectedIndices
@@ -905,6 +906,7 @@ public final class MediaPickerDialog {
             Listener<?> listener
     ) {
         itemView.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             SheetTheme.log(() ->
                     LOG_PREFIX + "item[" + selectedIndex + "] tapped selectionMode=" +
                             isSelectionMode[0]

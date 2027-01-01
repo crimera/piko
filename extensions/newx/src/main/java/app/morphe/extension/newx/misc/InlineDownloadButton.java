@@ -11,6 +11,8 @@ import android.app.Application;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.net.Uri;
+import android.view.HapticFeedbackConstants;
+import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -139,20 +141,27 @@ public final class InlineDownloadButton {
         if (!isDownloadAction(action)) return false;
 
         try {
-            Context context = NewXUtils.findUsableActivity(null);
+            Activity activity = NewXUtils.findUsableActivity(null);
             Object post = getPresenterPost(presenter);
-            if (context == null || post == null) {
+            if (activity == null || post == null) {
                 NewXLogger.printInfo(() -> "inline download lookup failed post=" + (post != null)
                         + " " + NewXUtils.describeTrackedActivities());
                 NewXInAppNotification.show("Could not find the selected post");
                 return true;
             }
 
+            Window window = activity.getWindow();
+            if (window != null) {
+                window.getDecorView().performHapticFeedback(
+                        longPress ? HapticFeedbackConstants.LONG_PRESS
+                                : HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+
             // Media parsing and storage IPC run off the UI thread; the picker and result
             // toasts are posted back. The event is still consumed synchronously so the
             // native share handler does not run for the download action.
-            Context applicationContext = context.getApplicationContext();
-            Context safeContext = applicationContext != null ? applicationContext : context;
+            Context applicationContext = activity.getApplicationContext();
+            Context safeContext = applicationContext != null ? applicationContext : activity;
             CLICK_EXECUTOR.execute(() -> resolveAndPresent(safeContext, post, null, longPress, false));
             return true;
         } catch (RuntimeException exception) {
