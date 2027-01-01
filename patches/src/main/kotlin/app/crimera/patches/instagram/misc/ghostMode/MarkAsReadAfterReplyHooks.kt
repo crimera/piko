@@ -71,43 +71,51 @@ internal fun addReplyReadHooks(seen: MutableMethod) {
 
         val reactionData = reactionField(reactionStatus.definingClass)
         val reactionThread = reactionField(threadId.definingClass)
-        DmMutationSuccessFingerprint.let { success ->
-            if (reactionClass.superclass != success.method.parameterTypes[1]) {
-                throw PatchException("Unexpected DM reaction mutation type")
-            }
-            val sessionField = success.originalClassDef.fields.singleOrNull {
-                it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
-            } ?: throw PatchException("Could not uniquely resolve the DM success session field")
-            success.method.apply {
-                queueInstructions(
-                    0,
-                    """
-                    move-object/from16 t1, p2
-                    instance-of t0, t1, ${sendClass.type}
-                    if-eqz t0, :piko_check_reaction
-                    check-cast t1, ${sendClass.type}
-                    invoke-virtual {t1}, $threadsGetter
-                    move-result-object t1
-                    move-object/from16 t0, p0
-                    iget-object t0, t0, $sessionField
-                    invoke-static {t0, t1}, $REPLY_READ_EXTENSION->onReplySent(${USER_SESSION_CLASS}Ljava/util/List;)V
-                    goto :piko_continue
+        val success = DmMutationSuccessFingerprint
+        val confirm = DmMutationConfirmFingerprint
+        val mutationType = success.method.parameterTypes[1]
+        if (reactionClass.superclass != mutationType) {
+            throw PatchException("Unexpected DM reaction mutation type")
+        }
+        if (confirm.originalClassDef.type != success.originalClassDef.type ||
+            confirm.method.parameterTypes.single() != mutationType
+        ) {
+            throw PatchException("Unexpected DM confirmation callback")
+        }
+        val sessionField = success.originalClassDef.fields.singleOrNull {
+            it.type == USER_SESSION_CLASS && !AccessFlags.STATIC.isSet(it.accessFlags)
+        } ?: throw PatchException("Could not uniquely resolve the DM success session field")
 
-                    :piko_check_reaction
-                    instance-of t0, t1, ${reactionClass.type}
-                    if-eqz t0, :piko_continue
-                    check-cast t1, ${reactionClass.type}
-                    iget-object t2, t1, $reactionData
-                    if-eqz t2, :piko_continue
-                    iget-object t2, t2, $reactionStatus
-                    iget-object t1, t1, $reactionThread
-                    move-object/from16 t0, p0
-                    iget-object t0, t0, $sessionField
-                    invoke-static {t0, t1, t2}, $REPLY_READ_EXTENSION->onReactionSent(${USER_SESSION_CLASS}${reactionThread.type}Ljava/lang/String;)V
-                    """.trimIndent(),
-                    ExternalLabel("piko_continue", getInstruction(0)),
-                )
-            }
+        // Instagram finishes each sent mutation through only one of these callbacks.
+        for ((callback, mutation) in listOf(success.method to "p2", confirm.method to "p1")) {
+            callback.queueInstructions(
+                0,
+                """
+                move-object/from16 t1, $mutation
+                instance-of t0, t1, ${sendClass.type}
+                if-eqz t0, :piko_check_reaction
+                check-cast t1, ${sendClass.type}
+                invoke-virtual {t1}, $threadsGetter
+                move-result-object t1
+                move-object/from16 t0, p0
+                iget-object t0, t0, $sessionField
+                invoke-static {t0, t1}, $REPLY_READ_EXTENSION->onReplySent(${USER_SESSION_CLASS}Ljava/util/List;)V
+                goto :piko_continue
+
+                :piko_check_reaction
+                instance-of t0, t1, ${reactionClass.type}
+                if-eqz t0, :piko_continue
+                check-cast t1, ${reactionClass.type}
+                iget-object t2, t1, $reactionData
+                if-eqz t2, :piko_continue
+                iget-object t2, t2, $reactionStatus
+                iget-object t1, t1, $reactionThread
+                move-object/from16 t0, p0
+                iget-object t0, t0, $sessionField
+                invoke-static {t0, t1, t2}, $REPLY_READ_EXTENSION->onReactionSent(${USER_SESSION_CLASS}${reactionThread.type}Ljava/lang/String;)V
+                """.trimIndent(),
+                ExternalLabel("piko_continue", callback.getInstruction(0)),
+            )
         }
     }
 }
