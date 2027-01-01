@@ -18,6 +18,8 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import java.util.List;
+
 import app.morphe.extension.shared.StringRef;
 import app.morphe.extension.newx.settings.NewXSettingsActivity;
 import app.morphe.extension.crimera.settings.SettingsUi;
@@ -28,6 +30,8 @@ import app.morphe.extension.crimera.settings.CustomScreenFragment;
 
 @SuppressWarnings("deprecation")
 public final class PostFilterFragment extends CustomScreenFragment implements PostFilterRuleAdapter.Listener {
+    private static final int MAX_VISIBLE_PHRASES = 4;
+
     private final PostFilterRuleStore store = PostFilterRuleStore.shared();
     private PostFilterRuleAdapter adapter;
     private TextView emptyState;
@@ -141,10 +145,17 @@ public final class PostFilterFragment extends CustomScreenFragment implements Po
 
         EditText phrase = SettingsUi.textInput(
                 context,
-                StringRef.str("piko_newx_post_filtering_phrase_hint"),
+                StringRef.str(editingRule == null
+                        ? "piko_newx_post_filtering_phrases_hint"
+                        : "piko_newx_post_filtering_phrase_hint"),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        | (editingRule == null ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0)
         );
-        if (editingRule != null) phrase.setText(editingRule.getPhrase());
+        if (editingRule == null) {
+            phrase.setMaxLines(MAX_VISIBLE_PHRASES);
+        } else {
+            phrase.setText(editingRule.getPhrase());
+        }
         form.addView(phrase, new LinearLayout.LayoutParams(-1, -2));
 
         SettingsUi.SwitchRow matchContent = scopeSwitch(
@@ -188,8 +199,9 @@ public final class PostFilterFragment extends CustomScreenFragment implements Po
         );
         save.setOnClickListener(ignored -> {
             try {
+                List<String> skipped = List.of();
                 if (editingRule == null) {
-                    store.add(
+                    skipped = store.add(
                             phrase.getText().toString(),
                             matchContent.isChecked(),
                             matchUsernames.isChecked()
@@ -203,7 +215,14 @@ public final class PostFilterFragment extends CustomScreenFragment implements Po
                     );
                 }
                 refreshRules();
-                dialog.dismiss();
+                if (skipped.isEmpty()) {
+                    dialog.dismiss();
+                } else {
+                    // Leaves the phrases that were not added, so that the user can see which ones.
+                    phrase.setText(String.join("\n", skipped));
+                    validation.setText(StringRef.str("piko_newx_post_filtering_error_duplicates"));
+                    validation.setVisibility(View.VISIBLE);
+                }
             } catch (PostFilterRuleStore.ValidationException exception) {
                 validation.setText(validationMessage(exception.getError()));
                 validation.setVisibility(View.VISIBLE);
@@ -246,7 +265,7 @@ public final class PostFilterFragment extends CustomScreenFragment implements Po
 
     private void refreshRules() {
         if (adapter == null || emptyState == null) return;
-        java.util.List<PostFilterRule> rules = store.snapshot().getRules();
+        List<PostFilterRule> rules = store.snapshot().getRules();
         adapter.submit(rules);
         emptyState.setVisibility(rules.isEmpty() ? View.VISIBLE : View.GONE);
         if (masterSwitch != null && masterSwitch.isChecked() != store.isEnabled()) {

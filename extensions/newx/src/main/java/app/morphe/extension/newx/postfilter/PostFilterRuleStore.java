@@ -8,6 +8,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -149,17 +150,76 @@ public final class PostFilterRuleStore {
         }
     }
 
-    public PostFilterRule add(String phrase, boolean matchContent, boolean matchUsernames) {
-        return save(null, phrase, matchContent, matchUsernames);
+    /**
+     * Adds an enabled rule for each line of the text. Blank lines are ignored.
+     *
+     * @return The lines that were not added because they already have a rule.
+     * @throws ValidationException if there is nothing to add.
+     */
+    public List<String> add(String phrases, boolean matchContent, boolean matchUsernames) {
+        ensureLoaded();
+        synchronized (lock) {
+            List<PostFilterRule> updated = new ArrayList<>(cachedSnapshot.rules);
+            Set<String> existing = new HashSet<>();
+            for (PostFilterRule rule : updated) existing.add(rule.getNormalizedPhrase());
+
+            Set<String> added = new HashSet<>();
+            List<String> skipped = new ArrayList<>();
+            for (String line : phrases.split("\n")) {
+                PostFilterRule rule = new PostFilterRule(
+                        UUID.randomUUID().toString(),
+                        line.trim(),
+                        matchContent,
+                        matchUsernames,
+                        true
+                );
+                String normalized = rule.getNormalizedPhrase();
+                if (normalized.isEmpty()) continue;
+                if (existing.contains(normalized)) {
+                    skipped.add(rule.getPhrase());
+                } else if (added.add(normalized)) {
+                    updated.add(rule);
+                }
+            }
+
+            if (added.isEmpty() && skipped.isEmpty()) {
+                throw new ValidationException(ValidationError.BLANK_PHRASE);
+            }
+            if (!matchContent && !matchUsernames) {
+                throw new ValidationException(ValidationError.NO_SCOPE);
+            }
+            if (added.isEmpty()) {
+                throw new ValidationException(ValidationError.DUPLICATE_PHRASE);
+            }
+            publish(updated);
+            return skipped;
+        }
     }
 
-    public PostFilterRule update(
+    public void update(
             String id,
             String phrase,
             boolean matchContent,
             boolean matchUsernames
     ) {
-        return save(id, phrase, matchContent, matchUsernames);
+        ensureLoaded();
+        String trimmedPhrase = phrase.trim();
+        synchronized (lock) {
+            validate(trimmedPhrase, matchContent, matchUsernames, id);
+            List<PostFilterRule> updated = new ArrayList<>(cachedSnapshot.rules);
+            int index = indexOf(updated, id);
+            if (index < 0) {
+                throw new IllegalArgumentException("Unknown post-filter rule: " + id);
+            }
+            updated.set(index, new PostFilterRule(
+                    id,
+                    trimmedPhrase,
+                    matchContent,
+                    matchUsernames,
+                    updated.get(index).isEnabled()
+            ));
+            publish(updated);
+        }
     }
 
     public void remove(String id) {
@@ -186,44 +246,11 @@ public final class PostFilterRuleStore {
         }
     }
 
-    private PostFilterRule save(
-            @Nullable String id,
-            String phrase,
-            boolean matchContent,
-            boolean matchUsernames
-    ) {
-        ensureLoaded();
-        String trimmedPhrase = phrase == null ? "" : phrase.trim();
-        synchronized (lock) {
-            validate(trimmedPhrase, matchContent, matchUsernames, id);
-            List<PostFilterRule> updated = new ArrayList<>(cachedSnapshot.rules);
-            int existingIndex = id == null ? -1 : indexOf(updated, id);
-            if (id != null && existingIndex < 0) {
-                throw new IllegalArgumentException("Unknown post-filter rule: " + id);
-            }
-            boolean enabled = existingIndex < 0 || updated.get(existingIndex).isEnabled();
-            PostFilterRule saved = new PostFilterRule(
-                    id == null ? UUID.randomUUID().toString() : id,
-                    trimmedPhrase,
-                    matchContent,
-                    matchUsernames,
-                    enabled
-            );
-            if (existingIndex < 0) {
-                updated.add(saved);
-            } else {
-                updated.set(existingIndex, saved);
-            }
-            publish(updated);
-            return saved;
-        }
-    }
-
     private void validate(
             String phrase,
             boolean matchContent,
             boolean matchUsernames,
-            @Nullable String editedId
+            String editedId
     ) {
         if (PostFilterRule.normalize(phrase).isEmpty()) {
             throw new ValidationException(ValidationError.BLANK_PHRASE);
