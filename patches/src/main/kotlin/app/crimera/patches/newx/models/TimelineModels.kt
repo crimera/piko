@@ -206,7 +206,7 @@ private fun resolveTimelineModels(): ResolvedNewXTimelineModels {
     val moduleDisplayTypeField = moduleMatch.fieldForToStringLabel(", displayType=")
     val moduleSortIndexField = moduleClass.requireSingleInstanceField("J", "timeline module sort index")
     val moduleEntryIdField =
-        moduleMatch.originalMethod.fieldForOutlinedToStringLabel(", entryId=").also { field ->
+        moduleMatch.originalMethod.fieldForToStringLabel(", entryId=").also { field ->
             if (field.type != STRING_DESCRIPTOR) {
                 throw PatchException("NewX timeline module entry ID field is not a String: $field")
             }

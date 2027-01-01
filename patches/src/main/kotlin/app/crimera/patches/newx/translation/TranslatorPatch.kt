@@ -23,7 +23,6 @@ import app.crimera.patches.newx.misc.postoptions.TRANSLATE_ACTION
 import app.crimera.patches.newx.misc.postoptions.newXPostOption
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
 import app.crimera.patches.newx.models.ResolvedNewXTimelineModels
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelResolutionPatch
@@ -472,7 +471,7 @@ private fun patchDisplayTextBridges(
  * pairs labels with reads by instruction order and picked `endIdx` for `startIdx` on 12.38.
  */
 private fun Match.toStringField(label: String): FieldReference =
-    originalMethod.fieldForOutlinedToStringLabel(label)
+    originalMethod.fieldForToStringLabel(label)
 
 /**
  * The concrete note body reads its text field after the `, inlineMedia=` label, then passes both

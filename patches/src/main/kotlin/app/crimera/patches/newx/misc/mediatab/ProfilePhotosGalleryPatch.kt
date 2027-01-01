@@ -18,7 +18,7 @@ import app.crimera.patches.common.destinationRegisterOrNull
 import app.crimera.patches.common.flatMapParallel
 import app.crimera.patches.common.parameterDescriptors
 import app.crimera.patches.common.semantic.hasToStringString
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.replaceBridge
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.Groups
@@ -1428,7 +1428,7 @@ private fun resolveLabeledField(
             },
         ).scopedMatchAll(),
     )
-    val field = match.originalMethod.fieldForOutlinedToStringLabel(label)
+    val field = match.originalMethod.fieldForToStringLabel(label)
     if (field.definingClass != match.originalClassDef.type || field.type != fieldType) {
         throw PatchException("$semanticLabel resolved to unexpected field: $field")
     }

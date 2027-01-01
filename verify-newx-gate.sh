@@ -15,7 +15,7 @@ cd "$ROOT_DIR"
 
 ALL_TARGETS=false
 SKIP_BUILD=false
-CHURN_MODE="names"
+CHURN_MODE="strict"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

@@ -12,7 +12,7 @@ import app.crimera.bytecode.insertHook
 import app.crimera.patches.common.requireExactlyOne
 import app.crimera.patches.common.scopedMatchAllOrNull
 import app.crimera.patches.newx.misc.inlineactions.parameterRegister
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.resolveMutableMethodOwner
 import app.crimera.patches.newx.settings.Categories
 import app.crimera.patches.newx.settings.newXToggle
@@ -160,7 +160,7 @@ val newXDisableBlurPatch =
                     "NewX Haze resolved blur style model",
                     ResolvedHazeBlurStyleFingerprint.scopedMatchAllOrNull().orEmpty(),
                 )
-            val blurEnabledField = styleMatch.originalMethod.fieldForOutlinedToStringLabel(RESOLVED_HAZE_BLUR_STYLE_LABEL)
+            val blurEnabledField = styleMatch.originalMethod.fieldForToStringLabel(RESOLVED_HAZE_BLUR_STYLE_LABEL)
             val (ctorDef, blurEnabledParamIndex) =
                 resolveHazeBlurEnabledConstructor(styleMatch.originalClassDef, blurEnabledField)
             val (styleClass, ctorMethod) = ctorDef.resolveMutableMethodOwner("NewX mutable Haze blur style constructor")

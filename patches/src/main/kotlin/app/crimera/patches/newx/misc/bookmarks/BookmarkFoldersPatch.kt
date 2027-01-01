@@ -32,7 +32,6 @@ import app.crimera.patches.newx.models.ModelFieldAccessor
 import app.crimera.patches.newx.models.ResolvedNewXInlineActionModels
 import app.crimera.patches.newx.models.ResolvedNewXInlineMediaModels
 import app.crimera.patches.newx.models.ResolvedNewXPostModels
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
 import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.crimera.patches.newx.models.newXInlineActionModelResolutionPatch
 import app.crimera.patches.newx.models.newXPostMediaModelResolutionPatch
@@ -375,7 +374,7 @@ val newXBookmarkFoldersPatch =
             }
             val longClickEventDescriptor = longClickMatch.originalClassDef.type
             val longClickEntryField =
-                longClickMatch.originalMethod.fieldForOutlinedToStringLabel(DID_LONG_CLICK_INLINE_ACTION_LABEL)
+                longClickMatch.originalMethod.fieldForToStringLabel(DID_LONG_CLICK_INLINE_ACTION_LABEL)
             if (longClickEntryField.type != inlineActionModels.inlineActionEntryDescriptor) {
                 throw PatchException(
                     "NewX DidLongClickInlineActionEntry field type ${longClickEntryField.type} " +
@@ -429,7 +428,7 @@ val newXBookmarkFoldersPatch =
             }
             val clickEventDescriptor = clickMatch.originalClassDef.type
             val clickEntryField =
-                clickMatch.originalMethod.fieldForOutlinedToStringLabel(DID_CLICK_INLINE_ACTION_LABEL)
+                clickMatch.originalMethod.fieldForToStringLabel(DID_CLICK_INLINE_ACTION_LABEL)
             if (clickEntryField.type != inlineActionModels.inlineActionEntryDescriptor) {
                 throw PatchException(
                     "NewX DidClickInlineActionEntry field type ${clickEntryField.type} " +
@@ -1832,7 +1831,7 @@ private fun patchPostSnapshotBridges(
         "NewX GIF media toString in $gifMediaDescriptor",
         gifClass.methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() },
     )
-    val gifPreviewUrlField = gifToString.fieldForOutlinedToStringLabel(", previewUrl=")
+    val gifPreviewUrlField = gifToString.fieldForToStringLabel(", previewUrl=")
     if (gifPreviewUrlField.type != STRING_DESCRIPTOR) {
         throw PatchException("NewX GIF previewUrl field is not String: $gifPreviewUrlField")
     }
@@ -1843,7 +1842,7 @@ private fun patchPostSnapshotBridges(
         "NewX video media toString in $videoMediaDescriptor",
         videoClass.methods.filter { it.name == "toString" && it.parameterTypes.isEmpty() },
     )
-    val videoPreviewImageField = videoToString.fieldForOutlinedToStringLabel(", previewImage=")
+    val videoPreviewImageField = videoToString.fieldForToStringLabel(", previewImage=")
     if (videoPreviewImageField.type != imageMediaDescriptor) {
         throw PatchException(
             "NewX video previewImage field type mismatch: ${videoPreviewImageField.type} != $imageMediaDescriptor",
@@ -1910,7 +1909,7 @@ private fun patchPostSnapshotBridges(
     )
     val minimalUserClass = minimalUserMatch.originalClassDef
     fun resolveAuthorGetter(label: String): MethodReference {
-        val field = minimalUserMatch.originalMethod.fieldForOutlinedToStringLabel(label)
+        val field = minimalUserMatch.originalMethod.fieldForToStringLabel(label)
         val implGetter = requireExactlyOne(
             "NewX MinimalUser getter for $label in ${minimalUserClass.type}",
             minimalUserClass.methods.filter { method -> method.isDirectObjectGetter(field) },

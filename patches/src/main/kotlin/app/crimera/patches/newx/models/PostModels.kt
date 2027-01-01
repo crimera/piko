@@ -641,9 +641,9 @@ private fun resolveNewXInlineMediaModels(): ResolvedNewXInlineMediaModels {
     val variantDescriptor = variantMatch.originalClassDef.type
     val imageUrlField = imageMatch.fieldForToStringLabel(", imageUrl=")
     val videoVariantsField = videoMatch.fieldForToStringLabel(", variants=")
-    val gifVariantsField = gifMatch.originalMethod.fieldForOutlinedToStringLabel(", variants=")
+    val gifVariantsField = gifMatch.originalMethod.fieldForToStringLabel(", variants=")
     val variantUrlField = variantMatch.fieldForToStringLabel("MediaVariant(url=")
-    val variantContentTypeField = variantMatch.originalMethod.fieldForOutlinedToStringLabel(", contentType=")
+    val variantContentTypeField = variantMatch.originalMethod.fieldForToStringLabel(", contentType=")
 
     requireInlineMediaField(imageDescriptor, imageUrlField, "image URL", STRING_DESCRIPTOR)
     requireInlineMediaField(gifDescriptor, gifVariantsField, "GIF variants")

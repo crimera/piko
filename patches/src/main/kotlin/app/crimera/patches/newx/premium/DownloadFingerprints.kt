@@ -2,7 +2,7 @@ package app.crimera.patches.newx.premium
 
 import app.crimera.patches.common.requireAtMostOne
 import app.crimera.patches.common.requireExactlyOne
-import app.crimera.patches.newx.models.fieldForOutlinedToStringLabel
+import app.crimera.patches.newx.models.fieldForToStringLabel
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.methodCall
@@ -108,7 +108,7 @@ internal fun resolveMediaDownloadability(
         throw PatchException("NewX media toString() $toStringMethod is not declared by ${classDef.type}")
     }
 
-    val field = toStringMethod.fieldForOutlinedToStringLabel(DOWNLOADABLE_TEXT)
+    val field = toStringMethod.fieldForToStringLabel(DOWNLOADABLE_TEXT)
     if (field.definingClass != classDef.type || field.type != "Z") {
         throw PatchException(
             "NewX '$DOWNLOADABLE_TEXT' resolved to an unexpected field in ${classDef.type}; " +

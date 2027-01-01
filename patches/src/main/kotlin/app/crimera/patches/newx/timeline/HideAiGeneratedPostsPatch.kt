@@ -2,7 +2,7 @@ package app.crimera.patches.newx.timeline
 
 import app.crimera.bytecode.Target
 import app.crimera.patches.common.ApkScoped
-import app.crimera.patches.newx.models.fieldForOutlinedToStringField
+import app.crimera.patches.newx.models.fieldForToStringName
 import app.crimera.patches.newx.models.toStringModelFingerprint
 import app.crimera.patches.newx.models.newXPostModelResolutionPatch
 import app.crimera.patches.newx.models.newXTimelineModelAdapterPatch
@@ -86,7 +86,7 @@ private val contentDisclosureModel = ApkScoped {
 
 /** The model field printed as [name], whose type starts with [type]; R8 outlines parts of this `toString()`. */
 private fun disclosureField(name: String, type: String): FieldReference {
-    val field = contentDisclosureModel.get().originalMethod.fieldForOutlinedToStringField(name)
+    val field = contentDisclosureModel.get().originalMethod.fieldForToStringName(name)
     if (!field.type.startsWith(type)) {
         throw PatchException("NewX content-disclosure field $name has an unexpected type: $field")
     }
