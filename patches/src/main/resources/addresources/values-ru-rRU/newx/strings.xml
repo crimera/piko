@@ -46,10 +46,16 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Скрывает кнопки «Читать» и «Сообщение» рядом с автором на экране поста</string>
     <string name="piko_newx_native_text_selection_menu_title">Системное меню выделения текста</string>
     <string name="piko_newx_native_text_selection_menu_summary">Использует стандартное всплывающее меню выделения текста Android с действиями системы и сторонних приложений</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Показывать «Скриншот» первым в меню «Поделиться»</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">Скрыть посты с меткой ИИ</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">Piko использует только метки X и сам не распознаёт ИИ. Созданные ИИ посты без метки от автора или X всё равно будут показываться. Чтобы скрыть все посты с меткой, выберите все варианты.</string>
     <string name="piko_newx_hide_grok_title">Скрыть кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Убирает кнопки Grok из постов, с экрана поста и из шапки профиля</string>
     <string name="piko_newx_hide_profile_grok_button_title">Скрыть кнопку Grok в профиле</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Убирает кнопку Grok из шапки профиля</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">Помеченные автором</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Определённые по метаданным медиа</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Другие или неизвестные источники</string>
     <string name="piko_newx_show_sensitive_media_title">Показывать медиа деликатного характера</string>
     <string name="piko_newx_show_sensitive_media_summary">Показывает медиа деликатного характера и с возрастными ограничениями без подтверждения</string>
     <string name="piko_newx_show_poll_results_title">Показывать результаты опросов без голосования</string>

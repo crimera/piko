@@ -46,6 +46,7 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Oculta los botones «Seguir» y «Enviar mensaje» que aparecen junto a los autores de las publicaciones en la página de detalles de la publicación</string>
     <string name="piko_newx_native_text_selection_menu_title">Menú de selección de texto nativo</string>
     <string name="piko_newx_native_text_selection_menu_summary">Utiliza el menú de selección de texto flotante nativo de Android con acciones de texto del sistema y de terceros</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Mostrar Captura de pantalla primero en el menú de compartir</string>
     <string name="piko_newx_hide_ai_generated_posts_title">Ocultar publicaciones etiquetadas con IA</string>
     <string name="piko_newx_hide_ai_generated_posts_summary">Piko solo usa las etiquetas de X y no detecta la IA en sí. Las publicaciones generadas por IA sin etiqueta del autor o X seguirán apareciendo. Selecciona todas las opciones para ocultar cada publicación etiquetada.</string>
     <string name="piko_newx_hide_grok_title">Ocultar los botones de Grok</string>

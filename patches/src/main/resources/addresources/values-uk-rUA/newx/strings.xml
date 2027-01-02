@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">Відновлює кожну вкладку профілю до її власної збереженої позиції для конкретного профілю</string>
     <string name="piko_newx_restore_pinned_tab_title">Відкривати останню закріплену вкладку</string>
     <string name="piko_newx_restore_pinned_tab_summary">Запускається на останній переглянутій закріпленій вкладці списку, теми або спільноти замість початкової вкладки за замовчуванням</string>
+    <string name="piko_newx_disable_auto_return_home_title">Вимкнути автоповернення на «Головну»</string>
     <string name="piko_newx_hide_spaces_bar_title">Приховати панель Просторів</string>
     <string name="piko_newx_hide_spaces_bar_summary">Приховує панель Просторів над стрічками NewX</string>
     <string name="piko_newx_hide_new_post_pill_title">Приховати індикатор нових дописів</string>
@@ -31,6 +32,8 @@
     <string name="piko_newx_hide_post_dividers_summary">Прибирає розділювачі між дописами та відповідями у гілках у стрічках NewX</string>
     <string name="piko_newx_filter_promoted_posts_title">Фільтрувати рекламні дописи</string>
     <string name="piko_newx_filter_promoted_posts_summary">Прибирає рекламні дописи та рекламні модулі зі стрічки</string>
+    <string name="piko_newx_hide_paid_partnerships_title">Приховати платні партнерства</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">Прибирає дописи з позначкою платного партнерства зі стрічок і відповідей. Якщо відкрити такий допис напряму, він усе одно відображатиметься</string>
     <string name="piko_newx_hide_who_to_follow_title">Приховати блок «Кого читати»</string>
     <string name="piko_newx_hide_who_to_follow_summary">Прибирає розділи рекомендованих користувачів зі стрічок і сторінок профілів</string>
     <string name="piko_newx_hide_discover_more_title">Приховати «Дізнатися більше»</string>
@@ -43,10 +46,16 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Приховує кнопки «Читати» та «Повідомлення», що відображаються для авторів під час перегляду допису</string>
     <string name="piko_newx_native_text_selection_menu_title">Системне меню виділення тексту</string>
     <string name="piko_newx_native_text_selection_menu_summary">Використовує стандартне плаваюче меню виділення тексту Android із системними та сторонніми діями з текстом</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Показувати «Знімок екрана» першим у меню поширення</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">Приховати дописи з позначкою ШІ</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">Piko використовує лише позначки X і не визначає ШІ самостійно. Дописи, створені ШІ, без позначки автора або X усе одно відображатимуться. Виберіть усі параметри, щоб приховати всі позначені дописи.</string>
     <string name="piko_newx_hide_grok_title">Приховати кнопки Grok</string>
     <string name="piko_newx_hide_grok_summary">Прибирає кнопки Grok із дописів, сторінок перегляду дописів і шапок профілів</string>
     <string name="piko_newx_hide_profile_grok_button_title">Приховати кнопку Grok у профілі</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Прибирає кнопку Grok із заголовків профілю</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">Позначено автором</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Визначено за метаданими медіа</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Інші або невідомі джерела</string>
     <string name="piko_newx_show_sensitive_media_title">Показувати чутливий медіавміст</string>
     <string name="piko_newx_show_sensitive_media_summary">Показує чутливий медіавміст і вміст із віковими обмеженнями без підтвердження</string>
     <string name="piko_newx_show_poll_results_title">Показувати результати опитувань без голосування</string>
@@ -244,6 +253,7 @@
     <string name="piko_newx_inline_action_like">Вподобати</string>
     <string name="piko_newx_inline_action_dislike">Не подобається</string>
     <string name="piko_newx_inline_action_view_count">Кількість переглядів</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">У закладки</string>
     <string name="piko_newx_inline_action_share">Поділитися</string>
     <string name="piko_newx_nav_bar_home">Головна</string>
@@ -496,6 +506,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Упорядковуйте дописи в локальні папки закладок без підписки Premium</string>
     <string name="piko_newx_bookmark_folders_title">Папки закладок</string>
     <string name="piko_newx_bookmark_folders_summary">Натисніть і утримуйте значок закладки на будь-якому дописі, щоб додати його до локальних папок.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">Синхронізувати із закладками X</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Автозавантаження збережених медіа</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Автоматично завантажує медіа після збереження допису в папку або відкриває вікно вибору медіа, якщо елементів кілька.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Показувати в бічному меню навігації</string>
@@ -535,7 +546,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Медіа</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Допис %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Резервне копіювання та відновлення</string>
+    <string name="piko_newx_bookmark_folders_export_file">Експортувати у файл</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Зберігає всі локальні папки та збережені дописи у файл бази даних.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Папки закладок експортовано</string>
+    <string name="piko_newx_bookmark_folders_export_failed">Не вдалося експортувати папки закладок</string>
+    <string name="piko_newx_bookmark_folders_import_file">Імпортувати з файлу</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Об\'єднує папки та дописи з експортованого файлу бази даних.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">Не вдалося прочитати резервну копію папок закладок</string>
     <string name="piko_newx_bookmark_folders_imported">Імпортовано папок: %1$d, дописів: %2$d</string>
+    <string name="piko_newx_export_bookmark_folders_title">Експортувати папки закладок</string>
+    <string name="piko_newx_import_bookmark_folders_title">Імпортувати папки закладок</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Об\'єднує папки та дописи з експортованого файлу бази даних</string>
     <string name="piko_newx_bookmark_folders_open_failed">Не вдалося відкрити папки закладок</string>
     <string name="piko_newx_bookmark_folders_added_to">Збережено в «%1$s»</string>
     <string name="piko_newx_bookmark_folders_removed_from">Вилучено з «%1$s»</string>

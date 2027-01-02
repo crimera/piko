@@ -21,6 +21,7 @@
     <string name="piko_newx_restore_profile_position_summary">Her bir profil sekmesini, profile göre belirlenen kendi kaydedilmiş konumuna geri yükler</string>
     <string name="piko_newx_restore_pinned_tab_title">En son sabitlenmiş sekmeyi yeniden aç</string>
     <string name="piko_newx_restore_pinned_tab_summary">Varsayılan ana sayfa sekmesi yerine, en son görüntülediğiniz sabitlenmiş liste, konu veya topluluk sekmesinden başlar</string>
+    <string name="piko_newx_disable_auto_return_home_title">Ana Sayfa\'ya otomatik dönüşü devre dışı bırak</string>
     <string name="piko_newx_hide_spaces_bar_title">Spaces çubuğunu gizle</string>
     <string name="piko_newx_hide_spaces_bar_summary">NewX akışının üstündeki Spaces çubuğunu gizler</string>
     <string name="piko_newx_hide_new_post_pill_title">Yeni gönderiler sekmesini gizle</string>
@@ -31,6 +32,8 @@
     <string name="piko_newx_hide_post_dividers_summary">NewX akışında gönderiler ile konu yanıtları arasındaki ayırıcıları kaldırır</string>
     <string name="piko_newx_filter_promoted_posts_title">Tanıtım gönderilerini filtrele</string>
     <string name="piko_newx_filter_promoted_posts_summary">Tanıtılan gönderileri ve tanıtılan akış modüllerini kaldırır</string>
+    <string name="piko_newx_hide_paid_partnerships_title">Ücretli iş birliklerini gizle</string>
+    <string name="piko_newx_hide_paid_partnerships_summary">Zaman akışlarında ve yanıtlarda ücretli ortaklık olarak etiketlenmiş gönderileri kaldırır. Bir gönderiyi doğrudan açarsan yine de görürsün</string>
     <string name="piko_newx_hide_who_to_follow_title">Takip önerilerini gizle</string>
     <string name="piko_newx_hide_who_to_follow_summary">Akışlardan ve profil sayfalarından “önerilen kullanıcılar” bölümlerini kaldırır</string>
     <string name="piko_newx_hide_discover_more_title">Daha fazla keşfet\'i gizle</string>
@@ -43,10 +46,16 @@
     <string name="piko_newx_hide_post_detail_author_actions_summary">Gönderi ayrıntılarında gönderi yazarları için gösterilen Takip Et ve Mesaj Gönder düğmelerini gizler</string>
     <string name="piko_newx_native_text_selection_menu_title">Yerel metin seçimi menüsü</string>
     <string name="piko_newx_native_text_selection_menu_summary">Sistem ve üçüncü taraf metin eylemlerini içeren, Android\'in yerel kayan metin seçim menüsünü kullanır</string>
+    <string name="piko_newx_share_sheet_screenshot_first_title">Ekran görüntüsünü paylaşım menüsünde önce göster</string>
+    <string name="piko_newx_hide_ai_generated_posts_title">Yapay zekâ etiketli gönderileri gizle</string>
+    <string name="piko_newx_hide_ai_generated_posts_summary">Piko yalnızca X\'in etiketlerini kullanır ve yapay zekâyı kendi başına algılamaz. Yazar veya X tarafından etiketlenmeyen yapay zekâ tarafından oluşturulmuş gönderiler yine de görünür. Etiketlenmiş tüm gönderileri gizlemek için tüm seçenekleri seç.</string>
     <string name="piko_newx_hide_grok_title">Grok düğmelerini gizle</string>
     <string name="piko_newx_hide_grok_summary">Grok düğmelerini gönderilerden, gönderi ayrıntılarından ve profil başlıklarından kaldırır</string>
     <string name="piko_newx_hide_profile_grok_button_title">Profildeki Grok düğmesini gizle</string>
     <string name="piko_newx_hide_profile_grok_button_summary">Profil başlıklarından Grok düğmesini kaldırır</string>
+    <string name="piko_newx_hide_ai_generated_posts_user_marked">Yazar tarafından etiketlendi</string>
+    <string name="piko_newx_hide_ai_generated_posts_auto_detected">Medya meta verilerinden algılandı</string>
+    <string name="piko_newx_hide_ai_generated_posts_source_not_identified">Diğer veya bilinmeyen kaynaklar</string>
     <string name="piko_newx_show_sensitive_media_title">Hassas medyayı göster</string>
     <string name="piko_newx_show_sensitive_media_summary">Onay gerektirmeden hassas ve yaş sınırlamalı içerikleri gösterir</string>
     <string name="piko_newx_show_poll_results_title">Oy vermeden anket sonuçlarını görüntüle</string>
@@ -244,6 +253,7 @@
     <string name="piko_newx_inline_action_like">Beğen</string>
     <string name="piko_newx_inline_action_dislike">Beğenme</string>
     <string name="piko_newx_inline_action_view_count">Görüntülenme sayısı</string>
+    <string name="piko_newx_inline_action_grok">Grok</string>
     <string name="piko_newx_inline_action_bookmark">Yer İşareti</string>
     <string name="piko_newx_inline_action_share">Paylaş</string>
     <string name="piko_newx_nav_bar_home">Ana Sayfa</string>
@@ -496,6 +506,7 @@
     <string name="piko_newx_group_bookmark_folders_summary">Gönderileri Premium olmadan yerel yer işareti klasörlerinde düzenleyin</string>
     <string name="piko_newx_bookmark_folders_title">Yer işareti klasörleri</string>
     <string name="piko_newx_bookmark_folders_summary">Herhangi bir gönderiyi yerel klasörde düzenlemek için yer işaretleri simgesine basılı tutun.</string>
+    <string name="piko_newx_bookmark_folders_auto_bookmark_title">X yer işaretleriyle senkronize et</string>
     <string name="piko_newx_bookmark_folders_auto_download_title">Kaydedilen medyayı otomatik indir</string>
     <string name="piko_newx_bookmark_folders_auto_download_summary">Bir gönderi bir klasöre kaydedildiğinde medyayı otomatik olarak indirir veya birden fazla öğe varsa medya seçiciyi açar.</string>
     <string name="piko_newx_bookmark_folders_show_in_drawer_title">Gezinti çekmecesinde göster</string>
@@ -535,7 +546,17 @@
     <string name="piko_newx_bookmark_folders_has_media">Medya</string>
     <string name="piko_newx_bookmark_folders_post_fallback">Gönderi %1$s</string>
     <string name="piko_newx_bookmark_folders_backup">Yedekle ve geri yükle</string>
+    <string name="piko_newx_bookmark_folders_export_file">Dosyaya aktar</string>
+    <string name="piko_newx_bookmark_folders_export_file_summary">Tüm yerel klasörleri ve kaydedilmiş gönderileri bir veritabanı dosyasına kaydeder.</string>
+    <string name="piko_newx_bookmark_folders_file_exported">Yer imi klasörleri dışa aktarıldı</string>
+    <string name="piko_newx_bookmark_folders_export_failed">Yer işareti klasörleri dışa aktarılamadı</string>
+    <string name="piko_newx_bookmark_folders_import_file">Dosyadan içe aktar</string>
+    <string name="piko_newx_bookmark_folders_import_file_summary">Dışa aktarılmış bir veritabanı dosyasındaki klasörleri ve gönderileri birleştirir.</string>
+    <string name="piko_newx_bookmark_folders_import_failed">Yer işareti klasörleri yedeği okunamadı</string>
     <string name="piko_newx_bookmark_folders_imported">%1$d klasör ve %2$d gönderi içe aktarıldı</string>
+    <string name="piko_newx_export_bookmark_folders_title">Yer işareti klasörlerini dışa aktar</string>
+    <string name="piko_newx_import_bookmark_folders_title">Yer işareti klasörlerini içe aktar</string>
+    <string name="piko_newx_import_bookmark_folders_summary">Dışa aktarılmış bir veritabanı dosyasındaki klasörleri ve gönderileri birleştirir</string>
     <string name="piko_newx_bookmark_folders_open_failed">Yer işareti klasörleri açılamadı</string>
     <string name="piko_newx_bookmark_folders_added_to">%1$s klasörüne kaydedildi</string>
     <string name="piko_newx_bookmark_folders_removed_from">%1$s klasöründen kaldırıldı</string>
