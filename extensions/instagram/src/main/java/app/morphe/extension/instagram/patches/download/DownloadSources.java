@@ -134,6 +134,9 @@ final class DownloadSources {
                 if (progressive != null) videos.addAll(progressive);
                 videos.addAll(media.getDashVideos());
             }
+            for (VideoVariant video : videos) {
+                if (video instanceof DashVideoData) request.dashVideoUrls.add(video.getUrl());
+            }
             List<VideoResolution> resolutions = VideoResolution.group(videos);
             request.prepareQualitySources = () -> {
                 int rank = 0;

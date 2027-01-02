@@ -23,6 +23,7 @@ import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
@@ -40,6 +41,9 @@ import org.robolectric.util.ReflectionHelpers;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -47,6 +51,8 @@ import app.morphe.extension.crimera.constants.ExtensionStrings;
 import app.morphe.extension.crimera.legacydownloader.DownloadRequest;
 import app.morphe.extension.crimera.legacydownloader.MediaDownloader;
 import app.morphe.extension.crimera.legacydownloader.StorageUtils;
+import app.morphe.extension.instagram.entity.MediaData;
+import app.morphe.extension.instagram.entity.VideoData;
 import app.morphe.extension.shared.Utils;
 
 @RunWith(RobolectricTestRunner.class)
@@ -136,6 +142,39 @@ public class DownloadFolderTest {
         assertNull(folder.createdName);
     }
 
+    @Test
+    public void rewritesSilentDashVideosInsteadOfCopyingThem() throws Exception {
+        MediaData video = new MediaData(null) {
+            @Override protected Object modelValue(String key) {
+                if ("has_audio".equals(key)) return false;
+                if (!"video_dash_manifest".equals(key)) return null;
+                return "<MPD><Period><AdaptationSet mimeType=\"video/mp4\" codecs=\"avc1\">"
+                        + "<Representation width=\"1080\" height=\"1920\"><BaseURL>track</BaseURL></Representation>"
+                        + "</AdaptationSet></Period></MPD>";
+            }
+
+            @Override public List<VideoData> getVideoVariants() {
+                return List.of(new VideoData(null) {
+                    @Override public Integer getWidth() { return 720; }
+                    @Override public Integer getHeight() { return 1280; }
+                    @Override public String getUrl() { return "regular"; }
+                });
+            }
+        };
+        DownloadRequest request = new DownloadRequest("track", null, "clip.mp4");
+        // Robolectric's extractor finds no tracks, so rewriting the DASH file fails.
+        request.localSource = url -> new ByteArrayInputStream(url.getBytes());
+        DownloadSources.addVideoSources(request, video, video, null);
+        downloader.enqueueBatch(List.of(request), ready -> {
+            ready.prepareQualitySources.run();
+            return true;
+        });
+        queue.submit(() -> {}).get(5, TimeUnit.SECONDS);
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(ShadowToast.getTextOfLatestToast(), "regular", saved.toString());
+    }
+
     private static final class Folder extends ContentProvider {
         String createdName;
         String createdIn;
@@ -187,6 +226,12 @@ public class DownloadFolderTest {
             Bundle result = new Bundle();
             result.putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(parent, "saved"));
             return result;
+        }
+
+        @Override
+        public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+            return ParcelFileDescriptor.open(new File(getContext().getCacheDir(), "saved"),
+                    ParcelFileDescriptor.parseMode(mode));
         }
 
         @Override public boolean onCreate() { return true; }
