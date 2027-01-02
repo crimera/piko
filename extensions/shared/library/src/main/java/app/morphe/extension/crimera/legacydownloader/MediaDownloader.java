@@ -411,7 +411,7 @@ public final class MediaDownloader {
                                 Notification.Builder builder, int notificationId, boolean retry,
                                 Map<String, File> staged, List<DownloadRequest.Source> remaining) throws Exception {
         boolean cacheOnly = source.cacheOnly;
-        if (source.audioUrl == null && request.metadata == null) {
+        if (source.audioUrl == null && request.metadata == null && !request.dashVideoUrls.contains(source.url)) {
             // Plain downloads also support providers offering write-only streams, not seekable files.
             DownloadOutput destination = truncate -> truncate
                     ? context.getContentResolver().openOutputStream(outputUri, "wt")
@@ -443,7 +443,6 @@ public final class MediaDownloader {
         } catch (Exception | LinkageError e) {
             if (failedStorage(e) || source.audioUrl != null || media == null
                     || !Mp4Remuxer.isReadableVideo(media)) throw e;
-            // Keep a readable original without metadata when rewriting it failed.
             PikoUtils.logger(e);
             copyRawFile(media, outputUri);
         } finally {

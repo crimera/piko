@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +101,8 @@ public class DownloadRequest {
     public final List<Source> qualitySources = new ArrayList<>();
     private final Map<Source, Integer> qualityRanks = new HashMap<>();
     public Runnable prepareQualitySources;
+    /** Video URLs that DASH serves as fragmented MP4. They are saved as a regular MP4 even without audio to merge. */
+    public final Set<String> dashVideoUrls = new HashSet<>();
 
     public void addQualitySource(Source source, int rank) {
         qualitySources.add(source);
@@ -163,7 +166,7 @@ public class DownloadRequest {
     public String url;
     public String subFolder;
     public String fileName;
-    /** Embedded into the MP4 on the way; null leaves the file as served. */
+    /** Embedded into the MP4 on the way. */
     public DownloadMetadata metadata;
     /** A separate audio file to merge into the video at {@link #url}, as DASH serves it; null for a complete file. */
     public String audioUrl;
